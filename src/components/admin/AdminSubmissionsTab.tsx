@@ -33,6 +33,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AdminConversionRadarPanel } from './AdminConversionRadarPanel';
+import { AiStudioDemoBlueprintModal } from './AiStudioDemoBlueprintModal';
 import { ProposalPrintModal } from './ProposalPrintModal';
 import { upsertAdminDealRoom } from '../../services/dealRoomService';
 import { upsertCrmProject } from '../../services/projectCrmService';
@@ -167,6 +168,7 @@ export function AdminSubmissionsTab({
   const [copiedPrd, setCopiedPrd] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [proposalModalOpen, setProposalModalOpen] = useState(false);
+  const [aiStudioBlueprintOpen, setAiStudioBlueprintOpen] = useState(false);
   const [creatingDealRoom, setCreatingDealRoom] = useState(false);
   const [syncingCrm360, setSyncingCrm360] = useState(false);
   const [radarRefreshTick, setRadarRefreshTick] = useState(0);
@@ -2002,11 +2004,20 @@ export function AdminSubmissionsTab({
                       </span>
                     </button>
 
+                    <button
+                      type="button"
+                      onClick={() => setAiStudioBlueprintOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#0B192C] bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132845] whitespace-nowrap shrink-0"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5 text-[#FCA5A5]" />
+                      <span>Build Demo Aistudio .md</span>
+                    </button>
+
                     {selectedDemoSite && onPreviewCustomDemo && (
                       <button
                         type="button"
                         onClick={() => onPreviewCustomDemo(selectedDemoSite.demoId)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132845] whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         <span>{isEn ? 'Preview Live Demo' : 'Mở xem Demo Live'}</span>
@@ -2197,6 +2208,15 @@ export function AdminSubmissionsTab({
                           ? 'Design Demo (AI -> GitHub -> CF)'
                           : 'Thiết Kế Demo (AI → GitHub → CF)'}
                     </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAiStudioBlueprintOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#0B192C] bg-[#FAFBFD] px-3.5 py-2 text-xs font-bold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap"
+                  >
+                    <FileCode2 className="h-3.5 w-3.5 text-[#C8102E]" />
+                    <span>Build Demo Aistudio .md</span>
                   </button>
 
                   <button
@@ -3158,6 +3178,30 @@ export function AdminSubmissionsTab({
             ''
           }
           onClose={() => setProposalModalOpen(false)}
+          onNotify={onNotify}
+        />
+      )}
+
+      {aiStudioBlueprintOpen && selectedRecord && selectedDisplayFormData && (
+        <AiStudioDemoBlueprintModal
+          isOpen={aiStudioBlueprintOpen}
+          onClose={() => setAiStudioBlueprintOpen(false)}
+          record={selectedRecord}
+          displayFormData={selectedDisplayFormData}
+          catalog={catalog}
+          adminSettings={adminSettings}
+          lang={lang}
+          identity={selectedIdentity}
+          demoSite={selectedDemoSite}
+          domainFeatures={domainFeaturesDraft}
+          adminReviewFeedback={adminReviewFeedback}
+          onSyncDemoUrlToWorkflow={(url) => {
+            setEditDemoUrl(url);
+            void persistSubmissionPatch(selectedRecord, {
+              deliveredDemoUrl: url,
+              status: selectedRecord.status === 'new' ? 'demo_sent' : selectedRecord.status,
+            });
+          }}
           onNotify={onNotify}
         />
       )}
