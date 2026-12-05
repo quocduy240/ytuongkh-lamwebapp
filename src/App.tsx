@@ -6,6 +6,7 @@ import {
   Check,
   Gift,
   Loader2,
+  Send,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -69,6 +70,7 @@ import {
 import type { DemoTemplateDefinition, DemoTemplateId } from './types/demoSandbox';
 import type { AiIntakeAutofillFields } from './types/refinement';
 import { ALL_DEMO_TEMPLATE_IDS, DEMO_TEMPLATE_REGISTRY } from './data/demoTemplates';
+import { computeInstantPackageEstimate } from './utils/packageEstimator';
 import { generateAIStudioPrompt, generateRequestCode } from './utils/promptGenerator';
 import { hasErrors, validateStep1, validateStep2 } from './utils/validation';
 
@@ -521,12 +523,62 @@ export default function App() {
     );
   };
 
+  const focusFirstErrorField = (errObj: ValidationErrors) => {
+    const fieldOrder: Array<{ key: keyof ValidationErrors; domId: string }> = [
+      { key: 'fullName', domId: 'fullName' },
+      { key: 'email', domId: 'email' },
+      { key: 'phoneZalo', domId: 'phoneZalo' },
+      { key: 'brandName', domId: 'brandName' },
+      { key: 'websiteType', domId: 'websiteTypeGroup' },
+      { key: 'industry', domId: 'industry' },
+      { key: 'templateReferenceUrl', domId: 'templateReferenceUrl' },
+      { key: 'existingDomain', domId: 'existingDomain' },
+      { key: 'referenceLinks', domId: 'referenceLinks' },
+    ];
+    window.setTimeout(() => {
+      for (const item of fieldOrder) {
+        if (errObj[item.key]) {
+          const el = document.getElementById(item.domId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (
+              el instanceof HTMLInputElement ||
+              el instanceof HTMLTextAreaElement ||
+              el instanceof HTMLSelectElement
+            ) {
+              el.focus({ preventScroll: true });
+            }
+            return;
+          }
+        }
+      }
+      scrollToFormTop();
+    }, 60);
+  };
+
+  const handleApplyQuickPreset = (patch: Partial<IdeaFormData>, label: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      ...patch,
+    }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (patch.websiteType) delete next.websiteType;
+      return next;
+    });
+    showToast(
+      lang === 'en'
+        ? `Quick setup applied: ${label}`
+        : `Đã chọn nhanh gói mẫu: ${label} — bạn có thể tuỳ chỉnh thêm bất kỳ mục nào.`
+    );
+  };
+
   const handleNextStep = () => {
     if (currentStep === 1) {
       const step1Errors = validateStep1(formData, lang);
       if (hasErrors(step1Errors)) {
         setErrors(step1Errors);
-        scrollToFormTop();
+        focusFirstErrorField(step1Errors);
         return;
       }
       setErrors({});
@@ -539,7 +591,7 @@ export default function App() {
       const step2Errors = validateStep2(formData, lang);
       if (hasErrors(step2Errors)) {
         setErrors(step2Errors);
-        scrollToFormTop();
+        focusFirstErrorField(step2Errors);
         return;
       }
       setErrors({});
@@ -563,6 +615,7 @@ export default function App() {
         const step1Errors = validateStep1(formData, lang);
         if (hasErrors(step1Errors)) {
           setErrors(step1Errors);
+          focusFirstErrorField(step1Errors);
           return;
         }
       }
@@ -572,8 +625,13 @@ export default function App() {
         const combined = { ...step1Errors, ...step2Errors };
         if (hasErrors(combined)) {
           setErrors(combined);
-          if (hasErrors(step1Errors)) setCurrentStep(1);
-          else setCurrentStep(2);
+          if (hasErrors(step1Errors)) {
+            setCurrentStep(1);
+            focusFirstErrorField(step1Errors);
+          } else {
+            setCurrentStep(2);
+            focusFirstErrorField(step2Errors);
+          }
           return;
         }
       }
@@ -665,7 +723,7 @@ export default function App() {
     if (hasErrors(step1Errors)) {
       setErrors(step1Errors);
       setCurrentStep(1);
-      scrollToFormTop();
+      focusFirstErrorField(step1Errors);
       return;
     }
 
@@ -673,7 +731,7 @@ export default function App() {
     if (hasErrors(step2Errors)) {
       setErrors(step2Errors);
       setCurrentStep(2);
-      scrollToFormTop();
+      focusFirstErrorField(step2Errors);
       return;
     }
 
@@ -766,6 +824,12 @@ export default function App() {
         }
       | undefined;
 
+    const instantEst = computeInstantPackageEstimate(formData, lang);
+    const briefSummaryParts = [
+      formData.businessSummary?.trim(),
+      formData.freeformNotes?.trim(),
+    ].filter(Boolean);
+
     try {
       const edgePrep = await prepareSubmissionAtEdge({
         phoneZalo: formData.phoneZalo,
@@ -778,6 +842,17 @@ export default function App() {
         enableTurnstile: Boolean(sec?.enableTurnstile && sec.turnstileSiteKey.trim()),
         turnstileToken,
         cooldownHours,
+        intakeBrief: {
+          requestCode,
+          fullName: formData.fullName,
+          brandName: formData.brandName,
+          industry: formData.industry,
+          websiteType: formData.websiteType,
+          contactChannel: formData.contactChannel || 'zalo',
+          packageScope: `${instantEst.tierName} (${instantEst.priceRangeLabel})`,
+          clientVisionSummary: briefSummaryParts.join(' · ').slice(0, 1200),
+          existingDomain: formData.existingDomain || '',
+        },
       });
       encryptionEnvelope = {
         piiEncrypted: edgePrep.piiEncrypted,
@@ -1186,18 +1261,22 @@ export default function App() {
   const hasAnyValidationError = hasErrors(errors);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFBFD] text-[#0B192C]">
+    <div
+      className={`min-h-screen flex flex-col bg-[#F8FAFC] text-[#0B192C] ${
+        !submittedRecord ? 'pb-20 md:pb-0' : ''
+      }`}
+    >
       <Header onStartForm={scrollToFormTop} />
 
       <main className="flex-1">
         <HeroSection onStartForm={scrollToFormTop} />
 
-        {/* Floating White Studio Intake Card */}
+        {/* Crisp Bright Studio Intake Card */}
         <section
           id="bieu-mau"
           ref={formCardRef}
           aria-label={t.formCard.title}
-          className="relative z-10 mx-auto -mt-14 max-w-4xl px-4 sm:-mt-16 sm:px-6 lg:px-8 scroll-mt-20"
+          className="relative z-10 mx-auto -mt-8 max-w-4xl px-3.5 sm:-mt-12 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
         >
           {/* Warm Referral Attribution Ribbon when arriving via ?ref=CODE */}
           {formData.referralCode && !submittedRecord && (
@@ -1229,14 +1308,21 @@ export default function App() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-[#0B192C]/[0.05]">
-            {/* Workspace Card Toolbar: Title + VI/EN Switcher + Contextual Playbook Button */}
-            <div className="border-b border-slate-200/80 px-5 py-5 sm:px-9">
+          <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_20px_50px_-24px_rgba(11,25,44,0.12)]">
+            {/* Workspace Card Toolbar: Title + Draft Auto-Save + VI/EN Switcher + Contextual Playbook Button */}
+            <div className="border-b border-slate-200/80 px-4 py-4 sm:px-9 sm:py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-display text-sm font-bold tracking-tight text-[#0B192C]">
+                  <p className="font-display text-sm sm:text-base font-bold tracking-tight text-[#0B192C]">
                     {t.formCard.title}
                   </p>
+                  {!submittedRecord && (
+                    <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                      {lang === 'en'
+                        ? 'Auto-saved on this device · Takes under 2 minutes'
+                        : 'Tự động lưu nháp trên thiết bị · Chỉ mất khoảng 2 phút'}
+                    </p>
+                  )}
                 </div>
 
                 <div className="no-print flex flex-wrap items-center gap-2">
@@ -1346,11 +1432,11 @@ export default function App() {
             </div>
 
             {/* Form Body */}
-            <div className="p-6 sm:p-9 lg:p-11">
+            <div className="p-4 sm:p-8 lg:p-11">
               {hasAnyValidationError && !submittedRecord && (
                 <div
                   role="alert"
-                  className="mb-6 rounded-xl border border-[#C8102E]/30 bg-[#C8102E]/[0.05] px-4 py-3 text-sm text-[#C8102E]"
+                  className="mb-6 rounded-xl border border-[#C8102E]/30 bg-[#C8102E]/[0.05] px-4 py-3 text-sm font-medium text-[#C8102E]"
                 >
                   {t.formCard.validationBanner}
                 </div>
@@ -1386,6 +1472,7 @@ export default function App() {
                         data={formData}
                         errors={errors}
                         onChange={handleFieldChange}
+                        onApplyPreset={handleApplyQuickPreset}
                         onPreviewDemo={(sid) => setModalDemoStyle(sid)}
                         onAiAutofill={handleApplyAiAutofill}
                         onUndoAiAutofill={handleUndoAiAutofill}
@@ -1425,20 +1512,20 @@ export default function App() {
                 )}
               </AnimatePresence>
 
-              {/* Step Navigation Footer */}
+              {/* Step Navigation Footer (Desktop / Tablet inline) */}
               {!submittedRecord && (
-                <div className="mt-8 flex items-center justify-between gap-4 border-t border-slate-200 pt-6">
+                <div className="mt-8 hidden md:flex items-center justify-between gap-4 border-t border-slate-200 pt-6">
                   {currentStep > 1 ? (
                     <button
                       type="button"
                       onClick={handlePrevStep}
-                      className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
                     >
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                       <span>{t.formCard.backBtn}</span>
                     </button>
                   ) : (
-                    <span className="text-xs text-slate-400 tabular-nums">
+                    <span className="text-xs font-medium text-slate-500 tabular-nums">
                       {t.formCard.stepProgress}
                     </span>
                   )}
@@ -1447,7 +1534,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleNextStep}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#C8102E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#A50D26] transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C8102E] px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#A50D26] transition-colors whitespace-nowrap shrink-0"
                     >
                       <span>
                         {currentStep === 1 ? t.formCard.nextStep1 : t.formCard.nextStep2}
@@ -1502,6 +1589,69 @@ export default function App() {
         onClose={() => setIsPlaybookOpen(false)}
         onOpenDemo={(sid) => setModalDemoStyle(sid)}
       />
+
+      {/* Smartphone Thumb-Zone Sticky Action Bar (Compact, <= 15% mobile height cap) */}
+      {!submittedRecord && (
+        <div
+          className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_-8px_24px_-12px_rgba(11,25,44,0.14)] md:hidden"
+          role="region"
+          aria-label={lang === 'en' ? 'Form step actions' : 'Điều hướng bước biểu mẫu'}
+        >
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2.5 px-3.5 py-2.5">
+            {currentStep > 1 ? (
+              <button
+                type="button"
+                onClick={handlePrevStep}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-[#0B192C] active:bg-slate-100 whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>{t.formCard.backBtn}</span>
+              </button>
+            ) : (
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-500 tabular-nums">
+                  {lang === 'en' ? `Step ${currentStep}/3` : `Bước ${currentStep}/3`}
+                </p>
+                <p className="truncate text-[11px] font-medium text-slate-400">
+                  {t.formCard.steps[currentStep - 1]?.title}
+                </p>
+              </div>
+            )}
+
+            {currentStep < 3 ? (
+              <button
+                type="button"
+                onClick={handleNextStep}
+                className="inline-flex min-h-[44px] flex-1 max-w-[230px] items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 text-sm font-semibold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
+              >
+                <span className="truncate">
+                  {currentStep === 1 ? t.formCard.nextStep1 : t.formCard.nextStep2}
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={isSubmitting || (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0)}
+                onClick={() => void handleSubmit()}
+                className="inline-flex min-h-[44px] flex-1 max-w-[240px] items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 text-sm font-semibold text-white shadow-sm active:bg-[#A50D26] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t.step3.submittingBtn}</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t.step3.submitBtn}</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Non-overlapping Top-Right Toast Notification */}
       <AnimatePresence>

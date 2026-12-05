@@ -180,8 +180,14 @@ export interface EdgeEnv {
   APP_URL?: string;
   RUNTIME_NAME?: 'cloudflare-worker' | 'node-express';
   CORE_DB?: D1DatabaseLike;
+  DB?: D1DatabaseLike;
   CORE_DB_MODE?: CloudflareDbEngineMode;
   CORE_CACHE_KV?: {
+    get: (key: string) => Promise<string | null>;
+    put: (key: string, value: string, options?: { expirationTtl?: number }) => Promise<void>;
+    delete?: (key: string) => Promise<void>;
+  };
+  KV?: {
     get: (key: string) => Promise<string | null>;
     put: (key: string, value: string, options?: { expirationTtl?: number }) => Promise<void>;
     delete?: (key: string) => Promise<void>;
@@ -249,9 +255,10 @@ function resolveCoreD1(env: EdgeEnv): {
   db: D1DatabaseLike | null;
   mode: CloudflareDbEngineMode;
 } {
-  if (env.CORE_DB) {
+  const boundDb = env.CORE_DB || env.DB;
+  if (boundDb) {
     return {
-      db: env.CORE_DB,
+      db: boundDb,
       mode:
         env.CORE_DB_MODE ||
         (env.RUNTIME_NAME === 'cloudflare-worker' ? 'cloudflare-d1-binding' : 'local-d1-sqlite'),
@@ -267,6 +274,10 @@ function resolveCoreD1(env: EdgeEnv): {
     };
   }
   return { db: null, mode: 'cloudflare-d1-binding' };
+}
+
+function resolveCoreKv(env: EdgeEnv): EdgeEnv['CORE_CACHE_KV'] | null {
+  return env.CORE_CACHE_KV || env.KV || null;
 }
 
 async function rebuildAndCachePublicFeedFromD1(
@@ -290,9 +301,10 @@ async function rebuildAndCachePublicFeedFromD1(
     expiresAt: Date.now() + 10 * 60 * 1000,
   };
   let kvPersisted = false;
-  if (env.CORE_CACHE_KV) {
+  const kv = resolveCoreKv(env);
+  if (kv) {
     try {
-      await env.CORE_CACHE_KV.put(CORE_FEED_KV_KEY, JSON.stringify(entry), {
+      await kv.put(CORE_FEED_KV_KEY, JSON.stringify(entry), {
         expirationTtl: 600,
       });
       kvPersisted = true;
@@ -510,6 +522,18 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
       enableTurnstile?: boolean;
       turnstileToken?: string;
       cooldownHours?: number;
+      intakeBrief?: {
+        requestCode?: string;
+        fullName?: string;
+        brandName?: string;
+        industry?: string;
+        websiteType?: string;
+        contactChannel?: string;
+        packageScope?: string;
+        contractValueVnd?: number;
+        clientVisionSummary?: string;
+        existingDomain?: string;
+      };
     }>(request);
 
     if (!body) {
@@ -591,6 +615,67 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
       }
     }
 
+    // Automatically persist verified client brief into D1 Project CRM 360° (graceful non-blocking fallback)
+    let crmSynced = false;
+    let crmProjectId: string | undefined;
+    const brief = body.intakeBrief;
+    if (brief && typeof brief === 'object' && brief.requestCode && (brief.fullName || brief.brandName)) {
+      const { db } = resolveCoreD1(env);
+      if (db) {
+        try {
+          const cleanCode = String(brief.requestCode).trim().slice(0, 48);
+          const cleanClient = String(brief.fullName || '').trim().slice(0, 120);
+          const cleanBrand = String(brief.brandName || cleanClient).trim().slice(0, 140);
+          const cleanIndustry = String(brief.industry || '').trim().slice(0, 120);
+          const cleanChannel = String(brief.contactChannel || 'zalo').trim().slice(0, 32);
+          const cleanDomain = String(brief.existingDomain || '').trim().slice(0, 180);
+          const cleanScope = String(brief.packageScope || '').trim().slice(0, 160);
+          const cleanSummary = String(brief.clientVisionSummary || '').trim().slice(0, 2000);
+          const estValue =
+            typeof brief.contractValueVnd === 'number' &&
+            Number.isFinite(brief.contractValueVnd) &&
+            brief.contractValueVnd >= 0
+              ? Math.min(5_000_000_000, Math.round(brief.contractValueVnd))
+              : 0;
+
+          const crmPayload: ProjectCrmUpsertPayload = {
+            requestCode: cleanCode,
+            clientName: cleanClient || cleanBrand,
+            brandName: cleanBrand,
+            industry: cleanIndustry,
+            phoneZalo: phone.slice(0, 80),
+            email: email.slice(0, 140),
+            contactChannel: cleanChannel,
+            leadSource: 'website_intake_form',
+            stage: 'intake',
+            domainName: cleanDomain,
+            packageScope: cleanScope,
+            contractValueVnd: estValue,
+            clientVisionSummary: cleanSummary,
+            nextAction: 'Liên hệ khách qua ' + cleanChannel + ' & gửi bản Demo phác thảo',
+          };
+
+          const saved = await upsertCrmProjectD1(db, crmPayload);
+          crmSynced = true;
+          crmProjectId = saved.project.id;
+
+          if (saved.created) {
+            await addCrmProjectEventD1(db, saved.project.id, {
+              category: 'client_idea',
+              title: `Khách gửi phiếu ý tưởng mới (${cleanCode})`,
+              content:
+                cleanSummary ||
+                `Thương hiệu ${cleanBrand}${cleanIndustry ? ` · Ngành ${cleanIndustry}` : ''}${cleanScope ? ` · Dự kiến ${cleanScope}` : ''}.`,
+              actorName: cleanClient || 'Khách hàng',
+            });
+          }
+        } catch {
+          // Graceful degradation: never block submission if D1 is warming or unavailable
+          crmSynced = false;
+        }
+      }
+    }
+
     if (!body.enablePiiEncryption) {
       if (!isVerifiedAdmin && rawCooldownHours > 0) {
         recordSubmissionCooldown(cooldownKeys, rawCooldownHours);
@@ -602,6 +687,8 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
           storagePhoneZalo: phone,
           storageEmail: email,
           encryptedPii: {},
+          crmSynced,
+          ...(crmProjectId ? { crmProjectId } : {}),
         },
         200,
         corsHeaders
@@ -627,6 +714,8 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
           phoneZalo: encryptedPhone,
           email: encryptedEmail,
         },
+        crmSynced,
+        ...(crmProjectId ? { crmProjectId } : {}),
       },
       200,
       corsHeaders
@@ -1953,12 +2042,13 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
       'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
     };
     const { db, mode } = resolveCoreD1(env);
-    const kvBound = Boolean(env.CORE_CACHE_KV);
+    const kv = resolveCoreKv(env);
+    const kvBound = Boolean(kv);
 
     // 1. Try Cloudflare KV binding first (sub-10ms edge read)
-    if (env.CORE_CACHE_KV) {
+    if (kv) {
       try {
-        const kvRaw = await env.CORE_CACHE_KV.get(CORE_FEED_KV_KEY);
+        const kvRaw = await kv.get(CORE_FEED_KV_KEY);
         if (kvRaw) {
           const parsed = JSON.parse(kvRaw) as EdgeCoreFeedCacheEntry;
           return jsonResponse(
@@ -2069,9 +2159,10 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
     };
 
     let kvPersisted = false;
-    if (env.CORE_CACHE_KV) {
+    const kvSync = resolveCoreKv(env);
+    if (kvSync) {
       try {
-        await env.CORE_CACHE_KV.put(CORE_FEED_KV_KEY, JSON.stringify(entry), {
+        await kvSync.put(CORE_FEED_KV_KEY, JSON.stringify(entry), {
           expirationTtl: 600,
         });
         kvPersisted = true;
@@ -2101,13 +2192,14 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
   // ROUTE 18C: GET /api/core/db-status — Cloudflare D1 + KV Health & Row Counts
   if (pathname === '/api/core/db-status' && request.method === 'GET') {
     const { db, mode } = resolveCoreD1(env);
+    const kvBound = Boolean(resolveCoreKv(env));
     if (!db) {
       return jsonResponse(
         {
           ok: false,
           dbMode: mode,
-          kvBound: Boolean(env.CORE_CACHE_KV),
-          error: 'Cloudflare D1 binding (CORE_DB) chưa được gắn.',
+          kvBound,
+          error: 'Cloudflare D1 binding (CORE_DB / DB) chưa được gắn.',
         },
         503,
         corsHeaders
@@ -2118,7 +2210,7 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
       {
         ok: true,
         dbMode: mode,
-        kvBound: Boolean(env.CORE_CACHE_KV),
+        kvBound,
         stats,
       },
       200,

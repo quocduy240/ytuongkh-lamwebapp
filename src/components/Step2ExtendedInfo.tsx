@@ -1,7 +1,9 @@
-import { ChangeEvent, DragEvent, useRef, useState } from 'react';
+import { ChangeEvent, DragEvent, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
+  ChevronUp,
   Eye,
   ImagePlus,
   Link2,
@@ -10,6 +12,7 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
@@ -32,6 +35,16 @@ interface Step2ExtendedInfoProps {
   onNotify: (msg: string) => void;
 }
 
+const RECOMMENDED_FEATURES_BY_TYPE: Record<string, string[]> = {
+  ecommerce: ['cart_payment', 'cms', 'zalo_messenger', 'basic_seo'],
+  company_profile: ['contact_booking', 'cms', 'zalo_messenger', 'basic_seo'],
+  landing_page: ['contact_booking', 'zalo_messenger', 'basic_seo'],
+  booking_service: ['contact_booking', 'zalo_messenger', 'basic_seo', 'cms'],
+  nail_spa: ['contact_booking', 'zalo_messenger', 'basic_seo', 'cms'],
+  custom_webapp: ['contact_booking', 'cms', 'ai_chatbot', 'basic_seo'],
+  unsure: ['contact_booking', 'zalo_messenger', 'basic_seo'],
+};
+
 export function Step2ExtendedInfo({
   data,
   errors,
@@ -40,11 +53,30 @@ export function Step2ExtendedInfo({
   onNotify,
 }: Step2ExtendedInfoProps) {
   const { lang, t, catalog, siteSettings } = useAppContext();
+  const isEn = lang === 'en';
   const [customColor, setCustomColor] = useState('#0B192C');
   const [isDragging, setIsDragging] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Progressive disclosure on mobile for optional Sections 3 & 4 (always expandable in 1 tap)
+  const [openRefsSection, setOpenRefsSection] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return (
+      window.innerWidth >= 640 ||
+      data.uploadedAssets.length > 0 ||
+      data.referenceLinks.some((l) => l.url.trim().length > 0)
+    );
+  });
+  const [openInfraSection, setOpenInfraSection] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return (
+      window.innerWidth >= 640 ||
+      Boolean(errors.existingDomain) ||
+      data.domainStatus === 'have_domain'
+    );
+  });
 
   const compressionCfg = siteSettings.compression;
   const maxUploadFiles = Math.max(1, Math.min(10, compressionCfg?.maxFiles || 5));
@@ -59,6 +91,22 @@ export function Step2ExtendedInfo({
   const visibleDomains = catalog.domainOptions.filter((d) => d.enabled);
   const visibleDesignBudgets = catalog.designBudgets.filter((b) => b.enabled);
   const visibleMaintBudgets = catalog.maintenanceBudgets.filter((b) => b.enabled);
+
+  const recommendedFeatureIds = useMemo(() => {
+    const raw = RECOMMENDED_FEATURES_BY_TYPE[data.websiteType] || RECOMMENDED_FEATURES_BY_TYPE.unsure;
+    const enabledSet = new Set(visibleFeatures.map((f) => f.id));
+    return raw.filter((id) => enabledSet.has(id));
+  }, [data.websiteType, visibleFeatures]);
+
+  const handleApplyRecommendedFeatures = () => {
+    if (recommendedFeatureIds.length === 0) return;
+    onChange('features', recommendedFeatureIds);
+    onNotify(
+      isEn
+        ? `Selected ${recommendedFeatureIds.length} recommended features for your project type.`
+        : `Đã chọn nhanh ${recommendedFeatureIds.length} tính năng tối ưu nhất cho loại website của bạn.`
+    );
+  };
 
   const toggleFeature = (featureId: string) => {
     const exists = data.features.includes(featureId);
@@ -150,7 +198,7 @@ export function Step2ExtendedInfo({
     const remainingSlots = maxUploadFiles - data.uploadedAssets.length;
     if (remainingSlots <= 0) {
       setUploadNotice(
-        lang === 'en'
+        isEn
           ? `Maximum of ${maxUploadFiles} images reached. Remove one to add another.`
           : `Bạn đã tải lên tối đa ${maxUploadFiles} ảnh. Hãy xóa bớt nếu muốn thêm ảnh khác.`
       );
@@ -160,7 +208,7 @@ export function Step2ExtendedInfo({
     const incomingFiles = Array.from(fileList);
     if (incomingFiles.length > remainingSlots) {
       setUploadNotice(
-        lang === 'en'
+        isEn
           ? `Only ${maxUploadFiles} images are allowed. Extra files were skipped.`
           : `Hệ thống giới hạn tối đa ${maxUploadFiles} ảnh. Các ảnh vượt quá đã được bỏ qua.`
       );
@@ -172,7 +220,7 @@ export function Step2ExtendedInfo({
 
     if (nonImages.length > 0) {
       setUploadNotice(
-        lang === 'en'
+        isEn
           ? 'Only image files (PNG, JPG, WebP, SVG) are supported.'
           : 'Chỉ hỗ trợ định dạng hình ảnh (PNG, JPG, WebP, SVG).'
       );
@@ -204,7 +252,7 @@ export function Step2ExtendedInfo({
 
       if (compressedAssets.some((a) => a.isOversized)) {
         setUploadNotice(
-          lang === 'en'
+          isEn
             ? `Heads up: An image still exceeds ${maxImageMB}MB after optimization.`
             : `Lưu ý: Có ảnh vẫn vượt quá ${maxImageMB}MB sau khi tối ưu.`
         );
@@ -213,7 +261,7 @@ export function Step2ExtendedInfo({
       onChange('uploadedAssets', [...data.uploadedAssets, ...compressedAssets]);
     } catch {
       setUploadNotice(
-        lang === 'en'
+        isEn
           ? 'Could not optimize one or more image files. Please try again with PNG/JPG.'
           : 'Không thể xử lý một số tệp hình ảnh. Vui lòng thử lại với ảnh PNG/JPG.'
       );
@@ -241,8 +289,8 @@ export function Step2ExtendedInfo({
   };
 
   const oversizedCount = data.uploadedAssets.filter((a) => a.isOversized).length;
+  const filledLinksCount = data.referenceLinks.filter((l) => l.url.trim().length > 0).length;
 
-  // Aggregate unique 0-token extracted dominant colors across uploaded images
   const detectedImageColors = Array.from(
     new Set(
       data.uploadedAssets.flatMap((a) => (Array.isArray(a.extractedColors) ? a.extractedColors : []))
@@ -256,8 +304,8 @@ export function Step2ExtendedInfo({
   };
 
   return (
-    <div className="space-y-10">
-      <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3 text-sm text-slate-600">
+    <div className="space-y-9">
+      <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
         {t.step2.optionalBannerPrefix}{' '}
         <strong className="font-semibold text-[#0B192C]">{t.step2.optionalBannerStrong}</strong>
         {t.step2.optionalBannerSuffix}{' '}
@@ -266,11 +314,27 @@ export function Step2ExtendedInfo({
 
       {/* 1. Desired Features */}
       <section>
-        <div className="flex items-center gap-2 pb-4 border-b border-slate-200">
-          <h2 className="font-display text-lg font-bold text-[#0B192C] sm:text-xl">
-            {t.step2.sec1Title}
-          </h2>
-          <InfoTooltip guideKey="features" />
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-200">
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-lg font-bold text-[#0B192C] sm:text-xl">
+              {t.step2.sec1Title}
+            </h2>
+            <InfoTooltip guideKey="features" />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-xs text-slate-500 tabular-nums">
+              {data.features.length} {isEn ? 'selected' : 'đã chọn'}
+            </span>
+            <button
+              type="button"
+              onClick={handleApplyRecommendedFeatures}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#0B192C] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isEn ? 'Auto-pick best fit' : 'Chọn nhanh gợi ý'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -289,7 +353,7 @@ export function Step2ExtendedInfo({
                     toggleFeature(feature.id);
                   }
                 }}
-                className={`flex min-h-[88px] cursor-pointer items-start gap-3.5 rounded-xl border p-4 transition-all ${
+                className={`flex min-h-[84px] cursor-pointer items-start gap-3.5 rounded-xl border p-4 transition-all active:scale-[0.99] ${
                   isChecked
                     ? 'border-[#0B192C] bg-[#0B192C]/[0.04] ring-1 ring-[#0B192C]'
                     : 'border-slate-200 bg-white hover:border-slate-400'
@@ -322,7 +386,6 @@ export function Step2ExtendedInfo({
           })}
         </div>
 
-        {/* AI Auto-Pilot Sub-task selector when ai_web_automation is enabled */}
         {data.features.includes('ai_web_automation') && (
           <div className="mt-4 rounded-xl border border-[#0B192C]/20 bg-[#F8FAFC] p-4 sm:p-5">
             <div className="flex items-center gap-2 text-xs font-bold text-[#0B192C] sm:text-sm">
@@ -338,7 +401,7 @@ export function Step2ExtendedInfo({
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleAiAutomationTask(task.id)}
-                    className={`flex items-start gap-2.5 rounded-lg border p-3 text-left transition-all ${
+                    className={`flex min-h-[64px] items-start gap-2.5 rounded-lg border p-3 text-left transition-all ${
                       active
                         ? 'border-[#0B192C] bg-white ring-1 ring-[#0B192C]'
                         : 'border-slate-200 bg-white/70 hover:border-slate-400'
@@ -369,7 +432,7 @@ export function Step2ExtendedInfo({
         )}
 
         <div className="mt-4">
-          <label htmlFor="otherFeature" className="block text-sm font-medium text-[#0B192C]">
+          <label htmlFor="otherFeature" className="block text-sm font-semibold text-[#0B192C]">
             {t.step2.otherFeatureLabel}{' '}
             <span className="font-normal text-slate-400">{t.step1.optionalTag}</span>
           </label>
@@ -379,14 +442,14 @@ export function Step2ExtendedInfo({
             value={data.otherFeature}
             onChange={(e) => onChange('otherFeature', e.target.value)}
             placeholder={t.step2.otherFeaturePh}
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
+            className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
           />
         </div>
       </section>
 
-      {/* 2. Visual Style & Colors + Live Interactive Demo Buttons */}
+      {/* 2. Visual Style & Colors */}
       <section>
-        <div className="flex items-center gap-2 pb-4 border-b border-slate-200">
+        <div className="flex items-center gap-2 pb-3.5 border-b border-slate-200">
           <h2 className="font-display text-lg font-bold text-[#0B192C] sm:text-xl">
             {t.step2.sec2Title}
           </h2>
@@ -409,7 +472,7 @@ export function Step2ExtendedInfo({
                     onChange('visualStyle', style.id);
                   }
                 }}
-                className={`flex cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition-all ${
+                className={`flex cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition-all active:scale-[0.99] ${
                   isSelected
                     ? 'border-[#0B192C] bg-[#0B192C]/[0.04] ring-1 ring-[#0B192C]'
                     : 'border-slate-200 bg-white hover:border-slate-400'
@@ -447,14 +510,14 @@ export function Step2ExtendedInfo({
                 </div>
 
                 {siteSettings.enableDemoShowcase && style.demoStyleId && (
-                  <div className="mt-4 flex items-center justify-start gap-2 border-t border-slate-100 pt-3">
+                  <div className="mt-3.5 flex items-center justify-start gap-2 border-t border-slate-100 pt-2.5">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onPreviewDemo(style.demoStyleId!);
                       }}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap"
                     >
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.step2.previewDemoBtn}</span>
@@ -467,7 +530,7 @@ export function Step2ExtendedInfo({
         </div>
 
         {/* Brand Color Picker */}
-        <div className="mt-6 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 sm:p-5">
+        <div className="mt-5 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-semibold text-[#0B192C]">{t.step2.colorTitle}</p>
@@ -489,7 +552,7 @@ export function Step2ExtendedInfo({
                   type="button"
                   onClick={() => toggleColor(color.hex)}
                   aria-pressed={active}
-                  className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-xs font-medium transition-colors ${
+                  className={`flex min-h-[44px] items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
                     active
                       ? 'border-[#0B192C] bg-white text-[#0B192C] ring-1 ring-[#0B192C]'
                       : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
@@ -518,7 +581,7 @@ export function Step2ExtendedInfo({
                 type="color"
                 value={customColor}
                 onChange={(e) => setCustomColor(e.target.value)}
-                className="h-9 w-11 cursor-pointer rounded border border-slate-300 bg-white p-0.5"
+                className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5"
               />
               <span className="font-mono text-xs text-slate-600 uppercase tabular-nums">
                 {customColor}
@@ -526,18 +589,18 @@ export function Step2ExtendedInfo({
               <button
                 type="button"
                 onClick={addCustomColor}
-                className="rounded-md border border-[#0B192C] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[40px] rounded-lg border border-[#0B192C] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
                 {t.step2.addColorBtn}
               </button>
             </div>
 
             {data.brandColors.length > 0 && (
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {data.brandColors.map((hex) => (
                   <div
                     key={hex}
-                    className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs"
+                    className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs"
                   >
                     <span
                       className="h-3.5 w-3.5 rounded-sm border border-black/10"
@@ -548,7 +611,7 @@ export function Step2ExtendedInfo({
                       type="button"
                       onClick={() => toggleColor(hex)}
                       aria-label={`Remove ${hex}`}
-                      className="text-slate-400 hover:text-[#C8102E]"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:text-[#C8102E]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -560,266 +623,297 @@ export function Step2ExtendedInfo({
         </div>
       </section>
 
-      {/* 3. References & Image Uploads */}
-      <section>
-        <div className="flex items-center gap-2 pb-4 border-b border-slate-200">
-          <h2 className="font-display text-lg font-bold text-[#0B192C] sm:text-xl">
-            {t.step2.sec3Title}
-          </h2>
-          <InfoTooltip guideKey="referenceLinks" />
-        </div>
-
-        <div className="mt-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium text-[#0B192C]">
-              {t.step2.refLinksTitle} ({t.step2.maxPrefix} {maxRefLinks})
+      {/* 3. References & Image Uploads (Collapsible on Mobile for Effortless Scrolling) */}
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <button
+          type="button"
+          onClick={() => setOpenRefsSection((prev) => !prev)}
+          aria-expanded={openRefsSection}
+          className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:px-5"
+        >
+          <div className="min-w-0">
+            <h2 className="font-display text-base font-bold text-[#0B192C] sm:text-lg">
+              {t.step2.sec3Title}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              {filledLinksCount} {isEn ? 'reference links' : 'link tham khảo'} ·{' '}
+              {data.uploadedAssets.length}/{maxUploadFiles} {isEn ? 'images' : 'ảnh tải lên'} ·{' '}
+              {t.step1.optionalTag}
             </p>
-            {data.referenceLinks.length < maxRefLinks && (
-              <button
-                type="button"
-                onClick={addReferenceLink}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>{t.step2.addRefLinkBtn}</span>
-              </button>
-            )}
           </div>
+          {openRefsSection ? (
+            <ChevronUp className="h-5 w-5 shrink-0 text-slate-500" />
+          ) : (
+            <ChevronDown className="h-5 w-5 shrink-0 text-slate-500" />
+          )}
+        </button>
 
-          <div className="space-y-3">
-            {data.referenceLinks.map((link, index) => {
-              const linkError = errors.referenceLinks?.[link.id];
-              return (
-                <div
-                  key={link.id}
-                  className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-12"
-                >
-                  <div className="sm:col-span-5">
-                    <label
-                      htmlFor={`ref-url-${link.id}`}
-                      className="block text-xs font-medium text-slate-600"
-                    >
-                      {t.step2.refUrlLabel} #{index + 1}
-                    </label>
-                    <div className="relative mt-1">
-                      <Link2
-                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                        aria-hidden="true"
-                      />
-                      <input
-                        id={`ref-url-${link.id}`}
-                        type="url"
-                        value={link.url}
-                        onChange={(e) => updateReferenceLink(link.id, 'url', e.target.value)}
-                        placeholder="https://example.com"
-                        className={`block w-full rounded-lg border bg-white py-2.5 pl-9 pr-3 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none ${
-                          linkError ? 'border-[#C8102E]' : 'border-slate-300'
-                        }`}
-                      />
-                    </div>
-                    {linkError && (
-                      <p role="alert" className="mt-1 text-xs font-medium text-[#C8102E]">
-                        {linkError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="sm:col-span-6">
-                    <label
-                      htmlFor={`ref-note-${link.id}`}
-                      className="block text-xs font-medium text-slate-600"
-                    >
-                      {t.step2.refNoteLabel}
-                    </label>
-                    <input
-                      id={`ref-note-${link.id}`}
-                      type="text"
-                      value={link.note}
-                      onChange={(e) => updateReferenceLink(link.id, 'note', e.target.value)}
-                      placeholder={t.step2.refNotePh}
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="flex items-end justify-end sm:col-span-1">
-                    <button
-                      type="button"
-                      onClick={() => removeReferenceLink(link.id)}
-                      aria-label={`Remove reference link ${index + 1}`}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:border-[#C8102E] hover:text-[#C8102E] transition-colors"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Image Uploader (Controlled by Backend Feature Flag & PRD2 Canvas Compression) */}
-        {siteSettings.enableImageUpload && (
-          <div className="mt-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <label className="text-sm font-medium text-[#0B192C]">{t.step2.uploadLabel}</label>
-              <span className="text-xs text-slate-500 tabular-nums">
-                {data.uploadedAssets.length}/{maxUploadFiles}{' '}
-                {lang === 'en' ? 'images' : 'ảnh'}
-              </span>
-            </div>
-
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={handleDrop}
-              onClick={() => !isCompressing && fileInputRef.current?.click()}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && !isCompressing) {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-              className={`mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
-                isDragging
-                  ? 'border-[#C8102E] bg-[#C8102E]/[0.03]'
-                  : 'border-slate-300 bg-[#F8FAFC] hover:border-[#0B192C]'
-              } ${isCompressing ? 'opacity-75 pointer-events-none' : ''}`}
-            >
-              {isCompressing ? (
-                <>
-                  <Loader2 className="h-7 w-7 animate-spin text-[#C8102E]" aria-hidden="true" />
-                  <p className="mt-2.5 text-sm font-semibold text-[#0B192C]">
-                    {t.step3.compressingImages}
+        {openRefsSection && (
+          <div className="border-t border-slate-200 px-4 py-5 sm:px-5 space-y-5">
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-semibold text-[#0B192C]">
+                    {t.step2.refLinksTitle} ({t.step2.maxPrefix} {maxRefLinks})
                   </p>
-                </>
-              ) : (
-                <>
-                  <ImagePlus className="h-7 w-7 text-slate-500" aria-hidden="true" />
-                  <p className="mt-2.5 text-sm font-semibold text-[#0B192C]">{t.step2.uploadCta}</p>
-                  <p className="mt-1 text-xs text-slate-500">{t.step2.uploadSub}</p>
-                </>
-              )}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                disabled={isCompressing}
-                onChange={handleFileInput}
-                className="hidden"
-              />
-            </div>
-
-            {(uploadNotice || oversizedCount > 0) && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
-              >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-                <span>
-                  {uploadNotice ||
-                    (lang === 'en'
-                      ? `${oversizedCount} uploaded image(s) exceed ${maxImageMB}MB.`
-                      : `Hiện có ${oversizedCount} ảnh vượt quá ${maxImageMB}MB.`)}
-                </span>
+                  <InfoTooltip guideKey="referenceLinks" compact />
+                </div>
+                {data.referenceLinks.length < maxRefLinks && (
+                  <button
+                    type="button"
+                    onClick={addReferenceLink}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{t.step2.addRefLinkBtn}</span>
+                  </button>
+                )}
               </div>
-            )}
 
-            {data.uploadedAssets.length > 0 && (
-              <div className="mt-4 space-y-3">
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-                  {data.uploadedAssets.map((asset) => {
-                    const displayKB = asset.sizeKB || Math.max(1, Math.round(asset.size / 1024));
-                    return (
-                      <div
-                        key={asset.id}
-                        className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white"
-                      >
-                        <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
-                          <img
-                            src={asset.dataUrl}
-                            alt={asset.name}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
+              <div className="space-y-3">
+                {data.referenceLinks.map((link, index) => {
+                  const linkError = errors.referenceLinks?.[link.id];
+                  return (
+                    <div
+                      key={link.id}
+                      className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 sm:grid-cols-12"
+                    >
+                      <div className="sm:col-span-5">
+                        <label
+                          htmlFor={`ref-url-${link.id}`}
+                          className="block text-xs font-medium text-slate-600"
+                        >
+                          {t.step2.refUrlLabel} #{index + 1}
+                        </label>
+                        <div className="relative mt-1">
+                          <Link2
+                            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                            aria-hidden="true"
+                          />
+                          <input
+                            id={`ref-url-${link.id}`}
+                            type="url"
+                            inputMode="url"
+                            value={link.url}
+                            onChange={(e) => updateReferenceLink(link.id, 'url', e.target.value)}
+                            placeholder="https://example.com"
+                            className={`block min-h-[44px] w-full rounded-lg border bg-white py-2 pl-9 pr-3 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none ${
+                              linkError ? 'border-[#C8102E]' : 'border-slate-300'
+                            }`}
                           />
                         </div>
-                        <div className="p-2.5">
-                          <p className="truncate text-xs font-medium text-[#0B192C]" title={asset.name}>
-                            {asset.name}
+                        {linkError && (
+                          <p role="alert" className="mt-1 text-xs font-medium text-[#C8102E]">
+                            {linkError}
                           </p>
-                          <p
-                            className={`mt-0.5 font-mono text-[11px] tabular-nums ${
-                              asset.isOversized ? 'font-semibold text-amber-700' : 'text-slate-500'
-                            }`}
-                          >
-                            {displayKB} KB
-                          </p>
-                        </div>
+                        )}
+                      </div>
+
+                      <div className="sm:col-span-6">
+                        <label
+                          htmlFor={`ref-note-${link.id}`}
+                          className="block text-xs font-medium text-slate-600"
+                        >
+                          {t.step2.refNoteLabel}
+                        </label>
+                        <input
+                          id={`ref-note-${link.id}`}
+                          type="text"
+                          value={link.note}
+                          onChange={(e) => updateReferenceLink(link.id, 'note', e.target.value)}
+                          placeholder={t.step2.refNotePh}
+                          className="mt-1 block min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex items-end justify-end sm:col-span-1">
                         <button
                           type="button"
-                          onClick={() => removeAsset(asset.id)}
-                          aria-label={`Remove ${asset.name}`}
-                          className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#0B192C]/80 text-white hover:bg-[#C8102E] transition-colors"
+                          onClick={() => removeReferenceLink(link.id)}
+                          aria-label={`Remove reference link ${index + 1}`}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:border-[#C8102E] hover:text-[#C8102E] transition-colors"
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
-                    );
-                  })}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {siteSettings.enableImageUpload && (
+              <div className="pt-2 border-t border-slate-100">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <label className="text-sm font-semibold text-[#0B192C]">
+                    {t.step2.uploadLabel}
+                  </label>
+                  <span className="text-xs text-slate-500 tabular-nums">
+                    {data.uploadedAssets.length}/{maxUploadFiles} {isEn ? 'images' : 'ảnh'}
+                  </span>
                 </div>
 
-                {/* 0-Token AI Vision Dominant Color Extraction Suggestion Strip */}
-                {detectedImageColors.length > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B192C]">
-                        <Palette className="h-3.5 w-3.5 text-[#C8102E]" aria-hidden="true" />
-                        <span>{t.step2.aiVisionColorsTitle}</span>
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {detectedImageColors.map((hex) => {
-                          const isChosen = data.brandColors.some(
-                            (c) => c.toUpperCase() === hex.toUpperCase()
-                          );
-                          return (
-                            <button
-                              key={hex}
-                              type="button"
-                              onClick={() => toggleColor(hex)}
-                              title={
-                                lang === 'en'
-                                  ? `Toggle ${hex} in brand colors`
-                                  : `Chọn / bỏ màu ${hex}`
-                              }
-                              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[11px] uppercase tabular-nums transition-colors ${
-                                isChosen
-                                  ? 'border-[#0B192C] bg-white font-semibold text-[#0B192C] ring-1 ring-[#0B192C]'
-                                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'
-                              }`}
-                            >
-                              <span
-                                className="h-3.5 w-3.5 rounded-sm border border-black/15"
-                                style={{ backgroundColor: hex }}
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
+                  onClick={() => !isCompressing && fileInputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && !isCompressing) {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  className={`mt-2 flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-5 py-7 text-center transition-colors ${
+                    isDragging
+                      ? 'border-[#C8102E] bg-[#C8102E]/[0.03]'
+                      : 'border-slate-300 bg-[#F8FAFC] hover:border-[#0B192C]'
+                  } ${isCompressing ? 'opacity-75 pointer-events-none' : ''}`}
+                >
+                  {isCompressing ? (
+                    <>
+                      <Loader2
+                        className="h-7 w-7 animate-spin text-[#C8102E]"
+                        aria-hidden="true"
+                      />
+                      <p className="mt-2.5 text-sm font-semibold text-[#0B192C]">
+                        {t.step3.compressingImages}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <ImagePlus className="h-7 w-7 text-slate-500" aria-hidden="true" />
+                      <p className="mt-2.5 text-sm font-semibold text-[#0B192C]">
+                        {t.step2.uploadCta}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">{t.step2.uploadSub}</p>
+                    </>
+                  )}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={isCompressing}
+                    onChange={handleFileInput}
+                    className="hidden"
+                  />
+                </div>
+
+                {(uploadNotice || oversizedCount > 0) && (
+                  <div
+                    role="alert"
+                    className="mt-3 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+                  >
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {uploadNotice ||
+                        (isEn
+                          ? `${oversizedCount} uploaded image(s) exceed ${maxImageMB}MB.`
+                          : `Hiện có ${oversizedCount} ảnh vượt quá ${maxImageMB}MB.`)}
+                    </span>
+                  </div>
+                )}
+
+                {data.uploadedAssets.length > 0 && (
+                  <div className="mt-4 space-y-3">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+                      {data.uploadedAssets.map((asset) => {
+                        const displayKB = asset.sizeKB || Math.max(1, Math.round(asset.size / 1024));
+                        return (
+                          <div
+                            key={asset.id}
+                            className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white"
+                          >
+                            <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                              <img
+                                src={asset.dataUrl}
+                                alt={asset.name}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
                               />
-                              <span>{hex}</span>
+                            </div>
+                            <div className="p-2.5">
+                              <p
+                                className="truncate text-xs font-medium text-[#0B192C]"
+                                title={asset.name}
+                              >
+                                {asset.name}
+                              </p>
+                              <p
+                                className={`mt-0.5 font-mono text-[11px] tabular-nums ${
+                                  asset.isOversized
+                                    ? 'font-semibold text-amber-700'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                {displayKB} KB
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeAsset(asset.id)}
+                              aria-label={`Remove ${asset.name}`}
+                              className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#0B192C]/85 text-white hover:bg-[#C8102E] transition-colors"
+                            >
+                              <X className="h-3.5 w-3.5" />
                             </button>
-                          );
-                        })}
-                      </div>
+                          </div>
+                        );
+                      })}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={applyDetectedPalette}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-[#0B192C] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
-                    >
-                      <span>{t.step2.aiVisionApplyBtn}</span>
-                    </button>
+                    {detectedImageColors.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B192C]">
+                            <Palette className="h-3.5 w-3.5 text-[#C8102E]" aria-hidden="true" />
+                            <span>{t.step2.aiVisionColorsTitle}</span>
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {detectedImageColors.map((hex) => {
+                              const isChosen = data.brandColors.some(
+                                (c) => c.toUpperCase() === hex.toUpperCase()
+                              );
+                              return (
+                                <button
+                                  key={hex}
+                                  type="button"
+                                  onClick={() => toggleColor(hex)}
+                                  className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] uppercase tabular-nums transition-colors ${
+                                    isChosen
+                                      ? 'border-[#0B192C] bg-white font-semibold text-[#0B192C] ring-1 ring-[#0B192C]'
+                                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'
+                                  }`}
+                                >
+                                  <span
+                                    className="h-3.5 w-3.5 rounded-sm border border-black/15"
+                                    style={{ backgroundColor: hex }}
+                                  />
+                                  <span>{hex}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={applyDetectedPalette}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#0B192C] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <span>{t.step2.aiVisionApplyBtn}</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -828,137 +922,162 @@ export function Step2ExtendedInfo({
         )}
       </section>
 
-      {/* 4. Infrastructure & Budget (Budget gated by enableBudgetSection flag) */}
-      <section>
-        <div className="pb-4 border-b border-slate-200">
-          <h2 className="font-display text-lg font-bold text-[#0B192C] sm:text-xl">
-            {t.step2.sec4Title}
-          </h2>
-        </div>
+      {/* 4. Infrastructure & Budget (Collapsible on Mobile) */}
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <button
+          type="button"
+          onClick={() => setOpenInfraSection((prev) => !prev)}
+          aria-expanded={openInfraSection}
+          className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:px-5"
+        >
+          <div className="min-w-0">
+            <h2 className="font-display text-base font-bold text-[#0B192C] sm:text-lg">
+              {t.step2.sec4Title}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {isEn ? 'Domain status & reference budget' : 'Tình trạng tên miền & mức ngân sách dự kiến'}
+            </p>
+          </div>
+          {openInfraSection ? (
+            <ChevronUp className="h-5 w-5 shrink-0 text-slate-500" />
+          ) : (
+            <ChevronDown className="h-5 w-5 shrink-0 text-slate-500" />
+          )}
+        </button>
 
-        <div className="mt-5 space-y-6">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-semibold text-[#0B192C]">{t.step2.domainLabel}</span>
-              <InfoTooltip guideKey="domain" compact />
-            </div>
-            <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {visibleDomains.map((opt) => {
-                const active = data.domainStatus === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onChange('domainStatus', opt.id as DomainStatus)}
-                    aria-pressed={active}
-                    className={`rounded-xl border p-3.5 text-left transition-all ${
-                      active
-                        ? 'border-[#0B192C] bg-[#0B192C]/[0.04] ring-1 ring-[#0B192C]'
-                        : 'border-slate-200 bg-white hover:border-slate-400'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#0B192C]">{opt.label[lang]}</span>
-                      <span
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                          active
-                            ? 'border-[#C8102E] bg-[#C8102E] text-white'
-                            : 'border-slate-300 bg-white'
-                        }`}
-                      >
-                        {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                      </span>
-                    </div>
-                    {opt.desc && (
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">{opt.desc[lang]}</p>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {data.domainStatus === 'have_domain' && (
-              <div className="mt-3 max-w-md">
-                <label htmlFor="existingDomain" className="block text-xs font-medium text-slate-600">
-                  {t.step2.existingDomainLabel} <span className="text-[#C8102E]">*</span>
-                </label>
-                <input
-                  id="existingDomain"
-                  type="text"
-                  value={data.existingDomain}
-                  onChange={(e) => onChange('existingDomain', e.target.value)}
-                  placeholder={t.step2.existingDomainPh}
-                  aria-invalid={Boolean(errors.existingDomain)}
-                  className={`mt-1 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none ${
-                    errors.existingDomain ? 'border-[#C8102E]' : 'border-slate-300'
-                  }`}
-                />
-                {errors.existingDomain && (
-                  <p role="alert" className="mt-1 text-xs font-medium text-[#C8102E]">
-                    {errors.existingDomain}
-                  </p>
-                )}
+        {openInfraSection && (
+          <div className="border-t border-slate-200 px-4 py-5 sm:px-5 space-y-6">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-semibold text-[#0B192C]">{t.step2.domainLabel}</span>
+                <InfoTooltip guideKey="domain" compact />
               </div>
+              <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {visibleDomains.map((opt) => {
+                  const active = data.domainStatus === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onChange('domainStatus', opt.id as DomainStatus)}
+                      aria-pressed={active}
+                      className={`min-h-[68px] rounded-xl border p-3.5 text-left transition-all ${
+                        active
+                          ? 'border-[#0B192C] bg-[#0B192C]/[0.04] ring-1 ring-[#0B192C]'
+                          : 'border-slate-200 bg-white hover:border-slate-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-[#0B192C]">
+                          {opt.label[lang]}
+                        </span>
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            active
+                              ? 'border-[#C8102E] bg-[#C8102E] text-white'
+                              : 'border-slate-300 bg-white'
+                          }`}
+                        >
+                          {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                        </span>
+                      </div>
+                      {opt.desc && (
+                        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                          {opt.desc[lang]}
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {data.domainStatus === 'have_domain' && (
+                <div className="mt-3 max-w-md">
+                  <label
+                    htmlFor="existingDomain"
+                    className="block text-xs font-medium text-slate-600"
+                  >
+                    {t.step2.existingDomainLabel} <span className="text-[#C8102E]">*</span>
+                  </label>
+                  <input
+                    id="existingDomain"
+                    type="text"
+                    inputMode="url"
+                    value={data.existingDomain}
+                    onChange={(e) => onChange('existingDomain', e.target.value)}
+                    placeholder={t.step2.existingDomainPh}
+                    aria-invalid={Boolean(errors.existingDomain)}
+                    className={`mt-1 block min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none ${
+                      errors.existingDomain ? 'border-[#C8102E]' : 'border-slate-300'
+                    }`}
+                  />
+                  {errors.existingDomain && (
+                    <p role="alert" className="mt-1 text-xs font-medium text-[#C8102E]">
+                      {errors.existingDomain}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {siteSettings.enableBudgetSection && (
+              <>
+                <div>
+                  <p className="text-sm font-semibold text-[#0B192C]">{t.step2.designBudgetLabel}</p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {visibleDesignBudgets.map((budget) => {
+                      const active = data.designBudget === budget.id;
+                      return (
+                        <button
+                          key={budget.id}
+                          type="button"
+                          onClick={() => onChange('designBudget', budget.id)}
+                          aria-pressed={active}
+                          className={`min-h-[44px] rounded-xl border px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                            active
+                              ? 'border-[#0B192C] bg-[#0B192C] text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                          }`}
+                        >
+                          {budget.label[lang]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm font-semibold text-[#0B192C]">
+                      {t.step2.maintBudgetLabel}
+                    </span>
+                    <InfoTooltip guideKey="maintenanceBudget" compact />
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {visibleMaintBudgets.map((budget) => {
+                      const active = data.maintenanceBudget === budget.id;
+                      return (
+                        <button
+                          key={budget.id}
+                          type="button"
+                          onClick={() => onChange('maintenanceBudget', budget.id)}
+                          aria-pressed={active}
+                          className={`min-h-[44px] rounded-xl border px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                            active
+                              ? 'border-[#0B192C] bg-[#0B192C] text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                          }`}
+                        >
+                          {budget.label[lang]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
             )}
           </div>
-
-          {siteSettings.enableBudgetSection && (
-            <>
-              <div>
-                <p className="text-sm font-semibold text-[#0B192C]">{t.step2.designBudgetLabel}</p>
-                <div className="mt-2.5 flex flex-wrap gap-2.5">
-                  {visibleDesignBudgets.map((budget) => {
-                    const active = data.designBudget === budget.id;
-                    return (
-                      <button
-                        key={budget.id}
-                        type="button"
-                        onClick={() => onChange('designBudget', budget.id)}
-                        aria-pressed={active}
-                        className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-                          active
-                            ? 'border-[#0B192C] bg-[#0B192C] text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
-                        }`}
-                      >
-                        {budget.label[lang]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-semibold text-[#0B192C]">
-                    {t.step2.maintBudgetLabel}
-                  </span>
-                  <InfoTooltip guideKey="maintenanceBudget" compact />
-                </div>
-                <div className="mt-2.5 flex flex-wrap gap-2.5">
-                  {visibleMaintBudgets.map((budget) => {
-                    const active = data.maintenanceBudget === budget.id;
-                    return (
-                      <button
-                        key={budget.id}
-                        type="button"
-                        onClick={() => onChange('maintenanceBudget', budget.id)}
-                        aria-pressed={active}
-                        className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-                          active
-                            ? 'border-[#0B192C] bg-[#0B192C] text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
-                        }`}
-                      >
-                        {budget.label[lang]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        )}
       </section>
     </div>
   );

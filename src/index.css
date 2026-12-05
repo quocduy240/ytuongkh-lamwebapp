@@ -17,7 +17,7 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: #FAFBFD;
+    background-color: #F8FAFC;
     color: #0B192C;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
@@ -29,6 +29,8 @@
   body {
     min-height: 100vh;
     min-height: 100dvh;
+    background-color: #F8FAFC;
+    color: #0B192C;
     overflow-x: clip;
     -webkit-tap-highlight-color: rgba(11, 25, 44, 0.08);
     padding-left: env(safe-area-inset-left, 0px);
@@ -48,9 +50,23 @@
   }
 
   button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
-    touch-action: manipulation;
+  }
+
+  /* Prevent iOS Safari auto-zoom on inputs/selects/textareas on touch screens */
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 
   :focus-visible {
@@ -65,6 +81,19 @@
 
 .text-balance {
   text-wrap: balance;
+}
+
+.pb-safe {
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom, 0px));
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

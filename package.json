@@ -41,5 +41,10 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "wrangler": "^4.166.0"
-  }
+  },
+  "trustedDependencies": [
+    "esbuild",
+    "workerd",
+    "wrangler"
+  ]
 }

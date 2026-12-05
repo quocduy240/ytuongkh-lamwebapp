@@ -216,14 +216,14 @@ export function Step3ReviewConfirm({
                   key={pref}
                   type="button"
                   onClick={() => handleToggleQuickPref(pref)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-left text-xs font-medium transition-colors ${
                     active
                       ? 'border-[#0B192C] bg-[#0B192C] text-white'
-                      : 'border-slate-200 bg-[#FAFBFD] text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C]'
+                      : 'border-slate-200 bg-[#F8FAFC] text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C]'
                   }`}
                 >
                   <Check
-                    className={`h-3 w-3 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`}
+                    className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`}
                     aria-hidden="true"
                   />
                   <span>{pref}</span>
@@ -242,7 +242,7 @@ export function Step3ReviewConfirm({
               value={data.freeformNotes}
               onChange={(e) => onChange('freeformNotes', e.target.value)}
               placeholder={t.step3.notesPh}
-              className="mt-2.5 block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
+              className="mt-2.5 block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base sm:text-sm leading-relaxed text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
             />
           </div>
         </div>
@@ -257,8 +257,8 @@ export function Step3ReviewConfirm({
           </h2>
         </div>
 
-        <div className="mt-5 divide-y divide-slate-200/80 rounded-xl border border-slate-200/90 bg-[#FAFBFD]">
-          <div className="p-5 sm:p-6">
+        <div className="mt-5 divide-y divide-slate-200/80 rounded-xl border border-slate-200/90 bg-[#F8FAFC]">
+          <div className="p-4 sm:p-6">
             <div className="flex items-center justify-between gap-4">
               <h3 className="font-display text-sm font-bold text-[#0B192C]">
                 {t.step3.summaryBlock1}
@@ -266,17 +266,17 @@ export function Step3ReviewConfirm({
               <button
                 type="button"
                 onClick={() => onJumpToStep(1)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap shrink-0"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 <span>{t.step3.editBtn}</span>
               </button>
             </div>
 
-            <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-              <div>
+            <dl className="mt-3.5 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+              <div className="min-w-0">
                 <dt className="text-xs text-slate-500">{t.step3.clientLabel}</dt>
-                <dd className="mt-0.5 font-medium text-[#0B192C]">
+                <dd className="mt-0.5 font-medium text-[#0B192C] break-words">
                   {data.fullName || '—'} ·{' '}
                   <span className="text-slate-500">
                     {resolveContactChannelLabel(data.contactChannel, lang)}:
@@ -284,9 +284,11 @@ export function Step3ReviewConfirm({
                   <span className="tabular-nums">{data.phoneZalo || '—'}</span>
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-xs text-slate-500">Email</dt>
-                <dd className="mt-0.5 font-medium text-[#0B192C]">{data.email || '—'}</dd>
+                <dd className="mt-0.5 font-medium text-[#0B192C] break-all">
+                  {data.email || '—'}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-slate-500">{t.step3.brandLabel}</dt>

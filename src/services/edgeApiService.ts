@@ -59,6 +59,8 @@ export interface PrepareSubmissionEdgeResponse {
   storagePhoneZalo: string;
   storageEmail: string;
   encryptedPii: EncryptedPiiEnvelope;
+  crmSynced?: boolean;
+  crmProjectId?: string;
 }
 
 export async function prepareSubmissionAtEdge(payload: {
@@ -72,6 +74,18 @@ export async function prepareSubmissionAtEdge(payload: {
   enableTurnstile: boolean;
   turnstileToken: string;
   cooldownHours?: number;
+  intakeBrief?: {
+    requestCode: string;
+    fullName: string;
+    brandName: string;
+    industry: string;
+    websiteType: string;
+    contactChannel: string;
+    packageScope: string;
+    contractValueVnd?: number;
+    clientVisionSummary: string;
+    existingDomain?: string;
+  };
 }): Promise<PrepareSubmissionEdgeResponse> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (auth.currentUser) {
@@ -113,6 +127,8 @@ export async function prepareSubmissionAtEdge(payload: {
     storagePhoneZalo: data.storagePhoneZalo || payload.phoneZalo,
     storageEmail: data.storageEmail ?? payload.email,
     encryptedPii: data.encryptedPii || {},
+    crmSynced: Boolean(data.crmSynced),
+    crmProjectId: data.crmProjectId,
   };
 }
 
