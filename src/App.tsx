@@ -518,8 +518,8 @@ export default function App() {
     setAiUndoSnapshot(null);
     showToast(
       lang === 'en'
-        ? 'Restored previous form values before AI Auto-Fill.'
-        : 'Đã hoàn tác về dữ liệu biểu mẫu trước khi AI điền tự động.'
+        ? 'Restored previous form values before quick auto-fill.'
+        : 'Đã hoàn tác về dữ liệu biểu mẫu trước khi điền nhanh.'
     );
   };
 

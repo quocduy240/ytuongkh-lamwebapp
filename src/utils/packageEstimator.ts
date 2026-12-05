@@ -108,11 +108,11 @@ export function computeInstantPackageEstimate(
     flagship: {
       vi: {
         name: 'Studio Toàn Diện (Flagship Edge)',
-        tagline: 'Hệ sinh thái thương mại / tự động hóa AI vận hành trên Cloudflare Edge toàn cầu.',
+        tagline: 'Hệ sinh thái thương mại & tự động hóa vận hành tốc độ cao trên hạ tầng Cloud Edge toàn cầu.',
       },
       en: {
         name: 'Studio Flagship Edge Platform',
-        tagline: 'Full commerce & AI automation suite running globally on Cloudflare Edge.',
+        tagline: 'Full commerce & automated operations suite running globally on Cloud Edge.',
       },
     },
   };

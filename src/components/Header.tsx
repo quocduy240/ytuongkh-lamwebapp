@@ -25,6 +25,7 @@ export function Header({ onStartForm }: HeaderProps) {
     { href: '#bieu-mau', label: t.nav.submitIdea },
     { href: '#mau-demo', label: t.nav.liveDemos },
     { href: '#quy-trinh', label: t.nav.process },
+    { href: '#chuyen-mon', label: t.nav.expertise },
     { href: '#ho-tro', label: t.nav.faq },
   ];
 

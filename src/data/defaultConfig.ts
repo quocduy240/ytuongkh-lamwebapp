@@ -53,11 +53,11 @@ export const AI_AUTOMATION_SUBTASKS: AiAutomationSubtaskOption[] = [
   {
     id: 'ai_auto_blog',
     label: {
-      vi: 'Tự viết & đăng bài mới theo lịch ngành',
-      en: 'Scheduled AI blog & industry articles',
+      vi: 'Tự biên tập & đăng bài mới theo lịch ngành',
+      en: 'Scheduled editorial & industry articles',
     },
     desc: {
-      vi: 'AI tự lên dàn ý, viết bài chuẩn thương hiệu và lưu nháp/đăng định kỳ mỗi tuần.',
+      vi: 'Hệ thống tự lên dàn ý, biên soạn bài chuẩn thương hiệu và lưu nháp/đăng định kỳ mỗi tuần.',
       en: 'Drafts and schedules brand-aligned news & blog posts automatically each week.',
     },
   },
@@ -360,9 +360,9 @@ export const DEFAULT_CATALOG: CatalogConfig = {
     },
     {
       id: 'ai_chatbot',
-      label: { vi: 'Tích hợp AI Chatbot', en: 'AI Assistant / Chatbot' },
+      label: { vi: 'Tư vấn khách hàng tự động 24/7', en: '24/7 Smart Customer Assistant' },
       desc: {
-        vi: 'Trợ lý tự động giải đáp câu hỏi thường gặp và tư vấn sơ bộ 24/7.',
+        vi: 'Hộp thoại tự động giải đáp câu hỏi thường gặp và ghi nhận nhu cầu khách hàng 24/7.',
         en: 'Automated 24/7 assistant answering FAQs and qualifying customer requests.',
       },
       enabled: true,
@@ -371,12 +371,12 @@ export const DEFAULT_CATALOG: CatalogConfig = {
     {
       id: 'ai_web_automation',
       label: {
-        vi: 'Tự động hoá quản lý Web bằng AI (AI Auto-Pilot)',
-        en: 'AI Website Automation (Auto-Pilot)',
+        vi: 'Tự động hoá nội dung & SEO định kỳ (Auto-Pilot)',
+        en: 'Automated Content & SEO Ops (Auto-Pilot)',
       },
       desc: {
-        vi: 'Tự viết & đăng bài mới định kỳ, tự tối ưu hoá SEO On-page và cập nhật nội dung tự động.',
-        en: 'Automated blog writing, continuous On-page SEO optimization, and scheduled content updates.',
+        vi: 'Tự biên tập & đăng bài mới định kỳ, tối ưu hoá SEO On-page và cập nhật khuyến mãi tự động.',
+        en: 'Scheduled content publishing, continuous On-page SEO optimization, and automated updates.',
       },
       enabled: true,
       demoStyleId: 'tech_dark',
@@ -421,7 +421,7 @@ export const DEFAULT_CATALOG: CatalogConfig = {
       label: { vi: 'Công nghệ (Dark Mode)', en: 'Tech & SaaS (Dark Mode)' },
       desc: {
         vi: 'Nền tối cá tính, tương phản cao, ấn tượng cho phần mềm và sản phẩm số.',
-        en: 'High-contrast dark workspace aesthetic tailored for SaaS, AI, and digital tools.',
+        en: 'High-contrast dark workspace aesthetic tailored for SaaS, cloud platforms, and digital products.',
       },
       swatches: ['#090D16', '#161F30', '#38BDF8', '#E2E8F0'],
       demoStyleId: 'tech_dark',

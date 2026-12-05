@@ -345,7 +345,7 @@ export async function runAiIntakeAutofillWithGemini(
           },
           confidenceSummary: {
             type: Type.STRING,
-            description: '1 short sentence explaining what AI detected and filled.',
+            description: '1 short natural sentence explaining what details were detected and filled (never mention AI or models).',
           },
         },
       },
@@ -422,12 +422,18 @@ export async function runAiIntakeAutofillWithGemini(
   }
 
   const extractedCount = Object.keys(fields).length;
-  const confidenceSummary =
+  const rawConfidence =
     typeof parsed.confidenceSummary === 'string' && parsed.confidenceSummary.trim()
-      ? parsed.confidenceSummary.trim().slice(0, 260)
-      : lang === 'en'
-        ? `Auto-filled ${extractedCount} brief fields from your input.`
-        : `AI đã tự động trích xuất và điền sẵn ${extractedCount} nhóm thông tin vào biểu mẫu.`;
+      ? parsed.confidenceSummary
+          .trim()
+          .replace(/\b(AI|Gemini)\b/gi, lang === 'en' ? 'System' : 'Hệ thống')
+          .slice(0, 260)
+      : '';
+  const confidenceSummary =
+    rawConfidence ||
+    (lang === 'en'
+      ? `Auto-filled ${extractedCount} brief fields from your notes.`
+      : `Hệ thống đã phân tích và điền sẵn ${extractedCount} nhóm thông tin vào biểu mẫu.`);
 
   return {
     ok: true,

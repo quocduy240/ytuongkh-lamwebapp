@@ -342,7 +342,8 @@ export function Step3ReviewConfirm({
                     : t.step3.noFeatureFallback}
                   {selectedAiTasks.length > 0 && (
                     <span className="mt-1 block text-xs font-normal text-slate-600">
-                      AI Auto-Pilot: {selectedAiTasks.join(' · ')}
+                      {lang === 'en' ? 'Automated Ops:' : 'Tự động hoá vận hành:'}{' '}
+                      {selectedAiTasks.join(' · ')}
                     </span>
                   )}
                   {data.otherFeature.trim() ? ` · ${data.otherFeature.trim()}` : ''}

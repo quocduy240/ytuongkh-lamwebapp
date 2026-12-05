@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import type { DemoTemplateDefinition, DemoTemplateId } from '../types/demoSandbox';
+import { AgencyExpertiseShowcase } from './AgencyExpertiseShowcase';
 import { InteractiveShowcaseGallery } from './demos/InteractiveShowcaseGallery';
-
-const PROCESS_IMAGE_PATH = '/src/assets/images/process_workshop_desk_1795335952586.jpg';
 
 interface MetricStripAndProcessProps {
   onOpenTemplate: (templateId: DemoTemplateId) => void;
@@ -18,21 +17,24 @@ export function MetricStripAndProcess({
   onCopyTemplateLink,
 }: MetricStripAndProcessProps) {
   const { t, siteSettings } = useAppContext();
-  const [imgError, setImgError] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
     <div className="no-print">
-      {/* 4-Column Metric Strip */}
+      {/* 4-Column Quantitative Commitment Strip */}
       <section
         id="thong-ke"
         aria-label={t.nav.process}
         className="mx-auto mt-14 max-w-6xl px-4 sm:px-6 lg:px-8"
       >
         <div className="grid grid-cols-1 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-          {t.metricsAndProcess.metrics.map((item) => (
+          {t.metricsAndProcess.metrics.map((item, idx) => (
             <div key={item.label} className="p-6">
-              <p className="font-display text-2xl font-extrabold tracking-tight text-[#0B192C] sm:text-3xl tabular-nums">
+              <p
+                className={`font-display text-2xl font-extrabold tracking-tight sm:text-3xl tabular-nums ${
+                  idx === 0 ? 'text-[#C8102E]' : 'text-[#0B192C]'
+                }`}
+              >
                 {item.value}
               </p>
               <p className="mt-1.5 text-sm font-semibold text-[#0B192C]">{item.label}</p>
@@ -51,57 +53,10 @@ export function MetricStripAndProcess({
         />
       )}
 
-      {/* Editorial 2-Column Process Section */}
-      <section
-        id="quy-trinh"
-        aria-label={t.metricsAndProcess.processKicker}
-        className="mx-auto mt-20 max-w-6xl px-4 sm:px-6 lg:px-8 scroll-mt-20"
-      >
-        <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-5">
-            <div className="h-64 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 sm:h-80 lg:h-full">
-              {!imgError ? (
-                <img
-                  src={PROCESS_IMAGE_PATH}
-                  alt="Editorial brand palette swatches and web planning notebook"
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgError(true)}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0B192C] to-[#1E3A5F] p-8 text-center text-white">
-                  <p className="font-display text-lg font-bold">ytuongkh.duyvo.win</p>
-                </div>
-              )}
-            </div>
-          </div>
+      {/* 6-Stage Fullstack/DevOps Architecture Graphic + 4 Expert Slides + 3 Technical Articles */}
+      <AgencyExpertiseShowcase />
 
-          <div className="flex flex-col justify-center lg:col-span-7">
-            <p className="text-xs font-semibold tracking-wide text-[#C8102E]">
-              {t.metricsAndProcess.processKicker}
-            </p>
-            <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#0B192C] sm:text-3xl text-balance">
-              {t.metricsAndProcess.processHeading}
-            </h2>
-
-            <div className="mt-7 divide-y divide-slate-200 border-t border-b border-slate-200">
-              {t.metricsAndProcess.processSteps.map((step) => (
-                <div key={step.num} className="py-5">
-                  <h3 className="font-display text-base font-bold text-[#0B192C]">
-                    <span className="mr-2 font-mono text-sm font-semibold text-[#C8102E] tabular-nums">
-                      {step.num}
-                    </span>
-                    {step.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{step.body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Support / FAQ Section */}
+      {/* Support / Transparent FAQ Section */}
       <section
         id="ho-tro"
         aria-label={t.metricsAndProcess.faqKicker}
@@ -129,7 +84,7 @@ export function MetricStripAndProcess({
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left"
+                    className="flex min-h-[56px] w-full items-center justify-between gap-4 px-5 py-4 sm:px-6 sm:py-5 text-left"
                   >
                     <span className="font-display text-sm font-bold text-[#0B192C] sm:text-base">
                       {item.q}
@@ -142,7 +97,7 @@ export function MetricStripAndProcess({
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-6 pb-5 text-sm leading-relaxed text-slate-600">
+                    <div className="px-5 pb-5 sm:px-6 text-sm leading-relaxed text-slate-600">
                       {item.a}
                     </div>
                   )}

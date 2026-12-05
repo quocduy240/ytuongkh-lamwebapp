@@ -30,6 +30,9 @@ export function Footer({ isAdminView, onToggleAdminView }: FooterProps) {
             <a href="#quy-trinh" className="hover:text-[#0B192C] transition-colors">
               {t.nav.process}
             </a>
+            <a href="#chuyen-mon" className="hover:text-[#0B192C] transition-colors">
+              {t.nav.expertise}
+            </a>
             <a href="#ho-tro" className="hover:text-[#0B192C] transition-colors">
               {t.nav.faq}
             </a>

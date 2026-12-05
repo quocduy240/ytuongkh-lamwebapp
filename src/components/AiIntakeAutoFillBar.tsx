@@ -7,8 +7,9 @@ import {
   Link2,
   Loader2,
   RotateCcw,
-  Sparkles,
+  SlidersHorizontal,
   X,
+  Zap,
 } from 'lucide-react';
 import type { Language } from '../types/ideaForm';
 import type { AiIntakeAutofillFields, AiIntakeAutofillResponse } from '../types/refinement';
@@ -156,7 +157,7 @@ export function AiIntakeAutoFillBar({
           ? err.message
           : isEn
             ? 'Unable to analyze right now. Please fill the form manually.'
-            : 'Chưa thể phân tích AI lúc này. Bạn có thể điền trực tiếp biểu mẫu bên dưới.'
+            : 'Chưa thể phân tích tự động lúc này. Bạn có thể điền trực tiếp biểu mẫu bên dưới.'
       );
     } finally {
       setLoading(false);
@@ -169,25 +170,25 @@ export function AiIntakeAutoFillBar({
 
   return (
     <section
-      aria-label={isEn ? 'AI Instant Brief Auto-Fill' : 'AI Điền Nhanh Biểu Mẫu'}
-      className="rounded-xl border border-[#0B192C]/15 bg-[#F8FAFC] p-4 sm:p-5"
+      aria-label={isEn ? '30-Second Smart Brief Helper' : 'Công cụ Gợi ý & Điền Nhanh Biểu Mẫu'}
+      className="rounded-xl border border-slate-200/90 bg-[#F8FAFC] p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Sparkles className="h-3.5 w-3.5 text-[#C8102E] shrink-0" aria-hidden="true" />
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#C8102E] shrink-0" aria-hidden="true" />
             <span className="font-semibold text-[#C8102E]">
-              {isEn ? 'AI Quick Intake' : 'AI Điền Nhanh 30 Giây'}
+              {isEn ? 'Smart Quick-Fill' : 'Điền Nhanh 30 Giây'}
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              {isEn ? 'Text · URL · Sample Screenshot' : 'Mô tả nhanh · Dán URL · Ảnh mẫu'}
+              {isEn ? 'Notes · Reference URL · Layout Image' : 'Mô tả ngắn · Link mẫu · Ảnh giao diện'}
             </span>
           </div>
           <h3 className="mt-1 font-display text-sm font-bold text-[#0B192C] sm:text-base">
             {isEn
-              ? 'Save 80% typing time — let AI draft all 3 brief steps for you'
-              : 'Tiết kiệm 80% thời gian nhập liệu — AI tự phân tích & điền sẵn cả 3 bước'}
+              ? 'Save 80% typing time — auto-structure all 3 brief steps from your notes'
+              : 'Tiết kiệm 80% thời gian nhập liệu — Hệ thống tự đọc mô tả & điền sẵn cả 3 bước'}
           </h3>
         </div>
 
@@ -195,9 +196,9 @@ export function AiIntakeAutoFillBar({
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
         >
-          <span>{expanded ? (isEn ? 'Hide' : 'Thu gọn') : isEn ? 'Open AI Fill' : 'Mở AI Điền nhanh'}</span>
+          <span>{expanded ? (isEn ? 'Hide' : 'Thu gọn') : isEn ? 'Open Quick Fill' : 'Mở Điền nhanh'}</span>
           {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </button>
       </div>
@@ -298,8 +299,8 @@ export function AiIntakeAutoFillBar({
                     <ImagePlus className="h-3.5 w-3.5 text-[#C8102E]" aria-hidden="true" />
                     <span>
                       {isEn
-                        ? 'Choose PNG / JPG / WebP screenshot (AI extracts layout & colors)'
-                        : 'Chọn ảnh chụp web mẫu (AI tự rút màu sắc & phong cách)'}
+                        ? 'Choose PNG / JPG / WebP screenshot (auto-detects layout & palette)'
+                        : 'Chọn ảnh chụp web mẫu (Tự động rút bảng màu & phong cách)'}
                     </span>
                   </button>
                 )}
@@ -311,7 +312,7 @@ export function AiIntakeAutoFillBar({
             <p className="text-xs text-slate-500">
               {isEn
                 ? 'You can review, edit, or undo every auto-filled field before submitting.'
-                : 'Mọi thông tin AI điền đều có thể chỉnh sửa tự do hoặc hoàn tác chỉ với 1 bấm.'}
+                : 'Mọi thông tin điền sẵn đều có thể chỉnh sửa tự do hoặc hoàn tác chỉ với 1 bấm.'}
             </p>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -322,10 +323,10 @@ export function AiIntakeAutoFillBar({
                     onUndoApply();
                     setLastResult(null);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>{isEn ? 'Undo AI Fill' : 'Hoàn tác điền AI'}</span>
+                  <span>{isEn ? 'Undo Quick Fill' : 'Hoàn tác điền nhanh'}</span>
                 </button>
               )}
 
@@ -333,17 +334,17 @@ export function AiIntakeAutoFillBar({
                 type="button"
                 disabled={loading}
                 onClick={() => void handleRunAutofill()}
-                className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A50D26] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A50D26] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
               >
                 {loading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Zap className="h-3.5 w-3.5" />
                 )}
                 <span>
                   {loading
                     ? isEn
-                      ? 'Analyzing your idea...'
+                      ? 'Structuring your brief...'
                       : 'Đang phân tích ý tưởng...'
                     : isEn
                       ? 'Analyze & Auto-Fill Form'
