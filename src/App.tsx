@@ -12,7 +12,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
-import { HeroSection } from './components/HeroSection';
+import { HeroSection, type SolutionNeedId } from './components/HeroSection';
 import { MetricStripAndProcess } from './components/MetricStripAndProcess';
 import { PlaybookDrawer } from './components/PlaybookDrawer';
 import { Step1BasicInfo } from './components/Step1BasicInfo';
@@ -571,6 +571,74 @@ export default function App() {
         ? `Quick setup applied: ${label}`
         : `Đã chọn nhanh gói mẫu: ${label} — bạn có thể tuỳ chỉnh thêm bất kỳ mục nào.`
     );
+  };
+
+  const handleSelectSolutionNeed = (needId: SolutionNeedId) => {
+    const configMap: Record<
+      SolutionNeedId,
+      {
+        tagVi: string;
+        tagEn: string;
+        toastVi: string;
+        toastEn: string;
+        patch: Partial<IdeaFormData>;
+      }
+    > = {
+      upgrade_existing: {
+        tagVi: '[Nhu cầu ưu tiên: Nâng cấp & Tái thiết Website cũ — giữ trọn SEO & tăng tốc]',
+        tagEn: '[Priority Need: Upgrade & Modernize Existing Website — preserve SEO & boost speed]',
+        toastVi: 'Đã chọn nhu cầu "Nâng cấp Website cũ" — hãy điền link web hiện tại để nhận bản Demo 0đ.',
+        toastEn: 'Selected "Upgrade Existing Website" — share your current site URL for a free Demo.',
+        patch: {
+          domainStatus: 'have_domain',
+        },
+      },
+      new_custom_webapp: {
+        tagVi: '[Nhu cầu ưu tiên: Thiết kế Webapp mới 100% theo ý tưởng & tính năng riêng]',
+        tagEn: '[Priority Need: 100% Bespoke New Webapp — tailored features & workflow]',
+        toastVi: 'Đã chọn nhu cầu "Thiết kế Webapp mới 100%" — hãy chia sẻ ý tưởng bạn mong muốn.',
+        toastEn: 'Selected "100% New Custom Webapp" — describe your exact vision below.',
+        patch: {
+          websiteType: 'custom_webapp',
+        },
+      },
+      ai_coding_workspace: {
+        tagVi:
+          '[Nhu cầu ưu tiên: Tạo Môi trường Tự Thiết kế Chuyên nghiệp cùng AI-Coding thấu hiểu ngôn ngữ tự nhiên]',
+        tagEn:
+          '[Priority Need: Pro Self-Design Workspace Powered by Natural-Language AI-Coding]',
+        toastVi:
+          'Đã chọn nhu cầu "Môi trường Tự Thiết kế AI-Coding" — chia sẻ mục tiêu để chúng tôi dựng không gian chuẩn cho bạn.',
+        toastEn:
+          'Selected "AI-Coding Self-Design Studio" — share your goals so we can tailor your workspace.',
+        patch: {
+          websiteType: 'custom_webapp',
+          primaryGoal: 'internal_ops',
+        },
+      },
+    };
+
+    const selected = configMap[needId];
+    const tagLine = lang === 'en' ? selected.tagEn : selected.tagVi;
+
+    setFormData((prev) => {
+      const existingNotes = (prev.freeformNotes || '').trim();
+      const nextNotes = existingNotes.includes(tagLine)
+        ? existingNotes
+        : existingNotes
+          ? `${existingNotes}\n${tagLine}`
+          : tagLine;
+      return {
+        ...prev,
+        ...selected.patch,
+        websiteType: prev.websiteType || selected.patch.websiteType || '',
+        freeformNotes: nextNotes,
+      };
+    });
+    setSubmittedRecord(null);
+    setCurrentStep(1);
+    showToast(lang === 'en' ? selected.toastEn : selected.toastVi);
+    window.setTimeout(scrollToFormTop, 80);
   };
 
   const handleNextStep = () => {
@@ -1269,7 +1337,10 @@ export default function App() {
       <Header onStartForm={scrollToFormTop} />
 
       <main className="flex-1">
-        <HeroSection onStartForm={scrollToFormTop} />
+        <HeroSection
+          onStartForm={scrollToFormTop}
+          onSelectSolutionNeed={handleSelectSolutionNeed}
+        />
 
         {/* Crisp Bright Studio Intake Card */}
         <section
@@ -1336,7 +1407,7 @@ export default function App() {
                       type="button"
                       onClick={() => setLang('vi')}
                       aria-pressed={lang === 'vi'}
-                      className={`rounded-md px-2.5 py-1 font-semibold transition-colors whitespace-nowrap ${
+                      className={`min-h-[36px] min-w-[38px] rounded-md px-2.5 py-1.5 font-semibold transition-colors whitespace-nowrap ${
                         lang === 'vi'
                           ? 'bg-[#0B192C] text-white'
                           : 'text-slate-600 hover:text-[#0B192C]'
@@ -1348,7 +1419,7 @@ export default function App() {
                       type="button"
                       onClick={() => setLang('en')}
                       aria-pressed={lang === 'en'}
-                      className={`rounded-md px-2.5 py-1 font-semibold transition-colors whitespace-nowrap ${
+                      className={`min-h-[36px] min-w-[38px] rounded-md px-2.5 py-1.5 font-semibold transition-colors whitespace-nowrap ${
                         lang === 'en'
                           ? 'bg-[#0B192C] text-white'
                           : 'text-slate-600 hover:text-[#0B192C]'
@@ -1362,7 +1433,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setIsPlaybookOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
                   >
                     <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t.formCard.stepGuideBtn}</span>
@@ -1372,7 +1443,7 @@ export default function App() {
 
               {/* 3-Step Stylized Editorial Progress Tabs */}
               {!submittedRecord && (
-                <ol className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-4" aria-label="Form progress">
+                <ol className="mt-4 sm:mt-5 grid grid-cols-3 gap-1.5 sm:gap-4" aria-label="Form progress">
                   {([1, 2, 3] as FormStep[]).map((stepNum, idx) => {
                     const meta = t.formCard.steps[idx];
                     const isActive = currentStep === stepNum;
@@ -1384,7 +1455,7 @@ export default function App() {
                           type="button"
                           onClick={() => handleStepTabClick(stepNum)}
                           aria-current={isActive ? 'step' : undefined}
-                          className={`group flex w-full flex-col rounded-xl border px-3.5 py-3 text-left transition-all sm:px-4 sm:py-3.5 ${
+                          className={`group flex min-h-[48px] w-full flex-col justify-center rounded-xl border px-2.5 py-2.5 text-left transition-all sm:px-4 sm:py-3.5 ${
                             isActive
                               ? 'border-[#0B192C] bg-[#0B192C] text-white'
                               : isCompleted
@@ -1392,12 +1463,12 @@ export default function App() {
                                 : 'border-slate-200/80 bg-white text-slate-500 hover:border-slate-300'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-baseline gap-2 min-w-0">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="inline-flex items-baseline gap-1.5 sm:gap-2 min-w-0">
                               <span
-                                className={`font-mono text-[11px] font-semibold tabular-nums shrink-0 ${
+                                className={`font-mono text-[10.5px] sm:text-[11px] font-semibold tabular-nums shrink-0 ${
                                   isActive
-                                    ? 'text-[#C8102E]'
+                                    ? 'text-[#FCA5A5]'
                                     : isCompleted
                                       ? 'text-[#C8102E]'
                                       : 'text-slate-400'
@@ -1405,7 +1476,7 @@ export default function App() {
                               >
                                 {stepCode}
                               </span>
-                              <span className="font-display text-xs font-bold sm:text-sm whitespace-nowrap truncate">
+                              <span className="font-display text-[11.5px] font-bold sm:text-sm whitespace-nowrap truncate">
                                 {meta.title}
                               </span>
                             </span>
@@ -1556,6 +1627,8 @@ export default function App() {
           }}
           onSelectTemplateForBrief={handleSelectTemplateForBrief}
           onCopyTemplateLink={(templateId) => void handleCopyTemplateLink(templateId)}
+          onStartForm={scrollToFormTop}
+          onSelectSolutionNeed={handleSelectSolutionNeed}
         />
 
         <PublicCaseStudiesStrip />
@@ -1597,7 +1670,7 @@ export default function App() {
           role="region"
           aria-label={lang === 'en' ? 'Form step actions' : 'Điều hướng bước biểu mẫu'}
         >
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2.5 px-3.5 py-2.5">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3.5 py-2">
             {currentStep > 1 ? (
               <button
                 type="button"
@@ -1609,7 +1682,7 @@ export default function App() {
               </button>
             ) : (
               <div className="min-w-0">
-                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-500 tabular-nums">
+                <p className="font-mono text-[11px] font-bold tracking-wider text-slate-500 tabular-nums">
                   {lang === 'en' ? `Step ${currentStep}/3` : `Bước ${currentStep}/3`}
                 </p>
                 <p className="truncate text-[11px] font-medium text-slate-400">
@@ -1653,7 +1726,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Non-overlapping Top-Right Toast Notification */}
+      {/* Non-overlapping Responsive Toast Notification (Full-width balanced on Mobile, Top-Right on Desktop) */}
       <AnimatePresence>
         {toastMessage && (
           <motion.div
@@ -1663,7 +1736,7 @@ export default function App() {
             transition={{ duration: 0.18 }}
             role="status"
             aria-live="polite"
-            className="no-print fixed top-16 right-4 z-[65] max-w-sm rounded-xl bg-[#0B192C] px-4 py-3 text-xs font-medium text-white shadow-xl"
+            className="no-print fixed top-16 inset-x-3.5 sm:inset-x-auto sm:right-4 z-[65] sm:max-w-sm rounded-xl bg-[#0B192C] px-4 py-3 text-xs font-medium leading-relaxed text-white shadow-xl"
           >
             {toastMessage}
           </motion.div>

@@ -20,20 +20,20 @@ export function Footer({ isAdminView, onToggleAdminView }: FooterProps) {
             <p className="mt-1 text-xs text-slate-500">{t.footer.tagline}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-xs text-slate-500">
-            <a href="#bieu-mau" className="hover:text-[#0B192C] transition-colors">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500">
+            <a href="#bieu-mau" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
               {t.nav.submitIdea}
             </a>
-            <a href="#mau-demo" className="hover:text-[#0B192C] transition-colors">
-              {t.nav.liveDemos}
-            </a>
-            <a href="#quy-trinh" className="hover:text-[#0B192C] transition-colors">
-              {t.nav.process}
-            </a>
-            <a href="#chuyen-mon" className="hover:text-[#0B192C] transition-colors">
+            <a href="#giai-phap" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
               {t.nav.expertise}
             </a>
-            <a href="#ho-tro" className="hover:text-[#0B192C] transition-colors">
+            <a href="#mau-demo" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
+              {t.nav.liveDemos}
+            </a>
+            <a href="#quy-trinh" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
+              {t.nav.process}
+            </a>
+            <a href="#ho-tro" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
               {t.nav.faq}
             </a>
           </div>

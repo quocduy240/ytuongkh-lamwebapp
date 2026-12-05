@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Code2,
   Compass,
   Cpu,
   Database,
@@ -20,21 +21,133 @@ import {
   RefreshCw,
   ServerCog,
   ShieldCheck,
+  TerminalSquare,
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+import type { SolutionNeedId } from './HeroSection';
 
+const IMG_INFINITE_BUILD = '/src/assets/images/hero_slide_infinite_build_1796448073080.jpg';
+const IMG_UPGRADE_MODERN = '/src/assets/images/hero_slide_upgrade_modern_1796448074749.jpg';
+const IMG_AI_CODING_STUDIO = '/src/assets/images/hero_slide_ai_coding_studio_1796448076085.jpg';
+const IMG_LISTENING_CRAFT = '/src/assets/images/article_listening_craft_1796448076197.jpg';
 const IMG_DEMO_ZERO_RISK = '/src/assets/images/agency_slide_demo_zero_risk_1796447346467.jpg';
 const IMG_FULLSTACK_DEVOPS = '/src/assets/images/agency_slide_fullstack_devops_1796447348201.jpg';
 const IMG_CARE_MAINTENANCE = '/src/assets/images/agency_slide_care_maintenance_1796447349469.jpg';
 const IMG_MOBILE_UX_SPEC = '/src/assets/images/article_mobile_ux_spec_1796447349646.jpg';
 const IMG_STUDIO_HERO = '/src/assets/images/hero_bright_studio_1796446308611.jpg';
-const IMG_PROCESS_DESK = '/src/assets/images/process_workshop_desk_1795335952586.jpg';
 
 interface AgencyExpertiseShowcaseProps {
   onStartForm?: () => void;
+  onSelectSolutionNeed?: (needId: SolutionNeedId) => void;
 }
+
+interface CoreSolutionPillar {
+  id: SolutionNeedId;
+  num: string;
+  icon: LucideIcon;
+  eyebrowVi: string;
+  eyebrowEn: string;
+  titleVi: string;
+  titleEn: string;
+  subtitleVi: string;
+  subtitleEn: string;
+  image: string;
+  altVi: string;
+  altEn: string;
+  highlightsVi: string[];
+  highlightsEn: string[];
+  ctaVi: string;
+  ctaEn: string;
+}
+
+const CORE_SOLUTIONS: CoreSolutionPillar[] = [
+  {
+    id: 'upgrade_existing',
+    num: '01',
+    icon: RefreshCw,
+    eyebrowVi: 'Tái thiết · Tăng tốc · Bảo toàn SEO',
+    eyebrowEn: 'Modernize · Accelerate · Keep SEO',
+    titleVi: 'Nâng cấp & Tái thiết Website cũ toàn diện',
+    titleEn: 'Complete Legacy Website Upgrade & Rebuild',
+    subtitleVi:
+      'Giải quyết triệt để website cũ tải chậm, vỡ giao diện smartphone hoặc khó quản trị. Chuyển sang kiến trúc Fullstack hiện đại, giữ nguyên đường dẫn SEO và dữ liệu lịch sử.',
+    subtitleEn:
+      'Transform slow, outdated websites into crisp sub-1.5s Fullstack experiences across all smartphones while preserving existing URLs, SEO authority, and content.',
+    image: IMG_UPGRADE_MODERN,
+    altVi: 'Website cũ được tái thiết hiện đại và tối ưu tốc độ trên cả laptop và điện thoại',
+    altEn: 'Legacy website modernized with crisp layout on laptop and mobile',
+    highlightsVi: [
+      'Đo kiểm & giữ nguyên cấu trúc SEO, không làm rơi thứ hạng Google',
+      'Thiết kế lại giao diện sáng rõ, thao tác 1 chạm mượt trên mọi smartphone',
+      'Tích hợp thêm thanh toán QR, đặt lịch, Zalo hoặc cổng quản trị mới',
+    ],
+    highlightsEn: [
+      'Preserves SEO URLs and search equity during transition',
+      'Fresh daylight mobile-first layout engineered for thumb ergonomics',
+      'Seamlessly add QR checkout, bookings, CRM, or modern CMS controls',
+    ],
+    ctaVi: 'Chọn nâng cấp Website cũ',
+    ctaEn: 'Upgrade My Website',
+  },
+  {
+    id: 'new_custom_webapp',
+    num: '02',
+    icon: Code2,
+    eyebrowVi: 'Không giới hạn ý tưởng & tính năng',
+    eyebrowEn: 'Zero Template or Feature Limits',
+    titleVi: 'Thiết kế Webapp mới 100% theo bất cứ ý tưởng nào',
+    titleEn: '100% Bespoke Webapp Built for Any Idea',
+    subtitleVi:
+      'Build Webapp nào cũng được, tích hợp tính năng nào cũng được — miễn là bạn chia sẻ rõ nhu cầu. Đội ngũ lắng nghe kỹ lưỡng để kiến tạo sản phẩm vượt ngoài mong đợi.',
+    subtitleEn:
+      'We can build any Webapp and integrate any feature — once we deeply understand your exact workflow. Engineered from scratch to deliver beyond your expectations.',
+    image: IMG_INFINITE_BUILD,
+    altVi: 'Kiến trúc Webapp mới hoàn toàn với bảng điều khiển và sơ đồ luồng dữ liệu thiết kế riêng',
+    altEn: 'Bespoke multi-module Webapp platform with hand-drawn userflow blueprints',
+    highlightsVi: [
+      'Đáp ứng mọi mô hình: bán hàng, đặt lịch, giáo dục, CRM/POS, nền tảng nội bộ',
+      'Tích hợp không giới hạn: VietQR, cổng thanh toán, Zalo, Email, API đối tác',
+      'Nhận bản Demo tương tác chạy thật sau 24–48 giờ hoàn toàn 0đ',
+    ],
+    highlightsEn: [
+      'Any domain: commerce, booking, SaaS, CRM/POS, or custom internal portals',
+      'Unlimited integrations: payment gateways, webhooks, ERP, and partner APIs',
+      'Test a clickable live Demo in 24–48 hours with $0 upfront fee',
+    ],
+    ctaVi: 'Xây dựng Webapp mới 100%',
+    ctaEn: 'Build 100% New Webapp',
+  },
+  {
+    id: 'ai_coding_workspace',
+    num: '03',
+    icon: TerminalSquare,
+    eyebrowVi: 'Tự chủ sáng tạo bằng ngôn ngữ tự nhiên',
+    eyebrowEn: 'Natural-Language Creation Studio',
+    titleVi: 'Tạo Môi trường Tự Thiết kế Chuyên nghiệp cùng AI-Coding',
+    titleEn: 'Pro Self-Design Workspace Powered by AI-Coding',
+    subtitleVi:
+      'Kiến tạo sẵn không gian làm việc chuẩn kỹ sư để khách hàng tự do thiết kế, tinh chỉnh và phát triển web bằng ngôn ngữ tự nhiên thông qua trợ lực AI-Coding thấu hiểu chính xác ý tưởng.',
+    subtitleEn:
+      'We set up a production-ready workspace so you can design, iterate, and extend your web product directly in plain natural language with professional AI-Coding assistance.',
+    image: IMG_AI_CODING_STUDIO,
+    altVi: 'Không gian tự thiết kế chuyên nghiệp chia đôi màn hình nơi ngôn ngữ tự nhiên điều khiển giao diện trực tiếp',
+    altEn: 'Founder working in a split-screen natural-language AI-Coding web design workspace',
+    highlightsVi: [
+      'Thiết lập sẵn bộ khung kiến trúc sạch, quy chuẩn bảo mật & hệ thống triển khai',
+      'Diễn đạt ý tưởng bằng tiếng Việt tự nhiên để tạo trang và tinh chỉnh tức thì',
+      'Chuyên gia Fullstack đồng hành kiểm định chất lượng và hỗ trợ triển khai live',
+    ],
+    highlightsEn: [
+      'Pre-wired Clean Architecture, security rules, and one-click cloud deploy',
+      'Describe changes in plain natural language to iterate interfaces instantly',
+      'Backed by senior Fullstack engineers for QA review and production launch',
+    ],
+    ctaVi: 'Thiết lập Môi trường Tự thiết kế',
+    ctaEn: 'Set Up My AI-Coding Studio',
+  },
+];
 
 interface WorkflowStage {
   num: string;
@@ -63,31 +176,31 @@ const WORKFLOW_STAGES: WorkflowStage[] = [
     num: '01',
     key: 'intake',
     icon: Compass,
-    disciplineVi: 'Tiếp nhận & Phân tích Fullstack',
-    disciplineEn: 'Fullstack Discovery',
+    disciplineVi: 'Lắng nghe & Thấu hiểu Ý tưởng',
+    disciplineEn: 'Deep Discovery & Alignment',
     shortTitleVi: 'Tiếp nhận',
     shortTitleEn: 'Intake',
-    titleVi: 'Tiếp nhận yêu cầu & Thiết kế luồng giải pháp',
-    titleEn: 'Requirement Intake & Solution Blueprint',
+    titleVi: 'Lắng nghe sâu sắc & Đặc tả kiến trúc giải pháp (0đ)',
+    titleEn: 'Attentive Listening & Fullstack Solution Blueprint ($0)',
     timingVi: 'Trong ngày (2–4 giờ)',
     timingEn: 'Same day (2–4h)',
     costVi: '0đ — Hoàn toàn miễn phí',
     costEn: '$0 — Completely free',
-    mindsetVi: 'Tư duy kiến trúc trước khi vẽ giao diện',
-    mindsetEn: 'Architecture-first product thinking',
+    mindsetVi: 'Hiểu đúng 100% điều khách cần thì sản phẩm nào cũng làm được',
+    mindsetEn: 'True technical mastery begins with understanding the exact business vision',
     summaryVi:
-      'Ngay khi tiếp nhận phiếu 2 phút của bạn, kỹ sư chuyên trách phân tích mô hình kinh doanh, phác thảo hành trình khách hàng (Userflow) và luồng lưu trữ dữ liệu (Dataflow) tối ưu chuyển đổi.',
+      'Chúng tôi không vội báo giá rập khuôn. Kỹ sư chuyên trách đọc kỹ mô hình kinh doanh, lắng nghe từng nỗi đau và mong muốn riêng của bạn để phác thảo Userflow & Dataflow chính xác nhất.',
     summaryEn:
-      'Immediately after your 2-minute brief, our lead engineer maps your business model, customer Userflow, and clean Dataflow architecture for conversion.',
+      'We never hand out cookie-cutter quotes. Our lead architect studies your exact goals and pain points to map a bespoke Userflow and Dataflow blueprint.',
     deliverablesVi: [
-      'Cấu trúc cây thư mục trang (Sitemap) rõ ràng theo mục tiêu bán hàng/thương hiệu',
-      'Đề xuất bộ tính năng thực dụng, bỏ bớt chi tiết rườm rà gây nặng web',
-      'Chốt tông màu nhận diện và bố cục ưu tiên hiển thị trên smartphone',
+      'Bản đặc tả kiến trúc trang & luồng nghiệp vụ đo ni đóng giày theo ý tưởng của bạn',
+      'Phương án tích hợp mọi tính năng đặc thù (QR, CRM, đặt lịch, cổng thành viên...)',
+      'Đề xuất lộ trình phù hợp: Nâng cấp web cũ, Xây mới 100% hoặc Môi trường Tự thiết kế',
     ],
     deliverablesEn: [
-      'Conversion-focused sitemap tailored to your business model',
-      'Practical feature scope without bloated, slow plugins',
-      'Brand color palette and smartphone-first layout direction',
+      'Tailored sitemap and workflow blueprint aligned to your exact vision',
+      'Integration map for any custom feature, payment, or third-party API',
+      'Clear track recommendation: Legacy Upgrade, 100% New Build, or Self-Design Studio',
     ],
   },
   {
@@ -98,26 +211,26 @@ const WORKFLOW_STAGES: WorkflowStage[] = [
     disciplineEn: 'Live Prototyping',
     shortTitleVi: 'Bản Demo sống',
     shortTitleEn: 'Live Demo',
-    titleVi: 'Bàn giao bản Demo chạy thật trong 24–48 giờ',
-    titleEn: 'Tappable Interactive Demo in 24–48 Hours',
+    titleVi: 'Bàn giao bản Demo chạy thật trong 24–48 giờ (0đ)',
+    titleEn: 'Tappable Interactive Demo in 24–48 Hours ($0)',
     timingVi: '24 – 48 giờ làm việc',
     timingEn: '24 – 48 hours',
     costVi: '0đ đến khi xem bản Demo',
     costEn: '$0 until Demo review',
-    mindsetVi: 'Trải nghiệm thật thay cho lời hứa trên giấy',
-    mindsetEn: 'Real interaction over static slide decks',
+    mindsetVi: 'Chứng minh năng lực bằng sản phẩm bấm thử được trên tay',
+    mindsetEn: 'Prove craftsmanship through a live interactive prototype first',
     summaryVi:
       'Bạn nhận đường link Demo trực tiếp qua Zalo để tự tay bấm lướt trên điện thoại và máy tính. Không đặt cọc, không áp lực — chỉ khi hài lòng với chất lượng thực tế mới quyết định triển khai.',
     summaryEn:
       'Receive a live preview URL via Zalo to tap through on your own phone and desktop. Zero deposit, zero obligation — move forward only when genuinely satisfied.',
     deliverablesVi: [
       'Link bản Demo trực tuyến chạy mượt trên iOS, Android và trình duyệt máy tính',
-      'Hiển thị đúng tên thương hiệu, màu sắc và nội dung mô phỏng sát ngành nghề',
+      'Thể hiện đúng tinh thần thương hiệu, bố cục sáng tạo vượt mong đợi ban đầu',
       'Báo giá minh bạch một lần, cam kết không phát sinh chi phí ẩn',
     ],
     deliverablesEn: [
       'Live responsive Demo tested on iOS, Android, and desktop browsers',
-      'Styled with your actual brand name, palette, and industry structure',
+      'Crafted with your actual brand identity and elevated visual direction',
       'Transparent single quote with zero hidden fees',
     ],
   },
@@ -129,27 +242,27 @@ const WORKFLOW_STAGES: WorkflowStage[] = [
     disciplineEn: 'Two-Way Co-Creation',
     shortTitleVi: 'Tương tác 2 chiều',
     shortTitleEn: '2-Way Build',
-    titleVi: 'Tương tác 2 chiều & Tinh chỉnh sát ý khách hàng',
+    titleVi: 'Tương tác 2 chiều & Tinh chỉnh sát từng chi tiết',
     titleEn: 'Two-Way Interactive Refinement & Build',
     timingVi: 'Cập nhật liên tục từng phiên',
     timingEn: 'Continuous live iterations',
     costVi: 'Theo phạm vi đã thống nhất',
     costEn: 'Per agreed milestone',
-    mindsetVi: 'Đồng kiến tạo — phản hồi nhanh, không đứt gãy thông tin',
-    mindsetEn: 'Collaborative sprints with instant visual feedback',
+    mindsetVi: 'Đồng kiến tạo — mọi góp ý đều được lắng nghe và phản hồi tức thì',
+    mindsetEn: 'Collaborative sprints with rapid, transparent visual updates',
     summaryVi:
-      'Thay vì làm kín rồi giao bất ngờ, khách hàng đồng hành trực tiếp cùng đội ngũ: góp ý từng nút bấm, bố cục, nội dung qua Zalo hoặc link duyệt mẫu, thấy bản cập nhật mới ngay trong ngày.',
+      'Khách hàng đồng hành trực tiếp cùng đội ngũ: góp ý từng nút bấm, màu sắc, tính năng qua Zalo hoặc link duyệt mẫu, thấy bản cập nhật mới ngay trên môi trường thử nghiệm.',
     summaryEn:
-      'No black-box surprises. You collaborate directly with the engineering lead, reviewing every visual and functional tweak on live staging links with rapid turnaround.',
+      'Collaborate directly with the build engineer, reviewing every visual and functional tweak on live staging links with fast turnaround.',
     deliverablesVi: [
-      'Môi trường thử nghiệm (Staging) cập nhật liên tục theo từng đợt góp ý',
-      'Xây dựng đầy đủ Backend dữ liệu, giỏ hàng, form liên hệ & trang quản trị dễ dùng',
-      'Kiểm thử chéo trên nhiều kích cỡ màn hình điện thoại, máy tính bảng và laptop',
+      'Môi trường Staging cập nhật liên tục theo từng vòng góp ý 2 chiều',
+      'Hoàn thiện toàn bộ Backend dữ liệu, tích hợp API & trang quản trị thân thiện',
+      'Kiểm thử chéo trên nhiều kích cỡ màn hình smartphone, máy tính bảng và laptop',
     ],
     deliverablesEn: [
       'Live staging environment reflecting every feedback cycle quickly',
-      'Complete Backend data wiring, forms, commerce, and intuitive admin controls',
-      'Cross-device QA across compact smartphones, tablets, and desktop screens',
+      'Complete Backend data wiring, custom integrations, and intuitive admin controls',
+      'Cross-device QA across smartphones, tablets, and desktop screens',
     ],
   },
   {
@@ -166,21 +279,21 @@ const WORKFLOW_STAGES: WorkflowStage[] = [
     timingEn: '30-point pre-launch QA',
     costVi: 'Nghiệm thu hài lòng mới tất toán',
     costEn: 'Final sign-off upon acceptance',
-    mindsetVi: 'Tốc độ tải nhanh là lợi thế kinh doanh trực tiếp',
-    mindsetEn: 'Speed and security as commercial advantages',
+    mindsetVi: 'Hoàn thiện chỉn chu ngoài mong đợi ở cả thẩm mỹ lẫn kỹ thuật',
+    mindsetEn: 'Ship beyond expectations in both visual polish and engineering rigor',
     summaryVi:
-      'Trước khi chính thức vận hành, hệ thống đi qua quy trình kiểm định kỹ thuật toàn diện: nén ảnh tối ưu, điểm tốc độ cao, cấu hình SSL/HTTPS tự động, tường lửa biên và chuẩn hoá SEO On-page.',
+      'Trước khi chính thức vận hành, hệ thống đi qua quy trình kiểm định kỹ thuật toàn diện: nén ảnh tối ưu, tốc độ mở dưới 1,5 giây, SSL/HTTPS tự động, tường lửa biên và chuẩn SEO On-page.',
     summaryEn:
-      'Before going live, every site completes our full engineering audit: image optimization, sub-1.5s load tuning, automatic SSL/HTTPS, edge firewall headers, and technical SEO.',
+      'Before going live, every project passes our full engineering audit: image optimization, sub-1.5s load tuning, automatic SSL/HTTPS, edge firewall headers, and technical SEO.',
     deliverablesVi: [
       'Gắn tên miền chính chủ, chứng chỉ bảo mật SSL và cấu hình DNS chuẩn xác',
       'Tối ưu Core Web Vitals, thẻ chia sẻ Zalo/Facebook (OpenGraph) và Sitemap Google',
-      'Bàn giao tài khoản quản trị & video/tài liệu hướng dẫn tự cập nhật nội dung',
+      'Bàn giao tài khoản quản trị & hướng dẫn tự vận hành hoặc tự thiết kế chủ động',
     ],
     deliverablesEn: [
       'Official custom domain binding, SSL certificate, and clean DNS routing',
       'Core Web Vitals tuning, OpenGraph social preview cards, and Google Sitemap',
-      'Full admin handover with clear self-management documentation',
+      'Full ownership handover with clear self-management or studio guides',
     ],
   },
   {
@@ -197,15 +310,15 @@ const WORKFLOW_STAGES: WorkflowStage[] = [
     timingEn: '24/7 automated monitoring',
     costVi: 'Gói duy trì linh hoạt, tiết kiệm',
     costEn: 'Lean transparent care plans',
-    mindsetVi: 'Triển khai CI/CD chuẩn mực — nâng cấp không làm sập web',
+    mindsetVi: 'Triển khai CI/CD chuẩn mực — mở rộng tính năng mượt mà không gián đoạn',
     mindsetEn: 'Zero-downtime CI/CD delivery and resilient backups',
     summaryVi:
-      'Website không bị "bỏ mặc" sau khi bàn giao. Hệ thống vận hành theo quy chuẩn DevOps hiện đại: sao lưu dữ liệu định kỳ, vá lỗi bảo mật sớm và dễ dàng mở rộng tính năng mới theo đà tăng trưởng.',
+      'Website không bị "bỏ mặc" sau khi bàn giao. Hệ thống vận hành theo quy chuẩn DevOps hiện đại: sao lưu dữ liệu định kỳ, vá lỗi bảo mật sớm và mở rộng tính năng nhanh gọn khi doanh nghiệp lớn mạnh.',
     summaryEn:
-      'Your site is never abandoned after launch. Modern DevOps practices deliver scheduled backups, proactive security updates, and seamless zero-downtime feature expansion.',
+      'Your platform is never abandoned after launch. Modern DevOps practices deliver scheduled backups, proactive security updates, and seamless feature expansion.',
     deliverablesVi: [
       'Sao lưu dữ liệu định kỳ & cơ chế khôi phục nhanh khi cần thiết',
-      'Quy trình triển khai tự động (CI/CD) giúp cập nhật tính năng mượt, không gián đoạn khách truy cập',
+      'Quy trình triển khai tự động (CI/CD) giúp cập nhật tính năng mượt, không gián đoạn',
       'Theo dõi độ ổn định, cảnh báo sớm hết hạn tên miền và chứng chỉ SSL',
     ],
     deliverablesEn: [
@@ -231,13 +344,13 @@ const WORKFLOW_STAGES: WorkflowStage[] = [
     mindsetVi: 'Sự phát triển của khách hàng là thước đo uy tín của Studio',
     mindsetEn: 'Client longevity is our highest measure of craft',
     summaryVi:
-      'Bạn làm việc trực tiếp với người hiểu rõ kiến trúc website của mình — không phải qua tổng đài vòng vo. Khi cần thêm chiến dịch khuyến mãi, tối ưu chuyển đổi hay mở rộng quy mô, đội ngũ luôn sẵn sàng.',
+      'Bạn làm việc trực tiếp với người hiểu rõ kiến trúc sản phẩm của mình — không qua tổng đài vòng vo. Khi cần chiến dịch mới, tối ưu chuyển đổi hay thêm tính năng, đội ngũ luôn sẵn sàng.',
     summaryEn:
-      'Speak directly with the engineers who built your architecture — no ticket queues or hand-offs. Whenever you launch a new campaign or expand product lines, we move with you.',
+      'Speak directly with the engineers who architected your system — no ticket queues or hand-offs. Whenever your business grows, we evolve with you.',
     deliverablesVi: [
       'Hỗ trợ xử lý sự cố kỹ thuật nhanh gọn, trách nhiệm đến cùng',
-      'Tư vấn miễn phí phương án mở rộng tính năng mới khi doanh thu tăng trưởng',
-      'Chính sách ưu đãi đặc biệt cho khách hàng cũ khi nâng cấp phiên bản hoặc làm dự án tiếp theo',
+      'Tư vấn miễn phí phương án mở rộng tính năng mới theo đà doanh thu',
+      'Chính sách ưu đãi đặc biệt cho khách hàng thân thiết khi nâng cấp phiên bản mới',
     ],
     deliverablesEn: [
       'Responsive, accountable troubleshooting directly with your build engineer',
@@ -281,7 +394,7 @@ const AGENCY_SLIDES: AgencySlide[] = [
     italicLeadVi: 'Xem tận mắt, bấm tận tay rồi mới quyết định.',
     italicLeadEn: 'Inspect the real interface before committing a single dollar.',
     bodyVi:
-      'Phần lớn chủ doanh nghiệp e ngại đặt cọc làm web nhưng nhận về giao diện không đúng ý. Quy trình tại ytuongkh.duyvo.win đảo ngược rủi ro đó: chúng tôi dựng bản Demo sống trong 24–48 giờ để bạn trải nghiệm trước trên điện thoại, ưng ý mới triển khai.',
+      'Phần lớn chủ doanh nghiệp e ngại đặt cọc làm web nhưng nhận về sản phẩm không đúng ý. Chúng tôi đảo ngược hoàn toàn rủi ro đó: lắng nghe kỹ ý tưởng và dựng bản Demo sống trong 24–48 giờ để bạn trải nghiệm thực tế trước khi triển khai.',
     bodyEn:
       'Most business owners hesitate to pay deposits for blind promises. Our model removes that risk completely: test a working mobile & desktop Demo in 24–48 hours before approving production.',
     image: IMG_DEMO_ZERO_RISK,
@@ -314,16 +427,16 @@ const AGENCY_SLIDES: AgencySlide[] = [
   {
     id: 'slide-fullstack',
     indexLabel: '02 / 04',
-    tagVi: 'Tư duy Fullstack · Thiết kế đi đôi kỹ thuật',
-    tagEn: 'Fullstack Thinking · Design Meets Engineering',
+    tagVi: 'Tư duy Fullstack · Build mọi Webapp & Tính năng',
+    tagEn: 'Fullstack Mastery · Build Any Webapp',
     titleVi: 'Đẹp tinh tế ở mặt tiền, mạch lạc và vững chắc ở tầng dữ liệu.',
     titleEn: 'Refined craft on the surface, rock-solid engineering underneath.',
-    italicLeadVi: 'Thiết kế để bán hàng và vận hành mượt suốt nhiều năm.',
-    italicLeadEn: 'Engineered for both visual distinction and daily business speed.',
+    italicLeadVi: 'Không bị bó hẹp bởi mẫu sẵn — mọi ý tưởng riêng đều triển khai được.',
+    italicLeadEn: 'Zero template ceilings — every unique business workflow can be built.',
     bodyVi:
-      'Không dùng theme lắp ghép nặng nề dễ lỗi vặt. Mỗi website được kiến trúc đồng bộ từ giao diện chuẩn tỷ lệ, bố cục tối ưu cho ngón cái trên smartphone, đến hệ cơ sở dữ liệu sạch sẽ giúp quản trị đơn hàng, bài viết và khách hàng cực kỳ nhẹ nhàng.',
+      'Mỗi sản phẩm được kiến trúc đồng bộ từ giao diện sáng tạo, chuẩn tỷ lệ ngón cái trên smartphone, đến hệ cơ sở dữ liệu sạch sẽ và khả năng tích hợp mọi cổng thanh toán, CRM, đặt lịch hay quy trình đặc thù.',
     bodyEn:
-      'Zero bloated themes or fragile templates. Every project is architected end-to-end — pairing crisp responsive typography with structured databases and effortless content management.',
+      'Every project is architected end-to-end — pairing crisp responsive typography with structured databases and custom integrations for payments, bookings, or internal tools.',
     image: IMG_FULLSTACK_DEVOPS,
     imageAltVi: 'Góc làm việc kỹ sư Fullstack với bản thiết kế giao diện và mã nguồn tinh gọn',
     imageAltEn: 'Clean architectural Fullstack engineering desk with UI wireframes and code',
@@ -337,10 +450,10 @@ const AGENCY_SLIDES: AgencySlide[] = [
       },
       {
         icon: Database,
-        labelVi: 'Luồng dữ liệu chuẩn',
-        labelEn: 'Data Architecture',
-        valueVi: 'Đồng bộ & Bảo mật',
-        valueEn: 'Clean & Encrypted',
+        labelVi: 'Tích hợp tính năng',
+        labelEn: 'Custom Integrations',
+        valueVi: 'Mọi API & Nghiệp vụ',
+        valueEn: 'Any API & Workflow',
       },
       {
         icon: Globe,
@@ -361,7 +474,7 @@ const AGENCY_SLIDES: AgencySlide[] = [
     italicLeadVi: 'Khách bấm link từ Zalo hay Facebook là mở ngay lập tức.',
     italicLeadEn: 'Instant opening from every social ad, search result, or chat link.',
     bodyVi:
-      'Chúng tôi áp dụng tư duy DevOps bài bản vào từng website doanh nghiệp: triển khai phân tán trên mạng lưới máy chủ biên toàn cầu, tự động cấp chứng chỉ SSL, chống spam biểu mẫu và sao lưu dữ liệu định kỳ để website luôn vững vàng khi chạy quảng cáo lớn.',
+      'Áp dụng tư duy DevOps bài bản vào từng website doanh nghiệp: triển khai phân tán trên mạng máy chủ biên toàn cầu, tự động cấp chứng chỉ SSL, chống spam biểu mẫu và sao lưu dữ liệu định kỳ.',
     bodyEn:
       'We bring production DevOps rigor to business websites: global edge delivery, automated SSL encryption, anti-spam protection, and resilient backups ready for high-traffic campaigns.',
     image: IMG_STUDIO_HERO,
@@ -401,7 +514,7 @@ const AGENCY_SLIDES: AgencySlide[] = [
     italicLeadVi: 'Làm có tâm, bàn giao rõ ràng, hỗ trợ nhanh khi khách cần.',
     italicLeadEn: 'High-accountability engineering support whenever your business grows.',
     bodyVi:
-      'Chủ doanh nghiệp cần một đội kỹ thuật đủ uy tín để yên tâm tập trung kinh doanh. Chúng tôi duy trì lịch bảo dưỡng định kỳ, hỗ trợ kỹ thuật trực tiếp 1:1 và sẵn sàng nâng cấp thêm tính năng mới nhanh gọn bất cứ khi nào mô hình của bạn mở rộng.',
+      'Chủ doanh nghiệp cần một đội kỹ thuật đủ uy tín để yên tâm tập trung kinh doanh. Chúng tôi duy trì lịch bảo dưỡng định kỳ, hỗ trợ kỹ thuật trực tiếp 1:1 và sẵn sàng nâng cấp thêm tính năng mới bất cứ khi nào bạn cần.',
     bodyEn:
       'Business owners deserve a dependable technical partner. We handle routine maintenance, provide rapid 1:1 support, and evolve your platform smoothly whenever your operations grow.',
     image: IMG_CARE_MAINTENANCE,
@@ -452,186 +565,251 @@ interface ExpertArticle {
   sectionsEn: Array<{ heading: string; body: string }>;
   checklistVi: string[];
   checklistEn: string[];
+  recommendedNeed?: SolutionNeedId;
 }
 
 const EXPERT_ARTICLES: ExpertArticle[] = [
   {
-    id: 'article-demo-first',
-    categoryVi: 'Đặc tả Quy trình',
-    categoryEn: 'Process Specification',
+    id: 'article-listening-beyond',
+    categoryVi: 'Triết lý Sáng tạo',
+    categoryEn: 'Design Philosophy',
     readTimeVi: '4 phút đọc',
     readTimeEn: '4 min read',
-    titleVi: 'Vì sao chủ doanh nghiệp nên bấm thử bản Demo thật trước khi đặt cọc làm web?',
-    titleEn: 'Why testing a working Demo before paying a deposit saves months of rework',
+    titleVi: 'Lắng nghe & Thấu hiểu ý tưởng: Chìa khoá để build bất kỳ Webapp nào vượt ngoài mong đợi',
+    titleEn: 'Deep listening & clarity: how we build any Webapp beyond client expectations',
     excerptVi:
-      'So sánh sự khác biệt giữa việc xem bản vẽ tĩnh trên giấy với trải nghiệm một bản Demo chạy thực tế ngay trên smartphone trong 24–48 giờ.',
+      'Công nghệ đủ mạnh để lập trình mọi tính năng — điều tạo nên một sản phẩm thực sự xuất sắc chính là khả năng lắng nghe, giải mã đúng bài toán kinh doanh và sáng tạo thêm những điểm chạm tinh tế.',
     excerptEn:
-      'Comparing static wireframe proposals against tapping through a real responsive Demo on your own phone within 48 hours.',
-    image: IMG_MOBILE_UX_SPEC,
-    imageAltVi: 'Điện thoại hiển thị website hiện đại bên cạnh bảng màu và sổ phác thảo bố cục',
-    imageAltEn: 'Smartphone showing crisp business website beside color swatches and sketchpad',
+      'Modern Fullstack engineering can build virtually any feature — what turns code into an extraordinary product is listening deeply and anticipating user delight.',
+    image: IMG_LISTENING_CRAFT,
+    imageAltVi: 'Chuyên gia thiết kế lắng nghe và trao đổi trực tiếp cùng khách hàng bên bản mẫu thực tế',
+    imageAltEn: 'Lead web architect and business founder smiling over brand swatches and live tablet prototype',
     leadQuoteVi:
-      'Một bản Demo chạy thật trong 48 giờ nói rõ chất lượng tay nghề hơn mọi bản báo giá dài 20 trang.',
+      'Khi bạn chia sẻ chính xác điều mình trăn trở, chúng tôi không chỉ làm đúng — mà luôn tìm cách hoàn thiện vượt mong đợi của bạn.',
     leadQuoteEn:
-      'A working 48-hour Demo reveals true craftsmanship better than any 20-page proposal.',
+      'When we understand your exact vision, we do not merely check boxes — we craft details that delight you and your customers.',
     sectionsVi: [
       {
-        heading: '1. Loại bỏ rủi ro "làm xong mới thấy không hợp gu"',
-        body: 'Nhiều dự án website kéo dài hàng tháng vì khách hàng chỉ xem bản mô tả chữ hoặc ảnh tĩnh, đến khi lập trình xong mới phát hiện bố cục trên điện thoại khó bấm hoặc màu sắc chưa đúng khí chất thương hiệu. Khi xem bản Demo tương tác từ đầu với chi phí 0đ, cả hai bên nhìn chung một sản phẩm sống ngay trong 2 ngày đầu.',
+        heading: '1. Không ép ý tưởng của bạn vào một khuôn mẫu có sẵn',
+        body: 'Mỗi doanh nghiệp có cách bán hàng, cách chốt đơn và nhóm khách hàng khác biệt. Thay vì hỏi "bạn chọn mẫu số mấy", chúng tôi bắt đầu bằng việc lắng nghe hành trình khách hàng thực tế của bạn để thiết kế luồng thao tác tự nhiên nhất.',
       },
       {
-        heading: '2. Kiểm chứng ngay trải nghiệm khách hàng trên điện thoại',
-        body: 'Hơn 78% khách hàng tại Việt Nam mở link website từ Zalo, Facebook hoặc Google trên smartphone. Bản Demo chạy thật cho phép bạn tự kiểm tra cỡ chữ, nút gọi điện, tốc độ vuốt và cảm giác tin cậy ngay trong tay trước khi quyết định đầu tư.',
+        heading: '2. Tích hợp mọi tính năng bạn cần — miễn là mang lại giá trị thực',
+        body: 'Từ giỏ hàng chuyển khoản VietQR tự động, lịch hẹn chọn chuyên viên, cổng khách hàng theo dõi tiến độ cho tới đồng bộ dữ liệu sang Google Sheets/CRM nội bộ — đội ngũ Fullstack thiết kế trọn vẹn trong một kiến trúc thống nhất, mượt mà.',
       },
       {
-        heading: '3. Báo giá minh bạch, khóa phạm vi chuẩn xác',
-        body: 'Từ bản Demo đã bấm thử, danh sách tính năng cần phát triển trở nên cực kỳ rõ ràng. Nhờ đó thời gian hoàn thiện nhanh gọn hơn và hoàn toàn không xảy ra tình trạng phát sinh chi phí mập mờ giữa chừng.',
+        heading: '3. Chủ động đề xuất những chi tiết tinh tế vượt kỳ vọng',
+        body: 'Khách hàng thường chỉ mô tả nhu cầu cốt lõi, còn chúng tôi chăm chút thêm độ mượt trên smartphone, nút chạm vừa tay, câu chữ rõ ràng và tốc độ mở trang tức thì để người dùng cảm nhận ngay sự chuyên nghiệp của thương hiệu.',
       },
     ],
     sectionsEn: [
       {
-        heading: '1. Eliminate the mismatch between proposal and reality',
-        body: 'Traditional web projects stall when clients sign off on text specs only to discover weeks later that mobile navigation feels cramped. Starting with a $0 live Demo aligns taste, layout, and user flow within the first 48 hours.',
+        heading: '1. Never forcing your vision into a rigid template',
+        body: 'Every business sells and serves differently. Rather than squeezing your workflow into a generic theme, we listen closely to your customer journey and architect screens that feel natural.',
       },
       {
-        heading: '2. Validate real smartphone ergonomics immediately',
-        body: 'Over 78% of inbound clicks arrive on mobile devices from chat apps and search. Testing a live URL lets you verify tap targets, typography legibility, and conversion buttons in your own hand.',
+        heading: '2. Integrating any feature that moves the needle',
+        body: 'Whether you need instant QR checkout, multi-specialist booking calendars, private client portals, or internal CRM syncs, our Fullstack architecture unites every moving part cleanly.',
       },
       {
-        heading: '3. Lock scope and pricing with total clarity',
-        body: 'Once the interactive Demo feels right, technical deliverables and timelines are unambiguous — keeping build speed fast and eliminating unexpected mid-project cost creep.',
+        heading: '3. Elevating the details you did not even have to ask for',
+        body: 'Beyond fulfilling the brief, we refine thumb-zone mobile ergonomics, typographic poise, and instant load responsiveness so your product feels unmistakably premium.',
       },
     ],
     checklistVi: [
-      '0đ chi phí tư vấn và dựng bản Demo tương tác ban đầu',
-      'Kiểm tra thực tế trên cả điện thoại iOS/Android và máy tính',
-      'Thống nhất chi phí trọn gói minh bạch trước khi ký triển khai',
+      'Lắng nghe & phản hồi 1:1 trực tiếp với kiến trúc sư giải pháp',
+      'Thiết kế sáng tạo độc bản, không sao chép rập khuôn',
+      'Kiểm chứng trực tiếp bằng bản Demo sống sau 24–48 giờ (0đ)',
     ],
     checklistEn: [
-      '$0 upfront cost for initial consultation and interactive Demo',
-      'Hands-on check across iOS, Android, and desktop browsers',
-      'Clear fixed scope approved before full engineering begins',
+      'Direct 1:1 discovery with the architect building your product',
+      'Original visual craft tailored to your brand personality',
+      'Validated via a clickable live Demo within 24–48 hours ($0)',
     ],
+    recommendedNeed: 'new_custom_webapp',
   },
   {
-    id: 'article-fullstack-devops',
-    categoryVi: 'Kiến trúc Kỹ thuật',
-    categoryEn: 'Engineering Spec',
+    id: 'article-upgrade-vs-new',
+    categoryVi: 'Kiến trúc Fullstack',
+    categoryEn: 'Fullstack Strategy',
     readTimeVi: '5 phút đọc',
     readTimeEn: '5 min read',
-    titleVi: 'Tiêu chuẩn Fullstack & DevOps giúp website tải dưới 1,5 giây và giữ chân khách hàng',
-    titleEn: 'Fullstack & DevOps standards for sub-1.5s load speed and enterprise security',
+    titleVi: 'Nâng cấp Website cũ hay Xây mới 100%? Lộ trình giữ trọn SEO & tăng tốc vượt trội',
+    titleEn: 'Upgrade your legacy website or build 100% new? Keeping SEO while multiplying speed',
     excerptVi:
-      'Giải mã 4 yếu tố kỹ thuật cốt lõi tạo nên một website nhẹ, bền, chuẩn SEO và không bị quá tải khi doanh nghiệp chạy chiến dịch quảng cáo.',
+      'Phân tích dấu hiệu website cũ đang làm mất khách trên di động và cách tái thiết chuẩn DevOps giúp chuyển đổi êm mượt, không đứt gãy dữ liệu.',
     excerptEn:
-      'Four foundational engineering disciplines behind websites that load instantly, rank cleanly, and stay online under ad spikes.',
-    image: IMG_FULLSTACK_DEVOPS,
-    imageAltVi: 'Màn hình làm việc Fullstack hiển thị cấu trúc giao diện và kiến trúc hệ thống',
-    imageAltEn: 'Fullstack workstation displaying modular interface grids and architecture',
+      'Diagnosing when an older website silently loses mobile leads — and how to modernize cleanly with zero SEO drop or downtime.',
+    image: IMG_UPGRADE_MODERN,
+    imageAltVi: 'Website doanh nghiệp sau khi nâng cấp hiển thị sáng rõ trên laptop và điện thoại',
+    imageAltEn: 'Refreshed modern website running crisply on laptop and smartphone',
     leadQuoteVi:
-      'Mỗi giây chậm trễ trên di động có thể làm rơi rớt 20% khách hàng tiềm năng đang có nhu cầu mua ngay.',
+      'Nâng cấp đúng kỹ thuật giúp bạn vừa giữ nguyên tài sản SEO tích luỹ nhiều năm, vừa sở hữu tốc độ và diện mạo của thế hệ mới.',
     leadQuoteEn:
-      'Every extra second of mobile load time costs measurable conversions from ready-to-buy visitors.',
+      'Smart modernization protects years of SEO equity while giving your brand next-generation speed and clarity.',
     sectionsVi: [
       {
-        heading: '1. Tách lớp sạch giữa giao diện, API và dữ liệu',
-        body: 'Áp dụng kiến trúc Fullstack hiện đại giúp mã nguồn gọn nhẹ, tải trước những thành phần quan trọng nhất trên màn hình đầu tiên và chỉ nạp các phân hệ phụ khi người dùng thực sự cần đến.',
+        heading: '1. 4 dấu hiệu website cũ cần được nâng cấp ngay',
+        body: 'Mở trên điện thoại phải phóng to mới đọc được chữ; mất hơn 4 giây để hiện nội dung khi khách bấm link từ Zalo/Facebook; giao diện tối mờ thiếu tin cậy; hoặc mỗi lần muốn thêm nút đặt lịch, khuyến mãi lại phải sửa rất khó khăn.',
       },
       {
-        heading: '2. Hạ tầng Cloud Edge phân tán & Tối ưu hình ảnh',
-        body: 'Thay vì phụ thuộc vào một máy chủ cũ dễ nghẽn cổ chai, tài nguyên tĩnh và hình ảnh được phân phối qua mạng biên (Edge CDN) gần người dùng nhất, giúp khách mở link từ mọi vùng miền đều đạt tốc độ phản hồi tức thì.',
+        heading: '2. Kỹ thuật chuyển đổi không làm mất thứ hạng tìm kiếm',
+        body: 'Trước khi nâng cấp, chúng tôi lập bản đồ toàn bộ đường dẫn cũ (URL mapping), thiết lập chuyển hướng chuẩn 301, giữ nguyên cấu trúc thẻ tiêu đề chủ lực và nâng tốc độ Core Web Vitals lên mức xanh — giúp Google đánh giá cao hơn ngay sau khi ra mắt.',
       },
       {
-        heading: '3. Bảo mật chủ động ngay từ tầng biên',
-        body: 'Tích hợp sẵn chứng chỉ SSL/HTTPS, bộ tiêu đề bảo mật trình duyệt (CSP, HSTS), cơ chế chống spam biểu mẫu và mã hoá dữ liệu liên hệ khách hàng theo chuẩn công nghiệp.',
+        heading: '3. Khi nào nên xây Webapp mới 100%?',
+        body: 'Khi bạn mở rộng sang mô hình kinh doanh mới, cần quản trị đơn hàng/đặt lịch/khách hàng chuyên sâu hoặc muốn trải nghiệm tương tác đặc thù mà nền tảng cũ không đáp ứng nổi — xây mới 100% chuẩn Fullstack sẽ tiết kiệm chi phí bảo trì về lâu dài.',
       },
     ],
     sectionsEn: [
       {
-        heading: '1. Clean separation of UI, API, and storage layers',
-        body: 'Modern modular Fullstack architecture keeps initial payloads lean, prioritizing above-the-fold clarity while lazy-loading secondary panels only on demand.',
+        heading: '1. Four signs your legacy site is costing you customers',
+        body: 'Pinch-to-zoom mobile layouts, 4+ second load times from social links, outdated aesthetics, and fragile admin panels that break whenever you add a new campaign.',
       },
       {
-        heading: '2. Global Edge CDN & disciplined media optimization',
-        body: 'Rather than relying on a single slow shared server, assets and pages are served from edge nodes closest to your visitors for consistent instant loading.',
+        heading: '2. Zero-loss SEO migration discipline',
+        body: 'We audit every indexed URL, configure clean 301 mappings, preserve core semantic headings, and elevate Core Web Vitals so search rankings strengthen after relaunch.',
       },
       {
-        heading: '3. Defense-in-depth security by default',
-        body: 'Automatic HTTPS/SSL, strict browser security headers (CSP, HSTS), server-verified anti-spam checks, and encrypted customer contact records protect your brand reputation.',
+        heading: '3. When a 100% new Webapp pays off fastest',
+        body: 'Whenever you are launching a fresh business model or need integrated bookings, portals, or custom operations, a clean Fullstack foundation avoids compounding legacy debt.',
       },
     ],
     checklistVi: [
-      'Tốc độ mở trang mục tiêu dưới 1,5 giây trên kết nối 4G di động',
-      'Cấu trúc HTML ngữ nghĩa, Meta & OpenGraph chuẩn Google và Zalo',
-      'Kiến trúc sạch giúp dễ bảo trì và nâng cấp tính năng về sau',
+      'Bảo toàn trọn vẹn URL SEO & dữ liệu khách hàng cũ',
+      'Tốc độ tải mục tiêu dưới 1,5 giây trên mạng 4G di động',
+      'Chuyển đổi lên tên miền chính thức không gây gián đoạn truy cập',
     ],
     checklistEn: [
-      'Target load time under 1.5 seconds on standard 4G mobile networks',
-      'Semantic HTML, structured metadata, and clean social share previews',
-      'Maintainable TypeScript codebase engineered for future growth',
+      'Full SEO URL mapping and historical data preservation',
+      'Target sub-1.5s mobile load performance on 4G',
+      'Zero-downtime cutover to your production domain',
     ],
+    recommendedNeed: 'upgrade_existing',
   },
   {
-    id: 'article-care-aftermarket',
-    categoryVi: 'Vận hành & Hậu mãi',
-    categoryEn: 'Operations & Care',
+    id: 'article-ai-coding-workspace',
+    categoryVi: 'Môi trường Tự thiết kế',
+    categoryEn: 'AI-Coding Workspace',
     readTimeVi: '4 phút đọc',
     readTimeEn: '4 min read',
-    titleVi: 'Bảo trì, nâng cấp & Hậu mãi: Giữ website sinh lời bền vững sau 3–5 năm vận hành',
-    titleEn: 'Maintenance, upgrades & aftercare: keeping your website profitable for years',
+    titleVi: 'Tự thiết kế sản phẩm bằng ngôn ngữ tự nhiên trong Môi trường AI-Coding chuyên nghiệp',
+    titleEn: 'Design and evolve your web app in natural language with a pro AI-Coding workspace',
     excerptVi:
-      'Một website tốt không kết thúc ở ngày khai trương. Tìm hiểu quy trình bảo dưỡng, sao lưu và mở rộng linh hoạt giúp doanh nghiệp an tâm tuyệt đối.',
+      'Giải pháp dành cho chủ doanh nghiệp và đội ngũ sáng tạo muốn chủ động tùy biến giao diện, thêm tính năng mỗi ngày bằng tiếng Việt tự nhiên trên nền kiến trúc kỹ thuật chuẩn.',
     excerptEn:
-      'A high-performing website does not end on launch day. Discover how routine DevOps care and modular upgrades protect your investment.',
-    image: IMG_PROCESS_DESK,
-    imageAltVi: 'Bàn làm việc hoạch định lộ trình phát triển và bảo trì website chuyên nghiệp',
-    imageAltEn: 'Studio planning desk with brand materials and website lifecycle roadmap',
+      'Built for founders and creative teams who want to iterate layouts and launch new features directly in plain natural language atop clean engineering guardrails.',
+    image: IMG_AI_CODING_STUDIO,
+    imageAltVi: 'Chủ doanh nghiệp sử dụng ngôn ngữ tự nhiên trong môi trường AI-Coding chuyên nghiệp để dựng giao diện',
+    imageAltEn: 'Entrepreneur using natural language in a split-screen professional AI-Coding studio',
     leadQuoteVi:
-      'Uy tín của một đơn vị làm web thể hiện rõ nhất sau 6 tháng và 2 năm kể từ ngày bàn giao.',
+      'Bạn không cần học lập trình phức tạp — chỉ cần diễn đạt ý tưởng rõ ràng bằng ngôn ngữ tự nhiên trong một môi trường đã được kỹ sư thiết lập chuẩn mực.',
     leadQuoteEn:
-      'The true measure of a web studio shows 6 months and 2 years after launch day.',
+      'You do not need to memorize syntax — express clear ideas in plain language inside an architecture engineered for safety.',
     sectionsVi: [
       {
-        heading: '1. Bảo dưỡng định kỳ để phòng lỗi trước khi khách gặp phải',
-        body: 'Chúng tôi kiểm tra định kỳ tốc độ tải, tính khả dụng của biểu mẫu đặt hàng, hạn sử dụng tên miền/SSL và tạo bản sao lưu an toàn. Mọi cập nhật nhỏ đều được kiểm thử trước khi áp dụng lên bản chính thức.',
+        heading: '1. Vì sao tự làm từ con số 0 thường dễ rối, còn có môi trường chuẩn lại cực mượt?',
+        body: 'Khi chưa có khung kiến trúc sạch, quy chuẩn bảo mật và cấu trúc dữ liệu bài bản, việc tự chỉnh sửa rất dễ gây lỗi vỡ giao diện hoặc hỏng luồng lưu dữ liệu. Chúng tôi xây dựng sẵn nền móng chuẩn Fullstack + DevOps và bộ quy tắc thiết kế để AI-Coding luôn hiểu đúng ngữ cảnh dự án của bạn.',
       },
       {
-        heading: '2. Nâng cấp theo từng nấc tăng trưởng của doanh nghiệp',
-        body: 'Bạn có thể khởi đầu gọn nhẹ với một trang giới thiệu dịch vụ hoặc Landing Page chạy quảng cáo, sau đó nâng cấp dần thêm giỏ hàng, thanh toán QR, đặt lịch hẹn hay cổng khách hàng mà không phải đập đi làm lại từ đầu.',
+        heading: '2. Trải nghiệm sáng tạo bằng ngôn ngữ tự nhiên thấu hiểu ý tưởng',
+        body: 'Bạn chỉ cần gõ yêu cầu tự nhiên như "Thêm mục bảng giá 3 gói mới cho chiến dịch tháng này" hay "Đổi tông màu chủ đạo theo bộ ảnh sản phẩm mới" — môi trường AI-Coding thực thi chính xác theo chuẩn giao diện sẵn có và hiển thị bản xem trước ngay lập tức.',
       },
       {
-        heading: '3. Hỗ trợ trực tiếp 1:1 với tinh thần trách nhiệm cao',
-        body: 'Khi bạn cần cập nhật chương trình ưu đãi gấp hoặc gặp thắc mắc vận hành, đội ngũ kỹ thuật phản hồi trực tiếp qua Zalo, xử lý gọn gàng và minh bạch mọi thao tác.',
+        heading: '3. Chủ động mỗi ngày, luôn có chuyên gia hậu thuẫn phía sau',
+        body: 'Bạn làm chủ tốc độ sáng tạo hàng ngày, còn những phần chuyên sâu như bảo mật dữ liệu, kết nối cổng thanh toán, tối ưu hạ tầng Cloud và sao lưu định kỳ luôn có đội kỹ sư của chúng tôi kiểm định và đồng hành.',
       },
     ],
     sectionsEn: [
       {
-        heading: '1. Preventive maintenance before issues reach customers',
-        body: 'Routine checks verify form delivery, load speed, domain/SSL expirations, and automated backups — ensuring every update is verified before hitting production.',
+        heading: '1. Why pre-engineered guardrails make AI-Coding effortless',
+        body: 'Starting without clean architecture or security rules leads to fragile results. We pre-build your modular codebase, design tokens, and deployment pipeline so AI-Coding always understands your project context.',
       },
       {
-        heading: '2. Grow incrementally without rebuilding from scratch',
-        body: 'Start lean with a crisp service website or campaign page, then add e-commerce checkout, appointment booking, or a client portal cleanly as demand scales.',
+        heading: '2. Natural language that truly understands your intent',
+        body: 'Simply describe what you want in everyday language — new campaign sections, pricing adjustments, or workflow tweaks — and preview refined changes immediately.',
       },
       {
-        heading: '3. Accountable 1:1 engineering support',
-        body: 'Whenever you need seasonal campaign updates or technical guidance, reach your engineer directly without bureaucratic delays.',
+        heading: '3. Daily creative autonomy with senior engineering backup',
+        body: 'Move at the speed of your own ideas every day while our Fullstack & DevOps specialists safeguard security, payments, cloud scaling, and backups.',
       },
     ],
     checklistVi: [
-      'Sao lưu dữ liệu định kỳ & theo dõi trạng thái vận hành liên tục',
-      'Nâng cấp module mới không gián đoạn khách đang truy cập',
-      'Bàn giao trọn quyền tên miền, mã nguồn sạch và đồng hành 1:1 lâu dài',
+      'Thiết lập trọn bộ môi trường thiết kế & triển khai Cloud sẵn sàng',
+      'Bộ quy chuẩn thiết kế & kiến trúc giúp AI-Coding thấu hiểu chính xác ý tưởng',
+      'Kèm cặp chuyển giao trực tiếp 1:1 đến khi bạn tự tin sáng tạo chủ động',
     ],
     checklistEn: [
-      'Scheduled backups and continuous uptime monitoring',
-      'Zero-downtime modular upgrades as your needs evolve',
-      'Full domain ownership and accountable long-term support',
+      'Turnkey design-and-deploy workspace configured for your brand',
+      'Architectural & design guardrails for accurate natural-language edits',
+      'Direct 1:1 onboarding plus ongoing senior engineering support',
+    ],
+    recommendedNeed: 'ai_coding_workspace',
+  },
+  {
+    id: 'article-demo-zero-care',
+    categoryVi: 'Cam kết & Hậu mãi',
+    categoryEn: 'Guarantee & Care',
+    readTimeVi: '4 phút đọc',
+    readTimeEn: '4 min read',
+    titleVi: '0đ đến khi có bản Demo sống & Chế độ bảo trì hậu mãi giúp doanh nghiệp an tâm 100%',
+    titleEn: 'Why $0 until live Demo plus proactive DevOps care gives founders complete peace of mind',
+    excerptVi:
+      'Tìm hiểu cách quy trình trải nghiệm trước — chốt sau kết hợp bảo dưỡng định kỳ 24/7 giúp bạn tối ưu chi phí đầu tư và yên tâm vận hành lâu dài.',
+    excerptEn:
+      'How our test-first $0 Demo model and ongoing DevOps maintenance eliminate upfront risk and protect your digital asset for years.',
+    image: IMG_MOBILE_UX_SPEC,
+    imageAltVi: 'Điện thoại hiển thị website hiện đại cùng bảng màu và sổ đặc tả chi tiết',
+    imageAltEn: 'Smartphone showing crisp business website beside color swatches and spec pad',
+    leadQuoteVi:
+      'Uy tín thật không nằm ở lời quảng cáo — mà nằm ở bản Demo bạn tự tay bấm thử và cách chúng tôi chăm sóc hệ thống sau ngày bàn giao.',
+    leadQuoteEn:
+      'Real credibility is proven twice: in the live Demo you test risk-free, and in how attentively we care for your platform after launch.',
+    sectionsVi: [
+      {
+        heading: '1. Xoá bỏ hoàn toàn rào cản lo ngại khi bắt đầu dự án web',
+        body: 'Chỉ với 2 phút điền biểu mẫu, bạn nhận bản Demo chạy thật trong 24–48 giờ mà không tốn bất kỳ khoản phí hay tiền cọc nào. Điều này buộc đội ngũ phải thực sự thấu hiểu và đầu tư chất lượng ngay từ bước đầu tiên.',
+      },
+      {
+        heading: '2. Kiểm định chặt chẽ tốc độ, bảo mật và trải nghiệm smartphone',
+        body: 'Mọi sản phẩm bàn giao đều đạt chuẩn tải nhanh, bảo mật HTTPS/SSL tự động, bảo vệ thông tin liên hệ khách hàng và hiển thị sắc nét trên mọi dòng điện thoại từ nhỏ gọn đến màn hình lớn.',
+      },
+      {
+        heading: '3. Bảo trì, nâng cấp và đồng hành lâu dài với tinh thần trách nhiệm cao',
+        body: 'Sao lưu định kỳ, giám sát ổn định 24/7 và kênh hỗ trợ trực tiếp 1:1 qua Zalo giúp bạn không bao giờ phải lo lắng mỗi khi website cần cập nhật hay mở rộng theo quy mô kinh doanh mới.',
+      },
+    ],
+    sectionsEn: [
+      {
+        heading: '1. Zero friction and zero financial risk to begin',
+        body: 'A 2-minute brief unlocks a live interactive Demo within 24–48 hours for $0 — aligning incentives so our craftsmanship earns your trust upfront.',
+      },
+      {
+        heading: '2. Rigorous speed, security, and smartphone verification',
+        body: 'Every release ships with automatic SSL, encrypted lead handling, fast loading, and crisp touch ergonomics across every mobile screen size.',
+      },
+      {
+        heading: '3. Proactive maintenance, upgrades, and accountable 1:1 care',
+        body: 'Scheduled backups, uptime checks, and direct engineering support ensure your website stays fast, secure, and ready to grow year after year.',
+      },
+    ],
+    checklistVi: [
+      '0đ hoàn toàn cho đến khi bạn hài lòng với bản Demo chạy thật',
+      'Giám sát uptime, sao lưu định kỳ và bảo mật đa lớp chuẩn DevOps',
+      'Hỗ trợ kỹ thuật 1:1 nhanh gọn và nâng cấp linh hoạt theo nhu cầu',
+    ],
+    checklistEn: [
+      '$0 upfront until you test and approve your working Demo',
+      'Proactive DevOps backups, uptime checks, and security hardening',
+      'Direct 1:1 engineering care and flexible modular upgrades',
     ],
   },
 ];
 
-export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcaseProps) {
+export function AgencyExpertiseShowcase({
+  onStartForm,
+  onSelectSolutionNeed,
+}: AgencyExpertiseShowcaseProps) {
   const { lang } = useAppContext();
   const isEn = lang === 'en';
 
@@ -639,6 +817,8 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [openArticle, setOpenArticle] = useState<ExpertArticle | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const slideTouchStartXRef = useRef<number | null>(null);
+  const slideTouchStartYRef = useRef<number | null>(null);
 
   const activeStage = WORKFLOW_STAGES[activeStageIdx];
   const activeSlide = AGENCY_SLIDES[activeSlideIdx];
@@ -646,11 +826,16 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
 
   useEffect(() => {
     if (!openArticle) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpenArticle(null);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [openArticle]);
 
   const markBroken = (key: string) => {
@@ -665,8 +850,12 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
     setActiveSlideIdx((prev) => (prev === AGENCY_SLIDES.length - 1 ? 0 : prev + 1));
   };
 
-  const handleCtaJump = () => {
+  const handleSelectNeed = (needId?: SolutionNeedId) => {
     setOpenArticle(null);
+    if (needId && onSelectSolutionNeed) {
+      onSelectSolutionNeed(needId);
+      return;
+    }
     if (onStartForm) {
       onStartForm();
       return;
@@ -678,6 +867,133 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
   return (
     <div className="no-print">
       {/* =====================================================================
+          MODULE 0: BOUNDLESS CAPABILITY & 3 CORE CLIENT SOLUTIONS (#giai-phap)
+         ===================================================================== */}
+      <section
+        id="giai-phap"
+        aria-label={
+          isEn
+            ? '3 Core Web & Webapp Solutions'
+            : 'Năng lực không giới hạn & 3 Giải pháp trọng tâm'
+        }
+        className="mx-auto mt-14 sm:mt-20 max-w-6xl px-3.5 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-6 border-b border-slate-200/80 pb-6">
+          <div className="max-w-3xl">
+            <p className="text-xs font-semibold tracking-wide text-[#C8102E]">
+              {isEn
+                ? 'Boundless Fullstack Engineering · 3 Core Solutions'
+                : 'Năng lực Thực thi Không giới hạn · 3 Nhu cầu Trọng tâm'}
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#0B192C] sm:text-3xl lg:text-[2.15rem] leading-[1.18] text-balance">
+              {isEn ? (
+                <>
+                  We can build{' '}
+                  <span
+                    className="font-semibold italic text-[#C8102E]"
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                  >
+                    any Webapp & any feature
+                  </span>{' '}
+                  — starting from truly understanding your exact idea.
+                </>
+              ) : (
+                <>
+                  Build{' '}
+                  <span
+                    className="font-semibold italic text-[#C8102E]"
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                  >
+                    Webapp nào cũng được, tính năng nào cũng được
+                  </span>{' '}
+                  — miễn là thấu hiểu chính xác điều bạn cần.
+                </>
+              )}
+            </h2>
+            <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-slate-600">
+              {isEn
+                ? 'Choose the exact path that matches your goal today. Click any solution to pre-fill your brief and receive a $0 live Demo within 24–48 hours.'
+                : 'Dù bạn muốn nâng cấp website cũ, xây mới hoàn toàn một ý tưởng đột phá hay sở hữu môi trường tự thiết kế bằng ngôn ngữ tự nhiên — chọn đúng nhu cầu bên dưới để bắt đầu ngay.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {CORE_SOLUTIONS.map((sol) => {
+            const Icon = sol.icon;
+            return (
+              <article
+                key={sol.id}
+                className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-colors hover:border-[#0B192C]/40"
+              >
+                <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
+                  {!brokenImages[sol.id] ? (
+                    <img
+                      src={sol.image}
+                      alt={isEn ? sol.altEn : sol.altVi}
+                      referrerPolicy="no-referrer"
+                      onError={() => markBroken(sol.id)}
+                      className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6">
+                      <Icon className="h-8 w-8 text-slate-400" />
+                    </div>
+                  )}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B192C]/75 via-[#0B192C]/25 to-transparent px-4 py-3 text-white">
+                    <p className="font-mono text-[11px] font-semibold text-white/90 tabular-nums">
+                      {sol.num} · {isEn ? sol.eyebrowEn : sol.eyebrowVi}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
+                  <div>
+                    <div className="flex items-center gap-2 text-[#0B192C]">
+                      <Icon className="h-4 w-4 shrink-0 text-[#C8102E]" aria-hidden="true" />
+                      <h3 className="font-display text-base sm:text-lg font-extrabold leading-snug">
+                        {isEn ? sol.titleEn : sol.titleVi}
+                      </h3>
+                    </div>
+
+                    <p className="mt-2.5 text-xs sm:text-[13.5px] leading-relaxed text-slate-600">
+                      {isEn ? sol.subtitleEn : sol.subtitleVi}
+                    </p>
+
+                    <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+                      {(isEn ? sol.highlightsEn : sol.highlightsVi).map((pt) => (
+                        <li
+                          key={pt}
+                          className="flex items-start gap-2 text-xs leading-relaxed text-slate-700"
+                        >
+                          <CheckCircle2
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700"
+                            aria-hidden="true"
+                          />
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="mt-5 sm:mt-6 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectNeed(sol.id)}
+                      className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#0B192C] bg-white px-3.5 sm:px-4 py-2.5 text-center text-xs sm:text-sm font-semibold text-[#0B192C] transition-colors hover:bg-[#0B192C] hover:text-white active:scale-[0.99] sm:whitespace-nowrap"
+                    >
+                      <span>{isEn ? sol.ctaEn : sol.ctaVi}</span>
+                      <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* =====================================================================
           MODULE 1: INTERACTIVE 6-STAGE FULLSTACK & DEVOPS WORKFLOW GRAPHIC
          ===================================================================== */}
       <section
@@ -687,7 +1003,7 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
             ? '6-Stage Fullstack & DevOps Workflow Architecture'
             : 'Sơ đồ luồng tư duy làm việc Fullstack & DevOps 6 giai đoạn'
         }
-        className="mx-auto mt-20 max-w-6xl px-4 sm:px-6 lg:px-8 scroll-mt-20"
+        className="mx-auto mt-14 sm:mt-20 max-w-6xl px-3.5 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
       >
         <div className="max-w-3xl">
           <p className="text-xs font-semibold tracking-wide text-[#C8102E]">
@@ -698,7 +1014,7 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
           <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#0B192C] sm:text-3xl lg:text-[2.15rem] leading-[1.18] text-balance">
             {isEn ? (
               <>
-                From first brief to{' '}
+                From listening deeply to{' '}
                 <span
                   className="font-semibold italic text-[#C8102E]"
                   style={{ fontFamily: 'var(--font-editorial)' }}
@@ -709,7 +1025,7 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
               </>
             ) : (
               <>
-                Từ tiếp nhận ý tưởng đến{' '}
+                Từ lắng nghe thấu hiểu đến{' '}
                 <span
                   className="font-semibold italic text-[#C8102E]"
                   style={{ fontFamily: 'var(--font-editorial)' }}
@@ -732,7 +1048,6 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
           {/* Desktop Architectural SVG Flow Connector Rail */}
           <div className="hidden lg:block mb-3 px-4" aria-hidden="true">
             <svg viewBox="0 0 1000 54" className="w-full h-12 overflow-visible">
-              {/* Primary horizontal backbone */}
               <line
                 x1="75"
                 y1="28"
@@ -742,7 +1057,6 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                 strokeWidth="2"
                 strokeDasharray="4 4"
               />
-              {/* Active progress line */}
               <line
                 x1="75"
                 y1="28"
@@ -751,7 +1065,6 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                 stroke="#C8102E"
                 strokeWidth="2.5"
               />
-              {/* Two-way interactive loop arc between Stage 02 (Demo) <-> Stage 03 (2-Way Build) */}
               <path
                 d="M 245 24 Q 330 2 415 24"
                 fill="none"
@@ -772,7 +1085,6 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                 {isEn ? '↔ Two-Way Iteration Loop' : '↔ Vòng lặp Tương tác 2 Chiều'}
               </text>
 
-              {/* Continuous DevOps Care Loop between Stage 05 <-> Stage 06 */}
               <path
                 d="M 755 24 Q 840 2 925 24"
                 fill="none"
@@ -793,7 +1105,6 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                 {isEn ? '↻ Continuous DevOps Care' : '↻ Bảo trì · Nâng cấp · Hậu mãi'}
               </text>
 
-              {/* 6 Node anchors */}
               {[0, 1, 2, 3, 4, 5].map((i) => {
                 const cx = 75 + i * 170;
                 const isDone = i <= activeStageIdx;
@@ -938,7 +1249,10 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                 </p>
                 <ul className="mt-3 space-y-2.5">
                   {(isEn ? activeStage.deliverablesEn : activeStage.deliverablesVi).map((item) => (
-                    <li key={item} className="flex items-start gap-2.5 text-xs sm:text-[13px] leading-relaxed text-slate-700">
+                    <li
+                      key={item}
+                      className="flex items-start gap-2.5 text-xs sm:text-[13px] leading-relaxed text-slate-700"
+                    >
                       <CheckCircle2
                         className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
                         aria-hidden="true"
@@ -959,7 +1273,7 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                       )
                     }
                     aria-label={isEn ? 'Previous stage' : 'Giai đoạn trước'}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-[#0B192C] hover:border-[#0B192C] transition-colors"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-[#0B192C] active:bg-slate-100 hover:border-[#0B192C] transition-colors"
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </button>
@@ -971,7 +1285,7 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                       )
                     }
                     aria-label={isEn ? 'Next stage' : 'Giai đoạn tiếp theo'}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-[#0B192C] hover:border-[#0B192C] transition-colors"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-[#0B192C] active:bg-slate-100 hover:border-[#0B192C] transition-colors"
                   >
                     <ArrowRight className="h-4 w-4" />
                   </button>
@@ -979,8 +1293,8 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
 
                 <button
                   type="button"
-                  onClick={handleCtaJump}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-bold text-[#C8102E] hover:text-[#A50D26] underline underline-offset-4 whitespace-nowrap shrink-0"
+                  onClick={() => handleSelectNeed()}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-bold text-[#C8102E] hover:text-[#A50D26] underline underline-offset-4 whitespace-nowrap shrink-0"
                 >
                   <span>{isEn ? 'Start at Stage 01 ($0)' : 'Bắt đầu ngay từ Bước 01 (0đ)'}</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1001,7 +1315,7 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
             ? 'Studio Capabilities & Service Commitment Slides'
             : 'Slide Chuyên Gia — Cam kết & Tiêu chuẩn Thiết kế Web'
         }
-        className="mx-auto mt-20 max-w-6xl px-4 sm:px-6 lg:px-8 scroll-mt-20"
+        className="mx-auto mt-14 sm:mt-20 max-w-6xl px-3.5 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
       >
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
@@ -1037,7 +1351,6 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
             </h2>
           </div>
 
-          {/* Slide Navigation Controls */}
           <div className="flex items-center gap-2 shrink-0">
             <span className="mr-1 font-mono text-xs font-semibold text-slate-500 tabular-nums">
               {activeSlide.indexLabel}
@@ -1061,11 +1374,10 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
           </div>
         </div>
 
-        {/* Slide Selector Strip */}
         <div
           role="tablist"
           aria-label={isEn ? 'Select capability slide' : 'Chọn slide chuyên môn'}
-          className="no-scrollbar mt-5 flex items-center gap-2 overflow-x-auto pb-1"
+          className="no-scrollbar mt-5 flex snap-x snap-mandatory items-center gap-2 overflow-x-auto pb-1"
         >
           {AGENCY_SLIDES.map((s, idx) => {
             const active = idx === activeSlideIdx;
@@ -1076,13 +1388,17 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveSlideIdx(idx)}
-                className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex min-h-[44px] sm:min-h-[40px] snap-start items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   active
                     ? 'border-[#0B192C] bg-[#0B192C] text-white'
                     : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-[#0B192C]'
                 }`}
               >
-                <span className={`font-mono tabular-nums ${active ? 'text-[#FCA5A5]' : 'text-[#C8102E]'}`}>
+                <span
+                  className={`font-mono tabular-nums ${
+                    active ? 'text-[#FCA5A5]' : 'text-[#C8102E]'
+                  }`}
+                >
                   0{idx + 1}
                 </span>
                 <span>
@@ -1107,10 +1423,29 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
           })}
         </div>
 
-        {/* Active Slide Split Presentation Card */}
-        <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+        <div
+          onTouchStart={(e) => {
+            slideTouchStartXRef.current = e.touches[0]?.clientX ?? null;
+            slideTouchStartYRef.current = e.touches[0]?.clientY ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const sx = slideTouchStartXRef.current;
+            const sy = slideTouchStartYRef.current;
+            const ex = e.changedTouches[0]?.clientX ?? null;
+            const ey = e.changedTouches[0]?.clientY ?? null;
+            slideTouchStartXRef.current = null;
+            slideTouchStartYRef.current = null;
+            if (sx === null || sy === null || ex === null || ey === null) return;
+            const dx = sx - ex;
+            const dy = Math.abs(sy - ey);
+            if (Math.abs(dx) > 48 && Math.abs(dx) > dy * 1.25) {
+              if (dx > 0) handleNextSlide();
+              else handlePrevSlide();
+            }
+          }}
+          className="mt-4 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm touch-pan-y"
+        >
           <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
-            {/* Editorial Visual */}
             <div className="relative aspect-[16/10] bg-slate-100 lg:col-span-7 lg:aspect-auto lg:min-h-[400px]">
               {!brokenImages[activeSlide.id] ? (
                 <img
@@ -1138,7 +1473,6 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
               </div>
             </div>
 
-            {/* Editorial Narrative & Concrete Specs */}
             <div className="flex flex-col justify-between p-5 sm:p-8 lg:col-span-5">
               <div>
                 <p className="text-xs font-medium text-slate-500">
@@ -1177,7 +1511,7 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
       </section>
 
       {/* =====================================================================
-          MODULE 3: EXPERT SPECIFICATIONS & ARTICLES (3 READABLE GUIDES)
+          MODULE 3: 4 EXPERT SPECIFICATIONS & EDITORIAL ARTICLES
          ===================================================================== */}
       <section
         aria-label={
@@ -1185,38 +1519,42 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
             ? 'Expert Web Design Articles & Specifications'
             : 'Bài viết & Đặc tả chuyên sâu về thiết kế Website'
         }
-        className="mx-auto mt-20 max-w-6xl px-4 sm:px-6 lg:px-8"
+        className="mx-auto mt-14 sm:mt-20 max-w-6xl px-3.5 sm:px-6 lg:px-8"
       >
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 pb-5">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold tracking-wide text-[#C8102E]">
-              {isEn ? 'Technical Specifications & Editorial Guides' : 'Góc Chuyên Gia · Đặc tả & Bài viết'}
+              {isEn
+                ? 'Listening · Craftsmanship · Technical Specifications'
+                : 'Góc Chuyên Gia · Sáng tạo, Lắng nghe & Đặc tả Kỹ thuật'}
             </p>
             <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight text-[#0B192C] sm:text-3xl text-balance">
               {isEn
-                ? 'Practical engineering standards before you invest in a website.'
-                : 'Hiểu đúng tiêu chuẩn kỹ thuật trước khi đầu tư website.'}
+                ? 'How thoughtful listening turns every idea into software beyond expectation.'
+                : 'Lắng nghe thấu hiểu để hoàn thành sản phẩm vượt ngoài mong đợi.'}
             </h2>
           </div>
           <p className="text-xs text-slate-500">
-            {isEn ? '3 concise guides · Click to read full spec' : '3 chuyên đề thực chiến · Bấm để đọc đầy đủ'}
+            {isEn
+              ? '4 editorial guides · Click to read full spec'
+              : '4 chuyên đề thực chiến · Bấm để đọc đầy đủ'}
           </p>
         </div>
 
-        <div className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-2">
           {EXPERT_ARTICLES.map((article) => (
             <article
               key={article.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-colors hover:border-[#0B192C]/35"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-colors hover:border-[#0B192C]/35 sm:flex-row"
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+              <div className="relative aspect-[4/3] sm:aspect-auto sm:w-44 md:w-48 lg:w-52 shrink-0 overflow-hidden bg-slate-100">
                 {!brokenImages[article.id] ? (
                   <img
                     src={article.image}
                     alt={isEn ? article.imageAltEn : article.imageAltVi}
                     referrerPolicy="no-referrer"
                     onError={() => markBroken(article.id)}
-                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center">
@@ -1237,23 +1575,23 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                     <span>{isEn ? article.readTimeEn : article.readTimeVi}</span>
                   </p>
 
-                  <h3 className="mt-2 font-display text-base font-bold leading-snug text-[#0B192C] group-hover:text-[#C8102E] transition-colors">
+                  <h3 className="mt-2 font-display text-[15px] sm:text-base font-bold leading-snug text-[#0B192C] group-hover:text-[#C8102E] transition-colors">
                     {isEn ? article.titleEn : article.titleVi}
                   </h3>
 
-                  <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-slate-600">
+                  <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-slate-600 line-clamp-3">
                     {isEn ? article.excerptEn : article.excerptVi}
                   </p>
                 </div>
 
-                <div className="mt-5 border-t border-slate-100 pt-3.5">
+                <div className="mt-4 border-t border-slate-100 pt-3">
                   <button
                     type="button"
                     onClick={() => setOpenArticle(article)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-bold text-[#0B192C] hover:text-[#C8102E] transition-colors whitespace-nowrap"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-bold text-[#0B192C] hover:text-[#C8102E] transition-colors whitespace-nowrap"
                   >
                     <BookOpen className="h-3.5 w-3.5 text-[#C8102E]" aria-hidden="true" />
-                    <span>{isEn ? 'Read full specification' : 'Đọc đặc tả chi tiết'}</span>
+                    <span>{isEn ? 'Read full article' : 'Đọc bài viết chi tiết'}</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
@@ -1264,23 +1602,27 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
       </section>
 
       {/* =====================================================================
-          EXPERT ARTICLE FULL READER MODAL (ACCESSIBLE, CLEAN, SCROLLABLE)
+          EXPERT ARTICLE FULL READER MODAL (BOTTOM SHEET ON MOBILE, CENTERED ON DESKTOP)
          ===================================================================== */}
       {openArticle && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/60 p-3 sm:p-6 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0B192C]/60 p-0 sm:items-center sm:p-6 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="expert-article-modal-title"
           onClick={() => setOpenArticle(null)}
         >
           <div
-            className="relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            className="relative flex max-h-[92dvh] sm:max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-7">
-              <p className="text-xs text-slate-500">
+            {/* Mobile Bottom Sheet Grab Handle */}
+            <div className="flex justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
+              <span className="h-1.5 w-10 rounded-full bg-slate-300" />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-7 sm:py-4">
+              <p className="text-xs text-slate-500 truncate">
                 <span className="font-semibold text-[#C8102E]">
                   {isEn ? openArticle.categoryEn : openArticle.categoryVi}
                 </span>
@@ -1294,23 +1636,22 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                 type="button"
                 onClick={() => setOpenArticle(null)}
                 aria-label={isEn ? 'Close article' : 'Đóng bài viết'}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C]"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 active:bg-slate-100 hover:border-[#0B192C] hover:text-[#0B192C]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Scrollable Body */}
-            <div className="overflow-y-auto px-5 py-6 sm:px-8 space-y-6">
+            <div className="overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-6 space-y-5 sm:space-y-6">
               <div>
                 <h3
                   id="expert-article-modal-title"
-                  className="font-display text-xl sm:text-2xl font-extrabold leading-snug text-[#0B192C]"
+                  className="font-display text-lg sm:text-2xl font-extrabold leading-snug text-[#0B192C]"
                 >
                   {isEn ? openArticle.titleEn : openArticle.titleVi}
                 </h3>
                 <p
-                  className="mt-3 text-base italic leading-relaxed text-[#0B192C]/85"
+                  className="mt-2.5 sm:mt-3 text-sm sm:text-base italic leading-relaxed text-[#0B192C]/85"
                   style={{ fontFamily: 'var(--font-editorial)' }}
                 >
                   “{isEn ? openArticle.leadQuoteEn : openArticle.leadQuoteVi}”
@@ -1326,10 +1667,10 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
                 />
               </div>
 
-              <div className="space-y-5">
+              <div className="space-y-4 sm:space-y-5">
                 {(isEn ? openArticle.sectionsEn : openArticle.sectionsVi).map((sec) => (
                   <div key={sec.heading}>
-                    <h4 className="font-display text-base font-bold text-[#0B192C]">
+                    <h4 className="font-display text-[15px] sm:text-base font-bold text-[#0B192C]">
                       {sec.heading}
                     </h4>
                     <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{sec.body}</p>
@@ -1339,11 +1680,16 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
 
               <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 sm:p-5">
                 <p className="text-xs font-bold text-[#0B192C]">
-                  {isEn ? 'Studio Standard Checklist' : 'Tiêu chuẩn áp dụng trực tiếp cho dự án của bạn'}
+                  {isEn
+                    ? 'Studio Standard Checklist'
+                    : 'Tiêu chuẩn áp dụng trực tiếp cho dự án của bạn'}
                 </p>
                 <ul className="mt-3 space-y-2">
                   {(isEn ? openArticle.checklistEn : openArticle.checklistVi).map((item) => (
-                    <li key={item} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700">
+                    <li
+                      key={item}
+                      className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700"
+                    >
                       <CheckCircle2
                         className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
                         aria-hidden="true"
@@ -1355,23 +1701,24 @@ export function AgencyExpertiseShowcase({ onStartForm }: AgencyExpertiseShowcase
               </div>
             </div>
 
-            {/* Modal Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-[#F8FAFC] px-5 py-4 sm:px-7">
+            <div className="pb-safe flex flex-col-reverse gap-2.5 border-t border-slate-200 bg-[#F8FAFC] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-4">
               <button
                 type="button"
                 onClick={() => setOpenArticle(null)}
-                className="inline-flex min-h-[42px] items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
               >
                 {isEn ? 'Close' : 'Đóng lại'}
               </button>
 
               <button
                 type="button"
-                onClick={handleCtaJump}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#C8102E] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A50D26]"
+                onClick={() => handleSelectNeed(openArticle.recommendedNeed)}
+                className="inline-flex min-h-[48px] sm:min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#A50D26]"
               >
-                <span>{isEn ? 'Request Your Free Demo ($0)' : 'Gửi ý tưởng & Nhận Demo 0đ'}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isEn ? 'Start With This Solution ($0 Demo)' : 'Chia sẻ ý tưởng & Nhận Demo 0đ'}
+                </span>
+                <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
             </div>
           </div>

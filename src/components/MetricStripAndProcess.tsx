@@ -3,42 +3,51 @@ import { ChevronDown } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import type { DemoTemplateDefinition, DemoTemplateId } from '../types/demoSandbox';
 import { AgencyExpertiseShowcase } from './AgencyExpertiseShowcase';
+import type { SolutionNeedId } from './HeroSection';
 import { InteractiveShowcaseGallery } from './demos/InteractiveShowcaseGallery';
 
 interface MetricStripAndProcessProps {
   onOpenTemplate: (templateId: DemoTemplateId) => void;
   onSelectTemplateForBrief: (template: DemoTemplateDefinition) => void;
   onCopyTemplateLink: (templateId: DemoTemplateId) => void;
+  onStartForm?: () => void;
+  onSelectSolutionNeed?: (needId: SolutionNeedId) => void;
 }
 
 export function MetricStripAndProcess({
   onOpenTemplate,
   onSelectTemplateForBrief,
   onCopyTemplateLink,
+  onStartForm,
+  onSelectSolutionNeed,
 }: MetricStripAndProcessProps) {
   const { t, siteSettings } = useAppContext();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
     <div className="no-print">
-      {/* 4-Column Quantitative Commitment Strip */}
+      {/* 4-Column Quantitative Commitment Strip (Crisp 2x2 on Smartphone, 4x1 on Desktop) */}
       <section
         id="thong-ke"
         aria-label={t.nav.process}
-        className="mx-auto mt-14 max-w-6xl px-4 sm:px-6 lg:px-8"
+        className="mx-auto mt-10 sm:mt-14 max-w-6xl px-3.5 sm:px-6 lg:px-8"
       >
-        <div className="grid grid-cols-1 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 lg:grid-cols-4">
           {t.metricsAndProcess.metrics.map((item, idx) => (
-            <div key={item.label} className="p-6">
+            <div key={item.label} className="bg-white p-4 sm:p-6">
               <p
-                className={`font-display text-2xl font-extrabold tracking-tight sm:text-3xl tabular-nums ${
+                className={`font-display text-xl font-extrabold tracking-tight sm:text-3xl tabular-nums ${
                   idx === 0 ? 'text-[#C8102E]' : 'text-[#0B192C]'
                 }`}
               >
                 {item.value}
               </p>
-              <p className="mt-1.5 text-sm font-semibold text-[#0B192C]">{item.label}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">{item.detail}</p>
+              <p className="mt-1 sm:mt-1.5 text-xs sm:text-sm font-semibold text-[#0B192C] leading-snug">
+                {item.label}
+              </p>
+              <p className="mt-1 text-[11px] sm:text-xs leading-relaxed text-slate-500">
+                {item.detail}
+              </p>
             </div>
           ))}
         </div>
@@ -53,16 +62,19 @@ export function MetricStripAndProcess({
         />
       )}
 
-      {/* 6-Stage Fullstack/DevOps Architecture Graphic + 4 Expert Slides + 3 Technical Articles */}
-      <AgencyExpertiseShowcase />
+      {/* 3 Core Solutions + 6-Stage Fullstack/DevOps Architecture + 4 Expert Slides + 4 Articles */}
+      <AgencyExpertiseShowcase
+        onStartForm={onStartForm}
+        onSelectSolutionNeed={onSelectSolutionNeed}
+      />
 
       {/* Support / Transparent FAQ Section */}
       <section
         id="ho-tro"
         aria-label={t.metricsAndProcess.faqKicker}
-        className="mx-auto mt-20 max-w-6xl px-4 pb-20 sm:px-6 lg:px-8 scroll-mt-20"
+        className="mx-auto mt-14 sm:mt-20 max-w-6xl px-3.5 pb-14 sm:px-6 sm:pb-20 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
       >
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <p className="text-xs font-semibold tracking-wide text-[#C8102E]">
               {t.metricsAndProcess.faqKicker}
@@ -84,7 +96,7 @@ export function MetricStripAndProcess({
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex min-h-[56px] w-full items-center justify-between gap-4 px-5 py-4 sm:px-6 sm:py-5 text-left"
+                    className="flex min-h-[56px] w-full items-center justify-between gap-4 px-4 py-4 sm:px-6 sm:py-5 text-left"
                   >
                     <span className="font-display text-sm font-bold text-[#0B192C] sm:text-base">
                       {item.q}
@@ -97,7 +109,7 @@ export function MetricStripAndProcess({
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-5 pb-5 sm:px-6 text-sm leading-relaxed text-slate-600">
+                    <div className="px-4 pb-5 sm:px-6 text-sm leading-relaxed text-slate-600">
                       {item.a}
                     </div>
                   )}

@@ -266,7 +266,7 @@ export function Step3ReviewConfirm({
               <button
                 type="button"
                 onClick={() => onJumpToStep(1)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap shrink-0"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 <span>{t.step3.editBtn}</span>
@@ -318,7 +318,7 @@ export function Step3ReviewConfirm({
             </dl>
           </div>
 
-          <div className="p-5">
+          <div className="p-4 sm:p-6">
             <div className="flex items-center justify-between gap-4">
               <h3 className="font-display text-sm font-bold text-[#0B192C]">
                 {t.step3.summaryBlock2}
@@ -326,7 +326,7 @@ export function Step3ReviewConfirm({
               <button
                 type="button"
                 onClick={() => onJumpToStep(2)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap shrink-0"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 <span>{t.step3.editBtn}</span>
@@ -470,7 +470,7 @@ export function Step3ReviewConfirm({
           type="button"
           onClick={onSubmit}
           disabled={isSubmitting || isCooldownLocked}
-          className="inline-flex w-full items-center justify-center gap-2.5 rounded-lg bg-[#C8102E] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#A50D26] disabled:opacity-55 disabled:cursor-not-allowed sm:w-auto whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#C8102E] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#A50D26] active:scale-[0.99] disabled:opacity-55 disabled:cursor-not-allowed sm:w-auto whitespace-nowrap shrink-0"
         >
           {isSubmitting ? (
             <>

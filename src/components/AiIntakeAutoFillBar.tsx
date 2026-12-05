@@ -196,7 +196,7 @@ export function AiIntakeAutoFillBar({
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] sm:min-h-[40px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
         >
           <span>{expanded ? (isEn ? 'Hide' : 'Thu gọn') : isEn ? 'Open Quick Fill' : 'Mở Điền nhanh'}</span>
           {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -204,8 +204,8 @@ export function AiIntakeAutoFillBar({
       </div>
 
       {expanded && (
-        <div className="mt-4 space-y-3 border-t border-slate-200/80 pt-4">
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        <div className="mt-4 space-y-3.5 border-t border-slate-200/80 pt-4">
+          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
             {/* Quick Idea Text */}
             <div className="lg:col-span-6">
               <label
@@ -224,12 +224,12 @@ export function AiIntakeAutoFillBar({
                     ? 'e.g. Boutique beachfront resort in Phu Quoc named Coral Bay, minimalist warm beige & navy style, direct room booking + Zalo chat...'
                     : 'VD: Chuỗi spa dưỡng sinh cao cấp tại TP.HCM tên An Nhiên, phong cách tối giản sang trọng, cần đặt lịch online, bảng giá dịch vụ và chat Zalo nhanh...'
                 }
-                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
+                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base sm:text-xs leading-relaxed text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
               />
             </div>
 
             {/* Reference / Existing URL + Sample Design Image */}
-            <div className="lg:col-span-6 flex flex-col justify-between gap-3">
+            <div className="lg:col-span-6 flex flex-col justify-between gap-3.5">
               <div>
                 <label
                   htmlFor="aiQuickUrl"
@@ -239,18 +239,19 @@ export function AiIntakeAutoFillBar({
                 </label>
                 <div className="relative mt-1.5">
                   <Link2
-                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 sm:h-3.5 sm:w-3.5 -translate-y-1/2 text-slate-400"
                     aria-hidden="true"
                   />
                   <input
                     id="aiQuickUrl"
                     type="url"
+                    inputMode="url"
                     value={referenceUrl}
                     onChange={(e) => setReferenceUrl(e.target.value)}
                     placeholder={
                       isEn ? 'https://example.com (optional)' : 'https://webcu.vn hoặc link mẫu tham khảo'
                     }
-                    className="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-xs text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
+                    className="block min-h-[44px] sm:min-h-[38px] w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 sm:pl-8 pr-3 text-base sm:text-xs text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
                   />
                 </div>
               </div>
@@ -272,7 +273,7 @@ export function AiIntakeAutoFillBar({
                       <img
                         src={sampleImage.previewUrl}
                         alt={sampleImage.name}
-                        className="h-8 w-10 rounded object-cover border border-slate-200 shrink-0"
+                        className="h-9 w-11 rounded object-cover border border-slate-200 shrink-0"
                       />
                       <span className="truncate text-xs font-medium text-[#0B192C]">
                         {sampleImage.name}
@@ -285,22 +286,22 @@ export function AiIntakeAutoFillBar({
                         if (fileInputRef.current) fileInputRef.current.value = '';
                       }}
                       aria-label={isEn ? 'Remove image' : 'Xóa ảnh mẫu'}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-[#C8102E]"
+                      className="inline-flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-[#C8102E]"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                     </button>
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="mt-1.5 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
+                    className="mt-1.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-center text-xs font-medium text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
                   >
-                    <ImagePlus className="h-3.5 w-3.5 text-[#C8102E]" aria-hidden="true" />
+                    <ImagePlus className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0 text-[#C8102E]" aria-hidden="true" />
                     <span>
                       {isEn
-                        ? 'Choose PNG / JPG / WebP screenshot (auto-detects layout & palette)'
-                        : 'Chọn ảnh chụp web mẫu (Tự động rút bảng màu & phong cách)'}
+                        ? 'Choose PNG / JPG / WebP screenshot'
+                        : 'Chọn ảnh chụp web mẫu (Tự rút bảng màu)'}
                     </span>
                   </button>
                 )}
@@ -308,14 +309,14 @@ export function AiIntakeAutoFillBar({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <p className="text-xs text-slate-500">
               {isEn
                 ? 'You can review, edit, or undo every auto-filled field before submitting.'
                 : 'Mọi thông tin điền sẵn đều có thể chỉnh sửa tự do hoặc hoàn tác chỉ với 1 bấm.'}
             </p>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
               {canUndo && onUndoApply && (
                 <button
                   type="button"
@@ -323,7 +324,7 @@ export function AiIntakeAutoFillBar({
                     onUndoApply();
                     setLastResult(null);
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>{isEn ? 'Undo Quick Fill' : 'Hoàn tác điền nhanh'}</span>
@@ -334,7 +335,7 @@ export function AiIntakeAutoFillBar({
                 type="button"
                 disabled={loading}
                 onClick={() => void handleRunAutofill()}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A50D26] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[46px] sm:min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#C8102E] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#A50D26] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
               >
                 {loading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

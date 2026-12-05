@@ -329,7 +329,7 @@ export function Step2ExtendedInfo({
             <button
               type="button"
               onClick={handleApplyRecommendedFeatures}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#0B192C] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg border border-[#0B192C] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isEn ? 'Auto-pick best fit' : 'Chọn nhanh gợi ý'}</span>
@@ -517,7 +517,7 @@ export function Step2ExtendedInfo({
                         e.stopPropagation();
                         onPreviewDemo(style.demoStyleId!);
                       }}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap"
+                      className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap"
                     >
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.step2.previewDemoBtn}</span>
@@ -589,7 +589,7 @@ export function Step2ExtendedInfo({
               <button
                 type="button"
                 onClick={addCustomColor}
-                className="min-h-[40px] rounded-lg border border-[#0B192C] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#0B192C] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
                 {t.step2.addColorBtn}
               </button>
@@ -600,7 +600,7 @@ export function Step2ExtendedInfo({
                 {data.brandColors.map((hex) => (
                   <div
                     key={hex}
-                    className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs"
+                    className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs"
                   >
                     <span
                       className="h-3.5 w-3.5 rounded-sm border border-black/10"
@@ -611,9 +611,9 @@ export function Step2ExtendedInfo({
                       type="button"
                       onClick={() => toggleColor(hex)}
                       aria-label={`Remove ${hex}`}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:text-[#C8102E]"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded text-slate-400 hover:text-[#C8102E]"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-4 w-4" />
                     </button>
                   </div>
                 ))}
@@ -862,9 +862,9 @@ export function Step2ExtendedInfo({
                               type="button"
                               onClick={() => removeAsset(asset.id)}
                               aria-label={`Remove ${asset.name}`}
-                              className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#0B192C]/85 text-white hover:bg-[#C8102E] transition-colors"
+                              className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-[#0B192C]/85 text-white hover:bg-[#C8102E] transition-colors"
                             >
-                              <X className="h-3.5 w-3.5" />
+                              <X className="h-4 w-4" />
                             </button>
                           </div>
                         );

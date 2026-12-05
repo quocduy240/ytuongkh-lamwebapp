@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -410,6 +410,8 @@ export function InteractiveShowcaseGallery({
   const [currentSlide, setCurrentSlide] = useState<number>(1);
   const [expandLevel, setExpandLevel] = useState<'slide' | 'more' | 'all'>('slide');
   const [copiedId, setCopiedId] = useState<DemoTemplateId | null>(null);
+  const swipeStartXRef = useRef<number | null>(null);
+  const swipeStartYRef = useRef<number | null>(null);
 
   const allTemplates = useMemo(
     () => ALL_DEMO_TEMPLATE_IDS.map((id) => DEMO_TEMPLATE_REGISTRY[id]),
@@ -488,7 +490,7 @@ export function InteractiveShowcaseGallery({
           handleGoToSlide(safeSlide === totalSlides ? 1 : safeSlide + 1);
         }
       }}
-      className="mx-auto mt-20 max-w-6xl px-4 sm:px-6 lg:px-8 scroll-mt-20"
+      className="mx-auto mt-14 sm:mt-20 max-w-6xl px-3.5 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
     >
       {/* Editorial Section Header */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -514,12 +516,12 @@ export function InteractiveShowcaseGallery({
 
       {/* Main Framed Showcase Container */}
       <div className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        {/* Top Toolbar: Industry Category Filter + Slide Quick Nav */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[#F8FAFC] px-4 py-3.5 sm:px-6">
+        {/* Top Toolbar: Swipeable Category Filter on Mobile + Slide Quick Nav */}
+        <div className="flex flex-col gap-3 border-b border-slate-200 bg-[#F8FAFC] px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6">
           <div
             role="tablist"
             aria-label={isEn ? 'Filter templates by industry' : 'Lọc mẫu theo nhóm ngành'}
-            className="flex flex-wrap items-center gap-1"
+            className="no-scrollbar flex flex-nowrap snap-x snap-mandatory items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible"
           >
             {SHOWCASE_CATEGORY_TABS.map((tab) => {
               const active = activeCategory === tab.id;
@@ -530,10 +532,10 @@ export function InteractiveShowcaseGallery({
                   role="tab"
                   aria-selected={active}
                   onClick={() => handleChangeCategory(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[40px] sm:min-h-[34px] snap-start rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-[#0B192C] text-white'
-                      : 'text-slate-600 hover:bg-white hover:text-[#0B192C]'
+                      : 'border border-slate-200/70 bg-white/80 sm:border-transparent sm:bg-transparent text-slate-600 hover:bg-white hover:text-[#0B192C]'
                   }`}
                 >
                   {tab.label[lang]}
@@ -544,38 +546,40 @@ export function InteractiveShowcaseGallery({
 
           {/* Top Compact Slide 1–5 Indicator & Prev/Next */}
           {totalSlides > 1 && expandLevel !== 'all' && (
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center justify-between sm:justify-end gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => handleGoToSlide(safeSlide === 1 ? totalSlides : safeSlide - 1)}
                 aria-label={isEn ? 'Previous slide' : 'Slide trước'}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
+                className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 active:bg-slate-100 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              {slideNumbers.map((num) => {
-                const isCurrent = num === safeSlide;
-                return (
-                  <button
-                    key={num}
-                    type="button"
-                    aria-current={isCurrent ? 'page' : undefined}
-                    onClick={() => handleGoToSlide(num)}
-                    className={`inline-flex h-8 min-w-[32px] items-center justify-center rounded-lg px-2 font-mono text-xs font-bold tabular-nums transition-colors ${
-                      isCurrent
-                        ? 'bg-[#C8102E] text-white'
-                        : 'border border-slate-200 bg-white text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C]'
-                    }`}
-                  >
-                    {num}
-                  </button>
-                );
-              })}
+              <div className="flex items-center gap-1">
+                {slideNumbers.map((num) => {
+                  const isCurrent = num === safeSlide;
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      aria-current={isCurrent ? 'page' : undefined}
+                      onClick={() => handleGoToSlide(num)}
+                      className={`inline-flex h-10 min-w-[38px] sm:h-8 sm:min-w-[32px] items-center justify-center rounded-lg px-2 font-mono text-xs font-bold tabular-nums transition-colors ${
+                        isCurrent
+                          ? 'bg-[#C8102E] text-white'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C]'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 onClick={() => handleGoToSlide(safeSlide === totalSlides ? 1 : safeSlide + 1)}
                 aria-label={isEn ? 'Next slide' : 'Slide tiếp theo'}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
+                className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 active:bg-slate-100 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -583,8 +587,31 @@ export function InteractiveShowcaseGallery({
           )}
         </div>
 
-        {/* Live Animated Cards Grid (Slide Row or Expanded Downward Rows) */}
-        <div className="p-4 sm:p-6">
+        {/* Live Animated Cards Grid (Touch-Swipeable on Smartphones) */}
+        <div
+          onTouchStart={(e) => {
+            if (totalSlides <= 1 || expandLevel === 'all') return;
+            swipeStartXRef.current = e.touches[0]?.clientX ?? null;
+            swipeStartYRef.current = e.touches[0]?.clientY ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (totalSlides <= 1 || expandLevel === 'all') return;
+            const sx = swipeStartXRef.current;
+            const sy = swipeStartYRef.current;
+            const ex = e.changedTouches[0]?.clientX ?? null;
+            const ey = e.changedTouches[0]?.clientY ?? null;
+            swipeStartXRef.current = null;
+            swipeStartYRef.current = null;
+            if (sx === null || sy === null || ex === null || ey === null) return;
+            const dx = sx - ex;
+            const dy = Math.abs(sy - ey);
+            if (Math.abs(dx) > 54 && Math.abs(dx) > dy * 1.3) {
+              if (dx > 0) handleGoToSlide(safeSlide === totalSlides ? 1 : safeSlide + 1);
+              else handleGoToSlide(safeSlide === 1 ? totalSlides : safeSlide - 1);
+            }
+          }}
+          className="p-3.5 sm:p-6 touch-pan-y"
+        >
           <AnimatePresence mode="wait">
             <motion.div
               key={`${activeCategory}-${safeSlide}-${expandLevel}`}
@@ -650,7 +677,7 @@ export function InteractiveShowcaseGallery({
                       <button
                         type="button"
                         onClick={() => onOpenTemplate(template.id)}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-[#162C4A] transition-colors whitespace-nowrap"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-[#162C4A] active:scale-[0.99] transition-all whitespace-nowrap"
                       >
                         <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>{isEn ? 'Experience Live Demo' : 'Trải nghiệm trực tiếp'}</span>
@@ -660,10 +687,10 @@ export function InteractiveShowcaseGallery({
                         <button
                           type="button"
                           onClick={() => onSelectTemplateForBrief(template)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#C8102E] hover:text-[#C8102E] transition-colors whitespace-nowrap"
+                          className="inline-flex min-h-[44px] sm:min-h-[38px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#C8102E] hover:text-[#C8102E] transition-colors whitespace-nowrap"
                         >
                           <Wand2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>
+                          <span className="truncate">
                             {isEn ? 'Select & Customize' : 'Chọn & biến tấu mẫu này'}
                           </span>
                         </button>
@@ -673,12 +700,12 @@ export function InteractiveShowcaseGallery({
                           onClick={() => handleCopy(template.id)}
                           title={isEn ? 'Copy shareable demo link' : 'Sao chép link gửi Zalo'}
                           aria-label={isEn ? 'Copy shareable demo link' : 'Sao chép link mẫu'}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
+                          className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 active:bg-slate-100 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
                         >
                           {isCopied ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                            <Check className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-emerald-600" aria-hidden="true" />
                           ) : (
-                            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Link2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                           )}
                         </button>
                       </div>
@@ -710,9 +737,10 @@ export function InteractiveShowcaseGallery({
               <button
                 type="button"
                 onClick={() => handleGoToSlide(safeSlide === 1 ? totalSlides : safeSlide - 1)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors whitespace-nowrap"
+                aria-label={isEn ? 'Previous slide' : 'Slide trước'}
+                className="inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors whitespace-nowrap"
               >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{isEn ? 'Prev' : 'Trước'}</span>
               </button>
 
@@ -724,7 +752,7 @@ export function InteractiveShowcaseGallery({
                     type="button"
                     aria-current={isCurrent ? 'page' : undefined}
                     onClick={() => handleGoToSlide(num)}
-                    className={`inline-flex h-8 min-w-[34px] items-center justify-center rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums transition-colors ${
+                    className={`inline-flex h-10 min-w-[38px] sm:h-8 sm:min-w-[34px] items-center justify-center rounded-lg px-2.5 font-mono text-xs font-bold tabular-nums transition-colors ${
                       isCurrent
                         ? 'bg-[#0B192C] text-white'
                         : 'border border-slate-200 bg-white text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C]'
@@ -738,23 +766,24 @@ export function InteractiveShowcaseGallery({
               <button
                 type="button"
                 onClick={() => handleGoToSlide(safeSlide === totalSlides ? 1 : safeSlide + 1)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors whitespace-nowrap"
+                aria-label={isEn ? 'Next slide' : 'Slide tiếp theo'}
+                className="inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors whitespace-nowrap"
               >
                 <span className="hidden sm:inline">{isEn ? 'Next' : 'Tiếp'}</span>
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronRight className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
               </button>
             </nav>
           )}
 
           {/* Right Downward Expand / Collapse Controls */}
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2">
             {filteredTemplates.length > SLIDE_SIZE && expandLevel === 'slide' && (
               <button
                 type="button"
                 onClick={() =>
                   setExpandLevel(filteredTemplates.length <= SLIDE_SIZE * 2 ? 'all' : 'more')
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#0B192C] bg-white px-3.5 py-2 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-[#0B192C] bg-white px-3.5 py-2 text-xs font-semibold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
                 <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -769,7 +798,7 @@ export function InteractiveShowcaseGallery({
               <button
                 type="button"
                 onClick={() => setExpandLevel('all')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#A50D26] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-[#C8102E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#A50D26] transition-colors whitespace-nowrap shrink-0"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -784,7 +813,7 @@ export function InteractiveShowcaseGallery({
               <button
                 type="button"
                 onClick={() => setExpandLevel('slide')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors whitespace-nowrap shrink-0"
               >
                 <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>

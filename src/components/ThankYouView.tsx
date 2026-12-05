@@ -262,7 +262,7 @@ export function ThankYouView({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => void handleCopyZaloMessage()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#C8102E] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#A50D26] whitespace-nowrap"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#A50D26] active:scale-[0.99] whitespace-nowrap"
             >
               <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
@@ -274,12 +274,12 @@ export function ThankYouView({
             <button
               type="button"
               onClick={() => void handleCopyZaloMessage()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors whitespace-nowrap"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors"
             >
               {copiedZaloMsg ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                  <span className="truncate">
                     {isEn
                       ? 'Copied brief summary — paste into Zalo!'
                       : 'Đã chép mã hồ sơ — chỉ cần dán vào Zalo!'}
@@ -287,8 +287,8 @@ export function ThankYouView({
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
+                  <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
                     {isEn
                       ? `Copy brief summary (${requestCode})`
                       : `Sao chép tóm tắt gửi Zalo (${requestCode})`}
@@ -349,7 +349,7 @@ export function ThankYouView({
                     type="button"
                     disabled={sendingCode}
                     onClick={() => void handleSendCode()}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A50D26] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A50D26] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
                   >
                     {sendingCode ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -365,7 +365,7 @@ export function ThankYouView({
 
               {challengeToken && (
                 <div className="space-y-3 border-t border-slate-100 pt-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
                     <input
                       type="text"
                       inputMode="numeric"
@@ -373,13 +373,13 @@ export function ThankYouView({
                       value={codeInput}
                       onChange={(e) => setCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder={isEn ? 'Enter 6-digit code' : 'Nhập mã 6 chữ số'}
-                      className="w-44 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm tracking-widest text-[#0B192C] focus:border-[#0B192C] focus:outline-none"
+                      className="min-h-[44px] w-full sm:w-44 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-base sm:text-sm tracking-widest text-[#0B192C] focus:border-[#0B192C] focus:outline-none"
                     />
                     <button
                       type="button"
                       disabled={verifyingCode || codeInput.length !== 6}
                       onClick={() => void handleVerifyCode()}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#0B192C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132845] disabled:opacity-50 transition-colors whitespace-nowrap"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#0B192C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132845] disabled:opacity-50 transition-colors whitespace-nowrap"
                     >
                       {verifyingCode && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       <span>{isEn ? 'Confirm Email' : 'Xác nhận ngay'}</span>
@@ -388,7 +388,7 @@ export function ThankYouView({
                       type="button"
                       disabled={sendingCode || resendCooldown > 0}
                       onClick={() => void handleSendCode()}
-                      className="text-xs font-medium text-slate-500 hover:text-[#0B192C] disabled:opacity-50 tabular-nums"
+                      className="min-h-[40px] text-xs font-medium text-slate-500 hover:text-[#0B192C] disabled:opacity-50 tabular-nums"
                     >
                       {resendCooldown > 0
                         ? isEn
@@ -470,11 +470,11 @@ export function ThankYouView({
       </div>
 
       {/* Client Actions */}
-      <div className="no-print flex flex-wrap items-center gap-3 border-t border-slate-200 pt-6">
+      <div className="no-print grid grid-cols-1 gap-2.5 border-t border-slate-200 pt-6 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
         <button
           type="button"
           onClick={handleDownloadClientTxt}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#0B192C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#132845] transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0B192C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#132845] transition-colors whitespace-nowrap shrink-0"
         >
           <FileText className="h-4 w-4" aria-hidden="true" />
           <span>{t.thankYou.downloadTxtBtn}</span>
@@ -483,7 +483,7 @@ export function ThankYouView({
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
         >
           <Printer className="h-4 w-4" aria-hidden="true" />
           <span>{t.thankYou.printBtn}</span>
@@ -492,7 +492,7 @@ export function ThankYouView({
         <button
           type="button"
           onClick={onOpenPlaybook}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
         >
           <BookOpen className="h-4 w-4" aria-hidden="true" />
           <span>{t.thankYou.openGuideBtn}</span>
@@ -502,7 +502,7 @@ export function ThankYouView({
           type="button"
           disabled={isCreateNewLocked}
           onClick={onCreateNew}
-          className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 sm:ml-auto ${
+          className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 sm:ml-auto ${
             isCreateNewLocked
               ? 'border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed'
               : 'border-slate-300 bg-white text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C]'
