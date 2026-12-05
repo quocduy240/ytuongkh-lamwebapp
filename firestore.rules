@@ -1,0 +1,1303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable Hardened Primitives
+    // ------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPortalToken(token) {
+      return token is string && token.size() >= 24 && token.size() <= 96 && token.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Zero-lookup Admin check safe for allow list queries (no get()/exists() cost)
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'duyvothucduong@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isBoundedMapList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    function isNonNegInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Blueprints (No existing()/diff() inside helpers)
+    // ------------------------------------------------------------------
+    function isValidPublicConfig(data, configId) {
+      return data.keys().hasAll(['schemaVersion', 'section', 'payload', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['schemaVersion', 'section', 'payload', 'updatedAt', 'updatedBy'])
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100
+        && data.section in ['site_settings', 'catalog', 'playbook']
+        && data.section == configId
+        && data.payload is map
+        && data.updatedAt == request.time
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAdminSettings(data) {
+      return data.keys().hasAll([
+          'schemaVersion',
+          'webhookUrl',
+          'webhookDeliveryMode',
+          'enableAutoWebhook',
+          'defaultPrdLanguage',
+          'securityEdge',
+          'aiOrchestration',
+          'customConfigs',
+          'backendPlaybook',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'schemaVersion',
+          'webhookUrl',
+          'webhookDeliveryMode',
+          'enableAutoWebhook',
+          'defaultPrdLanguage',
+          'securityEdge',
+          'demoFactory',
+          'aiOrchestration',
+          'customConfigs',
+          'backendPlaybook',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100
+        && isBoundedString(data.webhookUrl, 0, 500)
+        && data.webhookDeliveryMode in ['direct_gas', 'edge_proxy']
+        && data.enableAutoWebhook is bool
+        && data.defaultPrdLanguage in ['vi', 'en', 'bilingual']
+        && data.securityEdge is map
+        && (!('demoFactory' in data) || data.demoFactory is map)
+        && data.aiOrchestration is map
+        && isBoundedMapList(data.customConfigs, 30)
+        && data.backendPlaybook is map
+        && data.updatedAt == request.time
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'requestCode',
+          'submittedLanguage',
+          'status',
+          'fullName',
+          'phoneZalo',
+          'email',
+          'brandName',
+          'websiteType',
+          'industry',
+          'primaryGoal',
+          'businessSummary',
+          'timeline',
+          'features',
+          'otherFeature',
+          'visualStyle',
+          'brandColors',
+          'referenceLinks',
+          'uploadedAssetsMeta',
+          'domainStatus',
+          'existingDomain',
+          'designBudget',
+          'maintenanceBudget',
+          'freeformNotes',
+          'adminNotes',
+          'deliveredDemoUrl',
+          'piiEncrypted',
+          'encryptedPii',
+          'aiTriageSummary',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requestCode',
+          'submittedLanguage',
+          'status',
+          'fullName',
+          'contactChannel',
+          'phoneZalo',
+          'email',
+          'brandName',
+          'websiteType',
+          'templateReferenceUrl',
+          'industry',
+          'primaryGoal',
+          'primaryGoalDetail',
+          'businessSummary',
+          'timeline',
+          'features',
+          'aiAutomationTasks',
+          'otherFeature',
+          'visualStyle',
+          'brandColors',
+          'referenceLinks',
+          'uploadedAssetsMeta',
+          'domainStatus',
+          'existingDomain',
+          'designBudget',
+          'maintenanceBudget',
+          'freeformNotes',
+          'referralCode',
+          'adminNotes',
+          'deliveredDemoUrl',
+          'piiEncrypted',
+          'encryptedPii',
+          'aiTriageSummary',
+          'workflowMeta',
+          'studioPack',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isBoundedString(data.requestCode, 5, 32)
+        && data.requestCode.matches('^[A-Z0-9\\-]+$')
+        && data.submittedLanguage in ['vi', 'en']
+        && data.status in ['new', 'demo_sent', 'in_progress', 'completed']
+        && isBoundedString(data.fullName, 2, 120)
+        && (!('contactChannel' in data) || data.contactChannel in ['zalo', 'messenger', 'telegram', 'whatsapp', 'phone'])
+        && isBoundedString(data.phoneZalo, 3, 64)
+        && isBoundedString(data.email, 0, 160)
+        && isBoundedString(data.brandName, 1, 160)
+        && isBoundedString(data.websiteType, 1, 64)
+        && (!('templateReferenceUrl' in data) || isBoundedString(data.templateReferenceUrl, 0, 500))
+        && isBoundedString(data.industry, 1, 160)
+        && isBoundedString(data.primaryGoal, 0, 160)
+        && (!('primaryGoalDetail' in data) || isBoundedString(data.primaryGoalDetail, 0, 1000))
+        && isBoundedString(data.businessSummary, 0, 2500)
+        && isBoundedString(data.timeline, 0, 100)
+        && isBoundedStringList(data.features, 25)
+        && (!('aiAutomationTasks' in data) || isBoundedStringList(data.aiAutomationTasks, 10))
+        && isBoundedString(data.otherFeature, 0, 500)
+        && isBoundedString(data.visualStyle, 0, 64)
+        && isBoundedStringList(data.brandColors, 2)
+        && isBoundedMapList(data.referenceLinks, 5)
+        && isBoundedMapList(data.uploadedAssetsMeta, 10)
+        && data.domainStatus in ['have_domain', 'need_advice', 'unsure']
+        && isBoundedString(data.existingDomain, 0, 160)
+        && isBoundedString(data.designBudget, 0, 100)
+        && isBoundedString(data.maintenanceBudget, 0, 100)
+        && isBoundedString(data.freeformNotes, 0, 4000)
+        && (!('referralCode' in data) || isBoundedString(data.referralCode, 0, 32))
+        && isBoundedString(data.adminNotes, 0, 3000)
+        && isBoundedString(data.deliveredDemoUrl, 0, 500)
+        && data.piiEncrypted is bool
+        && data.encryptedPii is map
+        && isBoundedString(data.aiTriageSummary, 0, 600)
+        && (!('workflowMeta' in data) || data.workflowMeta is map)
+        && (!('studioPack' in data) || data.studioPack is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiRun(data) {
+      return data.keys().hasAll([
+          'agentId',
+          'targetRequestCode',
+          'priority',
+          'requestedTier',
+          'effectiveTier',
+          'modelUsed',
+          'downgraded',
+          'cacheHit',
+          'inputHash',
+          'promptTokens',
+          'outputTokens',
+          'totalTokens',
+          'summary',
+          'outputMarkdown',
+          'status',
+          'createdAt',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'agentId',
+          'targetRequestCode',
+          'priority',
+          'requestedTier',
+          'effectiveTier',
+          'modelUsed',
+          'downgraded',
+          'cacheHit',
+          'inputHash',
+          'promptTokens',
+          'outputTokens',
+          'totalTokens',
+          'summary',
+          'outputMarkdown',
+          'status',
+          'createdAt',
+          'createdBy'
+        ])
+        && data.agentId in ['triage_spam', 'brief_analyzer', 'executive_digest', 'architecture_advisor']
+        && isBoundedString(data.targetRequestCode, 1, 64)
+        && data.priority in ['low', 'normal', 'high']
+        && data.requestedTier in ['eco', 'standard', 'deep']
+        && data.effectiveTier in ['eco', 'standard', 'deep']
+        && isBoundedString(data.modelUsed, 1, 64)
+        && data.downgraded is bool
+        && data.cacheHit is bool
+        && isBoundedString(data.inputHash, 0, 128)
+        && isNonNegInt(data.promptTokens, 5000000)
+        && isNonNegInt(data.outputTokens, 5000000)
+        && isNonNegInt(data.totalTokens, 10000000)
+        && isBoundedString(data.summary, 0, 300)
+        && isBoundedString(data.outputMarkdown, 0, 12000)
+        && data.status in ['completed', 'skipped_budget', 'error']
+        && data.createdAt is timestamp
+        && isBoundedString(data.createdBy, 1, 128)
+        && data.createdBy == request.auth.uid;
+    }
+
+    function isValidDemoSite(data, demoId) {
+      return data.keys().hasAll([
+          'demoId',
+          'submissionId',
+          'requestCode',
+          'brandName',
+          'subdomainUrl',
+          'fallbackPreviewUrl',
+          'gitBranchName',
+          'gitBranchUrl',
+          'status',
+          'blueprint',
+          'expiresAt',
+          'createdAt',
+          'updatedAt',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'demoId',
+          'submissionId',
+          'requestCode',
+          'brandName',
+          'subdomainUrl',
+          'fallbackPreviewUrl',
+          'gitBranchName',
+          'gitBranchUrl',
+          'status',
+          'blueprint',
+          'expiresAt',
+          'createdAt',
+          'updatedAt',
+          'createdBy'
+        ])
+        && isBoundedString(data.demoId, 5, 64)
+        && data.demoId == demoId
+        && data.demoId.matches('^demoweb-[a-z0-9\\-]+$')
+        && isBoundedString(data.submissionId, 1, 128)
+        && isBoundedString(data.requestCode, 3, 32)
+        && isBoundedString(data.brandName, 1, 160)
+        && isBoundedString(data.subdomainUrl, 8, 240)
+        && isBoundedString(data.fallbackPreviewUrl, 4, 240)
+        && isBoundedString(data.gitBranchName, 3, 160)
+        && isBoundedString(data.gitBranchUrl, 0, 300)
+        && data.status in ['active', 'expired', 'revoked']
+        && data.blueprint is map
+        && isBoundedString(data.expiresAt, 10, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isBoundedString(data.createdBy, 1, 128)
+        && data.createdBy == request.auth.uid;
+    }
+
+    function isValidDemoFeedback(data) {
+      return data.keys().hasAll([
+          'demoId',
+          'requestCode',
+          'brandName',
+          'actionType',
+          'contactChannel',
+          'preferredTime',
+          'selectedPackage',
+          'message',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'demoId',
+          'requestCode',
+          'brandName',
+          'actionType',
+          'contactChannel',
+          'preferredTime',
+          'selectedPackage',
+          'message',
+          'createdAt'
+        ])
+        && isBoundedString(data.demoId, 5, 64)
+        && data.demoId.matches('^demoweb-[a-z0-9\\-]+$')
+        && isBoundedString(data.requestCode, 0, 32)
+        && isBoundedString(data.brandName, 0, 160)
+        && data.actionType in ['request_proposal', 'request_revision', 'request_extend']
+        && isBoundedString(data.contactChannel, 0, 120)
+        && isBoundedString(data.preferredTime, 0, 120)
+        && isBoundedString(data.selectedPackage, 0, 160)
+        && isBoundedString(data.message, 0, 2000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAgencyCommerceConfig(data) {
+      return data.keys().hasAll(['schemaVersion', 'payload', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['schemaVersion', 'payload', 'updatedAt', 'updatedBy'])
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100
+        && data.payload is map
+        && data.updatedAt == request.time
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAgencyClient(data) {
+      return data.keys().hasAll([
+          'clientCode',
+          'fullName',
+          'brandName',
+          'stage',
+          'portalToken',
+          'referralCode',
+          'payload',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'clientCode',
+          'fullName',
+          'brandName',
+          'stage',
+          'portalToken',
+          'referralCode',
+          'payload',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isBoundedString(data.clientCode, 3, 32)
+        && isBoundedString(data.fullName, 1, 160)
+        && isBoundedString(data.brandName, 1, 160)
+        && data.stage in ['lead', 'demo_viewed', 'purchased', 'expansion']
+        && isValidPortalToken(data.portalToken)
+        && isBoundedString(data.referralCode, 3, 32)
+        && data.payload is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAgencyContract(data) {
+      return data.keys().hasAll([
+          'contractNumber',
+          'clientId',
+          'status',
+          'payload',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'contractNumber',
+          'clientId',
+          'status',
+          'payload',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isBoundedString(data.contractNumber, 3, 32)
+        && isBoundedString(data.clientId, 1, 128)
+        && data.status in ['draft', 'sent', 'accepted', 'completed', 'cancelled']
+        && data.payload is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAgencyInvoice(data) {
+      return data.keys().hasAll([
+          'invoiceNumber',
+          'clientId',
+          'contractId',
+          'status',
+          'payload',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'invoiceNumber',
+          'clientId',
+          'contractId',
+          'status',
+          'payload',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isBoundedString(data.invoiceNumber, 3, 32)
+        && isBoundedString(data.clientId, 1, 128)
+        && isBoundedString(data.contractId, 0, 128)
+        && data.status in ['draft', 'issued', 'deposit_paid', 'paid', 'overdue', 'void']
+        && data.payload is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAgencyReferral(data) {
+      return data.keys().hasAll([
+          'referralCode',
+          'referrerClientId',
+          'status',
+          'payload',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'referralCode',
+          'referrerClientId',
+          'status',
+          'payload',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isBoundedString(data.referralCode, 3, 32)
+        && isBoundedString(data.referrerClientId, 1, 128)
+        && data.status in ['lead_submitted', 'demo_viewed', 'converted_paid', 'reward_settled']
+        && data.payload is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidClientPortal(data, portalToken) {
+      return data.keys().hasAll([
+          'portalToken',
+          'clientId',
+          'brandName',
+          'snapshot',
+          'clientAcceptedContract',
+          'clientAcceptedAt',
+          'clientAcceptedName',
+          'clientUpgradeRequestNote',
+          'clientUpgradeRequestedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'portalToken',
+          'clientId',
+          'brandName',
+          'snapshot',
+          'clientAcceptedContract',
+          'clientAcceptedAt',
+          'clientAcceptedName',
+          'clientUpgradeRequestNote',
+          'clientUpgradeRequestedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isValidPortalToken(data.portalToken)
+        && data.portalToken == portalToken
+        && isBoundedString(data.clientId, 1, 128)
+        && isBoundedString(data.brandName, 1, 160)
+        && data.snapshot is map
+        && data.clientAcceptedContract is bool
+        && isBoundedString(data.clientAcceptedAt, 0, 64)
+        && isBoundedString(data.clientAcceptedName, 0, 120)
+        && isBoundedString(data.clientUpgradeRequestNote, 0, 1500)
+        && isBoundedString(data.clientUpgradeRequestedAt, 0, 64)
+        && data.updatedAt is timestamp
+        && isBoundedString(data.updatedBy, 1, 128);
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll([
+          'eventType',
+          'pagePath',
+          'styleId',
+          'viewport',
+          'language',
+          'source',
+          'sessionHash',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'eventType',
+          'pagePath',
+          'styleId',
+          'viewport',
+          'language',
+          'source',
+          'sessionHash',
+          'createdAt'
+        ])
+        && data.eventType in [
+          'page_view',
+          'demo_modal_open',
+          'demo_style_view',
+          'demo_style_apply',
+          'demo_viewport_switch',
+          'demo_link_copy',
+          'demo_open_standalone'
+        ]
+        && isBoundedString(data.pagePath, 1, 120)
+        && data.styleId in [
+          '',
+          'minimal_modern',
+          'luxury_premium',
+          'nail_spa_beauty',
+          'tech_dark',
+          'friendly_creative',
+          'corporate_pro'
+        ]
+        && data.viewport in ['', 'desktop', 'tablet', 'mobile']
+        && data.language in ['vi', 'en']
+        && data.source in ['modal', 'standalone', 'portal', 'app']
+        && isBoundedString(data.sessionHash, 4, 32)
+        && data.sessionHash.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCoreCmsPost(data) {
+      return data.keys().hasAll([
+          'slug',
+          'title',
+          'excerpt',
+          'content',
+          'category',
+          'coverTone',
+          'readMinutes',
+          'status',
+          'seoTags',
+          'authorName',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'slug',
+          'title',
+          'excerpt',
+          'content',
+          'category',
+          'coverTone',
+          'readMinutes',
+          'status',
+          'seoTags',
+          'authorName',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isBoundedString(data.slug, 2, 140)
+        && data.slug.matches('^[a-z0-9\\-]+$')
+        && isBoundedString(data.title, 3, 200)
+        && isBoundedString(data.excerpt, 0, 600)
+        && isBoundedString(data.content, 0, 20000)
+        && isBoundedString(data.category, 1, 80)
+        && isBoundedString(data.coverTone, 0, 80)
+        && data.readMinutes is int && data.readMinutes >= 1 && data.readMinutes <= 120
+        && data.status in ['draft', 'published']
+        && isBoundedStringList(data.seoTags, 10)
+        && isBoundedString(data.authorName, 1, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidCoreProduct(data) {
+      return data.keys().hasAll([
+          'sku',
+          'name',
+          'category',
+          'priceVnd',
+          'compareAtVnd',
+          'stock',
+          'variants',
+          'accentTone',
+          'shortDesc',
+          'status',
+          'featured',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'sku',
+          'name',
+          'category',
+          'priceVnd',
+          'compareAtVnd',
+          'stock',
+          'variants',
+          'accentTone',
+          'shortDesc',
+          'status',
+          'featured',
+          'createdAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isBoundedString(data.sku, 2, 48)
+        && data.sku.matches('^[A-Z0-9_\\-]+$')
+        && isBoundedString(data.name, 2, 180)
+        && isBoundedString(data.category, 1, 80)
+        && isNonNegInt(data.priceVnd, 10000000000)
+        && isNonNegInt(data.compareAtVnd, 10000000000)
+        && isNonNegInt(data.stock, 1000000)
+        && isBoundedStringList(data.variants, 12)
+        && isBoundedString(data.accentTone, 0, 32)
+        && isBoundedString(data.shortDesc, 0, 800)
+        && data.status in ['active', 'archived']
+        && data.featured is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidCoreOrder(data) {
+      return data.keys().hasAll([
+          'orderCode',
+          'memberUid',
+          'customerName',
+          'customerPhone',
+          'customerEmail',
+          'shippingAddress',
+          'note',
+          'items',
+          'subtotalVnd',
+          'shippingFeeVnd',
+          'totalVnd',
+          'paymentMethod',
+          'status',
+          'statusHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderCode',
+          'memberUid',
+          'customerName',
+          'customerPhone',
+          'customerEmail',
+          'shippingAddress',
+          'note',
+          'items',
+          'subtotalVnd',
+          'shippingFeeVnd',
+          'totalVnd',
+          'paymentMethod',
+          'status',
+          'statusHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isBoundedString(data.orderCode, 5, 32)
+        && data.orderCode.matches('^[A-Z0-9\\-]+$')
+        && isBoundedString(data.memberUid, 0, 128)
+        && isBoundedString(data.customerName, 2, 120)
+        && isBoundedString(data.customerPhone, 6, 40)
+        && isBoundedString(data.customerEmail, 0, 160)
+        && isBoundedString(data.shippingAddress, 0, 400)
+        && isBoundedString(data.note, 0, 1000)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30 && data.items[0] is map
+        && isNonNegInt(data.subtotalVnd, 50000000000)
+        && isNonNegInt(data.shippingFeeVnd, 100000000)
+        && isNonNegInt(data.totalVnd, 50000000000)
+        && data.paymentMethod in ['cod', 'vietqr', 'bank_transfer']
+        && data.status in ['pending', 'confirmed', 'shipping', 'completed', 'cancelled']
+        && isBoundedMapList(data.statusHistory, 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemberWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'preferredTheme',
+          'wishlistProductIds',
+          'recentlyViewedIds',
+          'savedDemoTemplates',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'preferredTheme',
+          'wishlistProductIds',
+          'recentlyViewedIds',
+          'savedDemoTemplates',
+          'updatedAt'
+        ])
+        && isBoundedString(data.uid, 4, 128)
+        && data.uid == userId
+        && isBoundedString(data.displayName, 0, 120)
+        && isBoundedString(data.email, 0, 160)
+        && data.preferredTheme in ['light', 'dark', 'brand']
+        && isBoundedStringList(data.wishlistProductIds, 50)
+        && isBoundedStringList(data.recentlyViewedIds, 30)
+        && isBoundedStringList(data.savedDemoTemplates, 20)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCorePluginRegistry(data) {
+      return data.keys().hasAll(['schemaVersion', 'plugins', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['schemaVersion', 'plugins', 'updatedAt', 'updatedBy'])
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100
+        && isBoundedMapList(data.plugins, 20)
+        && data.updatedAt == request.time
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /public_config/{configId}
+    // ------------------------------------------------------------------
+    match /public_config/{configId} {
+      allow get: if isValidId(configId) && configId in ['site_settings', 'catalog', 'playbook'];
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && isValidPublicConfig(incoming(), configId);
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && isValidPublicConfig(incoming(), configId)
+        && incoming().section == existing().section
+        && incoming().diff(existing()).affectedKeys().hasOnly(['schemaVersion', 'payload', 'updatedAt', 'updatedBy']);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /admin_settings/{settingId}
+    // ------------------------------------------------------------------
+    match /admin_settings/{settingId} {
+      allow get: if isAdmin() && isValidId(settingId) && settingId == 'integrations';
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'integrations'
+        && isValidAdminSettings(incoming());
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'integrations'
+        && isValidAdminSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schemaVersion',
+          'webhookUrl',
+          'webhookDeliveryMode',
+          'enableAutoWebhook',
+          'defaultPrdLanguage',
+          'securityEdge',
+          'demoFactory',
+          'aiOrchestration',
+          'customConfigs',
+          'backendPlaybook',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /submissions/{submissionId}
+    // ------------------------------------------------------------------
+    match /submissions/{submissionId} {
+      allow get: if isAdmin() && isValidId(submissionId);
+      allow list: if isBootstrappedAdmin();
+
+      // Public clients submit ideas without logging in, strictly validated
+      allow create: if isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().status == 'new'
+        && incoming().adminNotes == ''
+        && incoming().deliveredDemoUrl == ''
+        && incoming().aiTriageSummary == ''
+        && !('workflowMeta' in incoming())
+        && !('studioPack' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-based update strictly by verified Admin with immutable fields preserved
+      allow update: if isAdmin()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && (existing().status != 'completed' || isAdmin())
+        && incoming().createdAt == existing().createdAt
+        && incoming().requestCode == existing().requestCode
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'adminNotes',
+          'deliveredDemoUrl',
+          'aiTriageSummary',
+          'workflowMeta',
+          'studioPack',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /ai_runs/{runId}
+    // Immutable AI Agent execution ledger & token usage log. Strictly Admin-only.
+    // ------------------------------------------------------------------
+    match /ai_runs/{runId} {
+      allow get: if isAdmin() && isValidId(runId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(runId)
+        && isValidAiRun(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(runId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /demo_sites/{demoId}
+    // Public single-document get by exact demoId (zero raw PII stored);
+    // Admin-only list, create, update, delete to prevent scraping/enumeration.
+    // ------------------------------------------------------------------
+    match /demo_sites/{demoId} {
+      allow get: if isValidId(demoId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(demoId)
+        && isValidDemoSite(incoming(), demoId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(demoId)
+        && isValidDemoSite(incoming(), demoId)
+        && incoming().demoId == existing().demoId
+        && incoming().submissionId == existing().submissionId
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'expiresAt',
+          'gitBranchUrl',
+          'blueprint',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(demoId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /demo_feedback/{feedbackId}
+    // Public create strictly anchored to an existing /demo_sites/{demoId} doc;
+    // Admin-only get, list, delete. Immutable once submitted.
+    // ------------------------------------------------------------------
+    match /demo_feedback/{feedbackId} {
+      allow get: if isAdmin() && isValidId(feedbackId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(feedbackId)
+        && isValidDemoFeedback(incoming())
+        && exists(/databases/$(database)/documents/demo_sites/$(incoming().demoId))
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /agency_config/{configId}
+    // Publicly readable packages, promotions & public payment rails; Admin write.
+    // ------------------------------------------------------------------
+    match /agency_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'commerce';
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && configId == 'commerce'
+        && isValidAgencyCommerceConfig(incoming());
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && configId == 'commerce'
+        && isValidAgencyCommerceConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['schemaVersion', 'payload', 'updatedAt', 'updatedBy']);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collections: /agency_clients, /agency_contracts, /agency_invoices, /agency_referrals
+    // Strictly Admin-only CRM, Billing, DevOps & Referral records.
+    // ------------------------------------------------------------------
+    match /agency_clients/{clientId} {
+      allow get: if isAdmin() && isValidId(clientId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(clientId)
+        && isValidAgencyClient(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(clientId)
+        && isValidAgencyClient(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'clientCode',
+          'fullName',
+          'brandName',
+          'stage',
+          'portalToken',
+          'referralCode',
+          'payload',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(clientId);
+    }
+
+    match /agency_contracts/{contractId} {
+      allow get: if isAdmin() && isValidId(contractId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(contractId)
+        && isValidAgencyContract(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(contractId)
+        && isValidAgencyContract(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'contractNumber',
+          'clientId',
+          'status',
+          'payload',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(contractId);
+    }
+
+    match /agency_invoices/{invoiceId} {
+      allow get: if isAdmin() && isValidId(invoiceId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(invoiceId)
+        && isValidAgencyInvoice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(invoiceId)
+        && isValidAgencyInvoice(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'invoiceNumber',
+          'clientId',
+          'contractId',
+          'status',
+          'payload',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(invoiceId);
+    }
+
+    match /agency_referrals/{referralId} {
+      allow get: if isAdmin() && isValidId(referralId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(referralId)
+        && isValidAgencyReferral(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(referralId)
+        && isValidAgencyReferral(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'referralCode',
+          'referrerClientId',
+          'status',
+          'payload',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(referralId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /client_portals/{portalToken}
+    // Split-collection PII-safe Client Portal.
+    // Single-document public get by exact high-entropy token (24-96 chars);
+    // Zero public list; controlled self-service update for contract acceptance
+    // and upgrade request notes without allowing pricing/invoice tampering.
+    // ------------------------------------------------------------------
+    match /client_portals/{portalToken} {
+      allow get: if isValidPortalToken(portalToken);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidPortalToken(portalToken)
+        && isValidClientPortal(incoming(), portalToken)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidPortalToken(portalToken)
+        && isValidClientPortal(incoming(), portalToken)
+        && incoming().portalToken == existing().portalToken
+        && incoming().clientId == existing().clientId
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().updatedBy == request.auth.uid)
+          || (
+            incoming().snapshot == existing().snapshot
+            && incoming().brandName == existing().brandName
+            && incoming().updatedBy == existing().updatedBy
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'clientAcceptedContract',
+              'clientAcceptedAt',
+              'clientAcceptedName',
+              'clientUpgradeRequestNote',
+              'clientUpgradeRequestedAt',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidPortalToken(portalToken);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /analytics_events/{eventId}
+    // Privacy-first, cookie-free, PII-free page view & DemoShowcaseModal telemetry.
+    // Public create strictly schema-validated; immutable; Admin-only read/list/delete.
+    // ------------------------------------------------------------------
+    match /analytics_events/{eventId} {
+      allow get: if isAdmin() && isValidId(eventId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(eventId)
+        && isValidAnalyticsEvent(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /core_cms_posts/{postId}
+    // Published posts publicly readable (Edge SWR cached); drafts & writes Admin-only.
+    // ------------------------------------------------------------------
+    match /core_cms_posts/{postId} {
+      allow get: if isValidId(postId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(postId)
+        && isValidCoreCmsPost(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(postId)
+        && isValidCoreCmsPost(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug',
+          'title',
+          'excerpt',
+          'content',
+          'category',
+          'coverTone',
+          'readMinutes',
+          'status',
+          'seoTags',
+          'authorName',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(postId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /core_products/{productId}
+    // Active products publicly readable (Edge SWR cached); writes Admin-only.
+    // ------------------------------------------------------------------
+    match /core_products/{productId} {
+      allow get: if isValidId(productId) && (existing().status == 'active' || isAdmin());
+      allow list: if resource.data.status == 'active' || isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidCoreProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidCoreProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sku',
+          'name',
+          'category',
+          'priceVnd',
+          'compareAtVnd',
+          'stock',
+          'variants',
+          'accentTone',
+          'shortDesc',
+          'status',
+          'featured',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /core_orders/{orderId}
+    // PII-isolated Orders: Guest/Member validated create; Members read only own orders;
+    // Admin manages all orders.
+    // ------------------------------------------------------------------
+    match /core_orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin()
+        || (isVerifiedUser() && existing().memberUid != '' && existing().memberUid == request.auth.uid)
+      );
+      allow list: if isBootstrappedAdmin()
+        || (isVerifiedUser() && resource.data.memberUid != '' && resource.data.memberUid == request.auth.uid);
+      allow create: if isValidId(orderId)
+        && isValidCoreOrder(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().memberUid == ''
+          || (isVerifiedUser() && incoming().memberUid == request.auth.uid)
+        );
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidCoreOrder(incoming())
+        && (existing().status != 'completed' || isAdmin())
+        && incoming().orderCode == existing().orderCode
+        && incoming().memberUid == existing().memberUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'statusHistory',
+          'note',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /member_workspaces/{userId}
+    // Private Google Member cloud workspace keyed by auth.uid.
+    // ------------------------------------------------------------------
+    match /member_workspaces/{userId} {
+      allow get: if isValidId(userId) && (
+        (isVerifiedUser() && request.auth.uid == userId)
+        || isAdmin()
+      );
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerifiedUser()
+        && request.auth.uid == userId
+        && isValidId(userId)
+        && isValidMemberWorkspace(incoming(), userId);
+      allow update: if isValidId(userId)
+        && isValidMemberWorkspace(incoming(), userId)
+        && incoming().uid == existing().uid
+        && (
+          (isVerifiedUser() && request.auth.uid == userId)
+          || isAdmin()
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'preferredTheme',
+          'wishlistProductIds',
+          'recentlyViewedIds',
+          'savedDemoTemplates',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /core_plugin_registry/{registryId}
+    // Publicly readable plugin registry metadata (default doc); Admin-only writes.
+    // ------------------------------------------------------------------
+    match /core_plugin_registry/{registryId} {
+      allow get: if isValidId(registryId) && registryId == 'default';
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(registryId)
+        && registryId == 'default'
+        && isValidCorePluginRegistry(incoming());
+      allow update: if isAdmin()
+        && isValidId(registryId)
+        && registryId == 'default'
+        && isValidCorePluginRegistry(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schemaVersion',
+          'plugins',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(registryId);
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /admins/{adminUid}
+    // ------------------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,698 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  AnalyticsEventRecord,
+  AnalyticsEventType,
+  AnalyticsSource,
+  AnalyticsViewport,
+  CatalogConfig,
+  DemoStyleId,
+  Language,
+  PublicAnalyticsConfig,
+} from '../types/ideaForm';
+
+const LOCAL_EVENTS_KEY = 'ytuongkh_analytics_events_v1';
+const SESSION_HASH_KEY = 'ytuongkh_analytics_session_v1';
+const MAX_LOCAL_EVENTS = 200;
+
+const VALID_EVENT_TYPES: readonly AnalyticsEventType[] = [
+  'page_view',
+  'demo_modal_open',
+  'demo_style_view',
+  'demo_style_apply',
+  'demo_viewport_switch',
+  'demo_link_copy',
+  'demo_open_standalone',
+];
+
+export const TRACKED_DEMO_STYLE_IDS: readonly DemoStyleId[] = [
+  'minimal_modern',
+  'luxury_premium',
+  'nail_spa_beauty',
+  'tech_dark',
+  'friendly_creative',
+  'corporate_pro',
+];
+
+const VALID_VIEWPORTS: readonly AnalyticsViewport[] = ['', 'desktop', 'tablet', 'mobile'];
+const VALID_SOURCES: readonly AnalyticsSource[] = ['modal', 'standalone', 'portal', 'app'];
+const GA4_ID_PATTERN = /^G-[A-Z0-9]{4,20}$/i;
+const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+
+declare global {
+  interface Window {
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
+    plausible?: (eventName: string, options?: { props?: Record<string, string> }) => void;
+  }
+}
+
+let activeConfig: PublicAnalyticsConfig = {
+  enabled: true,
+  respectDnt: true,
+  provider: 'privacy_first',
+  ga4MeasurementId: '',
+  plausibleDomain: '',
+};
+
+let loadedGa4Id = '';
+let loadedPlausibleDomain = '';
+
+function isDntActive(): boolean {
+  try {
+    const dnt =
+      navigator.doNotTrack ||
+      (window as unknown as { doNotTrack?: string }).doNotTrack ||
+      (navigator as unknown as { msDoNotTrack?: string }).msDoNotTrack;
+    return dnt === '1' || dnt === 'yes';
+  } catch {
+    return false;
+  }
+}
+
+function getEphemeralSessionHash(): string {
+  try {
+    const existing = sessionStorage.getItem(SESSION_HASH_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{4,32}$/.test(existing)) {
+      return existing;
+    }
+    const rand = Math.random().toString(36).slice(2, 10);
+    const ts = Date.now().toString(36).slice(-6);
+    const generated = `ses_${ts}_${rand}`.slice(0, 24);
+    sessionStorage.setItem(SESSION_HASH_KEY, generated);
+    return generated;
+  } catch {
+    return `ses_${Date.now().toString(36).slice(-8)}`;
+  }
+}
+
+function sanitizePagePath(rawPath: string): string {
+  const cleaned = String(rawPath || '/')
+    .trim()
+    .replace(/^https?:\/\/[^/]+/i, '')
+    // Redact high-entropy client portal tokens so private tokens never enter analytics logs
+    .replace(/\/client\/[a-zA-Z0-9_-]{8,}/gi, '/client/:token')
+    .replace(/[?#].*$/, '');
+  const normalized = cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+  return normalized.slice(0, 120) || '/';
+}
+
+function sanitizeStyleId(styleId?: string): '' | DemoStyleId {
+  if (!styleId) return '';
+  return TRACKED_DEMO_STYLE_IDS.includes(styleId as DemoStyleId)
+    ? (styleId as DemoStyleId)
+    : '';
+}
+
+function sanitizeViewport(viewport?: string): AnalyticsViewport {
+  if (!viewport) return '';
+  return VALID_VIEWPORTS.includes(viewport as AnalyticsViewport)
+    ? (viewport as AnalyticsViewport)
+    : '';
+}
+
+function sanitizeSource(source?: string): AnalyticsSource {
+  if (source && VALID_SOURCES.includes(source as AnalyticsSource)) {
+    return source as AnalyticsSource;
+  }
+  return 'app';
+}
+
+function ensureGa4Script(measurementId: string): void {
+  const trimmed = measurementId.trim().toUpperCase();
+  if (!GA4_ID_PATTERN.test(trimmed) || loadedGa4Id === trimmed) return;
+  if (typeof document === 'undefined') return;
+
+  loadedGa4Id = trimmed;
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function gtag(...args: unknown[]) {
+    window.dataLayer?.push(args);
+  };
+  window.gtag('js', new Date());
+  window.gtag('config', trimmed, {
+    send_page_view: false,
+    anonymize_ip: true,
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false,
+  });
+
+  const existingScript = document.querySelector(`script[data-analytics-ga4="${trimmed}"]`);
+  if (!existingScript) {
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(trimmed)}`;
+    script.setAttribute('data-analytics-ga4', trimmed);
+    document.head.appendChild(script);
+  }
+}
+
+function ensurePlausibleScript(domain: string): void {
+  const trimmed = domain.trim().toLowerCase();
+  if (!HOSTNAME_PATTERN.test(trimmed) || loadedPlausibleDomain === trimmed) return;
+  if (typeof document === 'undefined') return;
+
+  loadedPlausibleDomain = trimmed;
+  const existingScript = document.querySelector(`script[data-analytics-plausible="${trimmed}"]`);
+  if (!existingScript) {
+    const script = document.createElement('script');
+    script.defer = true;
+    script.src = 'https://plausible.io/js/script.js';
+    script.setAttribute('data-domain', trimmed);
+    script.setAttribute('data-analytics-plausible', trimmed);
+    document.head.appendChild(script);
+  }
+}
+
+export function configureAnalytics(config?: Partial<PublicAnalyticsConfig> | null): void {
+  if (!config) return;
+  activeConfig = {
+    enabled: config.enabled !== false,
+    respectDnt: config.respectDnt !== false,
+    provider: config.provider || 'privacy_first',
+    ga4MeasurementId: String(config.ga4MeasurementId || '').trim(),
+    plausibleDomain: String(config.plausibleDomain || '').trim(),
+  };
+
+  if (!activeConfig.enabled) return;
+  if (activeConfig.respectDnt && isDntActive()) return;
+
+  if (
+    (activeConfig.provider === 'ga4' || activeConfig.provider === 'hybrid') &&
+    activeConfig.ga4MeasurementId
+  ) {
+    ensureGa4Script(activeConfig.ga4MeasurementId);
+  }
+
+  if (
+    (activeConfig.provider === 'plausible' || activeConfig.provider === 'hybrid') &&
+    activeConfig.plausibleDomain
+  ) {
+    ensurePlausibleScript(activeConfig.plausibleDomain);
+  }
+}
+
+function appendLocalAnalyticsEvent(event: AnalyticsEventRecord): void {
+  try {
+    const raw = localStorage.getItem(LOCAL_EVENTS_KEY);
+    const list: AnalyticsEventRecord[] = raw ? (JSON.parse(raw) as AnalyticsEventRecord[]) : [];
+    const next = [event, ...list].slice(0, MAX_LOCAL_EVENTS);
+    localStorage.setItem(LOCAL_EVENTS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota/incognito errors
+  }
+}
+
+export function loadLocalAnalyticsEvents(): AnalyticsEventRecord[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_EVENTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AnalyticsEventRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export interface TrackEventInput {
+  eventType: AnalyticsEventType;
+  pagePath?: string;
+  styleId?: DemoStyleId | '';
+  viewport?: AnalyticsViewport;
+  language: Language;
+  source?: AnalyticsSource;
+}
+
+export function trackEvent(input: TrackEventInput): void {
+  if (!activeConfig.enabled) return;
+  if (activeConfig.respectDnt && isDntActive()) return;
+  if (!VALID_EVENT_TYPES.includes(input.eventType)) return;
+
+  const eventId = `evt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const pagePath = sanitizePagePath(
+    input.pagePath || (typeof window !== 'undefined' ? window.location.pathname : '/')
+  );
+  const styleId = sanitizeStyleId(input.styleId);
+  const viewport = sanitizeViewport(input.viewport);
+  const language: Language = input.language === 'en' ? 'en' : 'vi';
+  const source = sanitizeSource(input.source);
+  const sessionHash = getEphemeralSessionHash();
+
+  const localRecord: AnalyticsEventRecord = {
+    id: eventId,
+    eventType: input.eventType,
+    pagePath,
+    styleId,
+    viewport,
+    language,
+    source,
+    sessionHash,
+    createdAt: new Date().toISOString(),
+    origin: 'local',
+  };
+
+  // Forward to Google Analytics 4 if configured
+  if (
+    (activeConfig.provider === 'ga4' || activeConfig.provider === 'hybrid') &&
+    loadedGa4Id &&
+    typeof window !== 'undefined' &&
+    typeof window.gtag === 'function'
+  ) {
+    if (input.eventType === 'page_view') {
+      window.gtag('event', 'page_view', {
+        page_path: pagePath,
+        language,
+        design_style: styleId || undefined,
+      });
+    } else {
+      window.gtag('event', input.eventType, {
+        event_category: 'demo_showcase',
+        design_style: styleId || undefined,
+        viewport: viewport || undefined,
+        source,
+        language,
+      });
+    }
+  }
+
+  // Forward to Plausible Analytics if configured
+  if (
+    (activeConfig.provider === 'plausible' || activeConfig.provider === 'hybrid') &&
+    loadedPlausibleDomain &&
+    typeof window !== 'undefined' &&
+    typeof window.plausible === 'function'
+  ) {
+    window.plausible(input.eventType, {
+      props: {
+        path: pagePath,
+        ...(styleId ? { style: styleId } : {}),
+        ...(viewport ? { viewport } : {}),
+        source,
+        lang: language,
+      },
+    });
+  }
+
+  // Mirror locally for instant fallback visibility
+  appendLocalAnalyticsEvent(localRecord);
+
+  // Persist to privacy-first first-party Firestore collection (non-blocking)
+  void setDoc(doc(db, 'analytics_events', eventId), {
+    eventType: input.eventType,
+    pagePath,
+    styleId,
+    viewport,
+    language,
+    source,
+    sessionHash,
+    createdAt: serverTimestamp(),
+  }).catch((error) => {
+    // Non-fatal for client UX so tracking never blocks form interaction
+    console.warn('Analytics event write skipped:', error instanceof Error ? error.message : String(error));
+  });
+}
+
+export function trackPageView(
+  pagePath: string,
+  language: Language,
+  meta?: { styleId?: DemoStyleId; source?: AnalyticsSource }
+): void {
+  trackEvent({
+    eventType: 'page_view',
+    pagePath,
+    styleId: meta?.styleId || '',
+    viewport:
+      typeof window !== 'undefined'
+        ? window.innerWidth < 640
+          ? 'mobile'
+          : window.innerWidth < 1024
+            ? 'tablet'
+            : 'desktop'
+        : 'desktop',
+    language,
+    source: meta?.source || 'app',
+  });
+}
+
+export function trackDemoModalOpen(styleId: DemoStyleId, language: Language): void {
+  trackEvent({
+    eventType: 'demo_modal_open',
+    pagePath: `/demo-modal/${styleId}`,
+    styleId,
+    viewport: 'desktop',
+    language,
+    source: 'modal',
+  });
+}
+
+export function trackDemoStyleView(
+  styleId: DemoStyleId,
+  language: Language,
+  source: 'modal' | 'standalone' = 'modal',
+  viewport: AnalyticsViewport = 'desktop'
+): void {
+  trackEvent({
+    eventType: 'demo_style_view',
+    pagePath: source === 'modal' ? `/demo-modal/${styleId}` : `/demo/${styleId}`,
+    styleId,
+    viewport,
+    language,
+    source,
+  });
+}
+
+export function trackDemoStyleApply(
+  styleId: DemoStyleId,
+  language: Language,
+  source: 'modal' | 'standalone' = 'modal'
+): void {
+  trackEvent({
+    eventType: 'demo_style_apply',
+    pagePath: source === 'modal' ? `/demo-modal/${styleId}` : `/demo/${styleId}`,
+    styleId,
+    viewport: '',
+    language,
+    source,
+  });
+}
+
+export function trackDemoViewportSwitch(
+  styleId: DemoStyleId,
+  viewport: 'desktop' | 'tablet' | 'mobile',
+  language: Language,
+  source: 'modal' | 'standalone' = 'modal'
+): void {
+  trackEvent({
+    eventType: 'demo_viewport_switch',
+    pagePath: source === 'modal' ? `/demo-modal/${styleId}` : `/demo/${styleId}`,
+    styleId,
+    viewport,
+    language,
+    source,
+  });
+}
+
+export function trackDemoLinkCopy(
+  styleId: DemoStyleId,
+  language: Language,
+  source: 'modal' | 'standalone' = 'modal'
+): void {
+  trackEvent({
+    eventType: 'demo_link_copy',
+    pagePath: source === 'modal' ? `/demo-modal/${styleId}` : `/demo/${styleId}`,
+    styleId,
+    viewport: '',
+    language,
+    source,
+  });
+}
+
+export function trackDemoOpenStandalone(styleId: DemoStyleId, language: Language): void {
+  trackEvent({
+    eventType: 'demo_open_standalone',
+    pagePath: `/demo/${styleId}`,
+    styleId,
+    viewport: '',
+    language,
+    source: 'modal',
+  });
+}
+
+function timestampToIso(ts: unknown): string {
+  if (ts instanceof Timestamp) {
+    return ts.toDate().toISOString();
+  }
+  if (
+    ts &&
+    typeof ts === 'object' &&
+    'toDate' in ts &&
+    typeof (ts as { toDate: () => Date }).toDate === 'function'
+  ) {
+    return (ts as { toDate: () => Date }).toDate().toISOString();
+  }
+  return new Date().toISOString();
+}
+
+export function subscribeAnalyticsEvents(
+  onEvents: (events: AnalyticsEventRecord[]) => void
+): Unsubscribe {
+  const path = 'analytics_events';
+  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(500));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: AnalyticsEventRecord[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        return {
+          id: docSnap.id,
+          eventType: VALID_EVENT_TYPES.includes(d.eventType as AnalyticsEventType)
+            ? (d.eventType as AnalyticsEventType)
+            : 'page_view',
+          pagePath: String(d.pagePath || '/'),
+          styleId: sanitizeStyleId(typeof d.styleId === 'string' ? d.styleId : ''),
+          viewport: sanitizeViewport(typeof d.viewport === 'string' ? d.viewport : ''),
+          language: d.language === 'en' ? 'en' : 'vi',
+          source: sanitizeSource(typeof d.source === 'string' ? d.source : 'app'),
+          sessionHash: String(d.sessionHash || 'anon'),
+          createdAt: timestampToIso(d.createdAt),
+          origin: 'firestore',
+        };
+      });
+      onEvents(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function deleteAnalyticsEventFromFirestore(eventId: string): Promise<void> {
+  const path = `analytics_events/${eventId}`;
+  try {
+    await deleteDoc(doc(db, 'analytics_events', eventId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function getMockAnalyticsEvents(): AnalyticsEventRecord[] {
+  const now = Date.now();
+  const hoursAgo = (h: number) => new Date(now - h * 3600 * 1000).toISOString();
+  const mockSeed: Array<Omit<AnalyticsEventRecord, 'id' | 'origin'>> = [
+    // Nail & Spa Beauty — trending strong
+    { eventType: 'demo_modal_open', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m01', createdAt: hoursAgo(2) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m01', createdAt: hoursAgo(2) },
+    { eventType: 'demo_viewport_switch', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: 'mobile', language: 'vi', source: 'modal', sessionHash: 'ses_m01', createdAt: hoursAgo(2) },
+    { eventType: 'demo_style_apply', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m01', createdAt: hoursAgo(2) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: 'mobile', language: 'vi', source: 'modal', sessionHash: 'ses_m02', createdAt: hoursAgo(5) },
+    { eventType: 'demo_link_copy', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m02', createdAt: hoursAgo(5) },
+    { eventType: 'demo_style_apply', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m02', createdAt: hoursAgo(5) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: 'tablet', language: 'en', source: 'modal', sessionHash: 'ses_m03', createdAt: hoursAgo(14) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m04', createdAt: hoursAgo(22) },
+    { eventType: 'demo_style_apply', pagePath: '/demo-modal/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m04', createdAt: hoursAgo(22) },
+    { eventType: 'demo_style_view', pagePath: '/demo/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: 'mobile', language: 'vi', source: 'standalone', sessionHash: 'ses_m05', createdAt: hoursAgo(30) },
+
+    // Minimal Modern — highest overall views
+    { eventType: 'demo_modal_open', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m06', createdAt: hoursAgo(3) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m06', createdAt: hoursAgo(3) },
+    { eventType: 'demo_style_apply', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m06', createdAt: hoursAgo(3) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: 'desktop', language: 'en', source: 'modal', sessionHash: 'ses_m07', createdAt: hoursAgo(7) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: 'mobile', language: 'vi', source: 'modal', sessionHash: 'ses_m08', createdAt: hoursAgo(12) },
+    { eventType: 'demo_link_copy', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m08', createdAt: hoursAgo(12) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m09', createdAt: hoursAgo(19) },
+    { eventType: 'demo_style_apply', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m09', createdAt: hoursAgo(19) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: 'tablet', language: 'en', source: 'modal', sessionHash: 'ses_m10', createdAt: hoursAgo(27) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/minimal_modern', styleId: 'minimal_modern', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m11', createdAt: hoursAgo(40) },
+
+    // Luxury Premium
+    { eventType: 'demo_modal_open', pagePath: '/demo-modal/luxury_premium', styleId: 'luxury_premium', viewport: 'desktop', language: 'en', source: 'modal', sessionHash: 'ses_m12', createdAt: hoursAgo(6) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/luxury_premium', styleId: 'luxury_premium', viewport: 'desktop', language: 'en', source: 'modal', sessionHash: 'ses_m12', createdAt: hoursAgo(6) },
+    { eventType: 'demo_style_apply', pagePath: '/demo-modal/luxury_premium', styleId: 'luxury_premium', viewport: '', language: 'en', source: 'modal', sessionHash: 'ses_m12', createdAt: hoursAgo(6) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/luxury_premium', styleId: 'luxury_premium', viewport: 'mobile', language: 'vi', source: 'modal', sessionHash: 'ses_m13', createdAt: hoursAgo(16) },
+    { eventType: 'demo_open_standalone', pagePath: '/demo/luxury_premium', styleId: 'luxury_premium', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m13', createdAt: hoursAgo(16) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/luxury_premium', styleId: 'luxury_premium', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m14', createdAt: hoursAgo(32) },
+    { eventType: 'demo_style_apply', pagePath: '/demo-modal/luxury_premium', styleId: 'luxury_premium', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m14', createdAt: hoursAgo(32) },
+
+    // Tech Dark
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/tech_dark', styleId: 'tech_dark', viewport: 'desktop', language: 'en', source: 'modal', sessionHash: 'ses_m15', createdAt: hoursAgo(9) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/tech_dark', styleId: 'tech_dark', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m16', createdAt: hoursAgo(24) },
+    { eventType: 'demo_style_apply', pagePath: '/demo-modal/tech_dark', styleId: 'tech_dark', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m16', createdAt: hoursAgo(24) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/tech_dark', styleId: 'tech_dark', viewport: 'mobile', language: 'en', source: 'modal', sessionHash: 'ses_m17', createdAt: hoursAgo(48) },
+
+    // Corporate Pro
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/corporate_pro', styleId: 'corporate_pro', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m18', createdAt: hoursAgo(11) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/corporate_pro', styleId: 'corporate_pro', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m19', createdAt: hoursAgo(38) },
+    { eventType: 'demo_style_apply', pagePath: '/demo-modal/corporate_pro', styleId: 'corporate_pro', viewport: '', language: 'vi', source: 'modal', sessionHash: 'ses_m19', createdAt: hoursAgo(38) },
+
+    // Friendly Creative
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/friendly_creative', styleId: 'friendly_creative', viewport: 'mobile', language: 'vi', source: 'modal', sessionHash: 'ses_m20', createdAt: hoursAgo(18) },
+    { eventType: 'demo_style_view', pagePath: '/demo-modal/friendly_creative', styleId: 'friendly_creative', viewport: 'desktop', language: 'vi', source: 'modal', sessionHash: 'ses_m21', createdAt: hoursAgo(52) },
+
+    // Page Views
+    { eventType: 'page_view', pagePath: '/', styleId: '', viewport: 'desktop', language: 'vi', source: 'app', sessionHash: 'ses_m01', createdAt: hoursAgo(2) },
+    { eventType: 'page_view', pagePath: '/step-2', styleId: '', viewport: 'mobile', language: 'vi', source: 'app', sessionHash: 'ses_m02', createdAt: hoursAgo(5) },
+    { eventType: 'page_view', pagePath: '/', styleId: '', viewport: 'desktop', language: 'en', source: 'app', sessionHash: 'ses_m06', createdAt: hoursAgo(3) },
+    { eventType: 'page_view', pagePath: '/step-2', styleId: '', viewport: 'desktop', language: 'vi', source: 'app', sessionHash: 'ses_m08', createdAt: hoursAgo(12) },
+    { eventType: 'page_view', pagePath: '/step-3', styleId: '', viewport: 'desktop', language: 'vi', source: 'app', sessionHash: 'ses_m09', createdAt: hoursAgo(19) },
+    { eventType: 'page_view', pagePath: '/demo/nail_spa_beauty', styleId: 'nail_spa_beauty', viewport: 'mobile', language: 'vi', source: 'standalone', sessionHash: 'ses_m05', createdAt: hoursAgo(30) },
+  ];
+
+  return mockSeed.map((item, idx) => ({
+    ...item,
+    id: `mock_evt_${idx + 1}`,
+    origin: 'mock',
+  }));
+}
+
+export interface StylePopularityStat {
+  styleId: DemoStyleId;
+  labelVi: string;
+  labelEn: string;
+  swatches: string[];
+  views: number;
+  modalOpens: number;
+  applies: number;
+  linkCopies: number;
+  standaloneOpens: number;
+  conversionRatePct: number;
+  shareOfViewsPct: number;
+  viewports: {
+    desktop: number;
+    tablet: number;
+    mobile: number;
+  };
+}
+
+export interface AnalyticsSummaryReport {
+  totalEvents: number;
+  totalPageViews: number;
+  totalStyleViews: number;
+  totalModalOpens: number;
+  totalStyleApplies: number;
+  uniqueSessions: number;
+  overallApplyRatePct: number;
+  topStyle: StylePopularityStat | null;
+  styles: StylePopularityStat[];
+  topPages: Array<{ path: string; count: number }>;
+}
+
+export function computeDesignStylePopularity(
+  events: AnalyticsEventRecord[],
+  catalog: CatalogConfig,
+  rangeDays: 7 | 30 | 0 = 30
+): AnalyticsSummaryReport {
+  const cutoffMs = rangeDays > 0 ? Date.now() - rangeDays * 24 * 3600 * 1000 : 0;
+  const filtered = cutoffMs > 0
+    ? events.filter((e) => {
+        const ts = Date.parse(e.createdAt);
+        return Number.isNaN(ts) || ts >= cutoffMs;
+      })
+    : events;
+
+  const sessionSet = new Set<string>();
+  const pageCountMap = new Map<string, number>();
+
+  const styleMap = new Map<DemoStyleId, StylePopularityStat>();
+  for (const styleId of TRACKED_DEMO_STYLE_IDS) {
+    const meta = catalog.visualStyles.find((s) => s.id === styleId);
+    styleMap.set(styleId, {
+      styleId,
+      labelVi: meta?.label.vi || styleId,
+      labelEn: meta?.label.en || styleId,
+      swatches: meta?.swatches || ['#0B192C', '#C8102E'],
+      views: 0,
+      modalOpens: 0,
+      applies: 0,
+      linkCopies: 0,
+      standaloneOpens: 0,
+      conversionRatePct: 0,
+      shareOfViewsPct: 0,
+      viewports: { desktop: 0, tablet: 0, mobile: 0 },
+    });
+  }
+
+  let totalPageViews = 0;
+  let totalStyleViews = 0;
+  let totalModalOpens = 0;
+  let totalStyleApplies = 0;
+
+  for (const evt of filtered) {
+    if (evt.sessionHash) sessionSet.add(evt.sessionHash);
+
+    if (evt.eventType === 'page_view') {
+      totalPageViews += 1;
+      pageCountMap.set(evt.pagePath, (pageCountMap.get(evt.pagePath) || 0) + 1);
+    }
+
+    if (evt.styleId && styleMap.has(evt.styleId)) {
+      const stat = styleMap.get(evt.styleId)!;
+      if (evt.eventType === 'demo_style_view') {
+        stat.views += 1;
+        totalStyleViews += 1;
+        if (evt.viewport === 'mobile') stat.viewports.mobile += 1;
+        else if (evt.viewport === 'tablet') stat.viewports.tablet += 1;
+        else stat.viewports.desktop += 1;
+      } else if (evt.eventType === 'demo_modal_open') {
+        stat.modalOpens += 1;
+        totalModalOpens += 1;
+      } else if (evt.eventType === 'demo_style_apply') {
+        stat.applies += 1;
+        totalStyleApplies += 1;
+      } else if (evt.eventType === 'demo_link_copy') {
+        stat.linkCopies += 1;
+      } else if (evt.eventType === 'demo_open_standalone') {
+        stat.standaloneOpens += 1;
+      } else if (evt.eventType === 'demo_viewport_switch') {
+        if (evt.viewport === 'mobile') stat.viewports.mobile += 1;
+        else if (evt.viewport === 'tablet') stat.viewports.tablet += 1;
+        else if (evt.viewport === 'desktop') stat.viewports.desktop += 1;
+      }
+    }
+  }
+
+  const styles = Array.from(styleMap.values())
+    .map((stat) => {
+      const denom = Math.max(stat.views, stat.modalOpens);
+      return {
+        ...stat,
+        conversionRatePct: denom > 0 ? Math.round((stat.applies / denom) * 100) : 0,
+        shareOfViewsPct:
+          totalStyleViews > 0 ? Math.round((stat.views / totalStyleViews) * 100) : 0,
+      };
+    })
+    .sort((a, b) => {
+      if (b.views !== a.views) return b.views - a.views;
+      if (b.applies !== a.applies) return b.applies - a.applies;
+      return b.modalOpens - a.modalOpens;
+    });
+
+  const topPages = Array.from(pageCountMap.entries())
+    .map(([path, count]) => ({ path, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+
+  return {
+    totalEvents: filtered.length,
+    totalPageViews,
+    totalStyleViews,
+    totalModalOpens,
+    totalStyleApplies,
+    uniqueSessions: sessionSet.size,
+    overallApplyRatePct:
+      totalStyleViews > 0 ? Math.round((totalStyleApplies / totalStyleViews) * 100) : 0,
+    topStyle: styles[0] && styles[0].views > 0 ? styles[0] : null,
+    styles,
+    topPages,
+  };
+}

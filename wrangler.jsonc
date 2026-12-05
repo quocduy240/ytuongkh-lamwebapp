@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ytuongkh-duyvo-win",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "build": {
+    "command": "npm run build"
+  },
+  "routes": [
+    {
+      "pattern": "ytuongkh.duyvo.win",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/", "/index.html", "/core", "/core/*", "/demo/*", "/preview/*", "/client/*", "/admin", "/api/*", "/robots.txt"]
+  },
+  "vars": {
+    "APP_URL": "https://ytuongkh.duyvo.win",
+    "FIREBASE_PROJECT_ID": "gen-lang-client-0128606853"
+  },
+  "triggers": {
+    "crons": ["0 1 * * *"]
+  }
+  // Cloudflare D1 & KV Production Bindings:
+  // 1) Run: npx wrangler d1 create ytuongkh-core-db
+  // 2) Run: npx wrangler kv namespace create CORE_CACHE_KV
+  // 3) Uncomment below & paste your real database_id / id, then run:
+  //    npx wrangler d1 migrations apply ytuongkh-core-db --remote && npm run cf:deploy
+  // ,
+  // "d1_databases": [
+  //   {
+  //     "binding": "CORE_DB",
+  //     "database_name": "ytuongkh-core-db",
+  //     "database_id": "<YOUR_CLOUDFLARE_D1_DATABASE_ID>",
+  //     "migrations_dir": "migrations"
+  //   }
+  // ],
+  // "kv_namespaces": [
+  //   {
+  //     "binding": "CORE_CACHE_KV",
+  //     "id": "<YOUR_CLOUDFLARE_KV_NAMESPACE_ID>"
+  //   }
+  // ]
+}

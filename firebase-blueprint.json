@@ -1,0 +1,645 @@
+{
+  "entities": {
+    "PublicConfig": {
+      "title": "PublicConfig",
+      "description": "Publicly readable bilingual site settings (including PRD2 compression & public security flags), catalog options, demo showcase links, and contextual playbook guides for ytuongkh.duyvo.win. Writable only by verified Admin.",
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "type": "number" },
+        "section": {
+          "type": "string",
+          "enum": ["site_settings", "catalog", "playbook"],
+          "maxLength": 32
+        },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["schemaVersion", "section", "payload", "updatedAt", "updatedBy"]
+    },
+    "AdminSettings": {
+      "title": "AdminSettings",
+      "description": "Sensitive backend-only settings (Webhook URL & delivery mode, Edge security & encryption flags, AI Agent 3-tier orchestration, token budget, Cron schedule, backend custom config, operational playbook). Strictly Admin read/write only.",
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "type": "number" },
+        "webhookUrl": { "type": "string", "maxLength": 500 },
+        "webhookDeliveryMode": {
+          "type": "string",
+          "enum": ["direct_gas", "edge_proxy"],
+          "maxLength": 24
+        },
+        "enableAutoWebhook": { "type": "boolean" },
+        "defaultPrdLanguage": {
+          "type": "string",
+          "enum": ["vi", "en", "bilingual"],
+          "maxLength": 16
+        },
+        "securityEdge": { "type": "object" },
+        "demoFactory": { "type": "object" },
+        "aiOrchestration": { "type": "object" },
+        "customConfigs": { "type": "array" },
+        "backendPlaybook": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "schemaVersion",
+        "webhookUrl",
+        "webhookDeliveryMode",
+        "enableAutoWebhook",
+        "defaultPrdLanguage",
+        "securityEdge",
+        "aiOrchestration",
+        "customConfigs",
+        "backendPlaybook",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Client webapp idea submission with optional AES-256-GCM encrypted PII envelope. Publicly creatable with strict validation; strictly Admin-only for read, list, update, and delete.",
+      "type": "object",
+      "properties": {
+        "requestCode": { "type": "string", "minLength": 5, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "submittedLanguage": { "type": "string", "enum": ["vi", "en"], "maxLength": 4 },
+        "status": { "type": "string", "enum": ["new", "demo_sent", "in_progress", "completed"], "maxLength": 20 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "contactChannel": {
+          "type": "string",
+          "enum": ["zalo", "messenger", "telegram", "whatsapp", "phone"],
+          "maxLength": 24
+        },
+        "phoneZalo": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "email": { "type": "string", "maxLength": 160 },
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "websiteType": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "templateReferenceUrl": { "type": "string", "maxLength": 500 },
+        "industry": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "primaryGoal": { "type": "string", "maxLength": 160 },
+        "primaryGoalDetail": { "type": "string", "maxLength": 1000 },
+        "businessSummary": { "type": "string", "maxLength": 2500 },
+        "timeline": { "type": "string", "maxLength": 100 },
+        "features": { "type": "array" },
+        "aiAutomationTasks": { "type": "array" },
+        "otherFeature": { "type": "string", "maxLength": 500 },
+        "visualStyle": { "type": "string", "maxLength": 64 },
+        "brandColors": { "type": "array" },
+        "referenceLinks": { "type": "array" },
+        "uploadedAssetsMeta": { "type": "array" },
+        "domainStatus": { "type": "string", "enum": ["have_domain", "need_advice", "unsure"], "maxLength": 24 },
+        "existingDomain": { "type": "string", "maxLength": 160 },
+        "designBudget": { "type": "string", "maxLength": 100 },
+        "maintenanceBudget": { "type": "string", "maxLength": 100 },
+        "freeformNotes": { "type": "string", "maxLength": 4000 },
+        "referralCode": { "type": "string", "maxLength": 32 },
+        "adminNotes": { "type": "string", "maxLength": 3000 },
+        "deliveredDemoUrl": { "type": "string", "maxLength": 500 },
+        "piiEncrypted": { "type": "boolean" },
+        "encryptedPii": { "type": "object" },
+        "aiTriageSummary": { "type": "string", "maxLength": 600 },
+        "workflowMeta": { "type": "object" },
+        "studioPack": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "requestCode",
+        "submittedLanguage",
+        "status",
+        "fullName",
+        "phoneZalo",
+        "email",
+        "brandName",
+        "websiteType",
+        "industry",
+        "primaryGoal",
+        "businessSummary",
+        "timeline",
+        "features",
+        "otherFeature",
+        "visualStyle",
+        "brandColors",
+        "referenceLinks",
+        "uploadedAssetsMeta",
+        "domainStatus",
+        "existingDomain",
+        "designBudget",
+        "maintenanceBudget",
+        "freeformNotes",
+        "adminNotes",
+        "deliveredDemoUrl",
+        "piiEncrypted",
+        "encryptedPii",
+        "aiTriageSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiRun": {
+      "title": "AiRun",
+      "description": "Immutable Admin-only execution log for Modular AI Agents tracking model tier, auto-downgrade status, hash cache hits, token usage, and generated Markdown insights.",
+      "type": "object",
+      "properties": {
+        "agentId": { "type": "string", "enum": ["triage_spam", "brief_analyzer", "executive_digest", "architecture_advisor"] },
+        "targetRequestCode": { "type": "string", "maxLength": 64 },
+        "priority": { "type": "string", "enum": ["low", "normal", "high"] },
+        "requestedTier": { "type": "string", "enum": ["eco", "standard", "deep"] },
+        "effectiveTier": { "type": "string", "enum": ["eco", "standard", "deep"] },
+        "modelUsed": { "type": "string", "maxLength": 64 },
+        "downgraded": { "type": "boolean" },
+        "cacheHit": { "type": "boolean" },
+        "inputHash": { "type": "string", "maxLength": 128 },
+        "promptTokens": { "type": "number" },
+        "outputTokens": { "type": "number" },
+        "totalTokens": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 300 },
+        "outputMarkdown": { "type": "string", "maxLength": 12000 },
+        "status": { "type": "string", "enum": ["completed", "skipped_budget", "error"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "agentId",
+        "targetRequestCode",
+        "priority",
+        "requestedTier",
+        "effectiveTier",
+        "modelUsed",
+        "downgraded",
+        "cacheHit",
+        "inputHash",
+        "promptTokens",
+        "outputTokens",
+        "totalTokens",
+        "summary",
+        "outputMarkdown",
+        "status",
+        "createdAt",
+        "createdBy"
+      ]
+    },
+    "DemoSite": {
+      "title": "DemoSite",
+      "description": "Published custom client demo blueprint served at demoweb-<id>.duyvo.win or /preview/<demoId>. Contains zero raw PII; readable publicly only by exact demoId, listed and written strictly by Admin.",
+      "type": "object",
+      "properties": {
+        "demoId": { "type": "string", "minLength": 5, "maxLength": 64, "pattern": "^demoweb-[a-z0-9\\-]+$" },
+        "submissionId": { "type": "string", "maxLength": 128 },
+        "requestCode": { "type": "string", "maxLength": 32 },
+        "brandName": { "type": "string", "maxLength": 160 },
+        "subdomainUrl": { "type": "string", "maxLength": 240 },
+        "fallbackPreviewUrl": { "type": "string", "maxLength": 240 },
+        "gitBranchName": { "type": "string", "maxLength": 160 },
+        "gitBranchUrl": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["active", "expired", "revoked"], "maxLength": 16 },
+        "blueprint": { "type": "object" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "demoId",
+        "submissionId",
+        "requestCode",
+        "brandName",
+        "subdomainUrl",
+        "fallbackPreviewUrl",
+        "gitBranchName",
+        "gitBranchUrl",
+        "status",
+        "blueprint",
+        "expiresAt",
+        "createdAt",
+        "updatedAt",
+        "createdBy"
+      ]
+    },
+    "DemoFeedback": {
+      "title": "DemoFeedback",
+      "description": "Client feedback, proposal request, or complimentary TTL extension submitted from demoweb-<id>.duyvo.win. Public create strictly bound to an existing demo_sites document; Admin-only read/list/delete.",
+      "type": "object",
+      "properties": {
+        "demoId": { "type": "string", "minLength": 5, "maxLength": 64, "pattern": "^demoweb-[a-z0-9\\-]+$" },
+        "requestCode": { "type": "string", "maxLength": 32 },
+        "brandName": { "type": "string", "maxLength": 160 },
+        "actionType": { "type": "string", "enum": ["request_proposal", "request_revision", "request_extend"], "maxLength": 24 },
+        "contactChannel": { "type": "string", "maxLength": 120 },
+        "preferredTime": { "type": "string", "maxLength": 120 },
+        "selectedPackage": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "demoId",
+        "requestCode",
+        "brandName",
+        "actionType",
+        "contactChannel",
+        "preferredTime",
+        "selectedPackage",
+        "message",
+        "createdAt"
+      ]
+    },
+    "AgencyCommerceConfig": {
+      "title": "AgencyCommerceConfig",
+      "description": "Publicly readable agency retail packages, recurring care/warranty plans, promotions, referral terms, and public payment rails (VietQR bank info, Stripe/PayPal payment links). Strictly Admin-only write.",
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "type": "number" },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["schemaVersion", "payload", "updatedAt", "updatedBy"]
+    },
+    "AgencyClient": {
+      "title": "AgencyClient",
+      "description": "Internal CRM client record with 4-stage lifecycle, AI Studio-GitHub-Cloudflare DevOps registry, source handover status, annual upgrade quota ledger, lifetime core warranty, and care touchpoints. Strictly Admin-only.",
+      "type": "object",
+      "properties": {
+        "clientCode": { "type": "string", "maxLength": 32 },
+        "fullName": { "type": "string", "maxLength": 160 },
+        "brandName": { "type": "string", "maxLength": 160 },
+        "stage": { "type": "string", "enum": ["lead", "demo_viewed", "purchased", "expansion"] },
+        "portalToken": { "type": "string", "minLength": 24, "maxLength": 96 },
+        "referralCode": { "type": "string", "maxLength": 32 },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["clientCode", "fullName", "brandName", "stage", "portalToken", "referralCode", "payload", "createdAt", "updatedAt", "updatedBy"]
+    },
+    "AgencyContract": {
+      "title": "AgencyContract",
+      "description": "Auto-generated bilingual service contract linked to a CRM client and interactive demo. Strictly Admin-only.",
+      "type": "object",
+      "properties": {
+        "contractNumber": { "type": "string", "maxLength": 32 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["draft", "sent", "accepted", "completed", "cancelled"] },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["contractNumber", "clientId", "status", "payload", "createdAt", "updatedAt", "updatedBy"]
+    },
+    "AgencyInvoice": {
+      "title": "AgencyInvoice",
+      "description": "Google-style multi-currency invoice (VND & USD) linked to contract milestones and payment rails. Strictly Admin-only.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "maxLength": 32 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "contractId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["draft", "issued", "deposit_paid", "paid", "overdue", "void"] },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["invoiceNumber", "clientId", "contractId", "status", "payload", "createdAt", "updatedAt", "updatedBy"]
+    },
+    "AgencyReferral": {
+      "title": "AgencyReferral",
+      "description": "Two-sided referral tracking ledger linking referrer clients, referred friends, conversion status, and reward settlements. Strictly Admin-only.",
+      "type": "object",
+      "properties": {
+        "referralCode": { "type": "string", "maxLength": 32 },
+        "referrerClientId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["lead_submitted", "demo_viewed", "converted_paid", "reward_settled"] },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["referralCode", "referrerClientId", "status", "payload", "createdAt", "updatedAt", "updatedBy"]
+    },
+    "ClientPortal": {
+      "title": "ClientPortal",
+      "description": "Split-collection PII-safe client portal mirror keyed by a high-entropy 24-96 char portalToken. Single-document public get by exact token; strictly guarded client self-service fields for digital contract acceptance and upgrade requests; zero public list.",
+      "type": "object",
+      "properties": {
+        "portalToken": { "type": "string", "minLength": 24, "maxLength": 96 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "brandName": { "type": "string", "maxLength": 160 },
+        "snapshot": { "type": "object" },
+        "clientAcceptedContract": { "type": "boolean" },
+        "clientAcceptedAt": { "type": "string", "maxLength": 64 },
+        "clientAcceptedName": { "type": "string", "maxLength": 120 },
+        "clientUpgradeRequestNote": { "type": "string", "maxLength": 1500 },
+        "clientUpgradeRequestedAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "portalToken",
+        "clientId",
+        "brandName",
+        "snapshot",
+        "clientAcceptedContract",
+        "clientAcceptedAt",
+        "clientAcceptedName",
+        "clientUpgradeRequestNote",
+        "clientUpgradeRequestedAt",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Lightweight privacy-first, cookie-free, PII-free page view and design style telemetry event (e.g., DemoShowcaseModal style opens, switches, viewport toggles, link copies, and style applies). Public create strictly validated with immutable server timestamp; Admin-only read, list, and delete.",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "page_view",
+            "demo_modal_open",
+            "demo_style_view",
+            "demo_style_apply",
+            "demo_viewport_switch",
+            "demo_link_copy",
+            "demo_open_standalone"
+          ],
+          "maxLength": 32
+        },
+        "pagePath": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "styleId": {
+          "type": "string",
+          "enum": [
+            "",
+            "minimal_modern",
+            "luxury_premium",
+            "nail_spa_beauty",
+            "tech_dark",
+            "friendly_creative",
+            "corporate_pro"
+          ],
+          "maxLength": 32
+        },
+        "viewport": {
+          "type": "string",
+          "enum": ["", "desktop", "tablet", "mobile"],
+          "maxLength": 16
+        },
+        "language": {
+          "type": "string",
+          "enum": ["vi", "en"],
+          "maxLength": 4
+        },
+        "source": {
+          "type": "string",
+          "enum": ["modal", "standalone", "portal", "app"],
+          "maxLength": 16
+        },
+        "sessionHash": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "eventType",
+        "pagePath",
+        "styleId",
+        "viewport",
+        "language",
+        "source",
+        "sessionHash",
+        "createdAt"
+      ]
+    },
+    "CoreCmsPost": {
+      "title": "CoreCmsPost",
+      "description": "Modular CMS article record. Published posts are publicly readable and cached at Cloudflare Edge; draft reads and all writes are strictly Admin-only.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "excerpt": { "type": "string", "maxLength": 600 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "coverTone": { "type": "string", "maxLength": 80 },
+        "readMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published"], "maxLength": 16 },
+        "seoTags": { "type": "array" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "slug",
+        "title",
+        "excerpt",
+        "content",
+        "category",
+        "coverTone",
+        "readMinutes",
+        "status",
+        "seoTags",
+        "authorName",
+        "createdAt",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "CoreProduct": {
+      "title": "CoreProduct",
+      "description": "Modular storefront product or service package record. Active products are publicly readable and cached at Cloudflare Edge; all writes are strictly Admin-only.",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "minLength": 2, "maxLength": 48, "pattern": "^[A-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priceVnd": { "type": "number" },
+        "compareAtVnd": { "type": "number" },
+        "stock": { "type": "number" },
+        "variants": { "type": "array" },
+        "accentTone": { "type": "string", "maxLength": 32 },
+        "shortDesc": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["active", "archived"], "maxLength": 16 },
+        "featured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "sku",
+        "name",
+        "category",
+        "priceVnd",
+        "compareAtVnd",
+        "stock",
+        "variants",
+        "accentTone",
+        "shortDesc",
+        "status",
+        "featured",
+        "createdAt",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "CoreOrder": {
+      "title": "CoreOrder",
+      "description": "Customer order with strict PII isolation. Public or verified Google Member can create with initial pending status; Members can only read their own orders (memberUid == auth.uid); Admin manages all orders.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "minLength": 5, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "memberUid": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "shippingAddress": { "type": "string", "maxLength": 400 },
+        "note": { "type": "string", "maxLength": 1000 },
+        "items": { "type": "array" },
+        "subtotalVnd": { "type": "number" },
+        "shippingFeeVnd": { "type": "number" },
+        "totalVnd": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cod", "vietqr", "bank_transfer"], "maxLength": 20 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "shipping", "completed", "cancelled"], "maxLength": 20 },
+        "statusHistory": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderCode",
+        "memberUid",
+        "customerName",
+        "customerPhone",
+        "customerEmail",
+        "shippingAddress",
+        "note",
+        "items",
+        "subtotalVnd",
+        "shippingFeeVnd",
+        "totalVnd",
+        "paymentMethod",
+        "status",
+        "statusHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemberWorkspace": {
+      "title": "MemberWorkspace",
+      "description": "Private Google Member cloud workspace syncing wishlist, recently viewed items, theme preference, and saved demo templates. Strictly owner-only or Admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "preferredTheme": { "type": "string", "enum": ["light", "dark", "brand"], "maxLength": 16 },
+        "wishlistProductIds": { "type": "array" },
+        "recentlyViewedIds": { "type": "array" },
+        "savedDemoTemplates": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "preferredTheme",
+        "wishlistProductIds",
+        "recentlyViewedIds",
+        "savedDemoTemplates",
+        "updatedAt"
+      ]
+    },
+    "CorePluginRegistry": {
+      "title": "CorePluginRegistry",
+      "description": "Publicly readable module registry declaring active Core modules (CMS, Commerce, Orders) and extensible plugin slots (Accounting, VN Tax, AI Agents). Admin-only write.",
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "type": "number" },
+        "plugins": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["schemaVersion", "plugins", "updatedAt", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "/public_config/{configId}": {
+      "schema": { "$ref": "#/entities/PublicConfig" },
+      "description": "Publicly readable configuration documents (site_settings, catalog, playbook). Admin-only write."
+    },
+    "/admin_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdminSettings" },
+      "description": "Sensitive backend configuration documents (integrations). Admin-only read and write."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Client idea submissions containing PII/encrypted PII. Public create with strict schema validation; Admin-only read, list, update, delete."
+    },
+    "/ai_runs/{runId}": {
+      "schema": { "$ref": "#/entities/AiRun" },
+      "description": "Immutable AI Agent execution ledger and token usage logs. Strictly Admin-only."
+    },
+    "/demo_sites/{demoId}": {
+      "schema": { "$ref": "#/entities/DemoSite" },
+      "description": "Published custom client demo blueprints (zero raw PII). Public get by exact demoId; Admin-only list, create, update, delete."
+    },
+    "/demo_feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/DemoFeedback" },
+      "description": "Client conversion & revision requests from live demos. Public create bound to an existing demo_sites document; Admin-only read/list/delete."
+    },
+    "/agency_config/{configId}": {
+      "schema": { "$ref": "#/entities/AgencyCommerceConfig" },
+      "description": "Publicly readable agency retail packages, promotions, referral terms, and public payment rails (commerce). Admin-only write."
+    },
+    "/agency_clients/{clientId}": {
+      "schema": { "$ref": "#/entities/AgencyClient" },
+      "description": "Internal CRM client records & DevOps registry. Strictly Admin-only."
+    },
+    "/agency_contracts/{contractId}": {
+      "schema": { "$ref": "#/entities/AgencyContract" },
+      "description": "Auto-generated agency service contracts. Strictly Admin-only."
+    },
+    "/agency_invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/AgencyInvoice" },
+      "description": "Google-style agency invoices. Strictly Admin-only."
+    },
+    "/agency_referrals/{referralId}": {
+      "schema": { "$ref": "#/entities/AgencyReferral" },
+      "description": "Two-sided referral tracking records. Strictly Admin-only."
+    },
+    "/client_portals/{portalToken}": {
+      "schema": { "$ref": "#/entities/ClientPortal" },
+      "description": "PII-safe split-collection client portal snapshots keyed by 24-96 char token. Public get by exact token; strictly guarded client acceptance & upgrade note updates."
+    },
+    "/analytics_events/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Privacy-first, cookie-free page view and DemoShowcaseModal design style event log (zero PII). Public create with strict schema & enum allowlist; immutable; Admin-only read, list, and delete."
+    },
+    "/core_cms_posts/{postId}": {
+      "schema": { "$ref": "#/entities/CoreCmsPost" },
+      "description": "Modular CMS posts. Published posts are publicly readable & cached at Cloudflare Edge; drafts and writes are Admin-only."
+    },
+    "/core_products/{productId}": {
+      "schema": { "$ref": "#/entities/CoreProduct" },
+      "description": "Modular storefront products. Active products are publicly readable & cached at Cloudflare Edge; writes are Admin-only."
+    },
+    "/core_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CoreOrder" },
+      "description": "Customer orders. Validated create for guests/members; Members read only their own orders (memberUid == auth.uid); Admin manages all."
+    },
+    "/member_workspaces/{userId}": {
+      "schema": { "$ref": "#/entities/MemberWorkspace" },
+      "description": "Private Google Member workspace keyed by auth.uid. Strictly owner-only or Admin."
+    },
+    "/core_plugin_registry/{registryId}": {
+      "schema": { "$ref": "#/entities/CorePluginRegistry" },
+      "description": "Core multi-purpose plugin registry configuration (default). Public get; Admin-only write."
+    }
+  }
+}

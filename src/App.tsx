@@ -1,0 +1,1524 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  Gift,
+  Loader2,
+  X,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Footer } from './components/Footer';
+import { Header } from './components/Header';
+import { HeroSection } from './components/HeroSection';
+import { MetricStripAndProcess } from './components/MetricStripAndProcess';
+import { PlaybookDrawer } from './components/PlaybookDrawer';
+import { Step1BasicInfo } from './components/Step1BasicInfo';
+import { Step2ExtendedInfo } from './components/Step2ExtendedInfo';
+import { Step3ReviewConfirm } from './components/Step3ReviewConfirm';
+import { ThankYouView } from './components/ThankYouView';
+import { submitToWebhook } from './config/webhook';
+import { useAppContext } from './context/AppContext';
+import { getMockIdeaFormData } from './data/mockData';
+import { trackPageView } from './services/analyticsService';
+import { prepareSubmissionAtEdge } from './services/edgeApiService';
+import { createSubmissionInFirestore } from './services/firestoreService';
+
+// Lazy-load heavy Admin Portal & 5 Interactive Demos so Client Intake initial load stays ultra-fast
+const AdminPortal = lazy(() =>
+  import('./components/admin/AdminPortal').then((m) => ({ default: m.AdminPortal }))
+);
+const DemoShowcaseModal = lazy(() =>
+  import('./components/demos/DemoShowcaseModal').then((m) => ({ default: m.DemoShowcaseModal }))
+);
+const StandaloneDemoPage = lazy(() =>
+  import('./components/demos/StandaloneDemoPage').then((m) => ({ default: m.StandaloneDemoPage }))
+);
+const ClientCustomDemoPage = lazy(() =>
+  import('./components/demos/ClientCustomDemoPage').then((m) => ({
+    default: m.ClientCustomDemoPage,
+  }))
+);
+const ClientPortalPage = lazy(() =>
+  import('./components/client/ClientPortalPage').then((m) => ({
+    default: m.ClientPortalPage,
+  }))
+);
+const DealRoomPage = lazy(() =>
+  import('./components/client/DealRoomPage').then((m) => ({
+    default: m.DealRoomPage,
+  }))
+);
+const CoreLiveWorkspacePage = lazy(() =>
+  import('./components/core/CoreLiveWorkspacePage').then((m) => ({
+    default: m.CoreLiveWorkspacePage,
+  }))
+);
+import { PublicCaseStudiesStrip } from './components/PublicCaseStudiesStrip';
+import type { CoreWorkspaceTab } from './components/core/CoreLiveWorkspacePage';
+import {
+  DemoStyleId,
+  FormStep,
+  FrontendPlaybookKey,
+  IdeaFormData,
+  INITIAL_FORM_DATA,
+  SubmittedRecord,
+  ValidationErrors,
+} from './types/ideaForm';
+import type { DemoTemplateDefinition, DemoTemplateId } from './types/demoSandbox';
+import type { AiIntakeAutofillFields } from './types/refinement';
+import { ALL_DEMO_TEMPLATE_IDS, DEMO_TEMPLATE_REGISTRY } from './data/demoTemplates';
+import { generateAIStudioPrompt, generateRequestCode } from './utils/promptGenerator';
+import { hasErrors, validateStep1, validateStep2 } from './utils/validation';
+
+const DRAFT_STORAGE_KEY = 'ytuongkh_duyvo_win_draft_v2';
+const COOLDOWN_STORAGE_KEY = 'ytuongkh_duyvo_win_cooldown_v1';
+
+interface CooldownMeta {
+  submittedAtMs: number;
+  requestCode: string;
+}
+
+function loadCooldownFromStorage(): CooldownMeta | null {
+  try {
+    const raw = localStorage.getItem(COOLDOWN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CooldownMeta>;
+    if (typeof parsed.submittedAtMs === 'number' && parsed.submittedAtMs > 0) {
+      return {
+        submittedAtMs: parsed.submittedAtMs,
+        requestCode: String(parsed.requestCode || ''),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const VALID_DEMO_TEMPLATES: DemoTemplateId[] = ALL_DEMO_TEMPLATE_IDS;
+
+function loadDraftFromStorage(): IdeaFormData {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return INITIAL_FORM_DATA;
+    const parsed = JSON.parse(raw) as Partial<IdeaFormData>;
+    return {
+      ...INITIAL_FORM_DATA,
+      ...parsed,
+      referenceLinks:
+        Array.isArray(parsed.referenceLinks) && parsed.referenceLinks.length > 0
+          ? parsed.referenceLinks
+          : INITIAL_FORM_DATA.referenceLinks,
+      uploadedAssets: Array.isArray(parsed.uploadedAssets) ? parsed.uploadedAssets : [],
+      features: Array.isArray(parsed.features) ? parsed.features : [],
+      aiAutomationTasks: Array.isArray(parsed.aiAutomationTasks) ? parsed.aiAutomationTasks : [],
+      brandColors: Array.isArray(parsed.brandColors) ? parsed.brandColors : [],
+    };
+  } catch {
+    return INITIAL_FORM_DATA;
+  }
+}
+
+function detectInitialAdminView(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('admin') === 'true') return true;
+    const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+    return path === '/admin';
+  } catch {
+    return false;
+  }
+}
+
+function detectInitialCoreWorkspace(): CoreWorkspaceTab | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const coreParam = params.get('core');
+    if (coreParam === 'cms' || coreParam === 'orders' || coreParam === 'modules' || coreParam === 'commerce') {
+      return coreParam;
+    }
+    if (coreParam === 'true' || coreParam === '1') return 'commerce';
+    const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+    if (path === '/core' || path.startsWith('/core/')) {
+      const seg = path.replace(/^\/core\/?/, '');
+      if (seg === 'cms' || seg === 'orders' || seg === 'modules') return seg;
+      return 'commerce';
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+function detectInitialStandaloneDemo(): DemoTemplateId | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const demo = params.get('demo') as DemoTemplateId | null;
+    if (demo && VALID_DEMO_TEMPLATES.includes(demo)) {
+      return demo;
+    }
+    const pathMatch = window.location.pathname.match(/^\/demo\/([a-z_]+)\/?$/i);
+    if (pathMatch) {
+      const pathDemo = pathMatch[1].toLowerCase() as DemoTemplateId;
+      if (VALID_DEMO_TEMPLATES.includes(pathDemo)) {
+        return pathDemo;
+      }
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+function detectInitialCustomDemoId(): string | null {
+  try {
+    const host = window.location.hostname.toLowerCase();
+    const subMatch = host.match(/^(demoweb-[a-z0-9-]+)\./i);
+    if (subMatch && subMatch[1]) {
+      return subMatch[1].toLowerCase();
+    }
+    const pathMatch = window.location.pathname.match(/^\/(?:preview|demo)\/(demoweb-[a-z0-9-]+)\/?$/i);
+    if (pathMatch && pathMatch[1]) {
+      return pathMatch[1].toLowerCase();
+    }
+    const params = new URLSearchParams(window.location.search);
+    const previewParam = params.get('preview');
+    if (previewParam && /^demoweb-[a-z0-9-]+$/i.test(previewParam.trim())) {
+      return previewParam.trim().toLowerCase();
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+function detectInitialClientPortalToken(): string | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramToken = params.get('client')?.trim();
+    if (paramToken && /^[a-z0-9_-]{16,96}$/i.test(paramToken)) {
+      return paramToken;
+    }
+    const pathMatch = window.location.pathname.match(/^\/client\/([a-z0-9_-]{16,96})\/?$/i);
+    if (pathMatch && pathMatch[1]) {
+      return pathMatch[1];
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+function detectInitialDealRoomToken(): string | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const dealToken = params.get('deal')?.trim();
+    if (dealToken && /^[a-z0-9_-]{8,64}$/i.test(dealToken)) {
+      return dealToken;
+    }
+    const pathMatch = window.location.pathname.match(/^\/deal\/([a-z0-9_-]{8,64})\/?$/i);
+    if (pathMatch && pathMatch[1]) {
+      return pathMatch[1];
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+function detectInitialReferralCode(): string {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref')?.trim();
+    if (ref && /^[a-z0-9_-]{3,40}$/i.test(ref)) {
+      return ref.toUpperCase();
+    }
+  } catch {
+    // Ignore
+  }
+  return '';
+}
+
+export default function App() {
+  const {
+    lang,
+    setLang,
+    t,
+    isAdmin,
+    siteSettings,
+    catalog,
+    publicPlaybook,
+    adminSettings,
+    edgeStatus,
+    buildShareableDemoUrl,
+  } = useAppContext();
+
+  const [formData, setFormData] = useState<IdeaFormData>(() => {
+    const draft = loadDraftFromStorage();
+    const urlRef = detectInitialReferralCode();
+    return urlRef ? { ...draft, referralCode: urlRef } : draft;
+  });
+  const [currentStep, setCurrentStep] = useState<FormStep>(1);
+  const [errors, setErrors] = useState<ValidationErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submittedRecord, setSubmittedRecord] = useState<SubmittedRecord | null>(null);
+
+  // Invisible Anti-Bot states (all toggleable in Backend Security tab)
+  const [honeypotValue, setHoneypotValue] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const formOpenedAtRef = useRef<number>(Date.now());
+
+  const [isAdminView, setIsAdminView] = useState<boolean>(() => detectInitialAdminView());
+  const [activeCoreTab, setActiveCoreTab] = useState<CoreWorkspaceTab | null>(() =>
+    detectInitialCoreWorkspace()
+  );
+  const [standaloneDemoStyle, setStandaloneDemoStyle] = useState<DemoTemplateId | null>(() =>
+    detectInitialStandaloneDemo()
+  );
+  const [activeCustomDemoId, setActiveCustomDemoId] = useState<string | null>(() =>
+    detectInitialCustomDemoId()
+  );
+  const [activeClientPortalToken, setActiveClientPortalToken] = useState<string | null>(() =>
+    detectInitialClientPortalToken()
+  );
+  const [activeDealRoomToken, setActiveDealRoomToken] = useState<string | null>(() =>
+    detectInitialDealRoomToken()
+  );
+  const [modalDemoStyle, setModalDemoStyle] = useState<DemoStyleId | null>(null);
+  const [isPlaybookOpen, setIsPlaybookOpen] = useState(false);
+
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [cooldownMeta, setCooldownMeta] = useState<CooldownMeta | null>(() =>
+    loadCooldownFromStorage()
+  );
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  const formCardRef = useRef<HTMLDivElement>(null);
+  const lastTrackedPageRef = useRef<string>('');
+
+  // Privacy-first automatic page view tracking across public views & intake steps
+  useEffect(() => {
+    if (isAdminView) return;
+    const pagePath = activeCustomDemoId
+      ? `/preview/${activeCustomDemoId}`
+      : activeClientPortalToken
+        ? '/client/:token'
+        : standaloneDemoStyle
+          ? `/demo/${standaloneDemoStyle}`
+          : submittedRecord
+            ? '/thank-you'
+            : currentStep === 1
+              ? '/'
+              : `/step-${currentStep}`;
+    const trackKey = `${pagePath}:${lang}`;
+    if (lastTrackedPageRef.current === trackKey) return;
+    lastTrackedPageRef.current = trackKey;
+    trackPageView(pagePath, lang, {
+      styleId: standaloneDemoStyle
+        ? DEMO_TEMPLATE_REGISTRY[standaloneDemoStyle]?.baseStyleId
+        : undefined,
+      source: standaloneDemoStyle ? 'standalone' : activeClientPortalToken ? 'portal' : 'app',
+    });
+  }, [
+    isAdminView,
+    activeCustomDemoId,
+    activeClientPortalToken,
+    standaloneDemoStyle,
+    submittedRecord,
+    currentStep,
+    lang,
+  ]);
+
+  const cooldownHours = Math.max(
+    0,
+    Math.min(168, Number(siteSettings.security?.submissionCooldownHours ?? 24))
+  );
+  const cooldownRemainingMs =
+    !isAdmin && cooldownHours > 0 && cooldownMeta
+      ? Math.max(0, cooldownMeta.submittedAtMs + cooldownHours * 3600 * 1000 - nowTick)
+      : 0;
+
+  useEffect(() => {
+    if (isAdmin || cooldownRemainingMs <= 0) return;
+    const intervalMs = cooldownRemainingMs <= 120_000 ? 1000 : 30_000;
+    const timer = window.setInterval(() => {
+      setNowTick(Date.now());
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [isAdmin, cooldownRemainingMs]);
+
+  // Discreet owner shortcut: Ctrl+Shift+A / Cmd+Shift+A opens Admin Portal without exposing Admin UI to visitors
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setIsAdminView((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Auto-save local draft seamlessly without losing progress on language switch
+  useEffect(() => {
+    try {
+      const compactAssets = formData.uploadedAssets.filter((a) => !a.isOversized);
+      const payloadToPersist: IdeaFormData = {
+        ...formData,
+        uploadedAssets: compactAssets,
+      };
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payloadToPersist));
+    } catch {
+      try {
+        localStorage.setItem(
+          DRAFT_STORAGE_KEY,
+          JSON.stringify({ ...formData, uploadedAssets: [] })
+        );
+      } catch {
+        // Ignore storage unavailable errors
+      }
+    }
+  }, [formData]);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    window.setTimeout(() => {
+      setToastMessage((prev) => (prev === message ? null : prev));
+    }, 3000);
+  };
+
+  const syncUrlParams = (updates: {
+    admin?: boolean;
+    core?: CoreWorkspaceTab | null;
+    demo?: DemoTemplateId | null;
+    preview?: string | null;
+    client?: string | null;
+  }) => {
+    try {
+      const url = new URL(window.location.href);
+      if (updates.admin !== undefined) {
+        if (updates.admin) url.searchParams.set('admin', 'true');
+        else url.searchParams.delete('admin');
+      }
+      if (updates.core !== undefined) {
+        if (updates.core) url.searchParams.set('core', updates.core);
+        else {
+          url.searchParams.delete('core');
+          if (/^\/core(\/|$)/i.test(url.pathname)) {
+            url.pathname = '/';
+          }
+        }
+      }
+      if (updates.demo !== undefined) {
+        if (updates.demo) url.searchParams.set('demo', updates.demo);
+        else url.searchParams.delete('demo');
+      }
+      if (updates.preview !== undefined) {
+        if (updates.preview) url.searchParams.set('preview', updates.preview);
+        else {
+          url.searchParams.delete('preview');
+          if (/^\/preview\//i.test(url.pathname)) {
+            url.pathname = '/';
+          }
+        }
+      }
+      if (updates.client !== undefined) {
+        if (updates.client) url.searchParams.set('client', updates.client);
+        else {
+          url.searchParams.delete('client');
+          if (/^\/client\//i.test(url.pathname)) {
+            url.pathname = '/';
+          }
+        }
+      }
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore
+    }
+  };
+
+  const scrollToFormTop = () => {
+    formCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const [aiUndoSnapshot, setAiUndoSnapshot] = useState<IdeaFormData | null>(null);
+
+  const handleFieldChange = <K extends keyof IdeaFormData>(field: K, value: IdeaFormData[K]) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (field in errors) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[field as keyof ValidationErrors];
+        return next;
+      });
+    }
+  };
+
+  const handleApplyAiAutofill = (fields: AiIntakeAutofillFields, summary: string) => {
+    setAiUndoSnapshot(formData);
+    setFormData((prev) => {
+      const extraLines: string[] = [];
+      if (fields.targetAudience) {
+        extraLines.push(
+          lang === 'en'
+            ? `Target audience: ${fields.targetAudience}`
+            : `Khách hàng mục tiêu: ${fields.targetAudience}`
+        );
+      }
+      if (fields.requiredPages && fields.requiredPages.length > 0) {
+        extraLines.push(
+          lang === 'en'
+            ? `Suggested pages: ${fields.requiredPages.join(', ')}`
+            : `Cấu trúc trang đề xuất: ${fields.requiredPages.join(', ')}`
+        );
+      }
+      if (fields.freeformNotes) {
+        extraLines.push(fields.freeformNotes);
+      }
+      const extraBlock = extraLines.join('\n');
+      const nextNotes = extraBlock
+        ? prev.freeformNotes.trim()
+          ? `${prev.freeformNotes.trim()}\n${extraBlock}`
+          : extraBlock
+        : prev.freeformNotes;
+
+      return {
+        ...prev,
+        brandName: fields.brandName || prev.brandName,
+        websiteType: fields.websiteType || prev.websiteType,
+        industry: fields.industry || prev.industry,
+        primaryGoal: fields.primaryGoal || prev.primaryGoal,
+        businessSummary: fields.businessSummary || prev.businessSummary,
+        visualStyle: fields.visualStyle || prev.visualStyle,
+        brandColors:
+          fields.brandColors && fields.brandColors.length > 0
+            ? fields.brandColors
+            : prev.brandColors,
+        features:
+          fields.desiredFeatures && fields.desiredFeatures.length > 0
+            ? fields.desiredFeatures
+            : prev.features,
+        existingDomain: fields.existingDomain || prev.existingDomain,
+        templateReferenceUrl: fields.templateReferenceUrl || prev.templateReferenceUrl,
+        freeformNotes: nextNotes,
+      };
+    });
+    setErrors({});
+    showToast(summary);
+  };
+
+  const handleUndoAiAutofill = () => {
+    if (!aiUndoSnapshot) return;
+    setFormData(aiUndoSnapshot);
+    setAiUndoSnapshot(null);
+    showToast(
+      lang === 'en'
+        ? 'Restored previous form values before AI Auto-Fill.'
+        : 'Đã hoàn tác về dữ liệu biểu mẫu trước khi AI điền tự động.'
+    );
+  };
+
+  const handleNextStep = () => {
+    if (currentStep === 1) {
+      const step1Errors = validateStep1(formData, lang);
+      if (hasErrors(step1Errors)) {
+        setErrors(step1Errors);
+        scrollToFormTop();
+        return;
+      }
+      setErrors({});
+      setCurrentStep(2);
+      scrollToFormTop();
+      return;
+    }
+
+    if (currentStep === 2) {
+      const step2Errors = validateStep2(formData, lang);
+      if (hasErrors(step2Errors)) {
+        setErrors(step2Errors);
+        scrollToFormTop();
+        return;
+      }
+      setErrors({});
+      setCurrentStep(3);
+      scrollToFormTop();
+    }
+  };
+
+  const handlePrevStep = () => {
+    setErrors({});
+    if (currentStep === 2) setCurrentStep(1);
+    if (currentStep === 3) setCurrentStep(2);
+    scrollToFormTop();
+  };
+
+  const handleStepTabClick = (targetStep: FormStep) => {
+    if (submittedRecord || targetStep === currentStep) return;
+
+    if (targetStep > currentStep && !isAdmin) {
+      if (currentStep === 1) {
+        const step1Errors = validateStep1(formData, lang);
+        if (hasErrors(step1Errors)) {
+          setErrors(step1Errors);
+          return;
+        }
+      }
+      if (targetStep === 3) {
+        const step1Errors = validateStep1(formData, lang);
+        const step2Errors = validateStep2(formData, lang);
+        const combined = { ...step1Errors, ...step2Errors };
+        if (hasErrors(combined)) {
+          setErrors(combined);
+          if (hasErrors(step1Errors)) setCurrentStep(1);
+          else setCurrentStep(2);
+          return;
+        }
+      }
+    }
+
+    setErrors({});
+    setCurrentStep(targetStep);
+  };
+
+  const handleApplyStyleFromDemo = (
+    styleId: DemoStyleId,
+    suggestedColors?: string[],
+    customBrandName?: string
+  ) => {
+    setFormData((prev) => ({
+      ...prev,
+      visualStyle: styleId,
+      brandName:
+        customBrandName && customBrandName.trim().length > 0 && !prev.brandName.trim()
+          ? customBrandName.trim()
+          : prev.brandName,
+      brandColors:
+        suggestedColors && suggestedColors.length > 0
+          ? suggestedColors.slice(0, 2)
+          : prev.brandColors,
+    }));
+    showToast(
+      lang === 'en'
+        ? 'Visual style & sandbox customization applied to your brief!'
+        : 'Đã áp dụng phong cách và tuỳ chỉnh Demo vào phiếu yêu cầu của bạn!'
+    );
+  };
+
+  const handleCopyDemoLink = async (styleId: DemoStyleId, customUrl?: string) => {
+    const url = customUrl?.trim() || buildShareableDemoUrl(styleId, lang);
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(t.demo.copiedLink);
+    } catch {
+      showToast(url);
+    }
+  };
+
+  const handleCopyTemplateLink = async (templateId: DemoTemplateId) => {
+    const url = `${window.location.origin}/?demo=${encodeURIComponent(templateId)}&lang=${lang}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(t.demo.copiedLink);
+    } catch {
+      showToast(url);
+    }
+  };
+
+  const handleSelectTemplateForBrief = (template: DemoTemplateDefinition) => {
+    const refUrl = `${window.location.origin}/?demo=${encodeURIComponent(template.id)}`;
+    const tagLine =
+      lang === 'en'
+        ? `[Selected Template ${template.editorialIndex}: ${template.name.en} — ${template.category.en}]`
+        : `[Mẫu đã chọn ${template.editorialIndex}: ${template.name.vi} — ${template.category.vi}]`;
+
+    setFormData((prev) => {
+      const existingNotes = (prev.freeformNotes || '').trim();
+      const nextNotes = existingNotes.includes(template.name[lang])
+        ? existingNotes
+        : existingNotes
+          ? `${existingNotes}\n${tagLine}`
+          : tagLine;
+
+      return {
+        ...prev,
+        visualStyle: template.baseStyleId,
+        brandColors: template.swatches.slice(0, 2),
+        templateReferenceUrl: refUrl,
+        websiteType: prev.websiteType || template.suggestedWebsiteType || '',
+        freeformNotes: nextNotes,
+      };
+    });
+
+    showToast(
+      lang === 'en'
+        ? `Selected "${template.name.en}" — share any tweaks you want in the brief below!`
+        : `Đã chọn mẫu "${template.name.vi}" — hãy chia sẻ thêm điểm bạn muốn biến tấu để Studio đáp ứng nhanh nhất nhé!`
+    );
+    window.setTimeout(scrollToFormTop, 100);
+  };
+
+  const handleSubmit = async () => {
+    const step1Errors = validateStep1(formData, lang);
+    if (hasErrors(step1Errors)) {
+      setErrors(step1Errors);
+      setCurrentStep(1);
+      scrollToFormTop();
+      return;
+    }
+
+    const step2Errors = validateStep2(formData, lang);
+    if (hasErrors(step2Errors)) {
+      setErrors(step2Errors);
+      setCurrentStep(2);
+      scrollToFormTop();
+      return;
+    }
+
+    setSubmitError(null);
+
+    // Client-side Honeypot & Time-Trap check (controlled by Backend siteSettings.security)
+    const sec = siteSettings.security;
+    if (sec?.enableHoneypot && honeypotValue.trim().length > 0) {
+      setSubmitError(
+        lang === 'en'
+          ? 'Automated submission blocked.'
+          : 'Hệ thống phát hiện thao tác tự động bất thường.'
+      );
+      return;
+    }
+
+    const elapsedSeconds = (Date.now() - formOpenedAtRef.current) / 1000;
+    if (sec?.enableTimeTrap && !isAdmin && elapsedSeconds < (sec.minFormSeconds || 4)) {
+      setSubmitError(
+        lang === 'en'
+          ? 'Please take a quick moment to review your brief before submitting.'
+          : 'Bạn thao tác hơi nhanh — vui lòng kiểm tra lại thông tin trong vài giây rồi bấm gửi lại.'
+      );
+      return;
+    }
+
+    if (sec?.enableTurnstile && sec.turnstileSiteKey.trim() && !turnstileToken) {
+      setSubmitError(
+        lang === 'en'
+          ? 'Please complete the human verification check before submitting.'
+          : 'Vui lòng hoàn tất bước xác nhận bảo mật phía trên trước khi gửi.'
+      );
+      return;
+    }
+
+    // Layer 1 Anti-Spam Cooldown Check (Exempt for authenticated Admin)
+    if (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0) {
+      const minsLeft = Math.max(1, Math.ceil(cooldownRemainingMs / 60000));
+      const h = Math.floor(minsLeft / 60);
+      const m = minsLeft % 60;
+      const waitText =
+        lang === 'en'
+          ? h > 0
+            ? `${h}h ${m}m`
+            : `${m}m`
+          : h > 0
+            ? `${h} giờ ${m} phút`
+            : `${m} phút`;
+      setSubmitError(
+        lang === 'en'
+          ? `You recently submitted a request. Please wait ${waitText} before creating a new brief, or reach us directly on Zalo ${siteSettings.contactZalo}.`
+          : `Bạn vừa gửi yêu cầu gần đây. Vui lòng chờ thêm ${waitText} để tạo yêu cầu mới, hoặc nhắn trực tiếp qua Zalo ${siteSettings.contactZalo} để bổ sung thông tin.`
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    const requestCode = generateRequestCode();
+    const submittedAt = new Date().toISOString();
+    const uploadedAssetsMeta = formData.uploadedAssets.map((a) => ({
+      name: a.name,
+      size: a.size,
+      sizeKB: a.sizeKB || Math.max(1, Math.round(a.size / 1024)),
+      type: a.type,
+      isOversized: a.isOversized,
+      compressed: Boolean(a.compressed),
+      ...(a.width ? { width: a.width } : {}),
+      ...(a.height ? { height: a.height } : {}),
+      ...(a.aspectRatio ? { aspectRatio: a.aspectRatio } : {}),
+      ...(a.extractedColors && a.extractedColors.length > 0
+        ? { extractedColors: a.extractedColors }
+        : {}),
+    }));
+    const markdownPrd = generateAIStudioPrompt(
+      formData,
+      catalog,
+      adminSettings.defaultPrdLanguage || 'bilingual',
+      requestCode,
+      uploadedAssetsMeta,
+      adminSettings.customConfigs
+    );
+
+    // Layer 1 & Layer 2 Edge Security Verification (Cooldown + Anti-Bot + AES-256-GCM PII Sealing)
+    let encryptionEnvelope:
+      | {
+          piiEncrypted: boolean;
+          storagePhoneZalo: string;
+          storageEmail: string;
+          encryptedPii: { phoneZalo?: string; email?: string };
+        }
+      | undefined;
+
+    try {
+      const edgePrep = await prepareSubmissionAtEdge({
+        phoneZalo: formData.phoneZalo,
+        email: formData.email,
+        enablePiiEncryption: Boolean(sec?.enablePiiEncryption),
+        honeypotValue,
+        elapsedSeconds,
+        minFormSeconds: sec?.minFormSeconds || 4,
+        enableTimeTrap: Boolean(sec?.enableTimeTrap) && !isAdmin,
+        enableTurnstile: Boolean(sec?.enableTurnstile && sec.turnstileSiteKey.trim()),
+        turnstileToken,
+        cooldownHours,
+      });
+      encryptionEnvelope = {
+        piiEncrypted: edgePrep.piiEncrypted,
+        storagePhoneZalo: edgePrep.storagePhoneZalo,
+        storageEmail: edgePrep.storageEmail,
+        encryptedPii: edgePrep.encryptedPii,
+      };
+    } catch (edgeErr) {
+      const typedErr = edgeErr as Error & { code?: string; retryAfterSeconds?: number };
+      const code = typedErr.code;
+      if (
+        code === 'HONEYPOT_TRIGGERED' ||
+        code === 'TIME_TRAP' ||
+        code === 'TURNSTILE_FAILED' ||
+        code === 'SUBMISSION_COOLDOWN'
+      ) {
+        if (code === 'SUBMISSION_COOLDOWN' && typedErr.retryAfterSeconds && cooldownHours > 0) {
+          const syncedSubmittedAtMs =
+            Date.now() - Math.max(0, cooldownHours * 3600 - typedErr.retryAfterSeconds) * 1000;
+          const nextMeta: CooldownMeta = {
+            submittedAtMs: syncedSubmittedAtMs,
+            requestCode: cooldownMeta?.requestCode || '',
+          };
+          setCooldownMeta(nextMeta);
+          setNowTick(Date.now());
+          try {
+            localStorage.setItem(COOLDOWN_STORAGE_KEY, JSON.stringify(nextMeta));
+          } catch {
+            // Ignore
+          }
+        }
+        setIsSubmitting(false);
+        setSubmitError(
+          edgeErr instanceof Error ? edgeErr.message : t.step3.submitErrorGeneric
+        );
+        return;
+      }
+      // Graceful fallback if Edge endpoint is unavailable in static-only preview
+      encryptionEnvelope = undefined;
+    }
+
+    // Layer 2: Dispatch PRD2 Google Apps Script Webhook (Direct text/plain or Cloudflare Edge Secret Proxy)
+    const activeWebhookUrl = isAdmin ? adminSettings.webhookUrl : '';
+    const webhookRes = await submitToWebhook({
+      formData,
+      catalog,
+      submittedLanguage: lang,
+      markdownPrd,
+      dynamicWebhookUrl: activeWebhookUrl,
+      useServerWebhook: Boolean(edgeStatus.webhookSecretConfigured),
+      deliveryMode: adminSettings.webhookDeliveryMode,
+      allowedHosts: adminSettings.securityEdge.allowedWebhookHosts,
+      enableAutoWebhook: adminSettings.enableAutoWebhook,
+    });
+
+    if (webhookRes.status === 'failed') {
+      setIsSubmitting(false);
+      setSubmitError(t.step3.submitErrorGeneric);
+      return;
+    }
+
+    // Layer 3: Persist lightweight metadata & encrypted PII envelope to Firestore (never base64 images)
+    let firestoreDocId = requestCode;
+    let source: 'firestore' | 'local' = 'firestore';
+    try {
+      firestoreDocId = await createSubmissionInFirestore(
+        requestCode,
+        lang,
+        formData,
+        encryptionEnvelope
+      );
+    } catch (err) {
+      console.error('Firestore submission fallback:', err);
+      source = 'local';
+    }
+
+    const record: SubmittedRecord = {
+      id: firestoreDocId,
+      requestCode,
+      submittedLanguage: lang,
+      status: 'new',
+      submittedAt,
+      formData,
+      uploadedAssetsMeta,
+      adminNotes: '',
+      deliveredDemoUrl: '',
+      markdownPrd,
+      webhookStatus: webhookRes.status,
+      source,
+      piiEncrypted: Boolean(encryptionEnvelope?.piiEncrypted),
+      encryptedPii: encryptionEnvelope?.encryptedPii,
+    };
+
+    const nowMs = Date.now();
+    if (!isAdmin && cooldownHours > 0) {
+      const nextCooldown: CooldownMeta = { submittedAtMs: nowMs, requestCode };
+      setCooldownMeta(nextCooldown);
+      setNowTick(nowMs);
+      try {
+        localStorage.setItem(COOLDOWN_STORAGE_KEY, JSON.stringify(nextCooldown));
+      } catch {
+        // Ignore
+      }
+    }
+
+    setSubmittedRecord(record);
+    setIsSubmitting(false);
+    setSubmitError(null);
+
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+
+    scrollToFormTop();
+  };
+
+  const handleCreateNew = () => {
+    if (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0) {
+      showToast(
+        lang === 'en'
+          ? 'Please wait until the cooldown finishes before starting a new request.'
+          : 'Vui lòng chờ hết thời gian quy định trước khi tạo yêu cầu mới.'
+      );
+      return;
+    }
+    setFormData(INITIAL_FORM_DATA);
+    setErrors({});
+    setSubmittedRecord(null);
+    setCurrentStep(1);
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+    scrollToFormTop();
+  };
+
+  const handleOpenAdminView = () => {
+    setStandaloneDemoStyle(null);
+    setActiveCoreTab(null);
+    setIsAdminView(true);
+    syncUrlParams({ admin: true, demo: null, core: null });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenCoreWorkspace = (tab: CoreWorkspaceTab = 'commerce') => {
+    setIsAdminView(false);
+    setStandaloneDemoStyle(null);
+    setActiveCoreTab(tab);
+    syncUrlParams({ admin: false, demo: null, core: tab });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleExitAdminView = () => {
+    setIsAdminView(false);
+    syncUrlParams({ admin: false });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleQuickTestMockData = () => {
+    setFormData(getMockIdeaFormData(lang));
+    setErrors({});
+    setSubmittedRecord(null);
+    setCurrentStep(1);
+    setIsAdminView(false);
+    syncUrlParams({ admin: false, demo: null });
+    showToast(
+      lang === 'en'
+        ? 'Mock data populated across all 3 steps.'
+        : 'Đã điền dữ liệu mẫu cho cả 3 bước để kiểm thử nhanh.'
+    );
+    window.setTimeout(scrollToFormTop, 120);
+  };
+
+  // ROUTE 0: Bespoke Client Custom Demo Page (demoweb-<id>.duyvo.win or /preview/<demoId> or ?preview=<demoId>)
+  if (activeCustomDemoId) {
+    const isSubdomainHost = /^demoweb-[a-z0-9-]+\./i.test(window.location.hostname);
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#0B192C]" />
+          </div>
+        }
+      >
+        <ClientCustomDemoPage
+          demoId={activeCustomDemoId}
+          onExitToPortal={
+            isSubdomainHost
+              ? undefined
+              : () => {
+                  setActiveCustomDemoId(null);
+                  syncUrlParams({ preview: null });
+                }
+          }
+        />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 0B: Dedicated Client Portal (?client=<token> or /client/<token>)
+  if (activeClientPortalToken) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#0B192C]" />
+          </div>
+        }
+      >
+        <ClientPortalPage
+          portalToken={activeClientPortalToken}
+          onExit={() => {
+            setActiveClientPortalToken(null);
+            syncUrlParams({ client: null });
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 0C: Live Multi-Purpose Core Workspace (?core=commerce|cms|orders|modules or /core)
+  if (activeCoreTab) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#0B192C]" />
+          </div>
+        }
+      >
+        <CoreLiveWorkspacePage
+          initialTab={activeCoreTab}
+          onExitToIntake={() => {
+            setActiveCoreTab(null);
+            syncUrlParams({ core: null });
+            window.scrollTo({ top: 0 });
+          }}
+          onOpenDemoTemplate={(templateId) => {
+            setActiveCoreTab(null);
+            setStandaloneDemoStyle(templateId);
+            syncUrlParams({ core: null, demo: templateId });
+            window.scrollTo({ top: 0 });
+          }}
+          onOpenAdminPortal={handleOpenAdminView}
+          onNotify={showToast}
+        />
+
+        <AnimatePresence>
+          {toastMessage && (
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.18 }}
+              role="status"
+              aria-live="polite"
+              className="no-print fixed top-16 right-4 z-[65] max-w-sm rounded-xl bg-[#0B192C] px-4 py-3 text-xs font-medium text-white shadow-xl"
+            >
+              {toastMessage}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Suspense>
+    );
+  }
+
+  // ROUTE 0B: Interactive 1-Link Client Deal Room (?deal=<token>)
+  if (activeDealRoomToken) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#FAFBFD]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#0B192C]" />
+          </div>
+        }
+      >
+        <DealRoomPage
+          dealToken={activeDealRoomToken}
+          onExit={() => {
+            setActiveDealRoomToken(null);
+            try {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('deal');
+              window.history.replaceState({}, '', url.toString());
+            } catch {
+              // ignore
+            }
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 1: Standalone Single-Domain Demo Page (?demo=<styleId>)
+  if (standaloneDemoStyle) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#0B192C]" />
+          </div>
+        }
+      >
+        <StandaloneDemoPage
+          styleId={standaloneDemoStyle}
+          onSelectStyle={(next) => {
+            setStandaloneDemoStyle(next);
+            syncUrlParams({ demo: next });
+          }}
+          onUseStyleInForm={(selected, customBrandName, accentColor) => {
+            const styleObj = catalog.visualStyles.find((s) => s.id === selected);
+            const colors = accentColor
+              ? [accentColor, ...(styleObj?.swatches?.slice(-1) || [])]
+              : styleObj?.swatches?.slice(-2);
+            handleApplyStyleFromDemo(selected, colors, customBrandName);
+            setStandaloneDemoStyle(null);
+            syncUrlParams({ demo: null });
+            window.setTimeout(scrollToFormTop, 120);
+          }}
+          onExitDemo={() => {
+            setStandaloneDemoStyle(null);
+            syncUrlParams({ demo: null });
+          }}
+          onOpenAdminView={handleOpenAdminView}
+        />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 2: Backend Admin Portal (?admin=true)
+  if (isAdminView) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#0B192C]" />
+          </div>
+        }
+      >
+        <AdminPortal
+          onBackToClient={handleExitAdminView}
+          onQuickTestMockData={handleQuickTestMockData}
+          onPreviewDemo={(sid) => setModalDemoStyle(sid)}
+          onPreviewCustomDemo={(demoId) => {
+            setActiveCustomDemoId(demoId);
+            syncUrlParams({ preview: demoId });
+            window.scrollTo({ top: 0 });
+          }}
+          onOpenClientPortal={(portalToken) => {
+            setIsAdminView(false);
+            setActiveClientPortalToken(portalToken);
+            syncUrlParams({ admin: false, client: portalToken });
+            window.scrollTo({ top: 0 });
+          }}
+          onOpenCoreWorkspace={(tab) => handleOpenCoreWorkspace(tab)}
+          onNotify={showToast}
+        />
+
+        {modalDemoStyle && (
+          <DemoShowcaseModal
+            isOpen={Boolean(modalDemoStyle)}
+            initialStyleId={modalDemoStyle}
+            onClose={() => setModalDemoStyle(null)}
+            onApplyStyle={(sid, colors) => handleApplyStyleFromDemo(sid, colors)}
+            onOpenStandalone={(sid) => {
+              setModalDemoStyle(null);
+              setIsAdminView(false);
+              setStandaloneDemoStyle(sid);
+              syncUrlParams({ admin: false, demo: sid });
+            }}
+          />
+        )}
+
+        <AnimatePresence>
+          {toastMessage && (
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.18 }}
+              role="status"
+              aria-live="polite"
+              className="no-print fixed bottom-5 right-5 z-50 max-w-sm rounded-lg bg-[#0B192C] px-4 py-3 text-xs font-medium text-white shadow-lg"
+            >
+              {toastMessage}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Suspense>
+    );
+  }
+
+  // ROUTE 3: Client Frontend Portal
+  const activePlaybookKey: FrontendPlaybookKey = submittedRecord
+    ? 'frontend_thankyou'
+    : currentStep === 1
+      ? 'frontend_step1'
+      : currentStep === 2
+        ? 'frontend_step2'
+        : 'frontend_step3';
+
+  const hasAnyValidationError = hasErrors(errors);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#FAFBFD] text-[#0B192C]">
+      <Header onStartForm={scrollToFormTop} />
+
+      <main className="flex-1">
+        <HeroSection onStartForm={scrollToFormTop} />
+
+        {/* Floating White Studio Intake Card */}
+        <section
+          id="bieu-mau"
+          ref={formCardRef}
+          aria-label={t.formCard.title}
+          className="relative z-10 mx-auto -mt-14 max-w-4xl px-4 sm:-mt-16 sm:px-6 lg:px-8 scroll-mt-20"
+        >
+          {/* Warm Referral Attribution Ribbon when arriving via ?ref=CODE */}
+          {formData.referralCode && !submittedRecord && (
+            <div className="no-print mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs text-emerald-950">
+              <div className="flex items-center gap-2 min-w-0">
+                <Gift className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                <p className="leading-snug">
+                  <strong className="font-semibold">
+                    {lang === 'en' ? 'Friend Referral Active:' : 'Ưu đãi Khách hàng Giới thiệu:'}
+                  </strong>{' '}
+                  <span className="font-mono font-bold text-[#0B192C]">
+                    {formData.referralCode}
+                  </span>{' '}
+                  <span className="text-emerald-800">
+                    {lang === 'en'
+                      ? '— Your welcome discount will be attached to this project brief.'
+                      : '— Quyền lợi giảm giá bạn thân sẽ được tự động gắn vào hồ sơ dự án này.'}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={lang === 'en' ? 'Remove referral code' : 'Gỡ mã giới thiệu'}
+                onClick={() => handleFieldChange('referralCode', '')}
+                className="shrink-0 rounded p-1 text-emerald-700 hover:bg-emerald-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-[#0B192C]/[0.05]">
+            {/* Workspace Card Toolbar: Title + VI/EN Switcher + Contextual Playbook Button */}
+            <div className="border-b border-slate-200/80 px-5 py-5 sm:px-9">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-display text-sm font-bold tracking-tight text-[#0B192C]">
+                    {t.formCard.title}
+                  </p>
+                </div>
+
+                <div className="no-print flex flex-wrap items-center gap-2">
+                  {/* Unified VI / EN Language Switcher (Preserves all form inputs) */}
+                  <div
+                    role="group"
+                    aria-label="Language switcher"
+                    className="inline-flex items-center rounded-lg border border-slate-200 bg-[#FAFBFD] p-0.5 text-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setLang('vi')}
+                      aria-pressed={lang === 'vi'}
+                      className={`rounded-md px-2.5 py-1 font-semibold transition-colors whitespace-nowrap ${
+                        lang === 'vi'
+                          ? 'bg-[#0B192C] text-white'
+                          : 'text-slate-600 hover:text-[#0B192C]'
+                      }`}
+                    >
+                      VI
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLang('en')}
+                      aria-pressed={lang === 'en'}
+                      className={`rounded-md px-2.5 py-1 font-semibold transition-colors whitespace-nowrap ${
+                        lang === 'en'
+                          ? 'bg-[#0B192C] text-white'
+                          : 'text-slate-600 hover:text-[#0B192C]'
+                      }`}
+                    >
+                      EN
+                    </button>
+                  </div>
+
+                  {/* Contextual Playbook Button */}
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaybookOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.formCard.stepGuideBtn}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 3-Step Stylized Editorial Progress Tabs */}
+              {!submittedRecord && (
+                <ol className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-4" aria-label="Form progress">
+                  {([1, 2, 3] as FormStep[]).map((stepNum, idx) => {
+                    const meta = t.formCard.steps[idx];
+                    const isActive = currentStep === stepNum;
+                    const isCompleted = currentStep > stepNum;
+                    const stepCode = `0${stepNum}`;
+                    return (
+                      <li key={stepNum}>
+                        <button
+                          type="button"
+                          onClick={() => handleStepTabClick(stepNum)}
+                          aria-current={isActive ? 'step' : undefined}
+                          className={`group flex w-full flex-col rounded-xl border px-3.5 py-3 text-left transition-all sm:px-4 sm:py-3.5 ${
+                            isActive
+                              ? 'border-[#0B192C] bg-[#0B192C] text-white'
+                              : isCompleted
+                                ? 'border-slate-200/90 bg-[#FAFBFD] text-[#0B192C] hover:border-[#0B192C]'
+                                : 'border-slate-200/80 bg-white text-slate-500 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-baseline gap-2 min-w-0">
+                              <span
+                                className={`font-mono text-[11px] font-semibold tabular-nums shrink-0 ${
+                                  isActive
+                                    ? 'text-[#C8102E]'
+                                    : isCompleted
+                                      ? 'text-[#C8102E]'
+                                      : 'text-slate-400'
+                                }`}
+                              >
+                                {stepCode}
+                              </span>
+                              <span className="font-display text-xs font-bold sm:text-sm whitespace-nowrap truncate">
+                                {meta.title}
+                              </span>
+                            </span>
+                            {isCompleted && (
+                              <Check
+                                className="h-3.5 w-3.5 shrink-0 text-[#C8102E] stroke-[3]"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </div>
+                          <span
+                            className={`mt-1 hidden text-xs sm:block truncate ${
+                              isActive ? 'text-slate-300' : 'text-slate-500'
+                            }`}
+                          >
+                            {meta.subtitle}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+
+            {/* Form Body */}
+            <div className="p-6 sm:p-9 lg:p-11">
+              {hasAnyValidationError && !submittedRecord && (
+                <div
+                  role="alert"
+                  className="mb-6 rounded-xl border border-[#C8102E]/30 bg-[#C8102E]/[0.05] px-4 py-3 text-sm text-[#C8102E]"
+                >
+                  {t.formCard.validationBanner}
+                </div>
+              )}
+
+              <AnimatePresence mode="wait">
+                {submittedRecord ? (
+                  <motion.div
+                    key="thank-you"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <ThankYouView
+                      record={submittedRecord}
+                      cooldownRemainingMs={cooldownRemainingMs}
+                      cooldownHours={cooldownHours}
+                      onCreateNew={handleCreateNew}
+                      onOpenPlaybook={() => setIsPlaybookOpen(true)}
+                    />
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={`step-${currentStep}`}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    {currentStep === 1 && (
+                      <Step1BasicInfo
+                        data={formData}
+                        errors={errors}
+                        onChange={handleFieldChange}
+                        onPreviewDemo={(sid) => setModalDemoStyle(sid)}
+                        onAiAutofill={handleApplyAiAutofill}
+                        onUndoAiAutofill={handleUndoAiAutofill}
+                        canUndoAiAutofill={Boolean(aiUndoSnapshot)}
+                      />
+                    )}
+                    {currentStep === 2 && (
+                      <Step2ExtendedInfo
+                        data={formData}
+                        errors={errors}
+                        onChange={handleFieldChange}
+                        onPreviewDemo={(sid) => setModalDemoStyle(sid)}
+                        onNotify={showToast}
+                      />
+                    )}
+                    {currentStep === 3 && (
+                      <Step3ReviewConfirm
+                        data={formData}
+                        isSubmitting={isSubmitting}
+                        submitError={submitError}
+                        cooldownRemainingMs={cooldownRemainingMs}
+                        cooldownHours={cooldownHours}
+                        honeypotValue={honeypotValue}
+                        onHoneypotChange={setHoneypotValue}
+                        onTurnstileToken={setTurnstileToken}
+                        onChange={handleFieldChange}
+                        onJumpToStep={(step) => {
+                          setErrors({});
+                          setSubmitError(null);
+                          setCurrentStep(step);
+                          scrollToFormTop();
+                        }}
+                        onSubmit={() => void handleSubmit()}
+                      />
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Step Navigation Footer */}
+              {!submittedRecord && (
+                <div className="mt-8 flex items-center justify-between gap-4 border-t border-slate-200 pt-6">
+                  {currentStep > 1 ? (
+                    <button
+                      type="button"
+                      onClick={handlePrevStep}
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>{t.formCard.backBtn}</span>
+                    </button>
+                  ) : (
+                    <span className="text-xs text-slate-400 tabular-nums">
+                      {t.formCard.stepProgress}
+                    </span>
+                  )}
+
+                  {currentStep < 3 && (
+                    <button
+                      type="button"
+                      onClick={handleNextStep}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#C8102E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#A50D26] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <span>
+                        {currentStep === 1 ? t.formCard.nextStep1 : t.formCard.nextStep2}
+                      </span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <MetricStripAndProcess
+          onOpenTemplate={(templateId) => {
+            setStandaloneDemoStyle(templateId);
+            syncUrlParams({ demo: templateId });
+            window.scrollTo({ top: 0 });
+          }}
+          onSelectTemplateForBrief={handleSelectTemplateForBrief}
+          onCopyTemplateLink={(templateId) => void handleCopyTemplateLink(templateId)}
+        />
+
+        <PublicCaseStudiesStrip />
+      </main>
+
+      <Footer isAdminView={isAdminView} onToggleAdminView={handleOpenAdminView} />
+
+      {/* Quick-Preview Interactive Demo Modal (Lazy Loaded on demand) */}
+      {modalDemoStyle && (
+        <Suspense fallback={null}>
+          <DemoShowcaseModal
+            isOpen={Boolean(modalDemoStyle)}
+            initialStyleId={modalDemoStyle}
+            onClose={() => setModalDemoStyle(null)}
+            onApplyStyle={handleApplyStyleFromDemo}
+            onOpenStandalone={(sid) => {
+              setModalDemoStyle(null);
+              setStandaloneDemoStyle(sid);
+              syncUrlParams({ demo: sid });
+              window.scrollTo({ top: 0 });
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* Contextual Step Playbook Drawer */}
+      <PlaybookDrawer
+        isOpen={isPlaybookOpen}
+        mode="frontend"
+        guide={publicPlaybook.pages[activePlaybookKey]}
+        onClose={() => setIsPlaybookOpen(false)}
+        onOpenDemo={(sid) => setModalDemoStyle(sid)}
+      />
+
+      {/* Non-overlapping Top-Right Toast Notification */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.18 }}
+            role="status"
+            aria-live="polite"
+            className="no-print fixed top-16 right-4 z-[65] max-w-sm rounded-xl bg-[#0B192C] px-4 py-3 text-xs font-medium text-white shadow-xl"
+          >
+            {toastMessage}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

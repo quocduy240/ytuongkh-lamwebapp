@@ -1,0 +1,524 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import {
+  AGENCY_SCHEMA_VERSION,
+  mergeAgencyCommerceConfig,
+} from '../data/agencyDefaults';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  AgencyClientRecord,
+  AgencyCommerceConfig,
+  AgencyContractRecord,
+  AgencyInvoiceRecord,
+  AgencyReferralRecord,
+  ClientPortalSnapshot,
+} from '../types/agency';
+
+function clampString(val: string | undefined | null, maxLen: number): string {
+  if (!val) return '';
+  return String(val).trim().slice(0, maxLen);
+}
+
+function timestampToIso(ts: unknown): string {
+  if (ts instanceof Timestamp) {
+    return ts.toDate().toISOString();
+  }
+  if (
+    ts &&
+    typeof ts === 'object' &&
+    'toDate' in ts &&
+    typeof (ts as { toDate: () => Date }).toDate === 'function'
+  ) {
+    return (ts as { toDate: () => Date }).toDate().toISOString();
+  }
+  return new Date().toISOString();
+}
+
+export function subscribeAgencyCommerceConfig(
+  onConfig: (config: AgencyCommerceConfig) => void
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'agency_config', 'commerce'),
+    (snap) => {
+      if (snap.exists()) {
+        const d = snap.data() as { payload?: Partial<AgencyCommerceConfig> };
+        onConfig(mergeAgencyCommerceConfig(d.payload));
+      } else {
+        onConfig(mergeAgencyCommerceConfig(null));
+      }
+    },
+    (error) => {
+      console.warn('Fallback to default agency_config/commerce:', error.message);
+      onConfig(mergeAgencyCommerceConfig(null));
+    }
+  );
+}
+
+export async function saveAgencyCommerceConfigDoc(
+  config: AgencyCommerceConfig,
+  adminUid: string
+): Promise<void> {
+  const path = 'agency_config/commerce';
+  try {
+    await setDoc(doc(db, 'agency_config', 'commerce'), {
+      schemaVersion: AGENCY_SCHEMA_VERSION,
+      payload: config,
+      updatedAt: serverTimestamp(),
+      updatedBy: clampString(adminUid, 128),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export function subscribeAgencyClients(
+  onClients: (clients: AgencyClientRecord[]) => void
+): Unsubscribe {
+  const path = 'agency_clients';
+  const q = query(collection(db, path), orderBy('updatedAt', 'desc'), limit(200));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: AgencyClientRecord[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        const payload = (d.payload || {}) as Partial<AgencyClientRecord>;
+        return {
+          ...(payload as AgencyClientRecord),
+          id: docSnap.id,
+          clientCode: String(d.clientCode || payload.clientCode || docSnap.id),
+          fullName: String(d.fullName || payload.fullName || ''),
+          brandName: String(d.brandName || payload.brandName || ''),
+          stage:
+            d.stage === 'demo_viewed' || d.stage === 'purchased' || d.stage === 'expansion'
+              ? d.stage
+              : 'lead',
+          portalToken: String(d.portalToken || payload.portalToken || ''),
+          referralCode: String(d.referralCode || payload.referralCode || ''),
+          createdAt: timestampToIso(d.createdAt),
+          updatedAt: timestampToIso(d.updatedAt),
+          source: 'firestore',
+        };
+      });
+      onClients(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function saveAgencyClientToFirestore(
+  client: AgencyClientRecord,
+  adminUid: string
+): Promise<void> {
+  const safeId = client.id.replace(/[^a-zA-Z0-9_-]/g, '') || `cli_${Date.now()}`;
+  const path = `agency_clients/${safeId}`;
+  const payloadCopy = { ...client, id: safeId, source: 'firestore' as const };
+  try {
+    const existing = await getDoc(doc(db, 'agency_clients', safeId));
+    if (existing.exists()) {
+      await updateDoc(doc(db, 'agency_clients', safeId), {
+        clientCode: clampString(client.clientCode, 32),
+        fullName: clampString(client.fullName, 160),
+        brandName: clampString(client.brandName, 160),
+        stage: client.stage,
+        portalToken: clampString(client.portalToken, 96),
+        referralCode: clampString(client.referralCode, 32),
+        payload: payloadCopy,
+        updatedAt: serverTimestamp(),
+        updatedBy: clampString(adminUid, 128),
+      });
+    } else {
+      await setDoc(doc(db, 'agency_clients', safeId), {
+        clientCode: clampString(client.clientCode, 32),
+        fullName: clampString(client.fullName, 160),
+        brandName: clampString(client.brandName, 160),
+        stage: client.stage,
+        portalToken: clampString(client.portalToken, 96),
+        referralCode: clampString(client.referralCode, 32),
+        payload: payloadCopy,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: clampString(adminUid, 128),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteAgencyClientFromFirestore(clientId: string): Promise<void> {
+  const path = `agency_clients/${clientId}`;
+  try {
+    await deleteDoc(doc(db, 'agency_clients', clientId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeAgencyContracts(
+  onContracts: (contracts: AgencyContractRecord[]) => void
+): Unsubscribe {
+  const path = 'agency_contracts';
+  const q = query(collection(db, path), orderBy('updatedAt', 'desc'), limit(200));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: AgencyContractRecord[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        const payload = (d.payload || {}) as Partial<AgencyContractRecord>;
+        return {
+          ...(payload as AgencyContractRecord),
+          id: docSnap.id,
+          contractNumber: String(d.contractNumber || payload.contractNumber || docSnap.id),
+          clientId: String(d.clientId || payload.clientId || ''),
+          status:
+            d.status === 'sent' ||
+            d.status === 'accepted' ||
+            d.status === 'completed' ||
+            d.status === 'cancelled'
+              ? d.status
+              : 'draft',
+          createdAt: timestampToIso(d.createdAt),
+          updatedAt: timestampToIso(d.updatedAt),
+          source: 'firestore',
+        };
+      });
+      onContracts(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function saveAgencyContractToFirestore(
+  contract: AgencyContractRecord,
+  adminUid: string
+): Promise<void> {
+  const safeId = contract.id.replace(/[^a-zA-Z0-9_-]/g, '') || `ctr_${Date.now()}`;
+  const path = `agency_contracts/${safeId}`;
+  const payloadCopy = { ...contract, id: safeId, source: 'firestore' as const };
+  try {
+    const existing = await getDoc(doc(db, 'agency_contracts', safeId));
+    if (existing.exists()) {
+      await updateDoc(doc(db, 'agency_contracts', safeId), {
+        contractNumber: clampString(contract.contractNumber, 32),
+        clientId: clampString(contract.clientId, 128),
+        status: contract.status,
+        payload: payloadCopy,
+        updatedAt: serverTimestamp(),
+        updatedBy: clampString(adminUid, 128),
+      });
+    } else {
+      await setDoc(doc(db, 'agency_contracts', safeId), {
+        contractNumber: clampString(contract.contractNumber, 32),
+        clientId: clampString(contract.clientId, 128),
+        status: contract.status,
+        payload: payloadCopy,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: clampString(adminUid, 128),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteAgencyContractFromFirestore(contractId: string): Promise<void> {
+  const path = `agency_contracts/${contractId}`;
+  try {
+    await deleteDoc(doc(db, 'agency_contracts', contractId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeAgencyInvoices(
+  onInvoices: (invoices: AgencyInvoiceRecord[]) => void
+): Unsubscribe {
+  const path = 'agency_invoices';
+  const q = query(collection(db, path), orderBy('updatedAt', 'desc'), limit(250));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: AgencyInvoiceRecord[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        const payload = (d.payload || {}) as Partial<AgencyInvoiceRecord>;
+        return {
+          ...(payload as AgencyInvoiceRecord),
+          id: docSnap.id,
+          invoiceNumber: String(d.invoiceNumber || payload.invoiceNumber || docSnap.id),
+          clientId: String(d.clientId || payload.clientId || ''),
+          contractId: String(d.contractId || payload.contractId || ''),
+          status:
+            d.status === 'issued' ||
+            d.status === 'deposit_paid' ||
+            d.status === 'paid' ||
+            d.status === 'overdue' ||
+            d.status === 'void'
+              ? d.status
+              : 'draft',
+          createdAt: timestampToIso(d.createdAt),
+          updatedAt: timestampToIso(d.updatedAt),
+          source: 'firestore',
+        };
+      });
+      onInvoices(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function saveAgencyInvoiceToFirestore(
+  invoice: AgencyInvoiceRecord,
+  adminUid: string
+): Promise<void> {
+  const safeId = invoice.id.replace(/[^a-zA-Z0-9_-]/g, '') || `inv_${Date.now()}`;
+  const path = `agency_invoices/${safeId}`;
+  const payloadCopy = { ...invoice, id: safeId, source: 'firestore' as const };
+  try {
+    const existing = await getDoc(doc(db, 'agency_invoices', safeId));
+    if (existing.exists()) {
+      await updateDoc(doc(db, 'agency_invoices', safeId), {
+        invoiceNumber: clampString(invoice.invoiceNumber, 32),
+        clientId: clampString(invoice.clientId, 128),
+        contractId: clampString(invoice.contractId, 128),
+        status: invoice.status,
+        payload: payloadCopy,
+        updatedAt: serverTimestamp(),
+        updatedBy: clampString(adminUid, 128),
+      });
+    } else {
+      await setDoc(doc(db, 'agency_invoices', safeId), {
+        invoiceNumber: clampString(invoice.invoiceNumber, 32),
+        clientId: clampString(invoice.clientId, 128),
+        contractId: clampString(invoice.contractId, 128),
+        status: invoice.status,
+        payload: payloadCopy,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: clampString(adminUid, 128),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteAgencyInvoiceFromFirestore(invoiceId: string): Promise<void> {
+  const path = `agency_invoices/${invoiceId}`;
+  try {
+    await deleteDoc(doc(db, 'agency_invoices', invoiceId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeAgencyReferrals(
+  onReferrals: (referrals: AgencyReferralRecord[]) => void
+): Unsubscribe {
+  const path = 'agency_referrals';
+  const q = query(collection(db, path), orderBy('updatedAt', 'desc'), limit(200));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: AgencyReferralRecord[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        const payload = (d.payload || {}) as Partial<AgencyReferralRecord>;
+        return {
+          ...(payload as AgencyReferralRecord),
+          id: docSnap.id,
+          referralCode: String(d.referralCode || payload.referralCode || ''),
+          referrerClientId: String(d.referrerClientId || payload.referrerClientId || ''),
+          status:
+            d.status === 'demo_viewed' ||
+            d.status === 'converted_paid' ||
+            d.status === 'reward_settled'
+              ? d.status
+              : 'lead_submitted',
+          createdAt: timestampToIso(d.createdAt),
+          updatedAt: timestampToIso(d.updatedAt),
+          source: 'firestore',
+        };
+      });
+      onReferrals(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function saveAgencyReferralToFirestore(
+  referral: AgencyReferralRecord,
+  adminUid: string
+): Promise<void> {
+  const safeId = referral.id.replace(/[^a-zA-Z0-9_-]/g, '') || `ref_${Date.now()}`;
+  const path = `agency_referrals/${safeId}`;
+  const payloadCopy = { ...referral, id: safeId, source: 'firestore' as const };
+  try {
+    const existing = await getDoc(doc(db, 'agency_referrals', safeId));
+    if (existing.exists()) {
+      await updateDoc(doc(db, 'agency_referrals', safeId), {
+        referralCode: clampString(referral.referralCode, 32),
+        referrerClientId: clampString(referral.referrerClientId, 128),
+        status: referral.status,
+        payload: payloadCopy,
+        updatedAt: serverTimestamp(),
+        updatedBy: clampString(adminUid, 128),
+      });
+    } else {
+      await setDoc(doc(db, 'agency_referrals', safeId), {
+        referralCode: clampString(referral.referralCode, 32),
+        referrerClientId: clampString(referral.referrerClientId, 128),
+        status: referral.status,
+        payload: payloadCopy,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: clampString(adminUid, 128),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteAgencyReferralFromFirestore(referralId: string): Promise<void> {
+  const path = `agency_referrals/${referralId}`;
+  try {
+    await deleteDoc(doc(db, 'agency_referrals', referralId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// =========================================================================
+// SPLIT-COLLECTION CLIENT PORTAL (/client_portals/{portalToken})
+// =========================================================================
+
+export async function syncClientPortalSnapshotToFirestore(
+  snapshot: ClientPortalSnapshot,
+  adminUid: string
+): Promise<void> {
+  const safeToken = snapshot.portalToken.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (safeToken.length < 24) return;
+  const path = `client_portals/${safeToken}`;
+  try {
+    const existingSnap = await getDoc(doc(db, 'client_portals', safeToken));
+    const prevData = existingSnap.exists() ? existingSnap.data() : null;
+    await setDoc(doc(db, 'client_portals', safeToken), {
+      portalToken: safeToken,
+      clientId: clampString(snapshot.clientId, 128),
+      brandName: clampString(snapshot.brandName, 160),
+      snapshot,
+      clientAcceptedContract:
+        Boolean(snapshot.clientAcceptedContract) || Boolean(prevData?.clientAcceptedContract),
+      clientAcceptedAt: clampString(
+        snapshot.clientAcceptedAt || String(prevData?.clientAcceptedAt || ''),
+        64
+      ),
+      clientAcceptedName: clampString(
+        snapshot.clientAcceptedName || String(prevData?.clientAcceptedName || ''),
+        120
+      ),
+      clientUpgradeRequestNote: clampString(
+        String(prevData?.clientUpgradeRequestNote || snapshot.clientUpgradeRequestNote || ''),
+        1500
+      ),
+      clientUpgradeRequestedAt: clampString(
+        String(prevData?.clientUpgradeRequestedAt || snapshot.clientUpgradeRequestedAt || ''),
+        64
+      ),
+      updatedAt: serverTimestamp(),
+      updatedBy: clampString(adminUid, 128),
+    });
+  } catch (error) {
+    console.warn('Unable to sync client portal snapshot:', error);
+  }
+}
+
+export async function getClientPortalFromFirestore(
+  portalToken: string
+): Promise<ClientPortalSnapshot | null> {
+  const safeToken = portalToken.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (safeToken.length < 24) return null;
+  try {
+    const snap = await getDoc(doc(db, 'client_portals', safeToken));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    const base = (d.snapshot || {}) as ClientPortalSnapshot;
+    return {
+      ...base,
+      portalToken: safeToken,
+      clientAcceptedContract: Boolean(d.clientAcceptedContract || base.clientAcceptedContract),
+      clientAcceptedAt: String(d.clientAcceptedAt || base.clientAcceptedAt || ''),
+      clientAcceptedName: String(d.clientAcceptedName || base.clientAcceptedName || ''),
+      clientUpgradeRequestNote: String(
+        d.clientUpgradeRequestNote || base.clientUpgradeRequestNote || ''
+      ),
+      clientUpgradeRequestedAt: String(
+        d.clientUpgradeRequestedAt || base.clientUpgradeRequestedAt || ''
+      ),
+      updatedAt: timestampToIso(d.updatedAt),
+    };
+  } catch (err) {
+    console.warn('Unable to read client portal document:', err);
+    return null;
+  }
+}
+
+export async function submitClientPortalAcceptance(
+  portalToken: string,
+  signerName: string
+): Promise<boolean> {
+  const safeToken = portalToken.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (safeToken.length < 24) return false;
+  try {
+    await updateDoc(doc(db, 'client_portals', safeToken), {
+      clientAcceptedContract: true,
+      clientAcceptedAt: new Date().toISOString(),
+      clientAcceptedName: clampString(signerName, 120),
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (err) {
+    console.warn('Client portal contract acceptance fallback:', err);
+    return false;
+  }
+}
+
+export async function submitClientPortalUpgradeRequest(
+  portalToken: string,
+  note: string
+): Promise<boolean> {
+  const safeToken = portalToken.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (safeToken.length < 24) return false;
+  try {
+    await updateDoc(doc(db, 'client_portals', safeToken), {
+      clientUpgradeRequestNote: clampString(note, 1500),
+      clientUpgradeRequestedAt: new Date().toISOString(),
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (err) {
+    console.warn('Client portal upgrade note fallback:', err);
+    return false;
+  }
+}

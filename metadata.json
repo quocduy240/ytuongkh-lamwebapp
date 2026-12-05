@@ -1,0 +1,6 @@
+{
+  "name": "ytuongkh.duyvo.win",
+  "description": "Cổng thu thập ý tưởng thiết kế website và webapp cho khách hàng tại ytuongkh.duyvo.win — hoàn tất trong 3 bước và nhận bản Demo giao diện.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

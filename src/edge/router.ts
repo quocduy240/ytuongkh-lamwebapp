@@ -1,0 +1,4095 @@
+/**
+ * Platform-Agnostic Edge API Router (Web Standards Request/Response)
+ * Shared by Cloudflare Workers (src/worker/index.ts) and Local Express (server.ts)
+ * so there is ZERO duplication or file fragmentation between Preview and Edge Production.
+ */
+
+import { GoogleGenAI, Type } from '@google/genai';
+import type {
+  AiAgentId,
+  AiOrchestrationConfig,
+  CustomDemoBlueprint,
+  DomainAdvancedFeature,
+  EdgeRuntimeStatus,
+  EmailProviderMode,
+  IdeaFormData,
+  Language,
+  StudioMasterPack,
+} from '../types/ideaForm.ts';
+import { runModularAiAgent } from './aiOrchestrator.ts';
+import {
+  decryptSensitiveValue,
+  encryptSensitiveValue,
+  maskEmailForStorage,
+  maskPhoneForStorage,
+  sha256Hex,
+} from './crypto.ts';
+import {
+  buildSafeProjectIdentity,
+  deployDemoWorkerToCloudflare,
+  dispatchEmailNotification,
+  generateCustomDemoBlueprintWithGemini,
+  generateStudioMasterPackWithGemini,
+  issueEmailVerificationChallenge,
+  pushDemoBranchToGitHub,
+  refineStudioMasterPackWithGemini,
+  scoreLeadWithGemini,
+  verifyEmailVerificationChallenge,
+} from './demoFactory.ts';
+import {
+  appendEdgeAuditSectionToRpd,
+  fetchEdgeAuditCatalogDirect,
+  syncEdgeAuditDirectFromUpstream,
+} from '../services/edgeAuditGmailBridge.ts';
+import type {
+  CoreCmsPost,
+  CoreOrder,
+  CoreOrderStatus,
+  CorePluginDescriptor,
+  CoreProduct,
+  MemberWorkspace,
+} from '../types/corePlatform.ts';
+import {
+  type CloudflareDbEngineMode,
+  createCloudflareD1RestAdapter,
+  type D1DatabaseLike,
+  deleteCoreCmsPostD1,
+  deleteCoreProductD1,
+  getCoreDbStatsD1,
+  getCorePluginsD1,
+  getMemberWorkspaceD1,
+  insertCoreOrderD1,
+  listCoreCmsPostsD1,
+  listCoreOrdersD1,
+  listCoreProductsD1,
+  saveCorePluginsD1,
+  updateCoreOrderStatusD1,
+  upsertCoreCmsPostD1,
+  upsertCoreProductD1,
+  upsertMemberWorkspaceD1,
+} from './cloudflareDb.ts';
+import type { ArchitectBlueprintConfig, TechRadarSettings } from '../types/architectStudio.ts';
+import {
+  createPosOrderD1,
+  exportArchitectSnapshotD1,
+  getArchitectBlueprintD1,
+  getTechRadarSettingsD1,
+  listPosInventoryD1,
+  listPosOrdersD1,
+  listTechRadarInsightsD1,
+  restoreArchitectSnapshotD1,
+  saveArchitectBlueprintD1,
+  saveTechRadarSettingsD1,
+  setTechRadarAdoptedD1,
+  upsertPosInventoryItemD1,
+} from './architectDb.ts';
+import { buildArchitectDnaMarkdown, runTechRadarScan } from './techRadarEngine.ts';
+import { runPreflightDemoQa } from './preflightQaEngine.ts';
+import type {
+  DealRoomQaComparison,
+  DealRoomStatus,
+  DealTelemetryEventType,
+} from '../types/dealRoom.ts';
+import {
+  getDealRoomByTokenD1,
+  listDealRoomsD1,
+  listPublicCaseStudiesD1,
+  listRecentDealTelemetryD1,
+  recordDealTelemetryD1,
+  updateDealRoomClientActionD1,
+  updateDealRoomQaComparisonD1,
+  upsertDealRoomD1,
+} from './dealRoomDb.ts';
+import type {
+  ProjectCrmQuickFilter,
+  ProjectCrmUpsertPayload,
+  ProjectEventCreatePayload,
+  ProjectEventPatchPayload,
+} from '../types/projectCrm.ts';
+import {
+  addCrmProjectEventD1,
+  deleteCrmProjectD1,
+  deleteCrmProjectEventD1,
+  getCrmProjectDetailD1,
+  listCrmProjectsD1,
+  updateCrmProjectEventD1,
+  upsertCrmProjectD1,
+} from './projectCrmDb.ts';
+import {
+  addRefinementFeedbackPinD1,
+  deleteRefinementFeedbackPinD1,
+  ensureRefinementProjectD1,
+  flushRefinementBatchNowD1,
+  getActiveCollectingBatchD1,
+  getRefinementBatchByIdD1,
+  getRefinementProjectD1,
+  getRefinementSettingsD1,
+  listRefinementBatchesD1,
+  listRefinementProjectsD1,
+  markBatchWebhookNotifiedD1,
+  sanitizeProjectKey,
+  saveRefinementSettingsD1,
+  sweepMaturedRefinementBatchesD1,
+  updateRefinementBatchStateD1,
+  upsertRefinementProjectD1,
+} from './refinementDb.ts';
+import {
+  compileAiStudioRefinementPrompt,
+  dispatchRefinementWebhook,
+  generateEmbeddableFeedbackWidgetScript,
+  runAiIntakeAutofillWithGemini,
+} from './refinementEngine.ts';
+import type {
+  AiIntakeAutofillRequest,
+  RefinementBatchStatus,
+  RefinementFeedbackCategory,
+  RefinementPriority,
+  RefinementSettings,
+  RefinementViewportType,
+} from '../types/refinement.ts';
+import {
+  buildCorsHeaders,
+  buildSecurityHeaders,
+  checkSlidingWindowRateLimit,
+  checkSubmissionCooldown,
+  DEFAULT_ALLOWED_WEBHOOK_HOSTS,
+  detectAiScraperOrBot,
+  extractClientIp,
+  recordSubmissionCooldown,
+  validateSafeWebhookUrl,
+  verifyFirebaseAdminBearer,
+  verifyFirebaseUserBearer,
+  verifyTurnstileToken,
+} from './security.ts';
+
+export interface EdgeEnv {
+  GEMINI_API_KEY?: string;
+  ENCRYPTION_MASTER_KEY?: string;
+  WEBHOOK_URL?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  CRON_SECRET?: string;
+  RESEND_API_KEY?: string;
+  GITHUB_TOKEN?: string;
+  CLOUDFLARE_API_TOKEN?: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  CLOUDFLARE_ZONE_ID?: string;
+  CLOUDFLARE_D1_DATABASE_ID?: string;
+  VERIFY_SIGNING_SECRET?: string;
+  STRIPE_SECRET_KEY?: string;
+  FIREBASE_PROJECT_ID?: string;
+  APP_URL?: string;
+  RUNTIME_NAME?: 'cloudflare-worker' | 'node-express';
+  CORE_DB?: D1DatabaseLike;
+  CORE_DB_MODE?: CloudflareDbEngineMode;
+  CORE_CACHE_KV?: {
+    get: (key: string) => Promise<string | null>;
+    put: (key: string, value: string, options?: { expirationTtl?: number }) => Promise<void>;
+    delete?: (key: string) => Promise<void>;
+  };
+}
+
+// Lightweight fallback keeps Cloudflare Worker bundle free of frontend catalog/playbook text
+const DEFAULT_EDGE_AI_CONFIG: AiOrchestrationConfig = {
+  masterEnabled: true,
+  budget: {
+    enabled: true,
+    dailyTokenLimit: 120000,
+    monthlyTokenLimit: 2500000,
+    autoDowngradeThresholdPct: 80,
+    pauseLowPriorityOnCap: true,
+    enableHashCache: true,
+    cacheTtlHours: 72,
+    ecoModel: 'gemini-3.1-flash-lite',
+    standardModel: 'gemini-4-hydrogen',
+    deepModel: 'gemini-4-hydrogen',
+  },
+  cron: {
+    enabled: true,
+    cronExpression: '0 1 * * *',
+    timezone: 'Asia/Ho_Chi_Minh',
+    runDigestOnCron: true,
+    runBackgroundTriageOnCron: true,
+    maxItemsPerCycle: 10,
+  },
+  agents: [],
+};
+
+interface EdgeWebhookDeliveryLog {
+  id: string;
+  timestamp: string;
+  taskType: 'prd_generation' | 'prd_test_ping' | 'demo_factory_alert';
+  requestCode: string;
+  brandName: string;
+  provider: 'google_apps_script' | 'make_com' | 'server_secret' | 'custom_webhook';
+  targetHost: string;
+  deliveryMode: 'edge_proxy' | 'edge_secret';
+  status: 'success' | 'error';
+  httpStatus?: number;
+  latencyMs: number;
+  prdChars?: number;
+  errorMessage?: string;
+  source: 'edge_server';
+}
+
+const EDGE_WEBHOOK_LOGS: EdgeWebhookDeliveryLog[] = [];
+const MAX_EDGE_WEBHOOK_LOGS = 60;
+
+interface EdgeCoreFeedCacheEntry {
+  version: string;
+  syncedAt: string;
+  posts: unknown[];
+  products: unknown[];
+  plugins: unknown[];
+}
+
+const CORE_FEED_KV_KEY = 'core:v1:public-feed';
+let EDGE_CORE_FEED_MEM_CACHE: { entry: EdgeCoreFeedCacheEntry; expiresAt: number } | null = null;
+
+function resolveCoreD1(env: EdgeEnv): {
+  db: D1DatabaseLike | null;
+  mode: CloudflareDbEngineMode;
+} {
+  if (env.CORE_DB) {
+    return {
+      db: env.CORE_DB,
+      mode:
+        env.CORE_DB_MODE ||
+        (env.RUNTIME_NAME === 'cloudflare-worker' ? 'cloudflare-d1-binding' : 'local-d1-sqlite'),
+    };
+  }
+  const accountId = (env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const apiToken = (env.CLOUDFLARE_API_TOKEN || '').trim();
+  const dbId = (env.CLOUDFLARE_D1_DATABASE_ID || '').trim();
+  if (accountId && apiToken && dbId) {
+    return {
+      db: createCloudflareD1RestAdapter(accountId, apiToken, dbId),
+      mode: 'cloudflare-d1-rest',
+    };
+  }
+  return { db: null, mode: 'cloudflare-d1-binding' };
+}
+
+async function rebuildAndCachePublicFeedFromD1(
+  db: D1DatabaseLike,
+  env: EdgeEnv
+): Promise<{ entry: EdgeCoreFeedCacheEntry; kvPersisted: boolean }> {
+  const [posts, products, plugins] = await Promise.all([
+    listCoreCmsPostsD1(db, false),
+    listCoreProductsD1(db, false),
+    getCorePluginsD1(db),
+  ]);
+  const entry: EdgeCoreFeedCacheEntry = {
+    version: `cf-d1-${Date.now()}`,
+    syncedAt: new Date().toISOString(),
+    posts,
+    products,
+    plugins: plugins || [],
+  };
+  EDGE_CORE_FEED_MEM_CACHE = {
+    entry,
+    expiresAt: Date.now() + 10 * 60 * 1000,
+  };
+  let kvPersisted = false;
+  if (env.CORE_CACHE_KV) {
+    try {
+      await env.CORE_CACHE_KV.put(CORE_FEED_KV_KEY, JSON.stringify(entry), {
+        expirationTtl: 600,
+      });
+      kvPersisted = true;
+    } catch {
+      kvPersisted = false;
+    }
+  }
+  return { entry, kvPersisted };
+}
+
+interface EdgeSandboxSessionRecord {
+  visitorId: string;
+  firstSeenAt: string;
+  lastActiveAt: string;
+  visitCount: number;
+  segment: 'anonymous' | 'potential' | 'returning' | 'registered';
+  demosExplored: string[];
+  activeTemplateId: string;
+  themeModeUsed: 'light' | 'dark' | 'brand';
+  totalEdits: number;
+  customBrandPreview: string;
+  draftModulesEnabled: number;
+  articlesCount: number;
+  videosCount: number;
+  eventsLog: Array<{
+    id: string;
+    type: string;
+    templateId: string;
+    detail: string;
+    timestamp: string;
+  }>;
+  lead?: {
+    fullName: string;
+    email?: string;
+    zalo?: string;
+    messenger?: string;
+    phone?: string;
+    brandGoal?: string;
+    registeredAt: string;
+  };
+  source: 'edge_server';
+}
+
+const EDGE_SANDBOX_SESSIONS: EdgeSandboxSessionRecord[] = [];
+const MAX_EDGE_SANDBOX_SESSIONS = 120;
+
+function upsertEdgeSandboxSession(entry: EdgeSandboxSessionRecord): void {
+  const existingIdx = EDGE_SANDBOX_SESSIONS.findIndex((s) => s.visitorId === entry.visitorId);
+  if (existingIdx >= 0) {
+    const prev = EDGE_SANDBOX_SESSIONS[existingIdx];
+    EDGE_SANDBOX_SESSIONS.splice(existingIdx, 1);
+    EDGE_SANDBOX_SESSIONS.unshift({
+      ...prev,
+      ...entry,
+      lead: entry.lead || prev.lead,
+    });
+  } else {
+    EDGE_SANDBOX_SESSIONS.unshift(entry);
+  }
+  if (EDGE_SANDBOX_SESSIONS.length > MAX_EDGE_SANDBOX_SESSIONS) {
+    EDGE_SANDBOX_SESSIONS.length = MAX_EDGE_SANDBOX_SESSIONS;
+  }
+}
+
+function recordEdgeWebhookLog(entry: EdgeWebhookDeliveryLog): void {
+  EDGE_WEBHOOK_LOGS.unshift(entry);
+  if (EDGE_WEBHOOK_LOGS.length > MAX_EDGE_WEBHOOK_LOGS) {
+    EDGE_WEBHOOK_LOGS.length = MAX_EDGE_WEBHOOK_LOGS;
+  }
+}
+
+function classifyEdgeWebhookProvider(
+  hostname: string,
+  useServerWebhook?: boolean
+): EdgeWebhookDeliveryLog['provider'] {
+  const lower = hostname.toLowerCase();
+  if (lower.includes('script.google.com') || lower.includes('script.googleusercontent.com')) {
+    return 'google_apps_script';
+  }
+  if (lower.includes('make.com') || lower.includes('integromat.com')) {
+    return 'make_com';
+  }
+  return useServerWebhook ? 'server_secret' : 'custom_webhook';
+}
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>
+): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...buildSecurityHeaders(true),
+      ...(extraHeaders || {}),
+    },
+  });
+}
+
+async function safeReadJson<T>(request: Request): Promise<T | null> {
+  try {
+    return (await request.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Promise<Response> {
+  const url = new URL(request.url);
+  const pathname = url.pathname;
+  const method = request.method.toUpperCase();
+  const corsHeaders = buildCorsHeaders(request, env.APP_URL);
+
+  const isPublicWidgetRoute =
+    pathname.startsWith('/api/refinement/public/') || pathname === '/api/refinement/widget.js';
+  const publicWidgetCors: Record<string, string> = {
+    'Access-Control-Allow-Origin': request.headers.get('origin') || '*',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    Vary: 'Origin',
+  };
+
+  // Handle CORS preflight cleanly for allowlisted origins (and public token-scoped widget routes)
+  if (method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...buildSecurityHeaders(true),
+        ...(isPublicWidgetRoute ? publicWidgetCors : corsHeaders),
+      },
+    });
+  }
+
+  // Layer 1: Anti-AI-Scraper check on API endpoints (keep /api/health open for uptime probes)
+  if (pathname !== '/api/health') {
+    const botCheck = detectAiScraperOrBot(request.headers.get('user-agent'));
+    if (botCheck.blocked) {
+      return jsonResponse(
+        {
+          error: 'Automated scraper or unauthorized bot signature blocked.',
+          code: 'ANTI_SCRAPER_BLOCKED',
+        },
+        403,
+        corsHeaders
+      );
+    }
+  }
+
+  // Layer 2: Edge Rate Limiting
+  const clientIp = extractClientIp(request);
+  const rateLimit = checkSlidingWindowRateLimit(`${clientIp}:${pathname}`, 30);
+  if (!rateLimit.allowed) {
+    return jsonResponse(
+      {
+        error: 'Too many requests. Please slow down and try again shortly.',
+        retryAfterSeconds: rateLimit.retryAfterSeconds,
+      },
+      429,
+      { ...corsHeaders, 'Retry-After': String(rateLimit.retryAfterSeconds) }
+    );
+  }
+
+  // Route 1: GET/HEAD /api/health — Edge readiness probe (never exposes secret values)
+  if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
+    const status: EdgeRuntimeStatus = {
+      online: true,
+      runtime: env.RUNTIME_NAME || 'cloudflare-worker',
+      encryptionKeyConfigured: Boolean(
+        env.ENCRYPTION_MASTER_KEY && env.ENCRYPTION_MASTER_KEY.trim().length >= 8
+      ),
+      geminiKeyConfigured: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10),
+      turnstileSecretConfigured: Boolean(
+        env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SECRET_KEY.trim().length > 5
+      ),
+      webhookSecretConfigured: Boolean(
+        env.WEBHOOK_URL && env.WEBHOOK_URL.trim().startsWith('https://')
+      ),
+      resendKeyConfigured: Boolean(env.RESEND_API_KEY && env.RESEND_API_KEY.trim().length > 8),
+      githubTokenConfigured: Boolean(env.GITHUB_TOKEN && env.GITHUB_TOKEN.trim().length > 8),
+      cloudflareTokenConfigured: Boolean(
+        env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_API_TOKEN.trim().length > 10
+      ),
+      cloudflareAccountConfigured: Boolean(
+        env.CLOUDFLARE_ACCOUNT_ID && /^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID.trim())
+      ),
+      cloudflareZoneConfigured: Boolean(
+        env.CLOUDFLARE_ZONE_ID && /^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ZONE_ID.trim())
+      ),
+      antiScraperActive: true,
+    };
+    if (method === 'HEAD') {
+      return new Response(null, {
+        status: 200,
+        headers: { ...buildSecurityHeaders(true), ...corsHeaders },
+      });
+    }
+    return jsonResponse(status, 200, corsHeaders);
+  }
+
+  const projectId = env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853';
+
+  // Route 2: POST /api/security/prepare-submission
+  // Verifies Honeypot, Time-Trap, optional Turnstile, Layer-2 Anti-Spam Cooldown (Admin exempt),
+  // and optionally seals PII via AES-256-GCM.
+  if (pathname === '/api/security/prepare-submission' && method === 'POST') {
+    const body = await safeReadJson<{
+      phoneZalo?: string;
+      email?: string;
+      enablePiiEncryption?: boolean;
+      honeypotValue?: string;
+      elapsedSeconds?: number;
+      minFormSeconds?: number;
+      enableTimeTrap?: boolean;
+      enableTurnstile?: boolean;
+      turnstileToken?: string;
+      cooldownHours?: number;
+    }>(request);
+
+    if (!body) {
+      return jsonResponse({ error: 'Invalid JSON request body.' }, 400, corsHeaders);
+    }
+
+    if (body.honeypotValue && body.honeypotValue.trim().length > 0) {
+      return jsonResponse(
+        { error: 'Bot submission rejected.', code: 'HONEYPOT_TRIGGERED' },
+        403,
+        corsHeaders
+      );
+    }
+
+    if (body.enableTimeTrap) {
+      const minSec = Math.max(1, Math.min(60, Number(body.minFormSeconds) || 4));
+      if (typeof body.elapsedSeconds === 'number' && body.elapsedSeconds < minSec) {
+        return jsonResponse(
+          {
+            error: 'Form submitted unusually fast. Please review and try again.',
+            code: 'TIME_TRAP',
+          },
+          429,
+          corsHeaders
+        );
+      }
+    }
+
+    if (body.enableTurnstile && env.TURNSTILE_SECRET_KEY) {
+      const tsCheck = await verifyTurnstileToken(
+        body.turnstileToken || '',
+        env.TURNSTILE_SECRET_KEY,
+        clientIp
+      );
+      if (!tsCheck.success) {
+        return jsonResponse(
+          { error: 'Turnstile human verification failed.', code: 'TURNSTILE_FAILED' },
+          403,
+          corsHeaders
+        );
+      }
+    }
+
+    const phone = String(body.phoneZalo || '').trim();
+    const email = String(body.email || '').trim();
+
+    // Layer 2 Anti-Spam Cooldown (IP + SHA-256 email hash), automatically exempted for verified Admin
+    const rawCooldownHours =
+      typeof body.cooldownHours === 'number' && Number.isFinite(body.cooldownHours)
+        ? Math.max(0, Math.min(168, body.cooldownHours))
+        : 24;
+
+    let isVerifiedAdmin = false;
+    const authHeader = request.headers.get('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const adminCheck = await verifyFirebaseAdminBearer(authHeader, projectId);
+      isVerifiedAdmin = adminCheck.ok;
+    }
+
+    const cooldownKeys: string[] = [];
+    if (!isVerifiedAdmin && rawCooldownHours > 0) {
+      cooldownKeys.push(`ip:${clientIp}`);
+      if (email) {
+        const emailHash = (await sha256Hex(email.toLowerCase())).slice(0, 24);
+        cooldownKeys.push(`email:${emailHash}`);
+      }
+      const cooldownStatus = checkSubmissionCooldown(cooldownKeys, rawCooldownHours);
+      if (!cooldownStatus.allowed) {
+        return jsonResponse(
+          {
+            error:
+              'Bạn vừa gửi yêu cầu gần đây. Vui lòng đợi hết thời gian chờ trước khi gửi yêu cầu mới.',
+            code: 'SUBMISSION_COOLDOWN',
+            retryAfterSeconds: cooldownStatus.retryAfterSeconds,
+          },
+          429,
+          { ...corsHeaders, 'Retry-After': String(cooldownStatus.retryAfterSeconds) }
+        );
+      }
+    }
+
+    if (!body.enablePiiEncryption) {
+      if (!isVerifiedAdmin && rawCooldownHours > 0) {
+        recordSubmissionCooldown(cooldownKeys, rawCooldownHours);
+      }
+      return jsonResponse(
+        {
+          verified: true,
+          piiEncrypted: false,
+          storagePhoneZalo: phone,
+          storageEmail: email,
+          encryptedPii: {},
+        },
+        200,
+        corsHeaders
+      );
+    }
+
+    const encryptedPhone = await encryptSensitiveValue(phone, env.ENCRYPTION_MASTER_KEY);
+    const encryptedEmail = email
+      ? await encryptSensitiveValue(email, env.ENCRYPTION_MASTER_KEY)
+      : '';
+
+    if (!isVerifiedAdmin && rawCooldownHours > 0) {
+      recordSubmissionCooldown(cooldownKeys, rawCooldownHours);
+    }
+
+    return jsonResponse(
+      {
+        verified: true,
+        piiEncrypted: true,
+        storagePhoneZalo: maskPhoneForStorage(phone),
+        storageEmail: maskEmailForStorage(email),
+        encryptedPii: {
+          phoneZalo: encryptedPhone,
+          email: encryptedEmail,
+        },
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // Route 3: POST /api/webhook/proxy — Safe Edge Proxy for Google Apps Script / Make Webhooks
+  // Supports server-side WEBHOOK_URL secret (hiding endpoint from public visitors) + strict host allowlist.
+  if (pathname === '/api/webhook/proxy' && method === 'POST') {
+    const body = await safeReadJson<{
+      webhookUrl?: string;
+      useServerWebhook?: boolean;
+      payload?: unknown;
+      allowedHosts?: string[];
+      usePlainTextHeader?: boolean;
+    }>(request);
+
+    if (!body || !body.payload) {
+      return jsonResponse({ error: 'Missing webhook payload.' }, 400, corsHeaders);
+    }
+
+    let targetUrl = '';
+    let effectiveAllowedHosts = DEFAULT_ALLOWED_WEBHOOK_HOSTS;
+
+    if (body.useServerWebhook) {
+      targetUrl = (env.WEBHOOK_URL || '').trim();
+      if (!targetUrl) {
+        return jsonResponse(
+          { ok: false, error: 'Server WEBHOOK_URL secret is not configured.' },
+          400,
+          corsHeaders
+        );
+      }
+    } else {
+      targetUrl = String(body.webhookUrl || '').trim();
+      if (!targetUrl) {
+        return jsonResponse({ error: 'Missing webhookUrl.' }, 400, corsHeaders);
+      }
+      // Only allow custom host allowlists when caller is a verified Firebase Admin
+      if (Array.isArray(body.allowedHosts) && body.allowedHosts.length > 0) {
+        const authCheck = await verifyFirebaseAdminBearer(
+          request.headers.get('authorization'),
+          projectId
+        );
+        if (authCheck.ok) {
+          effectiveAllowedHosts = body.allowedHosts;
+        }
+      }
+    }
+
+    const urlCheck = validateSafeWebhookUrl(targetUrl, effectiveAllowedHosts);
+    if (!urlCheck.valid || !urlCheck.parsedUrl) {
+      return jsonResponse(
+        { error: urlCheck.reason || 'Disallowed webhook target.' },
+        400,
+        corsHeaders
+      );
+    }
+
+    const startedAt = Date.now();
+    const safePayload =
+      body.payload && typeof body.payload === 'object'
+        ? (body.payload as Record<string, unknown>)
+        : {};
+    const prdMarkdown = typeof safePayload.prdMarkdown === 'string' ? safePayload.prdMarkdown : '';
+    const rawBrand =
+      typeof safePayload.brandName === 'string'
+        ? safePayload.brandName
+        : typeof safePayload.name === 'string'
+          ? safePayload.name
+          : 'PRD Task';
+    const rawReqCode =
+      typeof safePayload.requestCode === 'string' ? safePayload.requestCode : 'PRD-WEBHOOK';
+    const brandName = rawBrand.replace(/[\r\n\t<>]/g, ' ').trim().slice(0, 64) || 'PRD Task';
+    const requestCode = rawReqCode.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 32) || 'PRD-WEBHOOK';
+    const targetHost = urlCheck.parsedUrl.hostname.toLowerCase();
+    const provider = classifyEdgeWebhookProvider(targetHost, body.useServerWebhook);
+    const deliveryMode: EdgeWebhookDeliveryLog['deliveryMode'] = body.useServerWebhook
+      ? 'edge_secret'
+      : 'edge_proxy';
+    const taskType: EdgeWebhookDeliveryLog['taskType'] =
+      requestCode.toUpperCase().includes('TEST') ? 'prd_test_ping' : 'prd_generation';
+
+    try {
+      const upstream = await fetch(urlCheck.parsedUrl.toString(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': body.usePlainTextHeader
+            ? 'text/plain;charset=utf-8'
+            : 'application/json;charset=utf-8',
+        },
+        body: JSON.stringify(body.payload),
+      });
+
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+
+      if (!upstream.ok) {
+        const errMsg = `Upstream webhook returned HTTP ${upstream.status}.`;
+        recordEdgeWebhookLog({
+          id: `ewh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          timestamp: new Date().toISOString(),
+          taskType,
+          requestCode,
+          brandName,
+          provider,
+          targetHost,
+          deliveryMode,
+          status: 'error',
+          httpStatus: upstream.status,
+          latencyMs,
+          prdChars: prdMarkdown.length,
+          errorMessage: errMsg,
+          source: 'edge_server',
+        });
+        return jsonResponse(
+          { ok: false, status: upstream.status, error: errMsg },
+          502,
+          corsHeaders
+        );
+      }
+
+      recordEdgeWebhookLog({
+        id: `ewh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: new Date().toISOString(),
+        taskType,
+        requestCode,
+        brandName,
+        provider,
+        targetHost,
+        deliveryMode,
+        status: 'success',
+        httpStatus: upstream.status,
+        latencyMs,
+        prdChars: prdMarkdown.length,
+        source: 'edge_server',
+      });
+
+      return jsonResponse({ ok: true, status: upstream.status, latencyMs }, 200, corsHeaders);
+    } catch {
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      const errMsg = 'Failed to reach upstream webhook endpoint.';
+      recordEdgeWebhookLog({
+        id: `ewh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: new Date().toISOString(),
+        taskType,
+        requestCode,
+        brandName,
+        provider,
+        targetHost,
+        deliveryMode,
+        status: 'error',
+        latencyMs,
+        prdChars: prdMarkdown.length,
+        errorMessage: errMsg,
+        source: 'edge_server',
+      });
+      return jsonResponse(
+        { ok: false, error: errMsg },
+        502,
+        corsHeaders
+      );
+    }
+  }
+
+  // Route 3B: GET /api/webhook/logs — Admin-only real-time webhook delivery telemetry
+  if (pathname === '/api/webhook/logs' && method === 'GET') {
+    const authResult = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!authResult.ok) {
+      return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+    }
+    return jsonResponse({ logs: EDGE_WEBHOOK_LOGS }, 200, corsHeaders);
+  }
+
+  // =========================================================================
+  // ADMIN-ONLY AUTHENTICATED EDGE ROUTES (Require Verified Firebase ID Token)
+  // =========================================================================
+
+  // Route 4: POST /api/security/decrypt-batch — Decrypt AES-256-GCM PII envelopes for verified Admin
+  if (pathname === '/api/security/decrypt-batch' && method === 'POST') {
+    const authResult = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!authResult.ok) {
+      return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      items?: { id: string; phoneZalo?: string; email?: string }[];
+    }>(request);
+
+    if (!body || !Array.isArray(body.items)) {
+      return jsonResponse({ error: 'Invalid decrypt batch payload.' }, 400, corsHeaders);
+    }
+
+    const results: Record<string, { phoneZalo: string; email: string }> = {};
+    for (const item of body.items.slice(0, 100)) {
+      results[item.id] = {
+        phoneZalo: item.phoneZalo
+          ? await decryptSensitiveValue(item.phoneZalo, env.ENCRYPTION_MASTER_KEY)
+          : '',
+        email: item.email
+          ? await decryptSensitiveValue(item.email, env.ENCRYPTION_MASTER_KEY)
+          : '',
+      };
+    }
+
+    return jsonResponse({ decrypted: results }, 200, corsHeaders);
+  }
+
+  // Route 5: POST /api/ai/run — Execute a Modular AI Agent with 3-tier routing & Token Budget guard
+  if (pathname === '/api/ai/run' && method === 'POST') {
+    const authResult = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!authResult.ok) {
+      return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      agentId?: AiAgentId;
+      lang?: Language;
+      requestCode?: string;
+      payloadSummary?: string;
+      config?: AiOrchestrationConfig;
+      dailyTokensUsed?: number;
+      monthlyTokensUsed?: number;
+      bypassCache?: boolean;
+    }>(request);
+
+    const validAgents: AiAgentId[] = [
+      'triage_spam',
+      'brief_analyzer',
+      'executive_digest',
+      'architecture_advisor',
+    ];
+    if (!body || !body.agentId || !validAgents.includes(body.agentId)) {
+      return jsonResponse({ error: 'Invalid or unsupported agentId.' }, 400, corsHeaders);
+    }
+
+    try {
+      const record = await runModularAiAgent({
+        agentId: body.agentId,
+        lang: body.lang === 'en' ? 'en' : 'vi',
+        requestCode: String(body.requestCode || 'PORTFOLIO').slice(0, 40),
+        payloadSummary: String(body.payloadSummary || '').slice(0, 6000),
+        config: body.config || DEFAULT_EDGE_AI_CONFIG,
+        dailyTokensUsed: Number(body.dailyTokensUsed || 0),
+        monthlyTokensUsed: Number(body.monthlyTokensUsed || 0),
+        bypassCache: Boolean(body.bypassCache),
+        geminiApiKey: env.GEMINI_API_KEY,
+      });
+
+      return jsonResponse({ run: record }, 200, corsHeaders);
+    } catch (err) {
+      return jsonResponse(
+        {
+          error: err instanceof Error ? err.message : 'AI Agent execution failed.',
+        },
+        500,
+        corsHeaders
+      );
+    }
+  }
+
+  // Route 6: POST /api/ai/cron-run — On-demand or Scheduled Cron Cycle execution
+  if (pathname === '/api/ai/cron-run' && method === 'POST') {
+    const cronHeader = request.headers.get('x-cron-secret');
+    const authorizedByCronSecret =
+      Boolean(env.CRON_SECRET) && cronHeader === env.CRON_SECRET;
+
+    if (!authorizedByCronSecret) {
+      const authResult = await verifyFirebaseAdminBearer(
+        request.headers.get('authorization'),
+        projectId
+      );
+      if (!authResult.ok) {
+        return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+      }
+    }
+
+    const body = await safeReadJson<{
+      lang?: Language;
+      digestSummary?: string;
+      config?: AiOrchestrationConfig;
+      dailyTokensUsed?: number;
+      monthlyTokensUsed?: number;
+    }>(request);
+
+    if (!body) {
+      return jsonResponse({ error: 'Invalid cron payload.' }, 400, corsHeaders);
+    }
+
+    try {
+      const record = await runModularAiAgent({
+        agentId: 'executive_digest',
+        lang: body.lang === 'en' ? 'en' : 'vi',
+        requestCode: `CRON-${new Date().toISOString().slice(0, 10)}`,
+        payloadSummary: String(body.digestSummary || 'No new submissions in this cycle.').slice(
+          0,
+          6000
+        ),
+        config: body.config || DEFAULT_EDGE_AI_CONFIG,
+        dailyTokensUsed: Number(body.dailyTokensUsed || 0),
+        monthlyTokensUsed: Number(body.monthlyTokensUsed || 0),
+        bypassCache: false,
+        geminiApiKey: env.GEMINI_API_KEY,
+      });
+      return jsonResponse({ run: record }, 200, corsHeaders);
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : 'Cron AI cycle failed.' },
+        500,
+        corsHeaders
+      );
+    }
+  }
+
+  // =========================================================================
+  // DEMO FACTORY ROUTES (Email Verification, Lead Scoring, Master Pack, Custom Demo & GitHub)
+  // =========================================================================
+
+  // Route 7: POST /api/factory/send-verification (Public, rate-limited)
+  if (pathname === '/api/factory/send-verification' && method === 'POST') {
+    const body = await safeReadJson<{
+      requestCode?: string;
+      email?: string;
+      fullName?: string;
+      brandName?: string;
+      lang?: Language;
+      emailProvider?: EmailProviderMode;
+      senderEmail?: string;
+      simulateSandbox?: boolean;
+    }>(request);
+
+    const requestCode = String(body?.requestCode || '').trim().toUpperCase().slice(0, 32);
+    const email = String(body?.email || '').trim().slice(0, 160);
+    if (!requestCode || !email || !email.includes('@')) {
+      return jsonResponse({ error: 'Valid requestCode and email are required.' }, 400, corsHeaders);
+    }
+
+    const signingSecret = env.VERIFY_SIGNING_SECRET || env.ENCRYPTION_MASTER_KEY;
+    const challenge = await issueEmailVerificationChallenge({
+      requestCode,
+      email,
+      signingSecret,
+    });
+
+    const isEn = body?.lang === 'en';
+    const brand = String(body?.brandName || body?.fullName || 'Client').slice(0, 100);
+    const subject = isEn
+      ? `[${requestCode}] Verify your email to prioritize your free Demo — Duy Vo Studio`
+      : `[${requestCode}] Mã xác nhận 6 số để ưu tiên dựng bản Demo miễn phí — Duy Vo Studio`;
+    const textBody = isEn
+      ? `Hello ${body?.fullName || brand},\n\nYour 6-digit verification code for brief ${requestCode} is: ${challenge.code}\nThis code expires in 30 minutes.\n\nNo payment or obligation is required.\n— Duy Vo Studio (ytuongkh.duyvo.win)`
+      : `Xin chào ${body?.fullName || brand},\n\nMã xác minh 6 chữ số cho hồ sơ ${requestCode} của bạn là: ${challenge.code}\nMã có hiệu lực trong 30 phút.\n\nBản Demo hoàn toàn miễn phí và không phát sinh ràng buộc chi phí.\n— Duy Vo Studio (ytuongkh.duyvo.win)`;
+    const htmlBody = `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#0B192C;padding:24px;border:1px solid #E2E8F0;border-radius:12px;">
+      <p style="font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#64748B;margin:0 0 8px;">Duy Vo Studio · ${requestCode}</p>
+      <h2 style="margin:0 0 12px;font-size:20px;">${isEn ? 'Confirm your email address' : 'Xác nhận địa chỉ Email của bạn'}</h2>
+      <p style="font-size:14px;line-height:1.6;color:#334155;">${isEn ? 'Enter the 6-digit code below so our team can prioritize building your tailored interactive Demo:' : 'Nhập mã 6 chữ số bên dưới để hệ thống ưu tiên lập kế hoạch và dựng bản Demo tương tác riêng cho bạn:'}</p>
+      <div style="margin:20px 0;padding:16px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;text-align:center;font-family:monospace;font-size:28px;font-weight:700;letter-spacing:0.25em;color:#0B192C;">${challenge.code}</div>
+      <p style="font-size:12px;color:#64748B;">${isEn ? 'Valid for 30 minutes. 100% complimentary prototype, zero auto-billing.' : 'Mã có hiệu lực 30 phút. Bản Demo hoàn toàn miễn phí, không tự động tính phí.'}</p>
+    </div>`;
+
+    const dispatch = body?.simulateSandbox
+      ? { delivered: false, channels: ['sandbox'], errors: [] }
+      : await dispatchEmailNotification({
+          to: email,
+          subject,
+          htmlBody,
+          textBody,
+          provider: body?.emailProvider || 'both',
+          senderEmail: body?.senderEmail,
+          resendApiKey: env.RESEND_API_KEY,
+          webhookUrl: env.WEBHOOK_URL,
+        });
+
+    const exposePreviewCode = Boolean(body?.simulateSandbox) || !dispatch.delivered;
+
+    return jsonResponse(
+      {
+        challengeToken: challenge.challengeToken,
+        expiresAt: challenge.expiresAt,
+        delivered: dispatch.delivered,
+        channels: dispatch.channels,
+        ...(exposePreviewCode ? { sandboxPreviewCode: challenge.code } : {}),
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // Route 8: POST /api/factory/verify-email (Public, rate-limited)
+  if (pathname === '/api/factory/verify-email' && method === 'POST') {
+    const body = await safeReadJson<{
+      challengeToken?: string;
+      code?: string;
+      requestCode?: string;
+      email?: string;
+      phoneZalo?: string;
+      fullName?: string;
+      brandName?: string;
+      formData?: IdeaFormData;
+      lang?: Language;
+      superAdminEmail?: string;
+      emailProvider?: EmailProviderMode;
+      senderEmail?: string;
+      baseDomain?: string;
+      simulateSandbox?: boolean;
+    }>(request);
+
+    if (!body?.challengeToken || !body?.code || !body?.requestCode || !body?.email) {
+      return jsonResponse({ error: 'Missing required verification fields.' }, 400, corsHeaders);
+    }
+
+    const signingSecret = env.VERIFY_SIGNING_SECRET || env.ENCRYPTION_MASTER_KEY;
+    const verifyRes = await verifyEmailVerificationChallenge({
+      challengeToken: body.challengeToken,
+      code: body.code,
+      requestCode: body.requestCode,
+      email: body.email,
+      signingSecret,
+    });
+
+    if (!verifyRes.ok) {
+      return jsonResponse({ error: verifyRes.error || 'Verification failed.' }, 400, corsHeaders);
+    }
+
+    const lang: Language = body.lang === 'en' ? 'en' : 'vi';
+    const projectIdentity = await buildSafeProjectIdentity({
+      brandOrName: body.brandName || body.fullName || body.requestCode,
+      email: body.email,
+      phone: body.phoneZalo || '',
+      requestCode: body.requestCode,
+      baseDomain: body.baseDomain || 'duyvo.win',
+    });
+
+    const leadQualification = await scoreLeadWithGemini({
+      formData:
+        body.formData ||
+        ({
+          fullName: body.fullName || '',
+          contactChannel: 'zalo',
+          phoneZalo: body.phoneZalo || '',
+          email: body.email || '',
+          brandName: body.brandName || '',
+          websiteType: '',
+          templateReferenceUrl: '',
+          industry: '',
+          primaryGoal: '',
+          primaryGoalDetail: '',
+          businessSummary: '',
+          timeline: '',
+          features: [],
+          aiAutomationTasks: [],
+          otherFeature: '',
+          visualStyle: '',
+          brandColors: [],
+          referenceLinks: [],
+          uploadedAssets: [],
+          domainStatus: 'need_advice',
+          existingDomain: '',
+          designBudget: '',
+          maintenanceBudget: '',
+          freeformNotes: '',
+        } as IdeaFormData),
+      requestCode: body.requestCode,
+      lang,
+      geminiApiKey: body.simulateSandbox ? '' : env.GEMINI_API_KEY,
+    });
+
+    const adminEmail = (body.superAdminEmail || 'duyvothucduong@gmail.com').trim();
+    const adminSubject = `[${body.requestCode}] Hồ sơ đã xác minh Email (${leadQualification.score}/100) — ${body.brandName || body.fullName}`;
+    const adminText = [
+      `Khách hàng vừa xác minh Email thành công!`,
+      `- Mã hồ sơ: ${body.requestCode}`,
+      `- Thương hiệu: ${body.brandName || body.fullName}`,
+      `- Điểm nhu cầu AI: ${leadQualification.score}/100 (Hạng ${leadQualification.tier} · Rủi ro spam: ${leadQualification.spamRisk})`,
+      `- Định danh an toàn: ${projectIdentity.demoId} | Nhánh Git: ${projectIdentity.gitBranchName}`,
+      `- Link duyệt Backend: ${(env.APP_URL || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '')}/?admin=true`,
+    ].join('\n');
+
+    const adminEmailRes = await dispatchEmailNotification({
+      to: adminEmail,
+      subject: adminSubject,
+      textBody: adminText,
+      htmlBody: `<div style="font-family:sans-serif;max-width:560px;padding:20px;border:1px solid #E2E8F0;border-radius:12px;color:#0B192C;">
+        <h2 style="margin:0 0 12px;">Hồ sơ mới đã xác minh Email · ${body.requestCode}</h2>
+        <p style="margin:6px 0;"><strong>Thương hiệu:</strong> ${body.brandName || body.fullName}</p>
+        <p style="margin:6px 0;"><strong>Điểm chất lượng Lead:</strong> ${leadQualification.score}/100 (Hạng ${leadQualification.tier})</p>
+        <p style="margin:6px 0;"><strong>Dự kiến Subdomain:</strong> <code>${projectIdentity.subdomainUrl}</code></p>
+        <p style="margin:6px 0;"><strong>Dự kiến nhánh Git:</strong> <code>${projectIdentity.gitBranchName}</code></p>
+        <p style="margin:16px 0 0;"><a href="${(env.APP_URL || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '')}/?admin=true" style="display:inline-block;padding:10px 18px;background:#C8102E;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">Mở Backend để duyệt & Build Demo</a></p>
+      </div>`,
+      provider: body.emailProvider || 'both',
+      senderEmail: body.senderEmail,
+      resendApiKey: env.RESEND_API_KEY,
+      webhookUrl: env.WEBHOOK_URL,
+    });
+
+    return jsonResponse(
+      {
+        verified: true,
+        verifiedAt: new Date().toISOString(),
+        projectIdentity,
+        leadQualification,
+        adminEmailDelivered: adminEmailRes.delivered,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // Route 9: POST /api/factory/notify-client-action (Public, rate-limited — triggered on demoweb-<id>.duyvo.win)
+  if (pathname === '/api/factory/notify-client-action' && method === 'POST') {
+    const body = await safeReadJson<{
+      demoId?: string;
+      requestCode?: string;
+      brandName?: string;
+      actionType?: 'request_proposal' | 'request_revision' | 'request_extend';
+      contactChannel?: string;
+      preferredTime?: string;
+      selectedPackage?: string;
+      message?: string;
+      superAdminEmail?: string;
+      emailProvider?: EmailProviderMode;
+      senderEmail?: string;
+    }>(request);
+
+    if (!body?.demoId || !body?.actionType) {
+      return jsonResponse({ error: 'Missing demoId or actionType.' }, 400, corsHeaders);
+    }
+
+    const actionLabels: Record<string, string> = {
+      request_proposal: 'KHÁCH MUỐN NHẬN LỘ TRÌNH & BÁO GIÁ CHI TIẾT (VIP)',
+      request_revision: 'Khách gửi góp ý chỉnh sửa bản Demo',
+      request_extend: 'Khách yêu cầu gia hạn bản Demo thêm 7 ngày',
+    };
+
+    const label = actionLabels[body.actionType] || body.actionType;
+    const adminEmail = (body.superAdminEmail || 'duyvothucduong@gmail.com').trim();
+    const subject = `[${body.requestCode || body.demoId}] ${label} — ${body.brandName || body.demoId}`;
+    const textBody = [
+      `${label}`,
+      `- Demo ID: ${body.demoId}`,
+      `- Mã hồ sơ: ${body.requestCode || 'N/A'}`,
+      `- Thương hiệu: ${body.brandName || 'N/A'}`,
+      `- Kênh liên hệ mong muốn: ${body.contactChannel || 'Chưa ghi'}`,
+      `- Khung giờ thuận tiện: ${body.preferredTime || 'Linh hoạt'}`,
+      `- Gói quan tâm: ${body.selectedPackage || 'Cần tư vấn'}`,
+      `- Lời nhắn khách hàng: ${body.message || '(Không có)'}`,
+    ].join('\n');
+
+    const res = await dispatchEmailNotification({
+      to: adminEmail,
+      subject,
+      textBody,
+      htmlBody: `<div style="font-family:sans-serif;max-width:560px;padding:20px;border:1px solid #E2E8F0;border-radius:12px;color:#0B192C;">
+        <p style="font-size:12px;font-weight:700;color:#C8102E;text-transform:uppercase;margin:0 0 8px;">${label}</p>
+        <h2 style="margin:0 0 12px;">${body.brandName || body.demoId} (${body.requestCode || body.demoId})</h2>
+        <p style="margin:6px 0;"><strong>Kênh liên hệ:</strong> ${body.contactChannel || '—'}</p>
+        <p style="margin:6px 0;"><strong>Thời gian thuận tiện:</strong> ${body.preferredTime || '—'}</p>
+        <p style="margin:6px 0;"><strong>Gói quan tâm:</strong> ${body.selectedPackage || '—'}</p>
+        <p style="margin:12px 0;padding:12px;background:#F8FAFC;border-radius:8px;">${String(body.message || '').replace(/</g, '&lt;')}</p>
+        <p><a href="${(env.APP_URL || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '')}/?admin=true" style="display:inline-block;padding:10px 18px;background:#0B192C;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">Xem chi tiết trong Backend</a></p>
+      </div>`,
+      provider: body.emailProvider || 'both',
+      senderEmail: body.senderEmail,
+      resendApiKey: env.RESEND_API_KEY,
+      webhookUrl: env.WEBHOOK_URL,
+    });
+
+    return jsonResponse({ notified: true, delivered: res.delivered, channels: res.channels }, 200, corsHeaders);
+  }
+
+  // Route 10: POST /api/factory/build-pack (Admin Bearer required)
+  if (pathname === '/api/factory/build-pack' && method === 'POST') {
+    const authResult = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!authResult.ok) {
+      return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      requestCode?: string;
+      formData?: IdeaFormData;
+      lang?: Language;
+      baseDomain?: string;
+    }>(request);
+
+    if (!body?.formData || !body?.requestCode) {
+      return jsonResponse({ error: 'Missing requestCode or formData.' }, 400, corsHeaders);
+    }
+
+    try {
+      const lang: Language = body.lang === 'en' ? 'en' : 'vi';
+      const projectIdentity = await buildSafeProjectIdentity({
+        brandOrName: body.formData.brandName || body.formData.fullName || body.requestCode,
+        email: body.formData.email || '',
+        phone: body.formData.phoneZalo || '',
+        requestCode: body.requestCode,
+        baseDomain: body.baseDomain || 'duyvo.win',
+      });
+      const leadQualification = await scoreLeadWithGemini({
+        formData: body.formData,
+        requestCode: body.requestCode,
+        lang,
+        geminiApiKey: env.GEMINI_API_KEY,
+      });
+      const studioPack = await generateStudioMasterPackWithGemini({
+        formData: body.formData,
+        requestCode: body.requestCode,
+        identity: projectIdentity,
+        leadQualification,
+        lang,
+        geminiApiKey: env.GEMINI_API_KEY,
+      });
+
+      // Synergy Item 5: Auto-sync EdgeAudit technical diagnosis & merge Section 7 into RPD Master Spec
+      if (body.formData.email) {
+        const edgeAudit = await syncEdgeAuditDirectFromUpstream({
+          clientGmail: body.formData.email,
+          brandName: body.formData.brandName,
+          existingDomain: body.formData.existingDomain,
+          templateReferenceUrl: body.formData.templateReferenceUrl,
+          timeoutMs: 5500,
+        }).catch(() => null);
+        if (edgeAudit?.enrichedRpdSectionMarkdown) {
+          studioPack.aiStudioMasterSpecMd = appendEdgeAuditSectionToRpd(
+            studioPack.aiStudioMasterSpecMd,
+            edgeAudit.enrichedRpdSectionMarkdown
+          );
+        }
+      }
+
+      return jsonResponse({ projectIdentity, leadQualification, studioPack }, 200, corsHeaders);
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : 'Failed to build AI Studio Master Pack.' },
+        500,
+        corsHeaders
+      );
+    }
+  }
+
+  // Route 11: POST /api/factory/build-demo (Admin Bearer required)
+  if (pathname === '/api/factory/build-demo' && method === 'POST') {
+    const authResult = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!authResult.ok) {
+      return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      requestCode?: string;
+      formData?: IdeaFormData;
+      lang?: Language;
+      baseDomain?: string;
+      aiStudioMasterSpecMd?: string;
+      superAdminRationaleMd?: string;
+      domainAdvancedFeatures?: DomainAdvancedFeature[];
+      adminFeedback?: string;
+      githubConfig?: { enabled?: boolean; owner?: string; repo?: string; baseBranch?: string };
+      cloudflareConfig?: { enabled?: boolean; accountId?: string; zoneId?: string };
+      emailConfig?: {
+        sendClientEmail?: boolean;
+        clientEmail?: string;
+        provider?: EmailProviderMode;
+        senderEmail?: string;
+      };
+    }>(request);
+
+    if (!body?.formData || !body?.requestCode) {
+      return jsonResponse({ error: 'Missing requestCode or formData.' }, 400, corsHeaders);
+    }
+
+    try {
+      const lang: Language = body.lang === 'en' ? 'en' : 'vi';
+      const baseDomain = body.baseDomain || 'duyvo.win';
+      const projectIdentity = await buildSafeProjectIdentity({
+        brandOrName: body.formData.brandName || body.formData.fullName || body.requestCode,
+        email: body.formData.email || '',
+        phone: body.formData.phoneZalo || '',
+        requestCode: body.requestCode,
+        baseDomain,
+      });
+
+      const blueprint = await generateCustomDemoBlueprintWithGemini({
+        formData: body.formData,
+        requestCode: body.requestCode,
+        lang,
+        geminiApiKey: env.GEMINI_API_KEY,
+        domainAdvancedFeatures: body.domainAdvancedFeatures,
+        adminFeedback: body.adminFeedback,
+      });
+
+      let githubResult: { ok: boolean; branchUrl?: string; message: string } | undefined;
+      if (body.githubConfig?.enabled && body.githubConfig.owner && body.githubConfig.repo) {
+        githubResult = await pushDemoBranchToGitHub({
+          githubToken: env.GITHUB_TOKEN,
+          owner: body.githubConfig.owner,
+          repo: body.githubConfig.repo,
+          baseBranch: body.githubConfig.baseBranch || 'main',
+          targetBranch: projectIdentity.gitBranchName,
+          demoId: projectIdentity.demoId,
+          requestCode: body.requestCode,
+          baseDomain,
+          blueprint,
+          aiStudioMasterSpecMd: body.aiStudioMasterSpecMd || '',
+          superAdminRationaleMd: body.superAdminRationaleMd || '',
+        });
+      }
+
+      let cloudflareResult:
+        | {
+            ok: boolean;
+            deployment?: StudioMasterPack['cloudflareDeployment'];
+            message: string;
+          }
+        | undefined;
+      if (body.cloudflareConfig?.enabled) {
+        cloudflareResult = await deployDemoWorkerToCloudflare({
+          apiToken: env.CLOUDFLARE_API_TOKEN,
+          accountId: body.cloudflareConfig.accountId || env.CLOUDFLARE_ACCOUNT_ID,
+          zoneId: body.cloudflareConfig.zoneId || env.CLOUDFLARE_ZONE_ID,
+          workerName: projectIdentity.demoId,
+          baseDomain,
+          requestCode: body.requestCode,
+          blueprint,
+        });
+      }
+
+      let emailResult: { delivered: boolean; channels: string[]; errors: string[] } | undefined;
+      const clientEmail = body.emailConfig?.clientEmail || body.formData.email;
+      if (body.emailConfig?.sendClientEmail && clientEmail && clientEmail.includes('@')) {
+        const isEn = lang === 'en';
+        const previewFullUrl = `${(env.APP_URL || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '')}${projectIdentity.fallbackPreviewUrl}`;
+        emailResult = await dispatchEmailNotification({
+          to: clientEmail,
+          subject: isEn
+            ? `Your tailored interactive Demo is ready — ${blueprint.brandName}`
+            : `Bản Demo tương tác riêng cho ${blueprint.brandName} đã sẵn sàng`,
+          textBody: isEn
+            ? `Hello ${body.formData.fullName},\n\nYour complimentary interactive prototype for ${blueprint.brandName} is live:\n- Subdomain: ${projectIdentity.subdomainUrl}\n- Direct Preview Link: ${previewFullUrl}\n\nNo payment or obligation required. Open on your phone to test the real experience and let us know what you think.\n— Duy Vo Studio`
+            : `Xin chào ${body.formData.fullName},\n\nBản Demo tương tác riêng dành cho ${blueprint.brandName} đã sẵn sàng để bạn trải nghiệm trên điện thoại & máy tính:\n- Tên miền Demo: ${projectIdentity.subdomainUrl}\n- Link truy cập nhanh: ${previewFullUrl}\n\nBản Demo hoàn toàn miễn phí và không ràng buộc. Bạn hãy xem thử và bấm góp ý hoặc yêu cầu lộ trình bất cứ lúc nào thấy phù hợp nhé.\n— Duy Vo Studio`,
+          htmlBody: `<div style="font-family:sans-serif;max-width:560px;padding:24px;border:1px solid #E2E8F0;border-radius:12px;color:#0B192C;">
+            <p style="font-size:12px;color:#64748B;text-transform:uppercase;margin:0 0 8px;">Duy Vo Studio · ${body.requestCode}</p>
+            <h2 style="margin:0 0 12px;">${isEn ? `Your custom Demo for ${blueprint.brandName} is ready` : `Bản Demo riêng cho ${blueprint.brandName} đã sẵn sàng`}</h2>
+            <p style="font-size:14px;line-height:1.6;color:#334155;">${isEn ? 'Explore the live interactive experience we crafted directly from your brief. 100% complimentary with zero obligation.' : 'Mời bạn trải nghiệm trực tiếp giao diện tương tác được dựng riêng từ hồ sơ ý tưởng của bạn. Hoàn toàn miễn phí, không ràng buộc.'}</p>
+            <p style="margin:20px 0;"><a href="${previewFullUrl}" style="display:inline-block;padding:12px 22px;background:#0B192C;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">${isEn ? 'Open Interactive Demo' : 'Mở xem Bản Demo Tương tác'}</a></p>
+            <p style="font-size:12px;color:#64748B;">Subdomain: ${projectIdentity.subdomainUrl}</p>
+          </div>`,
+          provider: body.emailConfig.provider || 'both',
+          senderEmail: body.emailConfig.senderEmail,
+          resendApiKey: env.RESEND_API_KEY,
+          webhookUrl: env.WEBHOOK_URL,
+        });
+      }
+
+      return jsonResponse(
+        {
+          projectIdentity,
+          blueprint,
+          githubResult,
+          cloudflareResult,
+          emailResult,
+        },
+        200,
+        corsHeaders
+      );
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : 'Failed to build Custom Demo.' },
+        500,
+        corsHeaders
+      );
+    }
+  }
+
+  // Route 12: POST /api/factory/push-github (Admin Bearer required)
+  if (pathname === '/api/factory/push-github' && method === 'POST') {
+    const authResult = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!authResult.ok) {
+      return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      owner?: string;
+      repo?: string;
+      baseBranch?: string;
+      targetBranch?: string;
+      demoId?: string;
+      requestCode?: string;
+      blueprint?: CustomDemoBlueprint;
+      aiStudioMasterSpecMd?: string;
+      superAdminRationaleMd?: string;
+    }>(request);
+
+    if (!body?.owner || !body?.repo || !body?.targetBranch || !body?.demoId || !body?.blueprint) {
+      return jsonResponse({ error: 'Missing required GitHub push parameters.' }, 400, corsHeaders);
+    }
+
+    const result = await pushDemoBranchToGitHub({
+      githubToken: env.GITHUB_TOKEN,
+      owner: body.owner,
+      repo: body.repo,
+      baseBranch: body.baseBranch || 'main',
+      targetBranch: body.targetBranch,
+      demoId: body.demoId,
+      requestCode: body.requestCode || body.demoId,
+      blueprint: body.blueprint,
+      aiStudioMasterSpecMd: body.aiStudioMasterSpecMd || '',
+      superAdminRationaleMd: body.superAdminRationaleMd || '',
+    });
+
+    return jsonResponse(result, result.ok ? 200 : 400, corsHeaders);
+  }
+
+  // Route 13: POST /api/factory/send-email (Admin Bearer required — test email or Demo invite)
+  if (pathname === '/api/factory/send-email' && method === 'POST') {
+    const authResult = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!authResult.ok) {
+      return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      to?: string;
+      subject?: string;
+      textBody?: string;
+      htmlBody?: string;
+      provider?: EmailProviderMode;
+      senderEmail?: string;
+      webhookUrl?: string;
+      allowedWebhookHosts?: string[];
+    }>(request);
+
+    if (!body?.to || !body?.subject) {
+      return jsonResponse({ error: 'Missing recipient email or subject.' }, 400, corsHeaders);
+    }
+
+    const result = await dispatchEmailNotification({
+      to: body.to,
+      subject: body.subject,
+      textBody: body.textBody || body.subject,
+      htmlBody:
+        body.htmlBody ||
+        `<div style="font-family:sans-serif;padding:16px;color:#0B192C;"><p>${String(body.textBody || body.subject).replace(/</g, '&lt;')}</p></div>`,
+      provider: body.provider || 'both',
+      senderEmail: body.senderEmail,
+      resendApiKey: env.RESEND_API_KEY,
+      webhookUrl: body.webhookUrl || env.WEBHOOK_URL,
+      allowedWebhookHosts: body.allowedWebhookHosts,
+    });
+
+    return jsonResponse(result, 200, corsHeaders);
+  }
+
+  // Route 14: POST /api/factory/refine-pack (Admin Bearer required — iterative SuperAdmin RPD deepening)
+  if (pathname === '/api/factory/refine-pack' && method === 'POST') {
+    const authResult = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!authResult.ok) {
+      return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      requestCode?: string;
+      formData?: IdeaFormData;
+      existingPack?: StudioMasterPack;
+      adminFeedback?: string;
+      domainAdvancedFeatures?: DomainAdvancedFeature[];
+      lang?: Language;
+      baseDomain?: string;
+    }>(request);
+
+    if (!body?.requestCode || !body?.formData || !body?.existingPack) {
+      return jsonResponse(
+        { error: 'Missing requestCode, formData, or existingPack.' },
+        400,
+        corsHeaders
+      );
+    }
+
+    try {
+      const lang: Language = body.lang === 'en' ? 'en' : 'vi';
+      const projectIdentity = await buildSafeProjectIdentity({
+        brandOrName: body.formData.brandName || body.formData.fullName || body.requestCode,
+        email: body.formData.email || '',
+        phone: body.formData.phoneZalo || '',
+        requestCode: body.requestCode,
+        baseDomain: body.baseDomain || 'duyvo.win',
+      });
+
+      const studioPack = await refineStudioMasterPackWithGemini({
+        formData: body.formData,
+        requestCode: body.requestCode,
+        identity: projectIdentity,
+        existingPack: body.existingPack,
+        adminFeedback: body.adminFeedback || '',
+        domainAdvancedFeatures:
+          body.domainAdvancedFeatures || body.existingPack.domainAdvancedFeatures || [],
+        lang,
+        geminiApiKey: env.GEMINI_API_KEY,
+      });
+
+      // Synergy Item 5: Keep Section 7 EdgeAudit Technical Diagnosis merged idempotently on every refine
+      if (body.formData.email) {
+        const edgeAudit = await syncEdgeAuditDirectFromUpstream({
+          clientGmail: body.formData.email,
+          brandName: body.formData.brandName,
+          existingDomain: body.formData.existingDomain,
+          templateReferenceUrl: body.formData.templateReferenceUrl,
+          timeoutMs: 5500,
+        }).catch(() => null);
+        if (edgeAudit?.enrichedRpdSectionMarkdown) {
+          studioPack.aiStudioMasterSpecMd = appendEdgeAuditSectionToRpd(
+            studioPack.aiStudioMasterSpecMd,
+            edgeAudit.enrichedRpdSectionMarkdown
+          );
+        }
+      }
+
+      return jsonResponse({ projectIdentity, studioPack }, 200, corsHeaders);
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : 'Failed to refine AI Studio RPD Pack.' },
+        500,
+        corsHeaders
+      );
+    }
+  }
+
+  // Route 15: POST /api/factory/deploy-cloudflare (Admin Bearer required — real Cloudflare Worker + Subdomain API v4)
+  if (pathname === '/api/factory/deploy-cloudflare' && method === 'POST') {
+    const authResult = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!authResult.ok) {
+      return jsonResponse({ error: authResult.error }, 401, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      workerName?: string;
+      baseDomain?: string;
+      requestCode?: string;
+      accountId?: string;
+      zoneId?: string;
+      blueprint?: CustomDemoBlueprint;
+    }>(request);
+
+    if (!body?.workerName || !body?.blueprint) {
+      return jsonResponse(
+        { error: 'Missing required workerName or blueprint for Cloudflare deployment.' },
+        400,
+        corsHeaders
+      );
+    }
+
+    const result = await deployDemoWorkerToCloudflare({
+      apiToken: env.CLOUDFLARE_API_TOKEN,
+      accountId: body.accountId || env.CLOUDFLARE_ACCOUNT_ID,
+      zoneId: body.zoneId || env.CLOUDFLARE_ZONE_ID,
+      workerName: body.workerName,
+      baseDomain: body.baseDomain || 'duyvo.win',
+      requestCode: body.requestCode || body.workerName,
+      blueprint: body.blueprint,
+    });
+
+    return jsonResponse(result, result.ok ? 200 : 400, corsHeaders);
+  }
+
+  // Route 16: POST /api/payments/stripe/create-checkout-session
+  // Creates a Stripe Checkout Session supporting Apple Pay, Google Pay, and international cards
+  // strictly on the server so STRIPE_SECRET_KEY is never exposed to the browser.
+  if (pathname === '/api/payments/stripe/create-checkout-session' && method === 'POST') {
+    const ip = extractClientIp(request);
+    const rate = checkSlidingWindowRateLimit(`stripe_checkout:${ip}`, 20);
+    if (!rate.allowed) {
+      return jsonResponse(
+        { error: 'Too many checkout requests. Please wait a moment and try again.' },
+        429,
+        corsHeaders
+      );
+    }
+
+    const body = await safeReadJson<{
+      invoiceId?: string;
+      invoiceNumber?: string;
+      brandName?: string;
+      amountCents?: number;
+      currency?: string;
+      walletMethod?: string;
+      splitMode?: string;
+      customerEmail?: string;
+      successUrl?: string;
+      cancelUrl?: string;
+    }>(request);
+
+    if (!body) {
+      return jsonResponse({ error: 'Invalid JSON request body.' }, 400, corsHeaders);
+    }
+
+    const amountCents = Math.round(Number(body.amountCents) || 0);
+    if (!Number.isFinite(amountCents) || amountCents < 50 || amountCents > 50_000_000) {
+      return jsonResponse(
+        { error: 'amountCents must be an integer between 50 ($0.50) and 50,000,000 ($500,000).' },
+        400,
+        corsHeaders
+      );
+    }
+
+    const currency = (body.currency || 'usd').trim().toLowerCase();
+    if (currency !== 'usd') {
+      return jsonResponse(
+        { error: 'Only USD is supported for international Stripe Checkout sessions.' },
+        400,
+        corsHeaders
+      );
+    }
+
+    const walletMethod =
+      body.walletMethod === 'apple_pay' ||
+      body.walletMethod === 'google_pay' ||
+      body.walletMethod === 'card'
+        ? body.walletMethod
+        : 'card';
+    const splitMode = body.splitMode === 'deposit_50' ? 'deposit_50' : 'full';
+    const invoiceId = (body.invoiceId || '').replace(/[^a-zA-Z0-9_\-.]/g, '').slice(0, 64) || 'order';
+    const invoiceNumber =
+      (body.invoiceNumber || '').replace(/[^a-zA-Z0-9_\-.]/g, '').slice(0, 40) || 'INVOICE';
+    const brandName = (body.brandName || 'Digital Project')
+      .replace(/[\r\n\t<>]/g, ' ')
+      .trim()
+      .slice(0, 80);
+
+    // Restrict redirect return URLs strictly to the current origin or configured APP_URL origin
+    const allowedOrigins = new Set<string>([url.origin]);
+    if (env.APP_URL) {
+      try {
+        allowedOrigins.add(new URL(env.APP_URL).origin);
+      } catch {
+        // Ignore malformed APP_URL
+      }
+    }
+    const resolveSafeReturnUrl = (rawUrl: string | undefined, fallback: string): string => {
+      if (!rawUrl) return fallback;
+      try {
+        const parsed = new URL(rawUrl.trim());
+        if (
+          (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+          allowedOrigins.has(parsed.origin)
+        ) {
+          return parsed.toString();
+        }
+      } catch {
+        // Fall back to safe origin URL
+      }
+      return fallback;
+    };
+
+    const baseOrigin = url.origin;
+    const defaultSuccessUrl = `${baseOrigin}/?payment_status=success&session_id={CHECKOUT_SESSION_ID}&invoice=${encodeURIComponent(invoiceNumber)}&rail=${encodeURIComponent(walletMethod === 'card' ? 'stripe_card' : walletMethod)}`;
+    const defaultCancelUrl = `${baseOrigin}/?payment_status=cancelled&invoice=${encodeURIComponent(invoiceNumber)}&rail=${encodeURIComponent(walletMethod === 'card' ? 'stripe_card' : walletMethod)}`;
+
+    const successUrl = resolveSafeReturnUrl(body.successUrl, defaultSuccessUrl);
+    const cancelUrl = resolveSafeReturnUrl(body.cancelUrl, defaultCancelUrl);
+
+    const stripeSecretKey = (env.STRIPE_SECRET_KEY || '').trim();
+    if (!stripeSecretKey) {
+      return jsonResponse(
+        {
+          configured: false,
+          mode: 'stub',
+          sessionId: `cs_stub_${invoiceNumber.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}_${Date.now().toString(36)}`,
+          checkoutUrl: null,
+          walletMethod,
+          amountCents,
+          currency: 'usd',
+          invoiceNumber,
+          createdAtIso: new Date().toISOString(),
+        },
+        200,
+        corsHeaders
+      );
+    }
+
+    try {
+      const formBody = new URLSearchParams();
+      formBody.set('mode', 'payment');
+      // Stripe Checkout with 'card' automatically presents Apple Pay, Google Pay, and international cards
+      formBody.set('payment_method_types[0]', 'card');
+      formBody.set('client_reference_id', invoiceNumber);
+      formBody.set('success_url', successUrl);
+      formBody.set('cancel_url', cancelUrl);
+      formBody.set('line_items[0][quantity]', '1');
+      formBody.set('line_items[0][price_data][currency]', 'usd');
+      formBody.set('line_items[0][price_data][unit_amount]', String(amountCents));
+      formBody.set(
+        'line_items[0][price_data][product_data][name]',
+        `${brandName} — ${invoiceNumber}${splitMode === 'deposit_50' ? ' (50% Deposit)' : ''}`
+      );
+      formBody.set(
+        'line_items[0][price_data][product_data][description]',
+        `International Checkout (${walletMethod === 'apple_pay' ? 'Apple Pay' : walletMethod === 'google_pay' ? 'Google Pay' : 'Credit Card'})`
+      );
+      formBody.set('metadata[invoice_id]', invoiceId);
+      formBody.set('metadata[invoice_number]', invoiceNumber);
+      formBody.set('metadata[brand_name]', brandName);
+      formBody.set('metadata[preferred_wallet]', walletMethod);
+      formBody.set('metadata[split_mode]', splitMode);
+
+      if (body.customerEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.customerEmail.trim())) {
+        formBody.set('customer_email', body.customerEmail.trim().slice(0, 120));
+      }
+
+      const stripeResp = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${stripeSecretKey}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: formBody.toString(),
+      });
+
+      const stripeData = (await stripeResp.json().catch(() => ({}))) as {
+        id?: string;
+        url?: string;
+        error?: { message?: string };
+      };
+
+      if (!stripeResp.ok || !stripeData.id || !stripeData.url) {
+        return jsonResponse(
+          {
+            error:
+              stripeData.error?.message ||
+              'Stripe Checkout session creation failed. Please verify your Stripe configuration.',
+          },
+          502,
+          corsHeaders
+        );
+      }
+
+      return jsonResponse(
+        {
+          configured: true,
+          mode: 'checkout_session',
+          sessionId: stripeData.id,
+          checkoutUrl: stripeData.url,
+          walletMethod,
+          amountCents,
+          currency: 'usd',
+          invoiceNumber,
+          createdAtIso: new Date().toISOString(),
+        },
+        200,
+        corsHeaders
+      );
+    } catch {
+      return jsonResponse(
+        { error: 'Unable to reach Stripe Checkout API. Please try again.' },
+        502,
+        corsHeaders
+      );
+    }
+  }
+
+  // ROUTE 17A: Lightweight Demo Sandbox Visitor Session & Lead Sync (Public, Rate-Limited)
+  if (pathname === '/api/sandbox/sessions' && request.method === 'POST') {
+    const rate = checkSlidingWindowRateLimit(`sandbox_session:${clientIp}`, 40);
+    if (!rate.allowed) {
+      return jsonResponse(
+        { error: 'Rate limit exceeded for sandbox session sync.' },
+        429,
+        corsHeaders
+      );
+    }
+
+    const body = (await request.json().catch(() => null)) as Partial<EdgeSandboxSessionRecord> | null;
+    if (!body || typeof body.visitorId !== 'string' || !body.visitorId.trim()) {
+      return jsonResponse({ error: 'Invalid visitorId payload.' }, 400, corsHeaders);
+    }
+
+    const safeVisitorId = body.visitorId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    if (safeVisitorId.length < 4) {
+      return jsonResponse({ error: 'Invalid visitorId format.' }, 400, corsHeaders);
+    }
+
+    const validSegments = new Set(['anonymous', 'potential', 'returning', 'registered']);
+    const validThemes = new Set(['light', 'dark', 'brand']);
+    const nowIso = new Date().toISOString();
+
+    const safeLead =
+      body.lead && typeof body.lead.fullName === 'string' && body.lead.fullName.trim()
+        ? {
+            fullName: body.lead.fullName.trim().slice(0, 120),
+            email:
+              typeof body.lead.email === 'string' && body.lead.email.trim()
+                ? body.lead.email.trim().slice(0, 120)
+                : undefined,
+            zalo:
+              typeof body.lead.zalo === 'string' && body.lead.zalo.trim()
+                ? body.lead.zalo.trim().slice(0, 80)
+                : undefined,
+            messenger:
+              typeof body.lead.messenger === 'string' && body.lead.messenger.trim()
+                ? body.lead.messenger.trim().slice(0, 120)
+                : undefined,
+            phone:
+              typeof body.lead.phone === 'string' && body.lead.phone.trim()
+                ? body.lead.phone.trim().slice(0, 40)
+                : undefined,
+            brandGoal:
+              typeof body.lead.brandGoal === 'string' && body.lead.brandGoal.trim()
+                ? body.lead.brandGoal.trim().slice(0, 160)
+                : undefined,
+            registeredAt:
+              typeof body.lead.registeredAt === 'string' && body.lead.registeredAt.trim()
+                ? body.lead.registeredAt.trim().slice(0, 40)
+                : nowIso,
+          }
+        : undefined;
+
+    const record: EdgeSandboxSessionRecord = {
+      visitorId: safeVisitorId,
+      firstSeenAt:
+        typeof body.firstSeenAt === 'string' && body.firstSeenAt.trim()
+          ? body.firstSeenAt.trim().slice(0, 40)
+          : nowIso,
+      lastActiveAt: nowIso,
+      visitCount: Math.max(1, Math.min(999, Math.floor(Number(body.visitCount) || 1))),
+      segment: safeLead
+        ? 'registered'
+        : validSegments.has(String(body.segment))
+          ? (body.segment as EdgeSandboxSessionRecord['segment'])
+          : 'anonymous',
+      demosExplored: Array.isArray(body.demosExplored)
+        ? body.demosExplored
+            .filter((d): d is string => typeof d === 'string')
+            .map((d) => d.trim().slice(0, 40))
+            .slice(0, 12)
+        : [],
+      activeTemplateId:
+        typeof body.activeTemplateId === 'string'
+          ? body.activeTemplateId.trim().slice(0, 40)
+          : 'minimal_modern',
+      themeModeUsed: validThemes.has(String(body.themeModeUsed))
+        ? (body.themeModeUsed as EdgeSandboxSessionRecord['themeModeUsed'])
+        : 'light',
+      totalEdits: Math.max(0, Math.min(5000, Math.floor(Number(body.totalEdits) || 0))),
+      customBrandPreview:
+        typeof body.customBrandPreview === 'string'
+          ? body.customBrandPreview.trim().slice(0, 120)
+          : '',
+      draftModulesEnabled: Math.max(
+        0,
+        Math.min(20, Math.floor(Number(body.draftModulesEnabled) || 0))
+      ),
+      articlesCount: Math.max(0, Math.min(200, Math.floor(Number(body.articlesCount) || 0))),
+      videosCount: Math.max(0, Math.min(200, Math.floor(Number(body.videosCount) || 0))),
+      eventsLog: Array.isArray(body.eventsLog)
+        ? body.eventsLog.slice(0, 10).map((e, idx) => ({
+            id: typeof e?.id === 'string' ? e.id.slice(0, 40) : `evt_${idx}`,
+            type: typeof e?.type === 'string' ? e.type.slice(0, 40) : 'view_demo',
+            templateId:
+              typeof e?.templateId === 'string' ? e.templateId.slice(0, 40) : 'minimal_modern',
+            detail: typeof e?.detail === 'string' ? e.detail.slice(0, 140) : '',
+            timestamp: typeof e?.timestamp === 'string' ? e.timestamp.slice(0, 40) : nowIso,
+          }))
+        : [],
+      lead: safeLead,
+      source: 'edge_server',
+    };
+
+    upsertEdgeSandboxSession(record);
+
+    return jsonResponse(
+      { ok: true, visitorId: record.visitorId, segment: record.segment, syncedAt: nowIso },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 17B: Admin-Only Demo Sandbox Visitor Intelligence Feed
+  if (pathname === '/api/sandbox/sessions' && request.method === 'GET') {
+    const auth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!auth.ok) {
+      return jsonResponse({ error: auth.error || 'Unauthorized' }, 401, corsHeaders);
+    }
+    return jsonResponse(
+      {
+        sessions: EDGE_SANDBOX_SESSIONS,
+        total: EDGE_SANDBOX_SESSIONS.length,
+        fetchedAt: new Date().toISOString(),
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 18A: GET /api/core/public-feed — Cloudflare KV -> Edge Mem -> Cloudflare D1 Read Pipeline
+  if (pathname === '/api/core/public-feed' && request.method === 'GET') {
+    const swrHeaders = {
+      ...corsHeaders,
+      'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+    };
+    const { db, mode } = resolveCoreD1(env);
+    const kvBound = Boolean(env.CORE_CACHE_KV);
+
+    // 1. Try Cloudflare KV binding first (sub-10ms edge read)
+    if (env.CORE_CACHE_KV) {
+      try {
+        const kvRaw = await env.CORE_CACHE_KV.get(CORE_FEED_KV_KEY);
+        if (kvRaw) {
+          const parsed = JSON.parse(kvRaw) as EdgeCoreFeedCacheEntry;
+          return jsonResponse(
+            { ...parsed, cacheStatus: 'HIT-KV', dbMode: mode, kvBound },
+            200,
+            { ...swrHeaders, 'X-Edge-Cache': 'HIT-KV', 'X-Core-DB': mode }
+          );
+        }
+      } catch {
+        // Fall through to memory cache / D1
+      }
+    }
+
+    // 2. Try Edge/Node in-memory TTL cache
+    if (EDGE_CORE_FEED_MEM_CACHE && EDGE_CORE_FEED_MEM_CACHE.expiresAt > Date.now()) {
+      return jsonResponse(
+        { ...EDGE_CORE_FEED_MEM_CACHE.entry, cacheStatus: 'HIT-MEM', dbMode: mode, kvBound },
+        200,
+        { ...swrHeaders, 'X-Edge-Cache': 'HIT-MEM', 'X-Core-DB': mode }
+      );
+    }
+
+    // 3. Query Cloudflare D1 directly and warm KV + Memory cache
+    if (db) {
+      try {
+        const { entry } = await rebuildAndCachePublicFeedFromD1(db, env);
+        return jsonResponse(
+          { ...entry, cacheStatus: 'D1-LIVE', dbMode: mode, kvBound },
+          200,
+          { ...swrHeaders, 'X-Edge-Cache': 'D1-LIVE', 'X-Core-DB': mode }
+        );
+      } catch (err) {
+        return jsonResponse(
+          {
+            error: err instanceof Error ? err.message : 'Unable to query Cloudflare D1.',
+            dbMode: mode,
+          },
+          500,
+          corsHeaders
+        );
+      }
+    }
+
+    return jsonResponse(
+      {
+        version: 'cf-d1-unconfigured',
+        syncedAt: new Date().toISOString(),
+        cacheStatus: 'MISS',
+        dbMode: mode,
+        kvBound,
+        posts: [],
+        products: [],
+        plugins: [],
+      },
+      200,
+      { ...swrHeaders, 'X-Edge-Cache': 'MISS', 'X-Core-DB': mode }
+    );
+  }
+
+  // ROUTE 18B: POST /api/core/public-feed/sync — Admin-only Rebuild D1 -> Cloudflare KV & Edge Cache
+  if (pathname === '/api/core/public-feed/sync' && request.method === 'POST') {
+    const auth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!auth.ok) {
+      return jsonResponse({ error: auth.error || 'Unauthorized' }, 401, corsHeaders);
+    }
+
+    const { db, mode } = resolveCoreD1(env);
+    if (db) {
+      const { entry, kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+      return jsonResponse(
+        {
+          ok: true,
+          version: entry.version,
+          syncedAt: entry.syncedAt,
+          kvPersisted,
+          dbMode: mode,
+          counts: {
+            posts: entry.posts.length,
+            products: entry.products.length,
+            plugins: entry.plugins.length,
+          },
+        },
+        200,
+        corsHeaders
+      );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      posts?: unknown[];
+      products?: unknown[];
+      plugins?: unknown[];
+    };
+
+    const entry: EdgeCoreFeedCacheEntry = {
+      version: `cf-kv-${Date.now()}`,
+      syncedAt: new Date().toISOString(),
+      posts: Array.isArray(body.posts) ? body.posts.slice(0, 60) : [],
+      products: Array.isArray(body.products) ? body.products.slice(0, 80) : [],
+      plugins: Array.isArray(body.plugins) ? body.plugins.slice(0, 20) : [],
+    };
+
+    EDGE_CORE_FEED_MEM_CACHE = {
+      entry,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    };
+
+    let kvPersisted = false;
+    if (env.CORE_CACHE_KV) {
+      try {
+        await env.CORE_CACHE_KV.put(CORE_FEED_KV_KEY, JSON.stringify(entry), {
+          expirationTtl: 600,
+        });
+        kvPersisted = true;
+      } catch {
+        kvPersisted = false;
+      }
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        version: entry.version,
+        syncedAt: entry.syncedAt,
+        kvPersisted,
+        dbMode: mode,
+        counts: {
+          posts: entry.posts.length,
+          products: entry.products.length,
+          plugins: entry.plugins.length,
+        },
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 18C: GET /api/core/db-status — Cloudflare D1 + KV Health & Row Counts
+  if (pathname === '/api/core/db-status' && request.method === 'GET') {
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse(
+        {
+          ok: false,
+          dbMode: mode,
+          kvBound: Boolean(env.CORE_CACHE_KV),
+          error: 'Cloudflare D1 binding (CORE_DB) chưa được gắn.',
+        },
+        503,
+        corsHeaders
+      );
+    }
+    const stats = await getCoreDbStatsD1(db);
+    return jsonResponse(
+      {
+        ok: true,
+        dbMode: mode,
+        kvBound: Boolean(env.CORE_CACHE_KV),
+        stats,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 18D: /api/core/cms — Cloudflare D1 CMS Articles (Public Published / Admin Full CRUD)
+  if (pathname === '/api/core/cms' && request.method === 'GET') {
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const authHeader = request.headers.get('authorization');
+    const adminCheck = authHeader
+      ? await verifyFirebaseAdminBearer(authHeader, projectId)
+      : { ok: false as const, error: '' };
+    const posts = await listCoreCmsPostsD1(db, adminCheck.ok);
+    return jsonResponse({ ok: true, dbMode: mode, posts }, 200, corsHeaders);
+  }
+
+  if (pathname === '/api/core/cms' && (request.method === 'POST' || request.method === 'PUT')) {
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const body = (await safeReadJson<CoreCmsPost>(request)) || null;
+    if (!body || typeof body.title !== 'string' || body.title.trim().length < 2) {
+      return jsonResponse({ error: 'Tiêu đề bài viết không hợp lệ.' }, 400, corsHeaders);
+    }
+    const saved = await upsertCoreCmsPostD1(db, body, auth.admin.uid);
+    const { kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+    return jsonResponse({ ok: true, dbMode: mode, kvPersisted, post: saved }, 200, corsHeaders);
+  }
+
+  if (pathname.startsWith('/api/core/cms/') && request.method === 'DELETE') {
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const postId = decodeURIComponent(pathname.slice('/api/core/cms/'.length)).trim();
+    if (!postId) return jsonResponse({ error: 'Missing post ID.' }, 400, corsHeaders);
+    await deleteCoreCmsPostD1(db, postId);
+    const { kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+    return jsonResponse({ ok: true, dbMode: mode, kvPersisted, deletedId: postId }, 200, corsHeaders);
+  }
+
+  // ROUTE 18E: /api/core/products — Cloudflare D1 Storefront Products (Public Active / Admin Full CRUD)
+  if (pathname === '/api/core/products' && request.method === 'GET') {
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const authHeader = request.headers.get('authorization');
+    const adminCheck = authHeader
+      ? await verifyFirebaseAdminBearer(authHeader, projectId)
+      : { ok: false as const, error: '' };
+    const products = await listCoreProductsD1(db, adminCheck.ok);
+    return jsonResponse({ ok: true, dbMode: mode, products }, 200, corsHeaders);
+  }
+
+  if (pathname === '/api/core/products' && (request.method === 'POST' || request.method === 'PUT')) {
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const body = (await safeReadJson<CoreProduct>(request)) || null;
+    if (!body || typeof body.name !== 'string' || body.name.trim().length < 2) {
+      return jsonResponse({ error: 'Tên sản phẩm không hợp lệ.' }, 400, corsHeaders);
+    }
+    const saved = await upsertCoreProductD1(db, body, auth.admin.uid);
+    const { kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+    return jsonResponse({ ok: true, dbMode: mode, kvPersisted, product: saved }, 200, corsHeaders);
+  }
+
+  if (pathname.startsWith('/api/core/products/') && request.method === 'DELETE') {
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const productId = decodeURIComponent(pathname.slice('/api/core/products/'.length)).trim();
+    if (!productId) return jsonResponse({ error: 'Missing product ID.' }, 400, corsHeaders);
+    await deleteCoreProductD1(db, productId);
+    const { kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+    return jsonResponse({ ok: true, dbMode: mode, kvPersisted, deletedId: productId }, 200, corsHeaders);
+  }
+
+  // ROUTE 18F: /api/core/orders — Cloudflare D1 Orders (3-Role RBAC + Server Total Integrity)
+  if (pathname === '/api/core/orders' && request.method === 'GET') {
+    const auth = await verifyFirebaseUserBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) {
+      return jsonResponse({ error: 'Đăng nhập Google để xem lịch sử đơn hàng.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const orders =
+      auth.user.role === 'admin'
+        ? await listCoreOrdersD1(db, { role: 'admin' })
+        : await listCoreOrdersD1(db, { role: 'member', memberUid: auth.user.uid });
+    return jsonResponse({ ok: true, dbMode: mode, role: auth.user.role, orders }, 200, corsHeaders);
+  }
+
+  if (pathname === '/api/core/orders' && request.method === 'POST') {
+    const ip = extractClientIp(request);
+    const limit = checkSlidingWindowRateLimit(`core-order:${ip}`, 15);
+    if (!limit.allowed) {
+      return jsonResponse({ error: 'Thao tác đặt hàng quá nhanh, vui lòng thử lại sau ít phút.' }, 429, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const body = (await safeReadJson<CoreOrder>(request)) || null;
+    if (
+      !body ||
+      typeof body.customerName !== 'string' ||
+      body.customerName.trim().length < 2 ||
+      typeof body.customerPhone !== 'string' ||
+      body.customerPhone.trim().length < 7 ||
+      !Array.isArray(body.items) ||
+      body.items.length === 0
+    ) {
+      return jsonResponse({ error: 'Thiếu thông tin khách hàng hoặc giỏ hàng trống.' }, 400, corsHeaders);
+    }
+
+    // Never trust client-supplied memberUid — derive strictly from verified Google JWT when present
+    const authHeader = request.headers.get('authorization');
+    const verifiedUser = authHeader
+      ? await verifyFirebaseUserBearer(authHeader, projectId)
+      : { ok: false as const, error: '' };
+    const authoritativeUid = verifiedUser.ok ? verifiedUser.user.uid : '';
+
+    const savedOrder = await insertCoreOrderD1(db, {
+      ...body,
+      memberUid: authoritativeUid,
+      status: 'pending',
+    });
+    return jsonResponse({ ok: true, dbMode: mode, order: savedOrder }, 201, corsHeaders);
+  }
+
+  if (
+    pathname.startsWith('/api/core/orders/') &&
+    pathname.endsWith('/status') &&
+    (request.method === 'POST' || request.method === 'PUT')
+  ) {
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const orderId = decodeURIComponent(
+      pathname.slice('/api/core/orders/'.length, -'/status'.length)
+    ).trim();
+    const body = (await safeReadJson<{ status?: CoreOrderStatus; note?: string }>(request)) || {};
+    const validStatuses: CoreOrderStatus[] = [
+      'pending',
+      'confirmed',
+      'shipping',
+      'completed',
+      'cancelled',
+    ];
+    if (!orderId || !body.status || !validStatuses.includes(body.status)) {
+      return jsonResponse({ error: 'Trạng thái đơn hàng không hợp lệ.' }, 400, corsHeaders);
+    }
+    const updated = await updateCoreOrderStatusD1(db, orderId, body.status, body.note);
+    if (!updated) return jsonResponse({ error: 'Không tìm thấy đơn hàng.' }, 404, corsHeaders);
+    return jsonResponse({ ok: true, dbMode: mode, order: updated }, 200, corsHeaders);
+  }
+
+  // ROUTE 18G: /api/core/workspace — Authenticated Google Member Workspace on Cloudflare D1
+  if (pathname === '/api/core/workspace' && request.method === 'GET') {
+    const auth = await verifyFirebaseUserBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const workspace = await getMemberWorkspaceD1(db, auth.user.uid);
+    return jsonResponse({ ok: true, dbMode: mode, workspace }, 200, corsHeaders);
+  }
+
+  if (pathname === '/api/core/workspace' && (request.method === 'POST' || request.method === 'PUT')) {
+    const auth = await verifyFirebaseUserBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const body = (await safeReadJson<Partial<MemberWorkspace>>(request)) || {};
+    const saved = await upsertMemberWorkspaceD1(db, {
+      uid: auth.user.uid,
+      displayName: body.displayName || auth.user.displayName,
+      email: auth.user.email,
+      preferredTheme:
+        body.preferredTheme === 'dark' || body.preferredTheme === 'brand'
+          ? body.preferredTheme
+          : 'light',
+      wishlistProductIds: Array.isArray(body.wishlistProductIds) ? body.wishlistProductIds : [],
+      recentlyViewedIds: Array.isArray(body.recentlyViewedIds) ? body.recentlyViewedIds : [],
+      savedDemoTemplates: Array.isArray(body.savedDemoTemplates) ? body.savedDemoTemplates : [],
+      updatedAt: new Date().toISOString(),
+    });
+    return jsonResponse({ ok: true, dbMode: mode, workspace: saved }, 200, corsHeaders);
+  }
+
+  // ROUTE 18H: /api/core/plugins — Cloudflare D1 Plugin Registry
+  if (pathname === '/api/core/plugins' && request.method === 'GET') {
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const plugins = await getCorePluginsD1(db);
+    return jsonResponse({ ok: true, dbMode: mode, plugins: plugins || [] }, 200, corsHeaders);
+  }
+
+  if (pathname === '/api/core/plugins' && (request.method === 'POST' || request.method === 'PUT')) {
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const body = (await safeReadJson<{ plugins?: CorePluginDescriptor[] }>(request)) || {};
+    if (!Array.isArray(body.plugins) || body.plugins.length === 0) {
+      return jsonResponse({ error: 'Danh sách plugin không hợp lệ.' }, 400, corsHeaders);
+    }
+    const saved = await saveCorePluginsD1(db, body.plugins, auth.admin.uid);
+    const { kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+    return jsonResponse({ ok: true, dbMode: mode, kvPersisted, plugins: saved }, 200, corsHeaders);
+  }
+
+  // ROUTE 18I: POST /api/core/seed — Admin-only Idempotent Seed Pack into Cloudflare D1 + KV
+  if (pathname === '/api/core/seed' && request.method === 'POST') {
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
+    const body =
+      (await safeReadJson<{
+        posts?: CoreCmsPost[];
+        products?: CoreProduct[];
+        orders?: CoreOrder[];
+        plugins?: CorePluginDescriptor[];
+      }>(request)) || {};
+
+    if (Array.isArray(body.posts)) {
+      for (const post of body.posts.slice(0, 20)) {
+        await upsertCoreCmsPostD1(db, post, auth.admin.uid);
+      }
+    }
+    if (Array.isArray(body.products)) {
+      for (const product of body.products.slice(0, 30)) {
+        await upsertCoreProductD1(db, product, auth.admin.uid);
+      }
+    }
+    if (Array.isArray(body.orders)) {
+      for (const order of body.orders.slice(0, 20)) {
+        await insertCoreOrderD1(db, order);
+      }
+    }
+    if (Array.isArray(body.plugins) && body.plugins.length > 0) {
+      await saveCorePluginsD1(db, body.plugins, auth.admin.uid);
+    }
+
+    const { entry, kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+    return jsonResponse(
+      {
+        ok: true,
+        dbMode: mode,
+        kvPersisted,
+        counts: {
+          posts: entry.posts.length,
+          products: entry.products.length,
+          plugins: entry.plugins.length,
+        },
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 18J: GET /api/edgeaudit/projects — Live Sanitized Catalog from phantichwebsite.duyvo.win (0% Code)
+  if (pathname === '/api/edgeaudit/projects' && method === 'GET') {
+    const ip = extractClientIp(request);
+    const limitCheck = checkSlidingWindowRateLimit(`edgeaudit-catalog:${ip}`, 30);
+    if (!limitCheck.allowed) {
+      return jsonResponse({ error: 'Rate limit exceeded.' }, 429, corsHeaders);
+    }
+    const projects = await fetchEdgeAuditCatalogDirect(6500);
+    return jsonResponse(
+      { ok: true, projects, containsSourceCode: false },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'public, max-age=120, stale-while-revalidate=300',
+      }
+    );
+  }
+
+  // ROUTE 18K: POST /api/edgeaudit/sync — CORS-Free Dual-Protocol EdgeAudit Diagnostic Bridge (0% Code)
+  if (pathname === '/api/edgeaudit/sync' && method === 'POST') {
+    const ip = extractClientIp(request);
+    const limitCheck = checkSlidingWindowRateLimit(`edgeaudit-sync:${ip}`, 25);
+    if (!limitCheck.allowed) {
+      return jsonResponse({ error: 'Rate limit exceeded. Please try again shortly.' }, 429, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      clientGmail?: string;
+      brandName?: string;
+      existingDomain?: string;
+      templateReferenceUrl?: string;
+      projectId?: string;
+    }>(request);
+
+    const clientGmail = String(body?.clientGmail || 'ceo.legacyretail@gmail.com').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientGmail)) {
+      return jsonResponse({ error: 'Invalid client Gmail address.' }, 400, corsHeaders);
+    }
+
+    const summary = await syncEdgeAuditDirectFromUpstream({
+      clientGmail,
+      brandName: typeof body?.brandName === 'string' ? body.brandName.slice(0, 140) : undefined,
+      existingDomain:
+        typeof body?.existingDomain === 'string' ? body.existingDomain.slice(0, 260) : undefined,
+      templateReferenceUrl:
+        typeof body?.templateReferenceUrl === 'string'
+          ? body.templateReferenceUrl.slice(0, 260)
+          : undefined,
+      projectId: typeof body?.projectId === 'string' ? body.projectId.slice(0, 140) : undefined,
+      timeoutMs: 7500,
+    });
+
+    return jsonResponse(
+      { ok: Boolean(summary), summary, containsSourceCode: false },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 19: POST /api/ai/quick-assist — Server-Side Contextual Gemini 4 Hydrogen Assistant
+  if (pathname === '/api/ai/quick-assist' && request.method === 'POST') {
+    const ip = extractClientIp(request);
+    const limitCheck = checkSlidingWindowRateLimit(`quick-assist:${ip}`, 18);
+    if (!limitCheck.allowed) {
+      return jsonResponse(
+        { error: 'Bạn thao tác hơi nhanh, vui lòng thử lại sau vài giây.' },
+        429,
+        corsHeaders
+      );
+    }
+
+    const apiKey = (env.GEMINI_API_KEY || '').trim();
+    if (!apiKey) {
+      return jsonResponse(
+        {
+          error:
+            'Trợ lý AI server-side chưa được cấu hình GEMINI_API_KEY trong Settings > Secrets.',
+        },
+        503,
+        corsHeaders
+      );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      question?: string;
+      lang?: Language;
+      activePage?: string;
+      userRole?: string;
+      contextSummary?: string;
+    };
+
+    const question = typeof body.question === 'string' ? body.question.trim().slice(0, 500) : '';
+    if (question.length < 2) {
+      return jsonResponse({ error: 'Vui lòng nhập câu hỏi ngắn gọn.' }, 400, corsHeaders);
+    }
+
+    const replyLang = body.lang === 'en' ? 'English' : 'Vietnamese';
+    const activePage = typeof body.activePage === 'string' ? body.activePage.slice(0, 80) : 'core';
+    const userRole = typeof body.userRole === 'string' ? body.userRole.slice(0, 24) : 'guest';
+    const contextSummary =
+      typeof body.contextSummary === 'string' ? body.contextSummary.slice(0, 1200) : '';
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `User role: ${userRole}\nActive screen: ${activePage}\nContext: ${contextSummary}\nUser question: ${question}`,
+        config: {
+          systemInstruction: `You are a concise, practical product specialist inside a modular web platform (CMS, Storefront, Order Management, Interactive Demo Sandbox, Cloudflare Edge + Firestore Hybrid). Answer strictly in ${replyLang}, max 4 short sentences, actionable and helpful. Return valid JSON matching the schema with 1-3 short suggestedActions (actionTarget must be one of: commerce, cms, orders, modules, sandbox, intake, google_signin).`,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              reply: {
+                type: Type.STRING,
+                description: 'Concise helpful answer tailored to the active screen and catalog context.',
+              },
+              suggestedActions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    label: { type: Type.STRING },
+                    actionTarget: { type: Type.STRING },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const rawText = (response.text ?? '{}').trim();
+      const parsed = JSON.parse(rawText) as {
+        reply?: string;
+        suggestedActions?: Array<{ label?: string; actionTarget?: string }>;
+      };
+
+      const allowedTargets = new Set([
+        'commerce',
+        'cms',
+        'orders',
+        'modules',
+        'sandbox',
+        'intake',
+        'google_signin',
+      ]);
+
+      const suggestedActions = Array.isArray(parsed.suggestedActions)
+        ? parsed.suggestedActions
+            .filter(
+              (a) =>
+                typeof a?.label === 'string' &&
+                a.label.trim().length > 0 &&
+                typeof a?.actionTarget === 'string' &&
+                allowedTargets.has(a.actionTarget)
+            )
+            .slice(0, 3)
+            .map((a) => ({
+              label: String(a.label).slice(0, 48),
+              actionTarget: String(a.actionTarget),
+            }))
+        : [];
+
+      return jsonResponse(
+        {
+          ok: true,
+          modelUsed: 'gemini-4-hydrogen',
+          reply:
+            typeof parsed.reply === 'string' && parsed.reply.trim()
+              ? parsed.reply.trim()
+              : rawText,
+          suggestedActions,
+        },
+        200,
+        corsHeaders
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI service unavailable';
+      return jsonResponse({ error: `AI Quick-Assist error: ${msg}` }, 502, corsHeaders);
+    }
+  }
+
+  // ROUTE 20: POST /api/ai/intake-autofill — Zero-Friction AI Intake (Text + URL + Sample Image)
+  if (pathname === '/api/ai/intake-autofill' && method === 'POST') {
+    const limitCheck = checkSlidingWindowRateLimit(`intake-autofill:${clientIp}`, 12);
+    if (!limitCheck.allowed) {
+      return jsonResponse(
+        { error: 'Bạn thao tác hơi nhanh, vui lòng thử lại sau vài giây.' },
+        429,
+        corsHeaders
+      );
+    }
+
+    const body = await safeReadJson<AiIntakeAutofillRequest>(request);
+    if (!body) {
+      return jsonResponse({ error: 'Dữ liệu đầu vào không hợp lệ.' }, 400, corsHeaders);
+    }
+
+    try {
+      const result = await runAiIntakeAutofillWithGemini(body, env.GEMINI_API_KEY);
+      return jsonResponse(result, 200, corsHeaders);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI Intake Auto-Fill error';
+      return jsonResponse({ error: msg }, 400, corsHeaders);
+    }
+  }
+
+  // ROUTE 21: GET /api/refinement/widget.js — Shadow-DOM Embeddable Worker Feedback Script
+  if (pathname === '/api/refinement/widget.js' && method === 'GET') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return new Response('// Refinement DB unavailable', {
+        status: 503,
+        headers: { 'Content-Type': 'application/javascript; charset=utf-8' },
+      });
+    }
+
+    const rawKey = url.searchParams.get('project') || '';
+    const token = (url.searchParams.get('token') || '').trim();
+    const project = rawKey ? await getRefinementProjectD1(db, rawKey) : null;
+
+    if (!project || !token || project.widgetToken !== token) {
+      return new Response('// Invalid project or widget token', {
+        status: 403,
+        headers: {
+          'Content-Type': 'application/javascript; charset=utf-8',
+          ...publicWidgetCors,
+        },
+      });
+    }
+
+    const script = generateEmbeddableFeedbackWidgetScript({
+      apiOrigin: url.origin,
+      projectKey: project.projectKey,
+      widgetToken: project.widgetToken,
+      projectTitle: project.title,
+    });
+
+    return new Response(script, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/javascript; charset=utf-8',
+        'Cache-Control': 'public, max-age=120',
+        ...publicWidgetCors,
+      },
+    });
+  }
+
+  // ROUTE 22: GET /api/refinement/public/project — Fetch Public Project Pin State & Countdown
+  if (pathname === '/api/refinement/public/project' && method === 'GET') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, publicWidgetCors);
+    }
+
+    const rawKey = url.searchParams.get('projectKey') || '';
+    if (!rawKey.trim()) {
+      return jsonResponse({ error: 'Missing projectKey.' }, 400, publicWidgetCors);
+    }
+
+    const projectKey = sanitizeProjectKey(rawKey);
+    const reqOrigin = request.headers.get('origin') || '';
+    const isSameOrigin = !reqOrigin || reqOrigin === url.origin;
+    const providedToken = (url.searchParams.get('token') || '').trim();
+
+    let project = await getRefinementProjectD1(db, projectKey);
+    if (!project && isSameOrigin) {
+      project = await ensureRefinementProjectD1(db, {
+        projectKey,
+        title: (url.searchParams.get('title') || projectKey).slice(0, 140),
+        demoUrl: (url.searchParams.get('demoUrl') || '').slice(0, 320),
+      });
+    }
+    if (!project) {
+      return jsonResponse({ error: 'Project not found.' }, 404, publicWidgetCors);
+    }
+    if (!isSameOrigin && (!providedToken || providedToken !== project.widgetToken)) {
+      return jsonResponse({ error: 'Invalid widget token.' }, 403, publicWidgetCors);
+    }
+
+    const [activeBatch, settings] = await Promise.all([
+      getActiveCollectingBatchD1(db, project.projectKey),
+      getRefinementSettingsD1(db),
+    ]);
+
+    return jsonResponse(
+      {
+        ok: true,
+        project: {
+          projectKey: project.projectKey,
+          title: project.title,
+          currentRound: project.currentRound,
+          demoUrl: project.demoUrl,
+          cloudflareWorkerUrl: project.cloudflareWorkerUrl,
+        },
+        activeBatch,
+        batchWindowMinutes: settings.defaultBatchWindowMinutes,
+        autoTriggerItemCount: settings.autoTriggerItemCount,
+      },
+      200,
+      publicWidgetCors
+    );
+  }
+
+  // ROUTE 23: POST /api/refinement/public/pin — Submit Visual Pin-to-Comment on Live Demo / Worker
+  if (pathname === '/api/refinement/public/pin' && method === 'POST') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, publicWidgetCors);
+    }
+
+    const body = await safeReadJson<{
+      projectKey?: string;
+      widgetToken?: string;
+      projectTitle?: string;
+      clientName?: string;
+      clientEmail?: string;
+      demoUrl?: string;
+      authorName?: string;
+      category?: RefinementFeedbackCategory;
+      priority?: RefinementPriority;
+      comment?: string;
+      pagePath?: string;
+      sectionLabel?: string;
+      cssSelector?: string;
+      coordXPct?: number;
+      coordYPct?: number;
+      viewportType?: RefinementViewportType;
+      viewportWidth?: number;
+      viewportHeight?: number;
+      screenshotDataUrl?: string;
+    }>(request);
+
+    if (!body?.projectKey || !body?.comment || body.comment.trim().length < 2) {
+      return jsonResponse(
+        { error: 'Vui lòng nhập nội dung góp ý trước khi lưu ghim.' },
+        400,
+        publicWidgetCors
+      );
+    }
+
+    const projectKey = sanitizeProjectKey(body.projectKey);
+    const reqOrigin = request.headers.get('origin') || '';
+    const isSameOrigin = !reqOrigin || reqOrigin === url.origin;
+    const existingProject = await getRefinementProjectD1(db, projectKey);
+
+    if (!isSameOrigin) {
+      if (
+        !existingProject ||
+        !body.widgetToken ||
+        body.widgetToken.trim() !== existingProject.widgetToken
+      ) {
+        return jsonResponse(
+          { error: 'Unauthorized external widget token.' },
+          403,
+          publicWidgetCors
+        );
+      }
+    }
+
+    const result = await addRefinementFeedbackPinD1(db, {
+      projectKey,
+      projectTitle: body.projectTitle,
+      clientName: body.clientName,
+      clientEmail: body.clientEmail,
+      demoUrl: body.demoUrl,
+      authorName: body.authorName,
+      category: body.category,
+      priority: body.priority,
+      comment: body.comment,
+      pagePath: body.pagePath,
+      sectionLabel: body.sectionLabel,
+      cssSelector: body.cssSelector,
+      coordXPct: body.coordXPct,
+      coordYPct: body.coordYPct,
+      viewportType: body.viewportType,
+      viewportWidth: body.viewportWidth,
+      viewportHeight: body.viewportHeight,
+      screenshotDataUrl: body.screenshotDataUrl,
+    });
+
+    if (result.autoPromotedToReady) {
+      const settings = await getRefinementSettingsD1(db);
+      const targetHook = settings.webhookUrl || env.WEBHOOK_URL || '';
+      if (targetHook) {
+        const hookRes = await dispatchRefinementWebhook({
+          webhookUrl: targetHook,
+          project: result.project,
+          batch: result.batch,
+          appBaseUrl: env.APP_URL || url.origin,
+          event: 'batch_ready',
+        });
+        if (hookRes.ok) {
+          await markBatchWebhookNotifiedD1(db, result.batch.id);
+        }
+      }
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        item: result.item,
+        batch: result.batch,
+        autoPromotedToReady: result.autoPromotedToReady,
+      },
+      201,
+      publicWidgetCors
+    );
+  }
+
+  // ROUTE 24: DELETE /api/refinement/public/pin/:id — Remove Pin While Still Collecting
+  if (pathname.startsWith('/api/refinement/public/pin/') && method === 'DELETE') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, publicWidgetCors);
+    }
+
+    const pinId = pathname.replace('/api/refinement/public/pin/', '').trim();
+    const projectKey = sanitizeProjectKey(url.searchParams.get('projectKey') || '');
+    const token = (url.searchParams.get('token') || '').trim();
+    const reqOrigin = request.headers.get('origin') || '';
+    const isSameOrigin = !reqOrigin || reqOrigin === url.origin;
+
+    if (!isSameOrigin) {
+      const proj = await getRefinementProjectD1(db, projectKey);
+      if (!proj || !token || proj.widgetToken !== token) {
+        return jsonResponse({ error: 'Unauthorized widget token.' }, 403, publicWidgetCors);
+      }
+    }
+
+    const updatedBatch = await deleteRefinementFeedbackPinD1(db, pinId, projectKey);
+    return jsonResponse({ ok: true, batch: updatedBatch }, 200, publicWidgetCors);
+  }
+
+  // ROUTE 25: POST /api/refinement/public/flush — Client Triggers Immediate Handoff to Admin
+  if (pathname === '/api/refinement/public/flush' && method === 'POST') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, publicWidgetCors);
+    }
+
+    const body = await safeReadJson<{ projectKey?: string; widgetToken?: string }>(request);
+    if (!body?.projectKey) {
+      return jsonResponse({ error: 'Missing projectKey.' }, 400, publicWidgetCors);
+    }
+    const projectKey = sanitizeProjectKey(body.projectKey);
+    const reqOrigin = request.headers.get('origin') || '';
+    const isSameOrigin = !reqOrigin || reqOrigin === url.origin;
+    const project = await getRefinementProjectD1(db, projectKey);
+
+    if (!project) {
+      return jsonResponse({ error: 'Project not found.' }, 404, publicWidgetCors);
+    }
+    if (!isSameOrigin && (!body.widgetToken || body.widgetToken.trim() !== project.widgetToken)) {
+      return jsonResponse({ error: 'Unauthorized widget token.' }, 403, publicWidgetCors);
+    }
+
+    const flushed = await flushRefinementBatchNowD1(db, projectKey);
+    if (!flushed) {
+      return jsonResponse(
+        { error: 'Không có điểm góp ý nào đang chờ chốt đợt.' },
+        400,
+        publicWidgetCors
+      );
+    }
+
+    const settings = await getRefinementSettingsD1(db);
+    const targetHook = settings.webhookUrl || env.WEBHOOK_URL || '';
+    let webhookSent = false;
+    if (targetHook && !flushed.webhookNotifiedAt) {
+      const hookRes = await dispatchRefinementWebhook({
+        webhookUrl: targetHook,
+        project,
+        batch: flushed,
+        appBaseUrl: env.APP_URL || url.origin,
+        event: 'batch_ready',
+      });
+      if (hookRes.ok) {
+        webhookSent = true;
+        await markBatchWebhookNotifiedD1(db, flushed.id);
+      }
+    }
+
+    return jsonResponse({ ok: true, batch: flushed, webhookSent }, 200, publicWidgetCors);
+  }
+
+  // ROUTE 26: GET /api/refinement/admin/overview — Admin Overview + Auto-Sweep Matured Batches
+  if (pathname === '/api/refinement/admin/overview' && method === 'GET') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const sweep = await sweepMaturedRefinementBatchesD1(db);
+    const settings = await getRefinementSettingsD1(db);
+    const targetHook = settings.webhookUrl || env.WEBHOOK_URL || '';
+    let webhookDispatchedCount = 0;
+
+    if (targetHook && sweep.pendingWebhookNotification.length > 0) {
+      for (const batch of sweep.pendingWebhookNotification) {
+        const proj = await getRefinementProjectD1(db, batch.projectKey);
+        if (!proj) continue;
+        const hookRes = await dispatchRefinementWebhook({
+          webhookUrl: targetHook,
+          project: proj,
+          batch,
+          appBaseUrl: env.APP_URL || url.origin,
+          event: 'batch_ready',
+        });
+        if (hookRes.ok) {
+          webhookDispatchedCount += 1;
+          await markBatchWebhookNotifiedD1(db, batch.id);
+        }
+      }
+    }
+
+    const [projects, batches] = await Promise.all([
+      listRefinementProjectsD1(db),
+      listRefinementBatchesD1(db, 80),
+    ]);
+
+    const readyCount = batches.filter((b) => b.status === 'ready_for_admin').length;
+
+    return jsonResponse(
+      {
+        projects,
+        batches,
+        settings,
+        readyCount,
+        newlyMaturedCount: sweep.newlyMatured.length,
+        webhookDispatchedCount,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 27: PUT /api/refinement/admin/project — Create/Update Project Workspace Links (GitHub / CF Worker / AI Studio)
+  if (pathname === '/api/refinement/admin/project' && method === 'PUT') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      projectKey?: string;
+      title?: string;
+      clientName?: string;
+      clientEmail?: string;
+      demoUrl?: string;
+      githubRepoUrl?: string;
+      cloudflareWorkerUrl?: string;
+      aistudioProjectUrl?: string;
+    }>(request);
+
+    if (!body?.projectKey) {
+      return jsonResponse({ error: 'Missing projectKey.' }, 400, corsHeaders);
+    }
+
+    const project = await upsertRefinementProjectD1(db, {
+      projectKey: body.projectKey,
+      title: body.title,
+      clientName: body.clientName,
+      clientEmail: body.clientEmail,
+      demoUrl: body.demoUrl,
+      githubRepoUrl: body.githubRepoUrl,
+      cloudflareWorkerUrl: body.cloudflareWorkerUrl,
+      aistudioProjectUrl: body.aistudioProjectUrl,
+    });
+
+    return jsonResponse({ ok: true, project }, 200, corsHeaders);
+  }
+
+  // ROUTE 28: PUT /api/refinement/admin/settings — Save Batch Window Minutes, Trigger Count & Webhook
+  if (pathname === '/api/refinement/admin/settings' && method === 'PUT') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<Partial<RefinementSettings> & { testWebhook?: boolean }>(
+      request
+    );
+    if (!body) {
+      return jsonResponse({ error: 'Invalid settings payload.' }, 400, corsHeaders);
+    }
+
+    const saved = await saveRefinementSettingsD1(db, body);
+    let testResult: { ok: boolean; httpStatus?: number; error?: string } | undefined;
+
+    if (body.testWebhook && (saved.webhookUrl || env.WEBHOOK_URL)) {
+      const dummyProject = await ensureRefinementProjectD1(db, {
+        projectKey: 'studio-webhook-test',
+        title: 'Kiểm tra kết nối Webhook Tinh chỉnh',
+      });
+      testResult = await dispatchRefinementWebhook({
+        webhookUrl: saved.webhookUrl || env.WEBHOOK_URL || '',
+        project: dummyProject,
+        batch: {
+          id: 'test-ping',
+          projectKey: dummyProject.projectKey,
+          roundNumber: 1,
+          status: 'ready_for_admin',
+          itemCount: 3,
+          batchWindowMinutes: saved.defaultBatchWindowMinutes,
+          batchReadyAt: new Date().toISOString(),
+          consolidatedMarkdown: 'Test ping from Admin Refinement Launchpad.',
+          compiledAiPrompt: '',
+          webhookNotifiedAt: '',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          items: [],
+        },
+        appBaseUrl: env.APP_URL || url.origin,
+        event: 'test_ping',
+      });
+    }
+
+    return jsonResponse({ ok: true, settings: saved, testResult }, 200, corsHeaders);
+  }
+
+  // ROUTE 29: POST /api/refinement/admin/compile-launch — 1-Click Smart Launchpad AI Prompt Compiler
+  if (pathname === '/api/refinement/admin/compile-launch' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      batchId?: string;
+      extraAdminNote?: string;
+      lang?: Language;
+    }>(request);
+
+    if (!body?.batchId) {
+      return jsonResponse({ error: 'Missing batchId.' }, 400, corsHeaders);
+    }
+
+    const batch = await getRefinementBatchByIdD1(db, body.batchId);
+    if (!batch) {
+      return jsonResponse({ error: 'Refinement batch not found.' }, 404, corsHeaders);
+    }
+
+    const project = await ensureRefinementProjectD1(db, { projectKey: batch.projectKey });
+    const settings = await getRefinementSettingsD1(db);
+
+    try {
+      const compiled = await compileAiStudioRefinementPrompt({
+        project,
+        batch,
+        extraAdminNote: body.extraAdminNote,
+        lang: body.lang === 'en' ? 'en' : 'vi',
+        geminiApiKey: env.GEMINI_API_KEY,
+      });
+
+      const updatedBatch =
+        (await updateRefinementBatchStateD1(db, batch.id, {
+          status: 'in_progress',
+          compiledAiPrompt: compiled.prompt,
+        })) || batch;
+
+      const workspaceTabs: Array<{
+        key: 'aistudio' | 'github' | 'cloudflare' | 'demo';
+        label: string;
+        url: string;
+      }> = [];
+
+      const aiStudioUrl = project.aistudioProjectUrl || settings.defaultAiStudioUrl;
+      if (aiStudioUrl) {
+        workspaceTabs.push({ key: 'aistudio', label: 'Google AI Studio', url: aiStudioUrl });
+      }
+      if (project.githubRepoUrl) {
+        workspaceTabs.push({ key: 'github', label: 'GitHub Repo Demo', url: project.githubRepoUrl });
+      }
+      if (project.cloudflareWorkerUrl) {
+        workspaceTabs.push({
+          key: 'cloudflare',
+          label: 'Cloudflare Worker Live',
+          url: project.cloudflareWorkerUrl,
+        });
+      } else if (project.demoUrl) {
+        workspaceTabs.push({ key: 'demo', label: 'Bản Demo Live', url: project.demoUrl });
+      }
+
+      return jsonResponse(
+        {
+          ok: true,
+          batch: updatedBatch,
+          project,
+          compiledAiPrompt: compiled.prompt,
+          modelUsed: compiled.modelUsed,
+          workspaceTabs,
+        },
+        200,
+        corsHeaders
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to compile AI Studio prompt.';
+      return jsonResponse({ error: msg }, 502, corsHeaders);
+    }
+  }
+
+  // ROUTE 30: POST /api/refinement/admin/batch-status — Transition Batch Round Lifecycle
+  if (pathname === '/api/refinement/admin/batch-status' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      batchId?: string;
+      status?: RefinementBatchStatus;
+      notifyWebhook?: boolean;
+    }>(request);
+
+    const validStatuses = new Set<RefinementBatchStatus>([
+      'collecting',
+      'ready_for_admin',
+      'in_progress',
+      'deployed_verify',
+      'resolved',
+    ]);
+
+    if (!body?.batchId || !body.status || !validStatuses.has(body.status)) {
+      return jsonResponse({ error: 'Invalid batchId or status.' }, 400, corsHeaders);
+    }
+
+    const updated = await updateRefinementBatchStateD1(db, body.batchId, {
+      status: body.status,
+    });
+    if (!updated) {
+      return jsonResponse({ error: 'Batch not found.' }, 404, corsHeaders);
+    }
+
+    if (body.notifyWebhook && body.status === 'deployed_verify') {
+      const [project, settings] = await Promise.all([
+        getRefinementProjectD1(db, updated.projectKey),
+        getRefinementSettingsD1(db),
+      ]);
+      const hookUrl = settings.webhookUrl || env.WEBHOOK_URL || '';
+      if (project && hookUrl) {
+        await dispatchRefinementWebhook({
+          webhookUrl: hookUrl,
+          project,
+          batch: updated,
+          appBaseUrl: env.APP_URL || url.origin,
+          event: 'deployed_verify',
+        });
+      }
+    }
+
+    return jsonResponse({ ok: true, batch: updated }, 200, corsHeaders);
+  }
+
+  // =========================================================================
+  // CLEAN ARCHITECTURE STUDIO + POS/VN TAX + IDLE TECH RADAR (ROUTES 31-35)
+  // =========================================================================
+
+  // ROUTE 31: GET /api/architect/overview — Blueprint, POS Inventory/Orders, Tech Radar & DNA
+  if (pathname === '/api/architect/overview' && method === 'GET') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const langParam = url.searchParams.get('lang') === 'en' ? 'en' : 'vi';
+    const [blueprint, inventory, orders, radarSettings, insights] = await Promise.all([
+      getArchitectBlueprintD1(db),
+      listPosInventoryD1(db),
+      listPosOrdersD1(db, 80),
+      getTechRadarSettingsD1(db),
+      listTechRadarInsightsD1(db, 40),
+    ]);
+    const dnaMarkdown = buildArchitectDnaMarkdown(blueprint, insights, langParam);
+
+    return jsonResponse(
+      {
+        ok: true,
+        blueprint,
+        inventory,
+        orders,
+        radarSettings,
+        insights,
+        dnaMarkdown,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 32: PUT /api/architect/blueprint — Persist Drag-and-Drop Menu, Modules & Free-Tier Stack
+  if (pathname === '/api/architect/blueprint' && method === 'PUT') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      blueprint?: Partial<ArchitectBlueprintConfig>;
+      lang?: Language;
+    }>(request);
+
+    if (!body?.blueprint) {
+      return jsonResponse({ error: 'Missing blueprint payload.' }, 400, corsHeaders);
+    }
+
+    const blueprint = await saveArchitectBlueprintD1(db, body.blueprint);
+    const insights = await listTechRadarInsightsD1(db, 40);
+    const dnaMarkdown = buildArchitectDnaMarkdown(
+      blueprint,
+      insights,
+      body.lang === 'en' ? 'en' : 'vi'
+    );
+
+    return jsonResponse({ ok: true, blueprint, dnaMarkdown }, 200, corsHeaders);
+  }
+
+  // ROUTE 33A: POST /api/architect/pos/inventory — Upsert or Restock SKU Item (0-Token Server Logic)
+  if (pathname === '/api/architect/pos/inventory' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      id?: string;
+      sku?: string;
+      name?: string;
+      category?: string;
+      unit?: string;
+      unitPriceVnd?: number;
+      costPriceVnd?: number;
+      stockQty?: number;
+      minStockQty?: number;
+      vatRatePct?: number;
+    }>(request);
+
+    if (!body?.name || !body.name.trim()) {
+      return jsonResponse({ error: 'Product name is required.' }, 400, corsHeaders);
+    }
+
+    const saved = await upsertPosInventoryItemD1(db, {
+      id: body.id,
+      sku: body.sku || '',
+      name: body.name,
+      category: body.category,
+      unit: body.unit,
+      unitPriceVnd: Number(body.unitPriceVnd) || 0,
+      costPriceVnd: Number(body.costPriceVnd) || 0,
+      stockQty: Number(body.stockQty) || 0,
+      minStockQty: Number(body.minStockQty) || 5,
+      vatRatePct: body.vatRatePct !== undefined ? Number(body.vatRatePct) : 8,
+    });
+    const inventory = await listPosInventoryD1(db);
+
+    return jsonResponse({ ok: true, item: saved, inventory }, 200, corsHeaders);
+  }
+
+  // ROUTE 33B: POST /api/architect/pos/order — Create POS Order + Atomic Stock Deduction
+  if (pathname === '/api/architect/pos/order' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      customerName?: string;
+      customerTaxCode?: string;
+      paymentMethod?: 'cash' | 'vietqr' | 'card';
+      einvoiceStatus?: 'draft' | 'issued_tt78';
+      lines?: Array<{ itemId: string; qty: number }>;
+    }>(request);
+
+    if (!Array.isArray(body?.lines) || body.lines.length === 0) {
+      return jsonResponse({ error: 'Order must contain at least one item line.' }, 400, corsHeaders);
+    }
+
+    try {
+      const order = await createPosOrderD1(db, {
+        customerName: body.customerName,
+        customerTaxCode: body.customerTaxCode,
+        paymentMethod: body.paymentMethod,
+        einvoiceStatus: body.einvoiceStatus,
+        lines: body.lines,
+      });
+      const [inventory, orders] = await Promise.all([
+        listPosInventoryD1(db),
+        listPosOrdersD1(db, 80),
+      ]);
+      return jsonResponse({ ok: true, order, inventory, orders }, 201, corsHeaders);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create POS order.';
+      return jsonResponse({ error: msg }, 400, corsHeaders);
+    }
+  }
+
+  // ROUTE 34: POST /api/architect/radar/scan — 0-Token Official RSS Scan + Spare-Token AI Guard
+  if (pathname === '/api/architect/radar/scan' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ forceAiIfSpare?: boolean; lang?: Language }>(request);
+    const result = await runTechRadarScan({
+      db,
+      geminiApiKey: env.GEMINI_API_KEY,
+      forceAiIfSpare: Boolean(body?.forceAiIfSpare),
+    });
+    const blueprint = await getArchitectBlueprintD1(db);
+    const dnaMarkdown = buildArchitectDnaMarkdown(
+      blueprint,
+      result.insights,
+      body?.lang === 'en' ? 'en' : 'vi'
+    );
+
+    return jsonResponse({ ...result, dnaMarkdown }, 200, corsHeaders);
+  }
+
+  // ROUTE 35A: POST /api/architect/radar/adopt — Toggle Tech Radar Insight into Demo Design DNA
+  if (pathname === '/api/architect/radar/adopt' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      insightId?: string;
+      adoptedInDna?: boolean;
+      lang?: Language;
+    }>(request);
+
+    if (!body?.insightId) {
+      return jsonResponse({ error: 'Missing insightId.' }, 400, corsHeaders);
+    }
+
+    const updated = await setTechRadarAdoptedD1(db, body.insightId, Boolean(body.adoptedInDna));
+    if (!updated) {
+      return jsonResponse({ error: 'Insight not found.' }, 404, corsHeaders);
+    }
+
+    const [blueprint, insights] = await Promise.all([
+      getArchitectBlueprintD1(db),
+      listTechRadarInsightsD1(db, 40),
+    ]);
+    const dnaMarkdown = buildArchitectDnaMarkdown(
+      blueprint,
+      insights,
+      body.lang === 'en' ? 'en' : 'vi'
+    );
+
+    return jsonResponse({ ok: true, insight: updated, insights, dnaMarkdown }, 200, corsHeaders);
+  }
+
+  // ROUTE 35B: PUT /api/architect/radar/settings — Update Idle Token Guard & Auto-Scan Policy
+  if (pathname === '/api/architect/radar/settings' && method === 'PUT') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<Partial<TechRadarSettings>>(request);
+    const settings = await saveTechRadarSettingsD1(db, body || {});
+
+    return jsonResponse({ ok: true, settings }, 200, corsHeaders);
+  }
+
+  // ROUTE 36: POST /api/architect/preflight-qa — 0-Token Server-Side Demo QA, SEO & Security Scorecard
+  if (pathname === '/api/architect/preflight-qa' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ url?: string }>(request);
+    if (!body?.url) {
+      return jsonResponse({ error: 'Vui lòng nhập URL bản Demo cần kiểm định.' }, 400, corsHeaders);
+    }
+
+    try {
+      const report = await runPreflightDemoQa(body.url);
+      return jsonResponse({ ok: true, report }, 200, corsHeaders);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Pre-flight QA failed.';
+      return jsonResponse({ error: msg }, 400, corsHeaders);
+    }
+  }
+
+  // ROUTE 37A: GET /api/architect/backup — Zero-Data-Loss D1 Snapshot Export
+  if (pathname === '/api/architect/backup' && method === 'GET') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const snapshot = await exportArchitectSnapshotD1(db);
+    return jsonResponse({ ok: true, snapshot }, 200, corsHeaders);
+  }
+
+  // ROUTE 37B: POST /api/architect/restore — Zero-Data-Loss D1 Snapshot 1-Click Restore
+  if (pathname === '/api/architect/restore' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      snapshot?: {
+        blueprint?: Partial<ArchitectBlueprintConfig>;
+        inventory?: Parameters<typeof restoreArchitectSnapshotD1>[1]['inventory'];
+        orders?: Parameters<typeof restoreArchitectSnapshotD1>[1]['orders'];
+        radarSettings?: Partial<TechRadarSettings>;
+        insights?: Parameters<typeof restoreArchitectSnapshotD1>[1]['insights'];
+      };
+      lang?: Language;
+    }>(request);
+
+    if (!body?.snapshot || typeof body.snapshot !== 'object') {
+      return jsonResponse({ error: 'File sao lưu JSON không hợp lệ.' }, 400, corsHeaders);
+    }
+
+    const stats = await restoreArchitectSnapshotD1(db, body.snapshot);
+    const [blueprint, inventory, orders, radarSettings, insights] = await Promise.all([
+      getArchitectBlueprintD1(db),
+      listPosInventoryD1(db),
+      listPosOrdersD1(db, 80),
+      getTechRadarSettingsD1(db),
+      listTechRadarInsightsD1(db, 40),
+    ]);
+    const dnaMarkdown = buildArchitectDnaMarkdown(
+      blueprint,
+      insights,
+      body.lang === 'en' ? 'en' : 'vi'
+    );
+
+    return jsonResponse(
+      {
+        ok: true,
+        stats,
+        blueprint,
+        inventory,
+        orders,
+        radarSettings,
+        insights,
+        dnaMarkdown,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // =========================================================================
+  // CONVERSION OS: 1-LINK DEAL ROOMS, BEFORE/AFTER QA, TELEMETRY & FLYWHEEL
+  // =========================================================================
+
+  // ROUTE 38: POST /api/deals/admin/upsert — Create/Update Interactive 1-Link Deal Room
+  if (pathname === '/api/deals/admin/upsert' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      requestCode?: string;
+      brandName?: string;
+      clientName?: string;
+      industry?: string;
+      tierName?: string;
+      totalVnd?: number;
+      depositPct?: number;
+      bankCode?: string;
+      accountNumber?: string;
+      accountName?: string;
+      demoUrl?: string;
+      oldSiteUrl?: string;
+      launchEtaLabel?: string;
+      offerHours?: number;
+      status?: DealRoomStatus;
+      runBeforeAfterQa?: boolean;
+    }>(request);
+
+    if (!body?.requestCode || !body.brandName) {
+      return jsonResponse({ error: 'Missing requestCode or brandName.' }, 400, corsHeaders);
+    }
+
+    let qaComparison: DealRoomQaComparison | undefined;
+    if (body.runBeforeAfterQa && body.demoUrl && body.demoUrl.trim().startsWith('https://')) {
+      const [demoRes, oldRes] = await Promise.all([
+        runPreflightDemoQa(body.demoUrl).catch(() => null),
+        body.oldSiteUrl && body.oldSiteUrl.trim().startsWith('https://')
+          ? runPreflightDemoQa(body.oldSiteUrl).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (demoRes || oldRes) {
+        const oldScore = oldRes?.totalScore ?? null;
+        const demoScore = demoRes?.totalScore ?? null;
+        const oldTtfbMs = oldRes?.ttfbMs ?? null;
+        const demoTtfbMs = demoRes?.ttfbMs ?? null;
+        const speedGainPct =
+          oldTtfbMs && demoTtfbMs && oldTtfbMs > 0
+            ? Math.round(((oldTtfbMs - demoTtfbMs) / oldTtfbMs) * 100)
+            : null;
+        const scoreDelta =
+          oldScore !== null && demoScore !== null ? demoScore - oldScore : null;
+        qaComparison = {
+          oldSiteUrl: body.oldSiteUrl || '',
+          oldScore,
+          oldTtfbMs,
+          demoScore,
+          demoTtfbMs,
+          speedGainPct,
+          scoreDelta,
+          checkedAt: new Date().toISOString(),
+        };
+      }
+    }
+
+    const dealRoom = await upsertDealRoomD1(db, {
+      requestCode: body.requestCode,
+      brandName: body.brandName,
+      clientName: body.clientName || body.brandName,
+      industry: body.industry,
+      tierName: body.tierName,
+      totalVnd: Number(body.totalVnd) || 9_500_000,
+      depositPct: body.depositPct,
+      bankCode: body.bankCode,
+      accountNumber: body.accountNumber,
+      accountName: body.accountName,
+      demoUrl: body.demoUrl,
+      oldSiteUrl: body.oldSiteUrl,
+      launchEtaLabel: body.launchEtaLabel,
+      offerHours: body.offerHours,
+      status: body.status,
+      qaComparison,
+    });
+
+    return jsonResponse(
+      {
+        ok: true,
+        dealRoom,
+        dealPath: `/?deal=${encodeURIComponent(dealRoom.dealToken)}`,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 39: GET /api/deals/admin/list — List Deal Rooms & Live Golden Moment Telemetry
+  if (pathname === '/api/deals/admin/list' && method === 'GET') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const [dealRooms, recentTelemetry] = await Promise.all([
+      listDealRoomsD1(db, 80),
+      listRecentDealTelemetryD1(db, 30),
+    ]);
+    return jsonResponse({ ok: true, dealRooms, recentTelemetry }, 200, corsHeaders);
+  }
+
+  // ROUTE 40: POST /api/deals/admin/compare-qa — 0-Token Before vs After QA Benchmark
+  if (pathname === '/api/deals/admin/compare-qa' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      dealToken?: string;
+      oldSiteUrl?: string;
+      demoUrl?: string;
+    }>(request);
+
+    if (!body?.dealToken || !body.demoUrl) {
+      return jsonResponse({ error: 'Missing dealToken or demoUrl.' }, 400, corsHeaders);
+    }
+
+    try {
+      const [demoRes, oldRes] = await Promise.all([
+        runPreflightDemoQa(body.demoUrl),
+        body.oldSiteUrl && body.oldSiteUrl.trim()
+          ? runPreflightDemoQa(body.oldSiteUrl).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const oldScore = oldRes?.totalScore ?? null;
+      const demoScore = demoRes.totalScore;
+      const oldTtfbMs = oldRes?.ttfbMs ?? null;
+      const demoTtfbMs = demoRes.ttfbMs;
+      const speedGainPct =
+        oldTtfbMs && oldTtfbMs > 0 ? Math.round(((oldTtfbMs - demoTtfbMs) / oldTtfbMs) * 100) : null;
+      const scoreDelta = oldScore !== null ? demoScore - oldScore : null;
+
+      const qaComparison: DealRoomQaComparison = {
+        oldSiteUrl: body.oldSiteUrl || '',
+        oldScore,
+        oldTtfbMs,
+        demoScore,
+        demoTtfbMs,
+        speedGainPct,
+        scoreDelta,
+        checkedAt: new Date().toISOString(),
+      };
+
+      const dealRoom = await updateDealRoomQaComparisonD1(db, body.dealToken, qaComparison);
+      if (!dealRoom) {
+        return jsonResponse({ error: 'Deal Room not found.' }, 404, corsHeaders);
+      }
+      return jsonResponse({ ok: true, dealRoom }, 200, corsHeaders);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to compare QA.';
+      return jsonResponse({ error: msg }, 400, corsHeaders);
+    }
+  }
+
+  // ROUTE 44: GET /api/deals/public/case-studies — Verified Public Case-Study Flywheel
+  if (pathname === '/api/deals/public/case-studies' && method === 'GET') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: true, caseStudies: [] }, 200, corsHeaders);
+    }
+    const caseStudies = await listPublicCaseStudiesD1(db, 6);
+    return jsonResponse({ ok: true, caseStudies }, 200, corsHeaders);
+  }
+
+  // ROUTE 41: GET /api/deals/public/:token — Load Client 1-Link Deal Room + Track View
+  const dealPublicMatch = pathname.match(/^\/api\/deals\/public\/([a-zA-Z0-9_-]{8,64})$/);
+  if (dealPublicMatch && method === 'GET') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const token = dealPublicMatch[1];
+    const ua = (request.headers.get('user-agent') || '').toLowerCase();
+    const deviceHint = /mobile|iphone|android/.test(ua) ? 'mobile' : 'desktop';
+    const room = await recordDealTelemetryD1(db, {
+      dealToken: token,
+      eventType: 'view',
+      deviceHint,
+    });
+    if (!room) {
+      return jsonResponse({ error: 'Không tìm thấy Phòng Chốt Deal hoặc liên kết đã hết hạn.' }, 404, corsHeaders);
+    }
+    return jsonResponse({ ok: true, dealRoom: room }, 200, corsHeaders);
+  }
+
+  // ROUTE 42: POST /api/deals/public/:token/beacon — 0-Token Engagement Telemetry Beacon
+  const dealBeaconMatch = pathname.match(/^\/api\/deals\/public\/([a-zA-Z0-9_-]{8,64})\/beacon$/);
+  if (dealBeaconMatch && method === 'POST') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const token = dealBeaconMatch[1];
+    const body = await safeReadJson<{
+      eventType?: DealTelemetryEventType;
+      durationSec?: number;
+      deviceHint?: string;
+    }>(request);
+
+    const validTypes = new Set<DealTelemetryEventType>([
+      'view',
+      'demo_click',
+      'qa_expand',
+      'approve',
+      'deposit_click',
+      'testimonial',
+    ]);
+    const eventType =
+      body?.eventType && validTypes.has(body.eventType) ? body.eventType : 'view';
+
+    const room = await recordDealTelemetryD1(db, {
+      dealToken: token,
+      eventType,
+      durationSec: body?.durationSec,
+      deviceHint: body?.deviceHint,
+    });
+    if (!room) {
+      return jsonResponse({ error: 'Deal Room not found.' }, 404, corsHeaders);
+    }
+    return jsonResponse({ ok: true, viewCount: room.viewCount }, 200, corsHeaders);
+  }
+
+  // ROUTE 43: POST /api/deals/public/:token/action — Client 1-Click Approval, Deposit & Testimonial
+  const dealActionMatch = pathname.match(/^\/api\/deals\/public\/([a-zA-Z0-9_-]{8,64})\/action$/);
+  if (dealActionMatch && method === 'POST') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const token = dealActionMatch[1];
+    const body = await safeReadJson<{
+      action?: 'approve' | 'report_deposit' | 'testimonial';
+      signerName?: string;
+      note?: string;
+      depositReference?: string;
+      rating?: number;
+      testimonial?: string;
+      allowPublicCaseStudy?: boolean;
+    }>(request);
+
+    if (!body?.action) {
+      return jsonResponse({ error: 'Missing action.' }, 400, corsHeaders);
+    }
+
+    let updated = null;
+    if (body.action === 'approve') {
+      updated = await updateDealRoomClientActionD1(db, token, {
+        type: 'approve',
+        signerName: body.signerName || '',
+        note: body.note,
+      });
+    } else if (body.action === 'report_deposit') {
+      updated = await updateDealRoomClientActionD1(db, token, {
+        type: 'report_deposit',
+        depositReference: body.depositReference,
+      });
+    } else if (body.action === 'testimonial') {
+      updated = await updateDealRoomClientActionD1(db, token, {
+        type: 'testimonial',
+        rating: Number(body.rating) || 5,
+        testimonial: body.testimonial || '',
+        allowPublicCaseStudy: Boolean(body.allowPublicCaseStudy),
+      });
+    } else {
+      return jsonResponse({ error: 'Unsupported action.' }, 400, corsHeaders);
+    }
+
+    if (!updated) {
+      return jsonResponse({ error: 'Deal Room not found.' }, 404, corsHeaders);
+    }
+
+    return jsonResponse({ ok: true, dealRoom: updated }, 200, corsHeaders);
+  }
+
+  // ============================================================================
+  // BACKEND CUSTOMER & WEB-PROJECT LIFECYCLE 360° CRM + UNIFIED TIMELINE
+  // ============================================================================
+
+  // ROUTE 45: GET /api/project-crm/projects — Search & Filter Web Projects across Profiles & Timeline
+  if (pathname === '/api/project-crm/projects' && method === 'GET') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const q = url.searchParams.get('q') || '';
+    const stage = url.searchParams.get('stage') || '';
+    const rawQf = url.searchParams.get('quickFilter') || 'all';
+    const quickFilter: ProjectCrmQuickFilter =
+      rawQf === 'care_due' || rawQf === 'open_revisions' || rawQf === 'unpaid' ? rawQf : 'all';
+
+    const data = await listCrmProjectsD1(db, { q, stage, quickFilter });
+    return jsonResponse({ ok: true, ...data }, 200, corsHeaders);
+  }
+
+  // ROUTE 46: POST /api/project-crm/projects — Create, Update, or 1-Click Sync from Brief Submission
+  if (pathname === '/api/project-crm/projects' && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const body = await safeReadJson<ProjectCrmUpsertPayload>(request);
+    if (!body || (!body.brandName && !body.clientName)) {
+      return jsonResponse(
+        { error: 'Vui lòng cung cấp Tên thương hiệu hoặc Tên khách hàng.' },
+        400,
+        corsHeaders
+      );
+    }
+    try {
+      const result = await upsertCrmProjectD1(db, {
+        ...body,
+        actorName: body.actorName || adminAuth.admin.email || 'Admin',
+      });
+      return jsonResponse({ ok: true, ...result }, 200, corsHeaders);
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : 'Unable to save CRM project.' },
+        400,
+        corsHeaders
+      );
+    }
+  }
+
+  // ROUTE 47: GET/PATCH/DELETE /api/project-crm/projects/:id
+  const crmProjectMatch = pathname.match(/^\/api\/project-crm\/projects\/([a-zA-Z0-9_-]{3,80})$/);
+  if (crmProjectMatch && (method === 'GET' || method === 'PATCH' || method === 'DELETE')) {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const projectId = crmProjectMatch[1];
+
+    if (method === 'GET') {
+      const detail = await getCrmProjectDetailD1(db, projectId);
+      if (!detail) {
+        return jsonResponse({ error: 'Không tìm thấy hồ sơ dự án.' }, 404, corsHeaders);
+      }
+      return jsonResponse({ ok: true, ...detail }, 200, corsHeaders);
+    }
+
+    if (method === 'PATCH') {
+      const existing = await getCrmProjectDetailD1(db, projectId);
+      if (!existing) {
+        return jsonResponse({ error: 'Không tìm thấy hồ sơ dự án.' }, 404, corsHeaders);
+      }
+      const body = await safeReadJson<Partial<ProjectCrmUpsertPayload>>(request);
+      if (!body) {
+        return jsonResponse({ error: 'Invalid JSON payload.' }, 400, corsHeaders);
+      }
+      try {
+        const result = await upsertCrmProjectD1(db, {
+          ...body,
+          id: projectId,
+          clientName: body.clientName ?? existing.project.clientName,
+          brandName: body.brandName ?? existing.project.brandName,
+          actorName: body.actorName || adminAuth.admin.email || 'Admin',
+        });
+        return jsonResponse({ ok: true, project: result.project, events: result.events }, 200, corsHeaders);
+      } catch (err) {
+        return jsonResponse(
+          { error: err instanceof Error ? err.message : 'Unable to update CRM project.' },
+          400,
+          corsHeaders
+        );
+      }
+    }
+
+    if (method === 'DELETE') {
+      await deleteCrmProjectD1(db, projectId);
+      return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
+  }
+
+  // ROUTE 48: POST /api/project-crm/projects/:id/events — Add Timeline Event (Idea / Revision / Tech / Care)
+  const crmProjectEventMatch = pathname.match(
+    /^\/api\/project-crm\/projects\/([a-zA-Z0-9_-]{3,80})\/events$/
+  );
+  if (crmProjectEventMatch && method === 'POST') {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const projectId = crmProjectEventMatch[1];
+    const body = await safeReadJson<ProjectEventCreatePayload>(request);
+    if (!body || !body.title || !body.title.trim()) {
+      return jsonResponse({ error: 'Vui lòng nhập tiêu đề mục dòng thời gian.' }, 400, corsHeaders);
+    }
+    try {
+      const event = await addCrmProjectEventD1(db, projectId, {
+        ...body,
+        actorName: body.actorName || adminAuth.admin.email || 'Admin',
+      });
+      return jsonResponse({ ok: true, event }, 200, corsHeaders);
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : 'Unable to log timeline event.' },
+        400,
+        corsHeaders
+      );
+    }
+  }
+
+  // ROUTE 49: PATCH/DELETE /api/project-crm/events/:eventId — Pin, Update Status, Convert to Tech Step, or Delete
+  const crmEventMatch = pathname.match(/^\/api\/project-crm\/events\/([a-zA-Z0-9_-]{3,80})$/);
+  if (crmEventMatch && (method === 'PATCH' || method === 'DELETE')) {
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const eventId = crmEventMatch[1];
+
+    if (method === 'PATCH') {
+      const body = await safeReadJson<ProjectEventPatchPayload>(request);
+      if (!body) {
+        return jsonResponse({ error: 'Invalid JSON payload.' }, 400, corsHeaders);
+      }
+      const res = await updateCrmProjectEventD1(db, eventId, {
+        ...body,
+        actorName: body.actorName || adminAuth.admin.email || 'Admin',
+      });
+      if (!res) {
+        return jsonResponse({ error: 'Không tìm thấy mục dòng thời gian.' }, 404, corsHeaders);
+      }
+      return jsonResponse({ ok: true, ...res }, 200, corsHeaders);
+    }
+
+    if (method === 'DELETE') {
+      await deleteCrmProjectEventD1(db, eventId);
+      return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
+  }
+
+  return jsonResponse({ error: 'API route not found.' }, 404, corsHeaders);
+}
+
+/**
+ * Scheduled Cloudflare Cron Handler
+ * 1) Sweeps matured client feedback refinement batches and triggers one-time Admin webhooks.
+ * 2) Runs Autonomous Idle Tech Radar (0-token RSS + spare-token AI synthesis when enabled).
+ */
+export async function handleScheduledCron(env: EdgeEnv): Promise<void> {
+  const { db } = resolveCoreD1(env);
+  if (!db) return;
+
+  try {
+    const sweep = await sweepMaturedRefinementBatchesD1(db);
+    const settings = await getRefinementSettingsD1(db);
+    const targetHook = settings.webhookUrl || env.WEBHOOK_URL || '';
+    if (targetHook && sweep.pendingWebhookNotification.length > 0) {
+      for (const batch of sweep.pendingWebhookNotification) {
+        const proj = await getRefinementProjectD1(db, batch.projectKey);
+        if (!proj) continue;
+        const hookRes = await dispatchRefinementWebhook({
+          webhookUrl: targetHook,
+          project: proj,
+          batch,
+          appBaseUrl: env.APP_URL || 'https://ytuongkh.duyvo.win',
+          event: 'batch_ready',
+        });
+        if (hookRes.ok) {
+          await markBatchWebhookNotifiedD1(db, batch.id);
+        }
+      }
+    }
+  } catch {
+    // Keep scheduled cron resilient
+  }
+
+  try {
+    const radarSettings = await getTechRadarSettingsD1(db);
+    if (radarSettings.autoScanEnabled) {
+      await runTechRadarScan({
+        db,
+        geminiApiKey: env.GEMINI_API_KEY,
+      });
+    }
+  } catch {
+    // Keep scheduled tech radar resilient
+  }
+}

@@ -1,0 +1,770 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import {
+  CURRENT_SCHEMA_VERSION,
+  mergeAdminSettings,
+  mergeCatalog,
+  mergePublicPlaybook,
+  mergeSiteSettings,
+} from '../data/defaultConfig';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  AdminIntegrationsSettings,
+  AiRunRecord,
+  CatalogConfig,
+  CustomDemoBlueprint,
+  DemoFeedbackActionType,
+  DemoFeedbackRecord,
+  DemoSiteRecord,
+  EncryptedPiiEnvelope,
+  IdeaFormData,
+  Language,
+  PublicPlaybookConfig,
+  PublicSiteSettings,
+  StudioMasterPack,
+  SubmissionStatus,
+  SubmissionWorkflowMeta,
+  SubmittedRecord,
+  UploadedAssetMeta,
+} from '../types/ideaForm';
+import { generateAIStudioPrompt } from '../utils/promptGenerator';
+
+function clampString(val: string | undefined | null, maxLen: number): string {
+  if (!val) return '';
+  return String(val).trim().slice(0, maxLen);
+}
+
+function timestampToIso(ts: unknown): string {
+  if (ts instanceof Timestamp) {
+    return ts.toDate().toISOString();
+  }
+  if (
+    ts &&
+    typeof ts === 'object' &&
+    'toDate' in ts &&
+    typeof (ts as { toDate: () => Date }).toDate === 'function'
+  ) {
+    return (ts as { toDate: () => Date }).toDate().toISOString();
+  }
+  return new Date().toISOString();
+}
+
+export function subscribePublicConfig(
+  onSiteSettings: (settings: PublicSiteSettings) => void,
+  onCatalog: (catalog: CatalogConfig) => void,
+  onPlaybook: (playbook: PublicPlaybookConfig) => void
+): Unsubscribe {
+  const unsubSite = onSnapshot(
+    doc(db, 'public_config', 'site_settings'),
+    (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() as { payload?: Partial<PublicSiteSettings> };
+        onSiteSettings(mergeSiteSettings(data.payload));
+      } else {
+        onSiteSettings(mergeSiteSettings(null));
+      }
+    },
+    (error) => {
+      console.warn('Fallback to default site_settings:', error.message);
+      onSiteSettings(mergeSiteSettings(null));
+    }
+  );
+
+  const unsubCatalog = onSnapshot(
+    doc(db, 'public_config', 'catalog'),
+    (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() as { payload?: Partial<CatalogConfig> };
+        onCatalog(mergeCatalog(data.payload));
+      } else {
+        onCatalog(mergeCatalog(null));
+      }
+    },
+    (error) => {
+      console.warn('Fallback to default catalog:', error.message);
+      onCatalog(mergeCatalog(null));
+    }
+  );
+
+  const unsubPlaybook = onSnapshot(
+    doc(db, 'public_config', 'playbook'),
+    (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() as { payload?: Partial<PublicPlaybookConfig> };
+        onPlaybook(mergePublicPlaybook(data.payload));
+      } else {
+        onPlaybook(mergePublicPlaybook(null));
+      }
+    },
+    (error) => {
+      console.warn('Fallback to default playbook:', error.message);
+      onPlaybook(mergePublicPlaybook(null));
+    }
+  );
+
+  return () => {
+    unsubSite();
+    unsubCatalog();
+    unsubPlaybook();
+  };
+}
+
+export function subscribeAdminSettings(
+  onSettings: (settings: AdminIntegrationsSettings) => void
+): Unsubscribe {
+  const path = 'admin_settings/integrations';
+  return onSnapshot(
+    doc(db, 'admin_settings', 'integrations'),
+    (snap) => {
+      if (snap.exists()) {
+        const raw = snap.data() as Partial<AdminIntegrationsSettings>;
+        onSettings(mergeAdminSettings(raw));
+      } else {
+        onSettings(mergeAdminSettings(null));
+      }
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+  );
+}
+
+export function subscribeSubmissions(
+  catalog: CatalogConfig,
+  onSubmissions: (records: SubmittedRecord[]) => void
+): Unsubscribe {
+  const path = 'submissions';
+  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(150));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: SubmittedRecord[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        const validChannels = ['zalo', 'messenger', 'telegram', 'whatsapp', 'phone'] as const;
+        const contactChannel = validChannels.includes(
+          d.contactChannel as (typeof validChannels)[number]
+        )
+          ? (d.contactChannel as IdeaFormData['contactChannel'])
+          : 'zalo';
+
+        const formData: IdeaFormData = {
+          fullName: String(d.fullName || ''),
+          contactChannel,
+          phoneZalo: String(d.phoneZalo || ''),
+          email: String(d.email || ''),
+          brandName: String(d.brandName || ''),
+          websiteType: String(d.websiteType || ''),
+          templateReferenceUrl: String(d.templateReferenceUrl || ''),
+          industry: String(d.industry || ''),
+          primaryGoal: String(d.primaryGoal || ''),
+          primaryGoalDetail: String(d.primaryGoalDetail || ''),
+          businessSummary: String(d.businessSummary || ''),
+          timeline: String(d.timeline || ''),
+          features: Array.isArray(d.features) ? d.features.map(String) : [],
+          aiAutomationTasks: Array.isArray(d.aiAutomationTasks)
+            ? d.aiAutomationTasks.map(String)
+            : [],
+          otherFeature: String(d.otherFeature || ''),
+          visualStyle: String(d.visualStyle || ''),
+          brandColors: Array.isArray(d.brandColors) ? d.brandColors.map(String) : [],
+          referenceLinks: Array.isArray(d.referenceLinks)
+            ? d.referenceLinks.map((item: Record<string, unknown>, idx: number) => ({
+                id: String(item.id || `ref-${idx}`),
+                url: String(item.url || ''),
+                note: String(item.note || ''),
+              }))
+            : [],
+          uploadedAssets: [],
+          domainStatus:
+            d.domainStatus === 'have_domain' ||
+            d.domainStatus === 'need_advice' ||
+            d.domainStatus === 'unsure'
+              ? d.domainStatus
+              : 'need_advice',
+          existingDomain: String(d.existingDomain || ''),
+          designBudget: String(d.designBudget || ''),
+          maintenanceBudget: String(d.maintenanceBudget || ''),
+          freeformNotes: String(d.freeformNotes || ''),
+          referralCode: String(d.referralCode || ''),
+        };
+
+        const uploadedAssetsMeta: UploadedAssetMeta[] = Array.isArray(d.uploadedAssetsMeta)
+          ? d.uploadedAssetsMeta.map((a: Record<string, unknown>) => ({
+              name: String(a.name || ''),
+              size: Number(a.size || 0),
+              sizeKB: Number(a.sizeKB || Math.round(Number(a.size || 0) / 1024)),
+              type: String(a.type || ''),
+              isOversized: Boolean(a.isOversized),
+              compressed: Boolean(a.compressed),
+              width: typeof a.width === 'number' ? a.width : undefined,
+              height: typeof a.height === 'number' ? a.height : undefined,
+              aspectRatio: typeof a.aspectRatio === 'string' ? a.aspectRatio : undefined,
+              extractedColors: Array.isArray(a.extractedColors)
+                ? a.extractedColors.map(String).slice(0, 5)
+                : undefined,
+            }))
+          : [];
+
+        const requestCode = String(d.requestCode || docSnap.id);
+        const submittedLanguage: Language = d.submittedLanguage === 'en' ? 'en' : 'vi';
+        const status: SubmissionStatus =
+          d.status === 'demo_sent' || d.status === 'in_progress' || d.status === 'completed'
+            ? d.status
+            : 'new';
+
+        const encryptedPii =
+          d.encryptedPii && typeof d.encryptedPii === 'object'
+            ? {
+                phoneZalo:
+                  typeof (d.encryptedPii as Record<string, unknown>).phoneZalo === 'string'
+                    ? String((d.encryptedPii as Record<string, unknown>).phoneZalo)
+                    : undefined,
+                email:
+                  typeof (d.encryptedPii as Record<string, unknown>).email === 'string'
+                    ? String((d.encryptedPii as Record<string, unknown>).email)
+                    : undefined,
+              }
+            : undefined;
+
+        return {
+          id: docSnap.id,
+          requestCode,
+          submittedLanguage,
+          status,
+          submittedAt: timestampToIso(d.createdAt),
+          updatedAt: timestampToIso(d.updatedAt),
+          formData,
+          uploadedAssetsMeta,
+          adminNotes: String(d.adminNotes || ''),
+          deliveredDemoUrl: String(d.deliveredDemoUrl || ''),
+          markdownPrd: generateAIStudioPrompt(
+            formData,
+            catalog,
+            'bilingual',
+            requestCode,
+            uploadedAssetsMeta
+          ),
+          webhookStatus: 'not_configured',
+          source: 'firestore',
+          piiEncrypted: Boolean(d.piiEncrypted),
+          encryptedPii,
+          aiTriageSummary: String(d.aiTriageSummary || ''),
+          workflowMeta:
+            d.workflowMeta && typeof d.workflowMeta === 'object'
+              ? (d.workflowMeta as SubmissionWorkflowMeta)
+              : undefined,
+          studioPack:
+            d.studioPack && typeof d.studioPack === 'object'
+              ? (d.studioPack as StudioMasterPack)
+              : undefined,
+        };
+      });
+      onSubmissions(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeAiRuns(onRuns: (runs: AiRunRecord[]) => void): Unsubscribe {
+  const path = 'ai_runs';
+  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(100));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: AiRunRecord[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        return {
+          id: docSnap.id,
+          agentId: d.agentId || 'brief_analyzer',
+          targetRequestCode: String(d.targetRequestCode || ''),
+          priority: d.priority || 'normal',
+          requestedTier: d.requestedTier || 'standard',
+          effectiveTier: d.effectiveTier || 'standard',
+          modelUsed: String(d.modelUsed || ''),
+          downgraded: Boolean(d.downgraded),
+          cacheHit: Boolean(d.cacheHit),
+          inputHash: String(d.inputHash || ''),
+          promptTokens: Number(d.promptTokens || 0),
+          outputTokens: Number(d.outputTokens || 0),
+          totalTokens: Number(d.totalTokens || 0),
+          summary: String(d.summary || ''),
+          outputMarkdown: String(d.outputMarkdown || ''),
+          status: d.status || 'completed',
+          createdAt: timestampToIso(d.createdAt),
+        };
+      });
+      onRuns(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function createSubmissionInFirestore(
+  requestCode: string,
+  submittedLanguage: Language,
+  formData: IdeaFormData,
+  encryptionEnvelope?: {
+    piiEncrypted: boolean;
+    storagePhoneZalo: string;
+    storageEmail: string;
+    encryptedPii: EncryptedPiiEnvelope;
+  }
+): Promise<string> {
+  const safeDocId = `${requestCode.replace(/[^a-zA-Z0-9_-]/g, '')}_${Date.now()}`;
+  const path = `submissions/${safeDocId}`;
+
+  const sanitizedLinks = formData.referenceLinks
+    .filter((l) => l.url.trim().length > 0 || l.note.trim().length > 0)
+    .slice(0, 5)
+    .map((l, idx) => ({
+      id: clampString(l.id || `ref-${idx + 1}`, 32),
+      url: clampString(l.url, 300),
+      note: clampString(l.note, 500),
+    }));
+
+  // Single Source of Truth: only store lightweight metadata in Firestore (never binary base64)
+  const uploadedAssetsMeta: UploadedAssetMeta[] = formData.uploadedAssets
+    .slice(0, 10)
+    .map((a) => ({
+      name: clampString(a.name, 120),
+      size: Number(a.size) || 0,
+      sizeKB: Number(a.sizeKB) || Math.max(1, Math.round((Number(a.size) || 0) / 1024)),
+      type: clampString(a.type, 64),
+      isOversized: Boolean(a.isOversized),
+      compressed: Boolean(a.compressed),
+      ...(typeof a.width === 'number' ? { width: Math.round(a.width) } : {}),
+      ...(typeof a.height === 'number' ? { height: Math.round(a.height) } : {}),
+      ...(a.aspectRatio ? { aspectRatio: clampString(a.aspectRatio, 24) } : {}),
+      ...(Array.isArray(a.extractedColors) && a.extractedColors.length > 0
+        ? {
+            extractedColors: a.extractedColors
+              .slice(0, 5)
+              .map((c) => clampString(c, 16)),
+          }
+        : {}),
+    }));
+
+  const storagePhone = encryptionEnvelope?.piiEncrypted
+    ? clampString(encryptionEnvelope.storagePhoneZalo, 64)
+    : clampString(formData.phoneZalo, 64);
+  const storageEmail = encryptionEnvelope?.piiEncrypted
+    ? clampString(encryptionEnvelope.storageEmail, 160)
+    : clampString(formData.email, 160);
+
+  const safeChannel = ['zalo', 'messenger', 'telegram', 'whatsapp', 'phone'].includes(
+    formData.contactChannel
+  )
+    ? formData.contactChannel
+    : 'zalo';
+
+  const payload = {
+    requestCode: clampString(requestCode.toUpperCase(), 32),
+    submittedLanguage,
+    status: 'new',
+    fullName: clampString(formData.fullName, 120),
+    contactChannel: safeChannel,
+    phoneZalo: storagePhone.length >= 3 ? storagePhone : '000***000',
+    email: storageEmail,
+    brandName: clampString(formData.brandName, 160),
+    websiteType: clampString(formData.websiteType, 64),
+    templateReferenceUrl: clampString(formData.templateReferenceUrl, 500),
+    industry: clampString(formData.industry, 160),
+    primaryGoal: clampString(formData.primaryGoal, 160),
+    primaryGoalDetail: clampString(formData.primaryGoalDetail, 1000),
+    businessSummary: clampString(formData.businessSummary, 2500),
+    timeline: clampString(formData.timeline, 100),
+    features: formData.features.slice(0, 25).map((f) => clampString(f, 64)),
+    aiAutomationTasks: (formData.aiAutomationTasks || [])
+      .slice(0, 10)
+      .map((t) => clampString(t, 64)),
+    otherFeature: clampString(formData.otherFeature, 500),
+    visualStyle: clampString(formData.visualStyle, 64),
+    brandColors: formData.brandColors.slice(0, 2).map((c) => clampString(c, 16)),
+    referenceLinks: sanitizedLinks,
+    uploadedAssetsMeta,
+    domainStatus: formData.domainStatus,
+    existingDomain: clampString(formData.existingDomain, 160),
+    designBudget: clampString(formData.designBudget, 100),
+    maintenanceBudget: clampString(formData.maintenanceBudget, 100),
+    freeformNotes: clampString(formData.freeformNotes, 4000),
+    referralCode: clampString((formData.referralCode || '').toUpperCase(), 32),
+    adminNotes: '',
+    deliveredDemoUrl: '',
+    piiEncrypted: Boolean(encryptionEnvelope?.piiEncrypted),
+    encryptedPii: encryptionEnvelope?.piiEncrypted ? encryptionEnvelope.encryptedPii : {},
+    aiTriageSummary: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'submissions', safeDocId), payload);
+    return safeDocId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateSubmissionWorkflowInFirestore(
+  submissionId: string,
+  updates: {
+    status: SubmissionStatus;
+    adminNotes: string;
+    deliveredDemoUrl: string;
+    aiTriageSummary?: string;
+    workflowMeta?: SubmissionWorkflowMeta;
+    studioPack?: StudioMasterPack;
+  }
+): Promise<void> {
+  const path = `submissions/${submissionId}`;
+  const patch: Record<string, unknown> = {
+    status: updates.status,
+    adminNotes: clampString(updates.adminNotes, 3000),
+    deliveredDemoUrl: clampString(updates.deliveredDemoUrl, 500),
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof updates.aiTriageSummary === 'string') {
+    patch.aiTriageSummary = clampString(updates.aiTriageSummary, 600);
+  }
+  if (updates.workflowMeta) {
+    patch.workflowMeta = updates.workflowMeta;
+  }
+  if (updates.studioPack) {
+    patch.studioPack = updates.studioPack;
+  }
+  try {
+    await updateDoc(doc(db, 'submissions', submissionId), patch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteSubmissionInFirestore(submissionId: string): Promise<void> {
+  const path = `submissions/${submissionId}`;
+  try {
+    await deleteDoc(doc(db, 'submissions', submissionId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function saveAiRunToFirestore(run: AiRunRecord, adminUid: string): Promise<void> {
+  const safeId = run.id.replace(/[^a-zA-Z0-9_-]/g, '') || `airun_${Date.now()}`;
+  const path = `ai_runs/${safeId}`;
+  try {
+    await setDoc(doc(db, 'ai_runs', safeId), {
+      agentId: run.agentId,
+      targetRequestCode: clampString(run.targetRequestCode || 'PORTFOLIO', 64),
+      priority: run.priority,
+      requestedTier: run.requestedTier,
+      effectiveTier: run.effectiveTier,
+      modelUsed: clampString(run.modelUsed || 'gemini-4-hydrogen', 64),
+      downgraded: Boolean(run.downgraded),
+      cacheHit: Boolean(run.cacheHit),
+      inputHash: clampString(run.inputHash, 128),
+      promptTokens: Math.max(0, Math.round(run.promptTokens || 0)),
+      outputTokens: Math.max(0, Math.round(run.outputTokens || 0)),
+      totalTokens: Math.max(0, Math.round(run.totalTokens || 0)),
+      summary: clampString(run.summary, 300),
+      outputMarkdown: clampString(run.outputMarkdown, 12000),
+      status: run.status,
+      createdAt: serverTimestamp(),
+      createdBy: clampString(adminUid, 128),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteAiRunFromFirestore(runId: string): Promise<void> {
+  const path = `ai_runs/${runId}`;
+  try {
+    await deleteDoc(doc(db, 'ai_runs', runId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function savePublicConfigDoc(
+  section: 'site_settings' | 'catalog' | 'playbook',
+  payload: PublicSiteSettings | CatalogConfig | PublicPlaybookConfig,
+  adminUid: string
+): Promise<void> {
+  const path = `public_config/${section}`;
+  try {
+    await setDoc(doc(db, 'public_config', section), {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      section,
+      payload,
+      updatedAt: serverTimestamp(),
+      updatedBy: clampString(adminUid, 128),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function saveAdminSettingsDoc(
+  settings: AdminIntegrationsSettings,
+  adminUid: string
+): Promise<void> {
+  const path = 'admin_settings/integrations';
+  try {
+    await setDoc(doc(db, 'admin_settings', 'integrations'), {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      webhookUrl: clampString(settings.webhookUrl, 500),
+      webhookDeliveryMode:
+        settings.webhookDeliveryMode === 'edge_proxy' ? 'edge_proxy' : 'direct_gas',
+      enableAutoWebhook: Boolean(settings.enableAutoWebhook),
+      defaultPrdLanguage: settings.defaultPrdLanguage,
+      securityEdge: settings.securityEdge,
+      demoFactory: settings.demoFactory,
+      aiOrchestration: settings.aiOrchestration,
+      customConfigs: settings.customConfigs.slice(0, 30).map((c, idx) => ({
+        id: clampString(c.id || `cfg-${idx + 1}`, 48),
+        key: clampString(c.key, 80),
+        value: clampString(c.value, 300),
+        description: clampString(c.description, 300),
+      })),
+      backendPlaybook: settings.backendPlaybook,
+      updatedAt: serverTimestamp(),
+      updatedBy: clampString(adminUid, 128),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// =========================================================================
+// CUSTOM DEMO SITES (/demo_sites/{demoId}) & CLIENT FEEDBACK (/demo_feedback)
+// =========================================================================
+
+export async function getDemoSiteByIdFromFirestore(demoId: string): Promise<DemoSiteRecord | null> {
+  const cleanId = demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (!cleanId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'demo_sites', cleanId));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return {
+      id: snap.id,
+      demoId: String(d.demoId || snap.id),
+      submissionId: String(d.submissionId || ''),
+      requestCode: String(d.requestCode || ''),
+      brandName: String(d.brandName || ''),
+      subdomainUrl: String(d.subdomainUrl || ''),
+      fallbackPreviewUrl: String(d.fallbackPreviewUrl || `/preview/${cleanId}`),
+      gitBranchName: String(d.gitBranchName || ''),
+      gitBranchUrl: String(d.gitBranchUrl || ''),
+      status:
+        d.status === 'expired' || d.status === 'revoked' ? d.status : 'active',
+      createdAt: timestampToIso(d.createdAt),
+      expiresAt: String(d.expiresAt || new Date(Date.now() + 7 * 86400 * 1000).toISOString()),
+      blueprint: d.blueprint as CustomDemoBlueprint,
+      source: 'firestore',
+    };
+  } catch (err) {
+    console.warn('Unable to load demo_sites document:', err);
+    return null;
+  }
+}
+
+export function subscribeDemoSites(onSites: (sites: DemoSiteRecord[]) => void): Unsubscribe {
+  const path = 'demo_sites';
+  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(100));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: DemoSiteRecord[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        return {
+          id: docSnap.id,
+          demoId: String(d.demoId || docSnap.id),
+          submissionId: String(d.submissionId || ''),
+          requestCode: String(d.requestCode || ''),
+          brandName: String(d.brandName || ''),
+          subdomainUrl: String(d.subdomainUrl || ''),
+          fallbackPreviewUrl: String(d.fallbackPreviewUrl || `/preview/${docSnap.id}`),
+          gitBranchName: String(d.gitBranchName || ''),
+          gitBranchUrl: String(d.gitBranchUrl || ''),
+          status:
+            d.status === 'expired' || d.status === 'revoked' ? d.status : 'active',
+          createdAt: timestampToIso(d.createdAt),
+          expiresAt: String(d.expiresAt || ''),
+          blueprint: d.blueprint as CustomDemoBlueprint,
+          source: 'firestore',
+        };
+      });
+      onSites(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function saveDemoSiteToFirestore(
+  site: Omit<DemoSiteRecord, 'id' | 'createdAt' | 'source'>,
+  adminUid: string
+): Promise<void> {
+  const safeId = site.demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const path = `demo_sites/${safeId}`;
+  try {
+    const existingSnap = await getDoc(doc(db, 'demo_sites', safeId));
+    if (existingSnap.exists()) {
+      await updateDoc(doc(db, 'demo_sites', safeId), {
+        status: site.status,
+        expiresAt: clampString(site.expiresAt, 64),
+        gitBranchUrl: clampString(site.gitBranchUrl || '', 300),
+        blueprint: site.blueprint,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'demo_sites', safeId), {
+        demoId: safeId,
+        submissionId: clampString(site.submissionId, 128),
+        requestCode: clampString(site.requestCode, 32),
+        brandName: clampString(site.brandName, 160),
+        subdomainUrl: clampString(site.subdomainUrl, 240),
+        fallbackPreviewUrl: clampString(site.fallbackPreviewUrl, 240),
+        gitBranchName: clampString(site.gitBranchName, 160),
+        gitBranchUrl: clampString(site.gitBranchUrl || '', 300),
+        status: site.status,
+        blueprint: site.blueprint,
+        expiresAt: clampString(site.expiresAt, 64),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        createdBy: clampString(adminUid, 128),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function updateDemoSiteLifecycleInFirestore(
+  demoId: string,
+  updates: {
+    status: 'active' | 'expired' | 'revoked';
+    expiresAt: string;
+    gitBranchUrl?: string;
+  }
+): Promise<void> {
+  const safeId = demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const path = `demo_sites/${safeId}`;
+  const patch: Record<string, unknown> = {
+    status: updates.status,
+    expiresAt: clampString(updates.expiresAt, 64),
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof updates.gitBranchUrl === 'string') {
+    patch.gitBranchUrl = clampString(updates.gitBranchUrl, 300);
+  }
+  try {
+    await updateDoc(doc(db, 'demo_sites', safeId), patch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteDemoSiteFromFirestore(demoId: string): Promise<void> {
+  const safeId = demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const path = `demo_sites/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'demo_sites', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createDemoFeedbackInFirestore(payload: {
+  demoId: string;
+  requestCode: string;
+  brandName: string;
+  actionType: DemoFeedbackActionType;
+  contactChannel: string;
+  preferredTime: string;
+  selectedPackage: string;
+  message: string;
+}): Promise<string> {
+  const safeDemoId = payload.demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const fbId = `fb_${safeDemoId}_${Date.now()}`;
+  const path = `demo_feedback/${fbId}`;
+  try {
+    await setDoc(doc(db, 'demo_feedback', fbId), {
+      demoId: safeDemoId,
+      requestCode: clampString(payload.requestCode, 32),
+      brandName: clampString(payload.brandName, 160),
+      actionType: payload.actionType,
+      contactChannel: clampString(payload.contactChannel, 120),
+      preferredTime: clampString(payload.preferredTime, 120),
+      selectedPackage: clampString(payload.selectedPackage, 160),
+      message: clampString(payload.message, 2000),
+      createdAt: serverTimestamp(),
+    });
+    return fbId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export function subscribeDemoFeedback(
+  onItems: (items: DemoFeedbackRecord[]) => void
+): Unsubscribe {
+  const path = 'demo_feedback';
+  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(150));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: DemoFeedbackRecord[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data();
+        return {
+          id: docSnap.id,
+          demoId: String(d.demoId || ''),
+          requestCode: String(d.requestCode || ''),
+          brandName: String(d.brandName || ''),
+          actionType:
+            d.actionType === 'request_revision' || d.actionType === 'request_extend'
+              ? d.actionType
+              : 'request_proposal',
+          contactChannel: String(d.contactChannel || ''),
+          preferredTime: String(d.preferredTime || ''),
+          selectedPackage: String(d.selectedPackage || ''),
+          message: String(d.message || ''),
+          createdAt: timestampToIso(d.createdAt),
+          source: 'firestore',
+        };
+      });
+      onItems(list);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function deleteDemoFeedbackFromFirestore(feedbackId: string): Promise<void> {
+  const path = `demo_feedback/${feedbackId}`;
+  try {
+    await deleteDoc(doc(db, 'demo_feedback', feedbackId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

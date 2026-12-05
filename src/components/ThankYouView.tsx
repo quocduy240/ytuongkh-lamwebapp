@@ -1,0 +1,560 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  FileText,
+  Loader2,
+  MailCheck,
+  MessageCircle,
+  Printer,
+  RotateCcw,
+  Send,
+} from 'lucide-react';
+import { useAppContext } from '../context/AppContext';
+import { sendVerificationCodeAtEdge, verifyEmailCodeAtEdge } from '../services/edgeApiService';
+import { APP_DOMAIN, ProjectIdentity, SubmittedRecord } from '../types/ideaForm';
+import {
+  buildZaloFastTrackMessage,
+  computeInstantPackageEstimate,
+  normalizeZaloDirectUrl,
+} from '../utils/packageEstimator';
+import {
+  downloadTextFile,
+  generateClientSummaryText,
+  resolveContactChannelLabel,
+  resolveDesignBudgetLabel,
+  resolveVisualStyleLabel,
+  resolveWebsiteTypeLabel,
+  slugifyVietnamese,
+} from '../utils/promptGenerator';
+
+interface ThankYouViewProps {
+  record: SubmittedRecord;
+  cooldownRemainingMs?: number;
+  cooldownHours?: number;
+  onCreateNew: () => void;
+  onOpenPlaybook: () => void;
+}
+
+function formatCooldownRemaining(ms: number, isEn: boolean): string {
+  const totalMinutes = Math.max(1, Math.ceil(ms / 60000));
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (isEn) {
+    return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+  }
+  return hours > 0 ? `${hours}g ${mins}p` : `${mins} phút`;
+}
+
+export function ThankYouView({
+  record,
+  cooldownRemainingMs = 0,
+  cooldownHours = 24,
+  onCreateNew,
+  onOpenPlaybook,
+}: ThankYouViewProps) {
+  const { lang, t, catalog, isAdmin, siteSettings, adminSettings } = useAppContext();
+  const { formData, requestCode, submittedAt } = record;
+  const isEn = lang === 'en';
+  const isCreateNewLocked = !isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0;
+
+  const hasEmail = Boolean(formData.email && formData.email.includes('@'));
+  const showVerificationCard = Boolean(siteSettings.security?.enableEmailVerification && hasEmail);
+
+  const [challengeToken, setChallengeToken] = useState<string>('');
+  const [sandboxCodeHint, setSandboxCodeHint] = useState<string>('');
+  const [codeInput, setCodeInput] = useState<string>('');
+  const [sendingCode, setSendingCode] = useState<boolean>(false);
+  const [verifyingCode, setVerifyingCode] = useState<boolean>(false);
+  const [resendCooldown, setResendCooldown] = useState<number>(0);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [verifiedIdentity, setVerifiedIdentity] = useState<ProjectIdentity | null>(null);
+  const [emailDeliveredLive, setEmailDeliveredLive] = useState<boolean>(false);
+  const [copiedZaloMsg, setCopiedZaloMsg] = useState<boolean>(false);
+
+  const estimate = useMemo(
+    () => computeInstantPackageEstimate(formData, lang),
+    [formData, lang]
+  );
+  const zaloDirectUrl = useMemo(
+    () => normalizeZaloDirectUrl(siteSettings.contactZalo),
+    [siteSettings.contactZalo]
+  );
+  const zaloFastTrackText = useMemo(
+    () => buildZaloFastTrackMessage(record, estimate, lang),
+    [record, estimate, lang]
+  );
+
+  const handleCopyZaloMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(zaloFastTrackText);
+      setCopiedZaloMsg(true);
+      window.setTimeout(() => setCopiedZaloMsg(false), 3200);
+    } catch {
+      // Ignore clipboard restriction
+    }
+  };
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
+  const handleSendCode = async () => {
+    if (!hasEmail || sendingCode || resendCooldown > 0) return;
+    setSendingCode(true);
+    setVerifyError(null);
+    try {
+      const res = await sendVerificationCodeAtEdge({
+        requestCode,
+        email: formData.email,
+        fullName: formData.fullName,
+        brandName: formData.brandName,
+        lang,
+        emailProvider: adminSettings.demoFactory.emailProvider,
+        senderEmail: adminSettings.demoFactory.senderEmail,
+        simulateSandbox: false,
+      });
+      setChallengeToken(res.challengeToken);
+      setEmailDeliveredLive(res.delivered);
+      setSandboxCodeHint(res.sandboxPreviewCode || '');
+      setResendCooldown(60);
+    } catch (err) {
+      setVerifyError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? 'Could not send verification code. Please try again.'
+            : 'Chưa thể gửi mã xác minh. Vui lòng thử lại sau ít phút.'
+      );
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
+  const handleVerifyCode = async () => {
+    if (!challengeToken || codeInput.replace(/\D/g, '').length !== 6) {
+      setVerifyError(
+        isEn
+          ? 'Please enter the full 6-digit verification code.'
+          : 'Vui lòng nhập đủ 6 chữ số xác nhận.'
+      );
+      return;
+    }
+    setVerifyingCode(true);
+    setVerifyError(null);
+    try {
+      const res = await verifyEmailCodeAtEdge({
+        challengeToken,
+        code: codeInput,
+        requestCode,
+        email: formData.email,
+        phoneZalo: formData.phoneZalo,
+        fullName: formData.fullName,
+        brandName: formData.brandName,
+        formData,
+        lang,
+        superAdminEmail: adminSettings.demoFactory.superAdminEmail,
+        emailProvider: adminSettings.demoFactory.emailProvider,
+        senderEmail: adminSettings.demoFactory.senderEmail,
+        baseDomain: adminSettings.demoFactory.wildcardBaseDomain || 'duyvo.win',
+      });
+      setVerifiedIdentity(res.projectIdentity);
+    } catch (err) {
+      setVerifyError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? 'Verification code is invalid or expired.'
+            : 'Mã xác minh chưa đúng hoặc đã hết hạn.'
+      );
+    } finally {
+      setVerifyingCode(false);
+    }
+  };
+
+  const handleDownloadClientTxt = () => {
+    const content = generateClientSummaryText(formData, catalog, lang, requestCode);
+    const slug = slugifyVietnamese(formData.brandName || formData.fullName);
+    const prefix = lang === 'en' ? 'brief-summary' : 'tom-tat-yeu-cau';
+    downloadTextFile(content, `${prefix}-${slug}.txt`, 'text/plain;charset=utf-8');
+  };
+
+  return (
+    <div className="space-y-8">
+      {/* Strictly Client-Facing Studio Confirmation Header */}
+      <div className="text-center sm:text-left">
+        <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+          <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+        </div>
+
+        <h2 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-[#0B192C] sm:text-3xl text-balance">
+          {t.thankYou.titlePrefix} {formData.fullName.trim() || (isEn ? 'friend' : 'bạn')}{' '}
+          {t.thankYou.titleSuffix}
+        </h2>
+
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
+          {t.thankYou.messagePrefix}{' '}
+          <strong className="font-semibold text-[#0B192C] tabular-nums">
+            {resolveContactChannelLabel(formData.contactChannel, lang)}: {formData.phoneZalo}
+          </strong>{' '}
+          {t.thankYou.messageSuffix}
+        </p>
+
+        <p className="mt-3 text-xs text-slate-500 tabular-nums">
+          <span>{t.thankYou.requestCode}: </span>
+          <span className="font-mono font-semibold text-[#0B192C]">{requestCode}</span>
+          <span className="mx-2" aria-hidden="true">
+            ·
+          </span>
+          <span>
+            {t.thankYou.submittedAt}{' '}
+            {new Date(submittedAt).toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+          </span>
+          <span className="mx-2" aria-hidden="true">
+            ·
+          </span>
+          <span>{APP_DOMAIN}</span>
+        </p>
+      </div>
+
+      {/* High-Conversion Studio Fast-Track Zalo Card */}
+      <section className="no-print overflow-hidden rounded-xl border border-[#0B192C]/15 bg-[#0B192C] text-white">
+        <div className="grid grid-cols-1 divide-y divide-white/10 md:grid-cols-12 md:divide-y-0 md:divide-x">
+          <div className="p-5 sm:p-6 md:col-span-7 space-y-2.5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-300">
+              {isEn ? 'PRIORITY STUDIO FAST-TRACK' : 'CHỐT LỊCH ƯU TIÊN TRỰC TIẾP'}
+            </p>
+            <h3 className="font-display text-lg font-bold tracking-tight text-white">
+              {isEn
+                ? 'Want your complimentary Demo even faster?'
+                : 'Nhận bản Demo tương tác sớm hơn qua Zalo Studio'}
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-300">
+              {isEn
+                ? 'Click below to auto-copy your formatted brief code and open Zalo directly with our lead architect — zero need to re-explain your requirements.'
+                : 'Bấm nút bên cạnh để tự động sao chép mã hồ sơ & tóm tắt gói dự kiến, sau đó mở thẳng Zalo trao đổi 1-1 với người thiết kế chính — không cần trình bày lại từ đầu.'}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-300 tabular-nums">
+              <span>
+                {isEn ? 'Estimated tier:' : 'Gói dự kiến:'}{' '}
+                <strong className="font-semibold text-white">{estimate.tierName}</strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {isEn ? 'Demo ETA:' : 'Mốc Demo:'}{' '}
+                <strong className="font-semibold text-white">{estimate.demoEtaLabel}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="p-5 sm:p-6 md:col-span-5 flex flex-col justify-center gap-2.5 bg-white/[0.03]">
+            <a
+              href={zaloDirectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => void handleCopyZaloMessage()}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#C8102E] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#A50D26] whitespace-nowrap"
+            >
+              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {isEn ? 'Fast-Track via Zalo Now' : 'Nhắn Zalo ưu tiên ngay'}
+              </span>
+              <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </a>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyZaloMessage()}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors whitespace-nowrap"
+            >
+              {copiedZaloMsg ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>
+                    {isEn
+                      ? 'Copied brief summary — paste into Zalo!'
+                      : 'Đã chép mã hồ sơ — chỉ cần dán vào Zalo!'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {isEn
+                      ? `Copy brief summary (${requestCode})`
+                      : `Sao chép tóm tắt gửi Zalo (${requestCode})`}
+                  </span>
+                </>
+              )}
+            </button>
+
+            <p className="text-center text-[11px] text-slate-400 tabular-nums">
+              Zalo Studio: <strong className="text-slate-200">{siteSettings.contactZalo}</strong>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Layer 1 Anti-Spam & Priority Verification Card */}
+      {showVerificationCard && (
+        <div className="no-print rounded-xl border border-slate-200/90 bg-[#FAFBFD] p-5">
+          {verifiedIdentity ? (
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2.5 text-emerald-700">
+                <MailCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <h3 className="font-display text-sm font-bold">
+                  {isEn
+                    ? 'Email verified — your complimentary Demo is now prioritized'
+                    : 'Đã xác nhận Email chính chủ — hồ sơ được ưu tiên dựng Demo riêng'}
+                </h3>
+              </div>
+              <p className="text-sm leading-relaxed text-slate-600">
+                {isEn
+                  ? 'Our studio lead has been notified immediately. Once your tailored interactive prototype is reviewed and published, we will send the private preview link directly to your Email and Zalo.'
+                  : 'Hệ thống đã gửi thông báo ưu tiên đến đội ngũ thiết kế. Ngay khi bản Demo tương tác riêng cho thương hiệu của bạn sẵn sàng, link xem thử sẽ được gửi tới Email và Zalo của bạn.'}
+              </p>
+              <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-slate-600">
+                <span className="font-medium text-[#0B192C]">
+                  {isEn ? 'Reserved private Demo address: ' : 'Địa chỉ xem Demo dự kiến của bạn: '}
+                </span>
+                <span className="font-mono text-[#0B192C]">{verifiedIdentity.subdomainUrl}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-sm font-bold text-[#0B192C]">
+                    {isEn
+                      ? 'Confirm your email to prioritize your complimentary interactive Demo'
+                      : 'Xác nhận Email trong 15 giây để ưu tiên dựng bản Demo riêng miễn phí'}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    {isEn
+                      ? `Quick verification prevents automated spam and ensures we send your custom Demo link directly to ${formData.email}. Zero payment or obligation.`
+                      : `Bước xác minh nhỏ giúp tránh spam tự động và đảm bảo chúng tôi gửi link bản Demo riêng tới đúng hộp thư ${formData.email}. Hoàn toàn miễn phí, không ràng buộc.`}
+                  </p>
+                </div>
+                {!challengeToken && (
+                  <button
+                    type="button"
+                    disabled={sendingCode}
+                    onClick={() => void handleSendCode()}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A50D26] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {sendingCode ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Send className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {isEn ? 'Send 6-digit code' : 'Gửi mã 6 số tới Email'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {challengeToken && (
+                <div className="space-y-3 border-t border-slate-100 pt-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={codeInput}
+                      onChange={(e) => setCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder={isEn ? 'Enter 6-digit code' : 'Nhập mã 6 chữ số'}
+                      className="w-44 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm tracking-widest text-[#0B192C] focus:border-[#0B192C] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={verifyingCode || codeInput.length !== 6}
+                      onClick={() => void handleVerifyCode()}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#0B192C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132845] disabled:opacity-50 transition-colors whitespace-nowrap"
+                    >
+                      {verifyingCode && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>{isEn ? 'Confirm Email' : 'Xác nhận ngay'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sendingCode || resendCooldown > 0}
+                      onClick={() => void handleSendCode()}
+                      className="text-xs font-medium text-slate-500 hover:text-[#0B192C] disabled:opacity-50 tabular-nums"
+                    >
+                      {resendCooldown > 0
+                        ? isEn
+                          ? `Resend in ${resendCooldown}s`
+                          : `Gửi lại sau ${resendCooldown}s`
+                        : isEn
+                          ? 'Resend code'
+                          : 'Gửi lại mã'}
+                    </button>
+                  </div>
+
+                  {emailDeliveredLive ? (
+                    <p className="text-xs text-emerald-700">
+                      {isEn
+                        ? `We sent a 6-digit code to ${formData.email}. Please check your inbox or spam folder.`
+                        : `Đã gửi mã 6 số tới ${formData.email}. Bạn vui lòng kiểm tra hộp thư đến (hoặc mục Spam).`}
+                    </p>
+                  ) : isAdmin && sandboxCodeHint ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-slate-600">
+                      <span>
+                        {isEn ? 'Verification code: ' : 'Mã xác nhận: '}
+                        <strong className="font-mono text-[#0B192C]">{sandboxCodeHint}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCodeInput(sandboxCodeHint)}
+                        className="font-semibold text-[#C8102E] hover:underline"
+                      >
+                        {isEn ? 'Auto-fill' : 'Điền nhanh'}
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-600">
+                      {isEn
+                        ? `Please check your inbox at ${formData.email} or reach us directly via Zalo for instant confirmation.`
+                        : `Vui lòng kiểm tra hộp thư ${formData.email} hoặc nhắn trực tiếp qua Zalo để được xác nhận ngay.`}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {verifyError && (
+                <p role="alert" className="text-xs font-medium text-[#C8102E]">
+                  {verifyError}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Concise Client Summary */}
+      <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-5">
+        <h3 className="font-display text-sm font-bold text-[#0B192C]">{t.thankYou.summaryTitle}</h3>
+        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-xs text-slate-500">{t.step3.brandLabel}</dt>
+            <dd className="mt-0.5 font-medium text-[#0B192C]">{formData.brandName}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">{t.step3.typeLabel}</dt>
+            <dd className="mt-0.5 font-medium text-[#0B192C]">
+              {resolveWebsiteTypeLabel(catalog, formData.websiteType, lang)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">{t.step3.styleLabel}</dt>
+            <dd className="mt-0.5 font-medium text-[#0B192C]">
+              {resolveVisualStyleLabel(catalog, formData.visualStyle, lang)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">{t.step3.budgetLabel}</dt>
+            <dd className="mt-0.5 font-medium text-[#0B192C] tabular-nums">
+              {resolveDesignBudgetLabel(catalog, formData.designBudget, lang)}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      {/* Client Actions */}
+      <div className="no-print flex flex-wrap items-center gap-3 border-t border-slate-200 pt-6">
+        <button
+          type="button"
+          onClick={handleDownloadClientTxt}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#0B192C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#132845] transition-colors whitespace-nowrap shrink-0"
+        >
+          <FileText className="h-4 w-4" aria-hidden="true" />
+          <span>{t.thankYou.downloadTxtBtn}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
+        >
+          <Printer className="h-4 w-4" aria-hidden="true" />
+          <span>{t.thankYou.printBtn}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenPlaybook}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
+        >
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+          <span>{t.thankYou.openGuideBtn}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={isCreateNewLocked}
+          onClick={onCreateNew}
+          className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 sm:ml-auto ${
+            isCreateNewLocked
+              ? 'border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed'
+              : 'border-slate-300 bg-white text-slate-700 hover:border-[#0B192C] hover:text-[#0B192C]'
+          }`}
+        >
+          {isCreateNewLocked ? (
+            <>
+              <Clock className="h-4 w-4 text-amber-600" aria-hidden="true" />
+              <span className="tabular-nums">
+                {isEn
+                  ? `New request in ${formatCooldownRemaining(cooldownRemainingMs, true)}`
+                  : `Gửi yêu cầu mới sau ${formatCooldownRemaining(cooldownRemainingMs, false)}`}
+              </span>
+            </>
+          ) : (
+            <>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>{t.thankYou.createNewBtn}</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {isCreateNewLocked && (
+        <p className="no-print text-xs leading-relaxed text-slate-500">
+          {isEn ? (
+            <>
+              To prevent spam and ensure quality demo builds, each client can submit one new brief
+              every <span className="font-mono tabular-nums">{cooldownHours}h</span>. Need to add
+              details to <span className="font-mono font-medium text-[#0B192C]">{requestCode}</span>
+              ? Message us directly via Zalo{' '}
+              <span className="font-medium text-[#0B192C] tabular-nums">
+                {siteSettings.contactZalo}
+              </span>
+              .
+            </>
+          ) : (
+            <>
+              Để tránh spam và đảm bảo chất lượng bản Demo riêng cho từng khách hàng, mỗi khách cần
+              chờ <span className="font-mono tabular-nums">{cooldownHours} giờ</span> trước khi tạo
+              yêu cầu mới. Nếu cần bổ sung gấp cho hồ sơ{' '}
+              <span className="font-mono font-medium text-[#0B192C]">{requestCode}</span>, bạn cứ
+              nhắn trực tiếp qua Zalo{' '}
+              <span className="font-medium text-[#0B192C] tabular-nums">
+                {siteSettings.contactZalo}
+              </span>
+              .
+            </>
+          )}
+        </p>
+      )}
+
+    </div>
+  );
+}

@@ -1,0 +1,568 @@
+import { auth } from '../lib/firebase';
+import {
+  AiAgentId,
+  AiOrchestrationConfig,
+  AiRunRecord,
+  CloudflareWorkerDeploymentInfo,
+  CustomDemoBlueprint,
+  DemoFeedbackActionType,
+  DomainAdvancedFeature,
+  EdgeRuntimeStatus,
+  EmailProviderMode,
+  EncryptedPiiEnvelope,
+  IdeaFormData,
+  Language,
+  LeadQualification,
+  ProjectIdentity,
+  StudioMasterPack,
+} from '../types/ideaForm';
+
+async function getAdminBearerHeader(): Promise<Record<string, string>> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Admin sign-in is required for this action.');
+  }
+  const token = await user.getIdToken();
+  return {
+    Authorization: `Bearer ${token}`,
+  };
+}
+
+export async function fetchEdgeHealth(): Promise<EdgeRuntimeStatus> {
+  try {
+    const resp = await fetch('/api/health', { method: 'GET' });
+    if (!resp.ok) {
+      throw new Error('Health endpoint unavailable');
+    }
+    return (await resp.json()) as EdgeRuntimeStatus;
+  } catch {
+    return {
+      online: false,
+      runtime: 'offline',
+      encryptionKeyConfigured: false,
+      geminiKeyConfigured: false,
+      turnstileSecretConfigured: false,
+      webhookSecretConfigured: false,
+      resendKeyConfigured: false,
+      githubTokenConfigured: false,
+      cloudflareTokenConfigured: false,
+      cloudflareAccountConfigured: false,
+      cloudflareZoneConfigured: false,
+      antiScraperActive: false,
+    };
+  }
+}
+
+export interface PrepareSubmissionEdgeResponse {
+  verified: boolean;
+  piiEncrypted: boolean;
+  storagePhoneZalo: string;
+  storageEmail: string;
+  encryptedPii: EncryptedPiiEnvelope;
+}
+
+export async function prepareSubmissionAtEdge(payload: {
+  phoneZalo: string;
+  email: string;
+  enablePiiEncryption: boolean;
+  honeypotValue: string;
+  elapsedSeconds: number;
+  minFormSeconds: number;
+  enableTimeTrap: boolean;
+  enableTurnstile: boolean;
+  turnstileToken: string;
+  cooldownHours?: number;
+}): Promise<PrepareSubmissionEdgeResponse> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (auth.currentUser) {
+    try {
+      const token = await auth.currentUser.getIdToken();
+      headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // Proceed as standard public visitor
+    }
+  }
+
+  const resp = await fetch('/api/security/prepare-submission', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  const data = (await resp.json().catch(() => ({}))) as Partial<PrepareSubmissionEdgeResponse> & {
+    error?: string;
+    code?: string;
+    retryAfterSeconds?: number;
+  };
+
+  if (!resp.ok) {
+    const err = new Error(data.error || 'Security verification failed.') as Error & {
+      code?: string;
+      retryAfterSeconds?: number;
+    };
+    err.code = data.code;
+    if (typeof data.retryAfterSeconds === 'number') {
+      err.retryAfterSeconds = data.retryAfterSeconds;
+    }
+    throw err;
+  }
+
+  return {
+    verified: Boolean(data.verified),
+    piiEncrypted: Boolean(data.piiEncrypted),
+    storagePhoneZalo: data.storagePhoneZalo || payload.phoneZalo,
+    storageEmail: data.storageEmail ?? payload.email,
+    encryptedPii: data.encryptedPii || {},
+  };
+}
+
+export async function decryptSubmissionPiiBatch(
+  items: { id: string; phoneZalo?: string; email?: string }[]
+): Promise<Record<string, { phoneZalo: string; email: string }>> {
+  if (items.length === 0) return {};
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/security/decrypt-batch', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders,
+    },
+    body: JSON.stringify({ items }),
+  });
+
+  if (!resp.ok) {
+    return {};
+  }
+  const data = (await resp.json()) as {
+    decrypted?: Record<string, { phoneZalo: string; email: string }>;
+  };
+  return data.decrypted || {};
+}
+
+export async function dispatchWebhookViaEdgeProxy(params: {
+  webhookUrl?: string;
+  useServerWebhook?: boolean;
+  payload: unknown;
+  allowedHosts: string[];
+  usePlainTextHeader?: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (auth.currentUser) {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        headers.Authorization = `Bearer ${token}`;
+      } catch {
+        // Proceed without admin token for public client submissions
+      }
+    }
+    const resp = await fetch('/api/webhook/proxy', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(params),
+    });
+    const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!resp.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Webhook proxy failed.' };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error.' };
+  }
+}
+
+export async function executeAiAgentAtEdge(params: {
+  agentId: AiAgentId;
+  lang: Language;
+  requestCode: string;
+  payloadSummary: string;
+  config: AiOrchestrationConfig;
+  dailyTokensUsed: number;
+  monthlyTokensUsed: number;
+  bypassCache?: boolean;
+}): Promise<AiRunRecord> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/ai/run', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders,
+    },
+    body: JSON.stringify(params),
+  });
+
+  const data = (await resp.json().catch(() => ({}))) as { run?: AiRunRecord; error?: string };
+  if (!resp.ok || !data.run) {
+    throw new Error(data.error || 'AI Agent execution failed.');
+  }
+  return data.run;
+}
+
+export async function executeCronDigestAtEdge(params: {
+  lang: Language;
+  digestSummary: string;
+  config: AiOrchestrationConfig;
+  dailyTokensUsed: number;
+  monthlyTokensUsed: number;
+}): Promise<AiRunRecord> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/ai/cron-run', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders,
+    },
+    body: JSON.stringify(params),
+  });
+
+  const data = (await resp.json().catch(() => ({}))) as { run?: AiRunRecord; error?: string };
+  if (!resp.ok || !data.run) {
+    throw new Error(data.error || 'Scheduled Cron cycle failed.');
+  }
+  return data.run;
+}
+
+// =========================================================================
+// DEMO FACTORY EDGE API WRAPPERS
+// =========================================================================
+
+export async function sendVerificationCodeAtEdge(params: {
+  requestCode: string;
+  email: string;
+  fullName: string;
+  brandName: string;
+  lang: Language;
+  emailProvider?: EmailProviderMode;
+  senderEmail?: string;
+  simulateSandbox?: boolean;
+}): Promise<{
+  challengeToken: string;
+  expiresAt: string;
+  delivered: boolean;
+  channels: string[];
+  sandboxPreviewCode?: string;
+}> {
+  const resp = await fetch('/api/factory/send-verification', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    challengeToken?: string;
+    expiresAt?: string;
+    delivered?: boolean;
+    channels?: string[];
+    sandboxPreviewCode?: string;
+    error?: string;
+  };
+  if (!resp.ok || !data.challengeToken) {
+    throw new Error(data.error || 'Unable to issue email verification code.');
+  }
+  return {
+    challengeToken: data.challengeToken,
+    expiresAt: data.expiresAt || '',
+    delivered: Boolean(data.delivered),
+    channels: data.channels || [],
+    sandboxPreviewCode: data.sandboxPreviewCode,
+  };
+}
+
+export async function verifyEmailCodeAtEdge(params: {
+  challengeToken: string;
+  code: string;
+  requestCode: string;
+  email: string;
+  phoneZalo: string;
+  fullName: string;
+  brandName: string;
+  formData: IdeaFormData;
+  lang: Language;
+  superAdminEmail?: string;
+  emailProvider?: EmailProviderMode;
+  senderEmail?: string;
+  baseDomain?: string;
+  simulateSandbox?: boolean;
+}): Promise<{
+  verified: boolean;
+  verifiedAt: string;
+  projectIdentity: ProjectIdentity;
+  leadQualification: LeadQualification;
+  adminEmailDelivered: boolean;
+}> {
+  const resp = await fetch('/api/factory/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    verified?: boolean;
+    verifiedAt?: string;
+    projectIdentity?: ProjectIdentity;
+    leadQualification?: LeadQualification;
+    adminEmailDelivered?: boolean;
+    error?: string;
+  };
+  if (!resp.ok || !data.verified || !data.projectIdentity || !data.leadQualification) {
+    throw new Error(data.error || 'Verification code invalid or expired.');
+  }
+  return {
+    verified: true,
+    verifiedAt: data.verifiedAt || new Date().toISOString(),
+    projectIdentity: data.projectIdentity,
+    leadQualification: data.leadQualification,
+    adminEmailDelivered: Boolean(data.adminEmailDelivered),
+  };
+}
+
+export async function notifyClientDemoActionAtEdge(params: {
+  demoId: string;
+  requestCode: string;
+  brandName: string;
+  actionType: DemoFeedbackActionType;
+  contactChannel: string;
+  preferredTime: string;
+  selectedPackage: string;
+  message: string;
+  superAdminEmail?: string;
+  emailProvider?: EmailProviderMode;
+  senderEmail?: string;
+}): Promise<{ notified: boolean; delivered: boolean; channels: string[] }> {
+  try {
+    const resp = await fetch('/api/factory/notify-client-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = (await resp.json().catch(() => ({}))) as {
+      notified?: boolean;
+      delivered?: boolean;
+      channels?: string[];
+    };
+    return {
+      notified: Boolean(data.notified),
+      delivered: Boolean(data.delivered),
+      channels: data.channels || [],
+    };
+  } catch {
+    return { notified: false, delivered: false, channels: [] };
+  }
+}
+
+export async function buildStudioMasterPackAtEdge(params: {
+  requestCode: string;
+  formData: IdeaFormData;
+  lang: Language;
+  baseDomain?: string;
+}): Promise<{
+  projectIdentity: ProjectIdentity;
+  leadQualification: LeadQualification;
+  studioPack: StudioMasterPack;
+}> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/factory/build-pack', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    projectIdentity?: ProjectIdentity;
+    leadQualification?: LeadQualification;
+    studioPack?: StudioMasterPack;
+    error?: string;
+  };
+  if (!resp.ok || !data.projectIdentity || !data.leadQualification || !data.studioPack) {
+    throw new Error(data.error || 'Failed to build AI Studio Master Pack.');
+  }
+  return {
+    projectIdentity: data.projectIdentity,
+    leadQualification: data.leadQualification,
+    studioPack: data.studioPack,
+  };
+}
+
+export async function refineStudioMasterPackAtEdge(params: {
+  requestCode: string;
+  formData: IdeaFormData;
+  existingPack: StudioMasterPack;
+  adminFeedback: string;
+  domainAdvancedFeatures: DomainAdvancedFeature[];
+  lang: Language;
+  baseDomain?: string;
+}): Promise<{
+  projectIdentity: ProjectIdentity;
+  studioPack: StudioMasterPack;
+}> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/factory/refine-pack', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    projectIdentity?: ProjectIdentity;
+    studioPack?: StudioMasterPack;
+    error?: string;
+  };
+  if (!resp.ok || !data.projectIdentity || !data.studioPack) {
+    throw new Error(data.error || 'Failed to refine AI Studio RPD Pack.');
+  }
+  return {
+    projectIdentity: data.projectIdentity,
+    studioPack: data.studioPack,
+  };
+}
+
+export async function deployDemoWorkerToCloudflareAtEdge(params: {
+  workerName: string;
+  baseDomain: string;
+  requestCode: string;
+  accountId?: string;
+  zoneId?: string;
+  blueprint: CustomDemoBlueprint;
+}): Promise<{
+  ok: boolean;
+  deployment?: CloudflareWorkerDeploymentInfo;
+  message: string;
+}> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/factory/deploy-cloudflare', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    ok?: boolean;
+    deployment?: CloudflareWorkerDeploymentInfo;
+    message?: string;
+    error?: string;
+  };
+  return {
+    ok: Boolean(resp.ok && data.ok),
+    deployment: data.deployment,
+    message: data.message || data.error || 'Cloudflare Worker deployment error.',
+  };
+}
+
+export async function buildCustomDemoAtEdge(params: {
+  requestCode: string;
+  formData: IdeaFormData;
+  lang: Language;
+  baseDomain?: string;
+  aiStudioMasterSpecMd?: string;
+  superAdminRationaleMd?: string;
+  domainAdvancedFeatures?: DomainAdvancedFeature[];
+  adminFeedback?: string;
+  githubConfig?: { enabled: boolean; owner: string; repo: string; baseBranch: string };
+  cloudflareConfig?: { enabled: boolean; accountId?: string; zoneId?: string };
+  emailConfig?: {
+    sendClientEmail: boolean;
+    clientEmail?: string;
+    provider: EmailProviderMode;
+    senderEmail?: string;
+  };
+}): Promise<{
+  projectIdentity: ProjectIdentity;
+  blueprint: CustomDemoBlueprint;
+  githubResult?: { ok: boolean; branchUrl?: string; message: string };
+  cloudflareResult?: {
+    ok: boolean;
+    deployment?: CloudflareWorkerDeploymentInfo;
+    message: string;
+  };
+  emailResult?: { delivered: boolean; channels: string[]; errors: string[] };
+}> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/factory/build-demo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    projectIdentity?: ProjectIdentity;
+    blueprint?: CustomDemoBlueprint;
+    githubResult?: { ok: boolean; branchUrl?: string; message: string };
+    cloudflareResult?: {
+      ok: boolean;
+      deployment?: CloudflareWorkerDeploymentInfo;
+      message: string;
+    };
+    emailResult?: { delivered: boolean; channels: string[]; errors: string[] };
+    error?: string;
+  };
+  if (!resp.ok || !data.projectIdentity || !data.blueprint) {
+    throw new Error(data.error || 'Failed to build custom demo.');
+  }
+  return {
+    projectIdentity: data.projectIdentity,
+    blueprint: data.blueprint,
+    githubResult: data.githubResult,
+    cloudflareResult: data.cloudflareResult,
+    emailResult: data.emailResult,
+  };
+}
+
+export async function pushDemoBranchToGitHubAtEdge(params: {
+  owner: string;
+  repo: string;
+  baseBranch: string;
+  targetBranch: string;
+  demoId: string;
+  requestCode: string;
+  blueprint: CustomDemoBlueprint;
+  aiStudioMasterSpecMd: string;
+  superAdminRationaleMd: string;
+}): Promise<{ ok: boolean; branchUrl?: string; message: string }> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/factory/push-github', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    ok?: boolean;
+    branchUrl?: string;
+    message?: string;
+    error?: string;
+  };
+  return {
+    ok: Boolean(resp.ok && data.ok),
+    branchUrl: data.branchUrl,
+    message: data.message || data.error || 'GitHub sync error.',
+  };
+}
+
+export async function sendFactoryEmailAtEdge(params: {
+  to: string;
+  subject: string;
+  textBody: string;
+  htmlBody?: string;
+  provider: EmailProviderMode;
+  senderEmail?: string;
+  webhookUrl?: string;
+  allowedWebhookHosts?: string[];
+}): Promise<{ delivered: boolean; channels: string[]; errors: string[] }> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/factory/send-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    delivered?: boolean;
+    channels?: string[];
+    errors?: string[];
+    error?: string;
+  };
+  if (!resp.ok) {
+    return {
+      delivered: false,
+      channels: [],
+      errors: [data.error || 'Failed to send email.'],
+    };
+  }
+  return {
+    delivered: Boolean(data.delivered),
+    channels: data.channels || [],
+    errors: data.errors || [],
+  };
+}
