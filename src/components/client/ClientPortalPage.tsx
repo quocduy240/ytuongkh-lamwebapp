@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BarChart3,
   CheckCircle2,
+  Clock,
   Code2,
   ExternalLink,
   FileCheck2,
@@ -50,6 +51,46 @@ import { ReferralPerformanceTab } from './ReferralPerformanceTab';
 interface ClientPortalPageProps {
   portalToken: string;
   onExit?: () => void;
+}
+
+interface PublicDemoProgressEvent {
+  id: string;
+  category: string;
+  title: string;
+  content: string;
+  eventAt: string;
+  versionTag: string;
+}
+
+interface PublicDemoProgressPayload {
+  projectCode: string;
+  requestCode: string;
+  brandName: string;
+  industry: string;
+  stage: string;
+  stageLabelVi: string;
+  demoUrl: string;
+  liveUrl: string;
+  targetLaunchDate: string;
+  packageScope: string;
+  createdAt: string;
+  updatedAt: string;
+  publicEvents: PublicDemoProgressEvent[];
+}
+
+const DEMO_STAGE_STEPS: Array<{ key: string; vi: string; en: string }> = [
+  { key: 'intake', vi: 'Tiếp nhận', en: 'Intake' },
+  { key: 'consulting', vi: 'Tư vấn', en: 'Consult' },
+  { key: 'demo', vi: 'Dựng Demo', en: 'Build Demo' },
+  { key: 'deposit', vi: 'Chốt & Cọc', en: 'Deposit' },
+  { key: 'in_progress', vi: 'Triển khai', en: 'Build' },
+  { key: 'handed_over', vi: 'Bàn giao', en: 'Launch' },
+];
+
+function resolveStageIndex(stage: string): number {
+  if (stage === 'maintenance') return 5;
+  const idx = DEMO_STAGE_STEPS.findIndex((s) => s.key === stage);
+  return idx >= 0 ? idx : 0;
 }
 
 /**
@@ -106,6 +147,7 @@ export function ClientPortalPage({ portalToken, onExit }: ClientPortalPageProps)
   const isEn = lang === 'en';
 
   const [snapshot, setSnapshot] = useState<ClientPortalSnapshot | null>(null);
+  const [demoProgress, setDemoProgress] = useState<PublicDemoProgressPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<
     'contract' | 'invoices' | 'warranty' | 'referral' | 'referral_analytics'
@@ -127,10 +169,24 @@ export function ClientPortalPage({ portalToken, onExit }: ClientPortalPageProps)
     let active = true;
     const load = async () => {
       setLoading(true);
-      const remote = await getClientPortalFromFirestore(portalToken);
+      const [remote, progressRes] = await Promise.all([
+        getClientPortalFromFirestore(portalToken).catch(() => null),
+        fetch(`/api/crm/public/progress/${encodeURIComponent(portalToken)}`)
+          .then(async (res) => {
+            if (!res.ok) return null;
+            const json = (await res.json()) as {
+              ok?: boolean;
+              progress?: PublicDemoProgressPayload;
+            };
+            return json.ok && json.progress ? json.progress : null;
+          })
+          .catch(() => null),
+      ]);
+
       const resolved = remote || findClientPortalInMemory(portalToken);
       if (active) {
         setSnapshot(resolved);
+        setDemoProgress(progressRes);
         const firstPending = resolved?.invoices?.find(
           (inv) => inv.status !== 'paid' && inv.status !== 'void'
         );
@@ -207,6 +263,200 @@ export function ClientPortalPage({ portalToken, onExit }: ClientPortalPageProps)
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
         <Loader2 className="h-6 w-6 animate-spin text-[#0B192C]" />
+      </div>
+    );
+  }
+
+  // Phase 2.3: Standalone 6-Stage Demo 24–48h Progress Tracker (available immediately after form submission)
+  if (!snapshot && demoProgress) {
+    const activeStageIdx = resolveStageIndex(demoProgress.stage);
+    const hasDemoUrl = isSafeHttpsUrl(demoProgress.demoUrl);
+    const hasLiveUrl = isSafeHttpsUrl(demoProgress.liveUrl);
+
+    return (
+      <div className="min-h-screen bg-[#FAFBFD] text-[#0B192C]">
+        <header className="border-b border-slate-200 bg-white">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+            <div className="flex items-center gap-3 min-w-0">
+              {onExit && (
+                <button
+                  type="button"
+                  onClick={onExit}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isEn ? 'Back' : 'Trang chủ'}</span>
+                </button>
+              )}
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C8102E]">
+                  {isEn ? 'DEMO 24–48H PROGRESS TRACKER' : 'THEO DÕI TIẾN ĐỘ BẢN DEMO 24–48H'}
+                </p>
+                <h1 className="truncate font-display text-sm sm:text-base font-extrabold text-[#0B192C]">
+                  {demoProgress.brandName || demoProgress.projectCode}
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setLang('vi')}
+                className={`rounded-md px-2.5 py-1 font-semibold ${
+                  lang === 'vi' ? 'bg-[#0B192C] text-white' : 'text-slate-600'
+                }`}
+              >
+                VI
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`rounded-md px-2.5 py-1 font-semibold ${
+                  lang === 'en' ? 'bg-[#0B192C] text-white' : 'text-slate-600'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+          {/* Header Meta Card */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-xs">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{demoProgress.stageLabelVi}</span>
+                </div>
+                <h2 className="mt-3 font-display text-xl sm:text-2xl font-extrabold text-[#0B192C]">
+                  {demoProgress.brandName}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
+                  {demoProgress.projectCode}
+                  {demoProgress.requestCode ? ` · ${demoProgress.requestCode}` : ''}
+                  {demoProgress.industry ? ` · ${demoProgress.industry}` : ''}
+                </p>
+              </div>
+
+              {(hasDemoUrl || hasLiveUrl) && (
+                <div className="flex flex-wrap gap-2">
+                  {hasDemoUrl && (
+                    <a
+                      href={demoProgress.demoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#C8102E] px-4 py-2 text-xs font-bold text-white hover:bg-[#A50D26]"
+                    >
+                      <span>{isEn ? 'Open Interactive Demo' : 'Mở bản Demo tương tác'}</span>
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                  {hasLiveUrl && (
+                    <a
+                      href={demoProgress.liveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0B192C] px-4 py-2 text-xs font-bold text-white hover:bg-[#132845]"
+                    >
+                      <span>{isEn ? 'Open Live Site' : 'Mở Website chính thức'}</span>
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {demoProgress.packageScope && (
+              <p className="mt-4 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                <strong className="font-semibold text-[#0B192C]">
+                  {isEn ? 'Estimated Scope: ' : 'Phạm vi dự kiến: '}
+                </strong>
+                {demoProgress.packageScope}
+              </p>
+            )}
+
+            {/* 6-Stage Visual Stepper */}
+            <div className="mt-6">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                {isEn ? '6-STAGE PRODUCTION PIPELINE' : 'LỘ TRÌNH 6 CHẶNG MINH BẠCH'}
+              </p>
+              <ol className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                {DEMO_STAGE_STEPS.map((step, idx) => {
+                  const isDone = idx < activeStageIdx;
+                  const isCurrent = idx === activeStageIdx;
+                  return (
+                    <li
+                      key={step.key}
+                      className={`rounded-xl border p-3 transition-colors ${
+                        isCurrent
+                          ? 'border-[#0B192C] bg-[#0B192C] text-white'
+                          : isDone
+                            ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                            : 'border-slate-200 bg-white text-slate-500'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-[10px] font-bold opacity-80">
+                          0{idx + 1}
+                        </span>
+                        {isDone && (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                        )}
+                      </div>
+                      <p className="mt-1.5 font-display text-xs font-bold leading-snug">
+                        {isEn ? step.en : step.vi}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </section>
+
+          {/* Sanitized Public Milestones Timeline */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-xs">
+            <h3 className="font-display text-base font-bold text-[#0B192C]">
+              {isEn ? 'Live Project Updates' : 'Nhật ký cập nhật tiến độ công khai'}
+            </h3>
+            {demoProgress.publicEvents.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">
+                {isEn
+                  ? 'Your project brief has been received. Our studio architect is preparing your interactive Demo right now.'
+                  : 'Hồ sơ của bạn đã được tiếp nhận. Đội ngũ kỹ thuật đang lên khung giao diện và dựng bản Demo tương tác 0đ trong 24–48 giờ tới.'}
+              </p>
+            ) : (
+              <ol className="mt-4 space-y-3">
+                {demoProgress.publicEvents.map((ev) => (
+                  <li
+                    key={ev.id}
+                    className="rounded-xl border border-slate-200/80 bg-[#FAFBFD] p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-display text-sm font-bold text-[#0B192C]">{ev.title}</p>
+                      <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                        {ev.eventAt ? new Date(ev.eventAt).toLocaleString(isEn ? 'en-US' : 'vi-VN') : ''}
+                      </span>
+                    </div>
+                    {ev.content && (
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{ev.content}</p>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            <div className="mt-6 flex items-center gap-2 border-t border-slate-100 pt-4 text-[11px] text-slate-500">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <span>
+                {isEn
+                  ? `Private read-only tracker · Personal contact details are never exposed on this page (${APP_DOMAIN}).`
+                  : `Trang theo dõi chỉ đọc bảo mật · Thông tin liên hệ cá nhân (SĐT/Email) hoàn toàn không hiển thị công khai trên link này (${APP_DOMAIN}).`}
+              </span>
+            </div>
+          </section>
+        </main>
       </div>
     );
   }

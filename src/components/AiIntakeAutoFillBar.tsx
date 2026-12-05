@@ -6,8 +6,10 @@ import {
   ImagePlus,
   Link2,
   Loader2,
+  Monitor,
   RotateCcw,
   SlidersHorizontal,
+  Smartphone,
   X,
   Zap,
 } from 'lucide-react';
@@ -100,6 +102,7 @@ export function AiIntakeAutoFillBar({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<AiIntakeAutofillResponse | null>(null);
+  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileChange = async (file: File | null | undefined) => {
@@ -362,16 +365,161 @@ export function AiIntakeAutoFillBar({
           )}
 
           {lastResult && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-[#0B192C]">
-              <div className="flex flex-wrap items-center gap-2 font-semibold text-emerald-800">
-                <Check className="h-3.5 w-3.5 shrink-0" />
-                <span>{lastResult.confidenceSummary}</span>
+            <div className="space-y-3">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-[#0B192C]">
+                <div className="flex flex-wrap items-center gap-2 font-semibold text-emerald-800">
+                  <Check className="h-3.5 w-3.5 shrink-0" />
+                  <span>{lastResult.confidenceSummary}</span>
+                </div>
+                {filledKeys.length > 0 && (
+                  <p className="mt-1 text-[11px] text-slate-600">
+                    {isEn ? 'Populated:' : 'Đã tự điền:'}{' '}
+                    {filledKeys.map((k) => FIELD_LABELS[k]?.[lang] || k).join(' · ')}
+                  </p>
+                )}
               </div>
-              {filledKeys.length > 0 && (
-                <p className="mt-1 text-[11px] text-slate-600">
-                  {isEn ? 'Populated:' : 'Đã tự điền:'}{' '}
-                  {filledKeys.map((k) => FIELD_LABELS[k]?.[lang] || k).join(' · ')}
-                </p>
+
+              {/* Phase 2.1: Live 30-Second Mini-Preview Sandbox Card */}
+              {lastResult.previewBlueprint && (
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C8102E]">
+                        {isEn ? '30-SECOND LIVE MINI-PREVIEW' : 'BẢN NHÁP GIAO DIỆN 30 GIÂY'}
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold text-[#0B192C]">
+                        {lastResult.previewBlueprint.brandName || lastResult.fields.brandName || (isEn ? 'Your Brand' : 'Thương hiệu của bạn')}
+                      </p>
+                    </div>
+
+                    <div
+                      role="group"
+                      aria-label={isEn ? 'Preview viewport' : 'Khung xem thử'}
+                      className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPreviewViewport('desktop')}
+                        aria-pressed={previewViewport === 'desktop'}
+                        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          previewViewport === 'desktop'
+                            ? 'bg-[#0B192C] text-white'
+                            : 'text-slate-600 hover:text-[#0B192C]'
+                        }`}
+                      >
+                        <Monitor className="h-3 w-3" aria-hidden="true" />
+                        <span>Desktop</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewViewport('mobile')}
+                        aria-pressed={previewViewport === 'mobile'}
+                        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          previewViewport === 'mobile'
+                            ? 'bg-[#0B192C] text-white'
+                            : 'text-slate-600 hover:text-[#0B192C]'
+                        }`}
+                      >
+                        <Smartphone className="h-3 w-3" aria-hidden="true" />
+                        <span>Mobile</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Interactive Viewport Frame */}
+                  <div className="mt-3 flex justify-center">
+                    <div
+                      className={`w-full overflow-hidden rounded-xl border border-slate-200 bg-[#FAFBFD] transition-all duration-200 ${
+                        previewViewport === 'mobile' ? 'max-w-[300px]' : 'max-w-full'
+                      }`}
+                    >
+                      {/* Mini Browser Chrome */}
+                      <div
+                        className="flex items-center justify-between px-3 py-2 text-white"
+                        style={{
+                          backgroundColor:
+                            lastResult.fields.brandColors?.[0] || '#0B192C',
+                        }}
+                      >
+                        <span className="truncate font-display text-[11px] font-bold">
+                          {lastResult.previewBlueprint.brandName ||
+                            lastResult.fields.brandName ||
+                            'Brand Studio'}
+                        </span>
+                        <div className="flex items-center gap-1.5 text-[10px] opacity-85">
+                          <span className="hidden sm:inline">
+                            {lastResult.fields.visualStyle || 'Modern'}
+                          </span>
+                          <span
+                            className="inline-block h-2.5 w-2.5 rounded-full border border-white/40"
+                            style={{
+                              backgroundColor:
+                                lastResult.previewBlueprint.accentHex ||
+                                lastResult.fields.brandColors?.[1] ||
+                                '#C8102E',
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Mini Hero Preview */}
+                      <div className="p-4 sm:p-5 bg-white">
+                        <h4 className="font-display text-sm sm:text-base font-extrabold leading-snug text-[#0B192C]">
+                          {lastResult.previewBlueprint.heroHeadline}
+                        </h4>
+                        <p className="mt-1.5 text-[11px] sm:text-xs leading-relaxed text-slate-600">
+                          {lastResult.previewBlueprint.heroSubheadline}
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <span
+                            className="inline-flex items-center rounded-lg px-3 py-1.5 text-[11px] font-bold text-white"
+                            style={{
+                              backgroundColor:
+                                lastResult.previewBlueprint.accentHex ||
+                                lastResult.fields.brandColors?.[1] ||
+                                '#C8102E',
+                            }}
+                          >
+                            {lastResult.previewBlueprint.primaryCta}
+                          </span>
+                          <span className="text-[10px] font-medium text-slate-400">
+                            {isEn ? 'Concept Preview · 0đ Demo in 24–48h' : 'Khung phác thảo nhanh · Bản Demo chạy thật trong 24–48h'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Suggested Sections Strip */}
+                      {lastResult.previewBlueprint.sections &&
+                        lastResult.previewBlueprint.sections.length > 0 && (
+                          <div className="border-t border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+                            <p className="font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                              {isEn ? 'Proposed Page Architecture' : 'Cấu trúc bố cục đề xuất'}
+                            </p>
+                            <div
+                              className={`mt-1.5 grid gap-1.5 ${
+                                previewViewport === 'mobile'
+                                  ? 'grid-cols-2'
+                                  : 'grid-cols-2 sm:grid-cols-4'
+                              }`}
+                            >
+                              {lastResult.previewBlueprint.sections.slice(0, 6).map((sec, idx) => (
+                                <div
+                                  key={`${sec}-${idx}`}
+                                  className="rounded-md border border-slate-200/80 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-700 truncate"
+                                  title={sec}
+                                >
+                                  <span className="mr-1 font-mono text-[9px] text-slate-400">
+                                    0{idx + 1}
+                                  </span>
+                                  {sec}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           )}

@@ -29,34 +29,25 @@
   },
   "triggers": {
     "crons": ["0 1 * * *"]
-  }
-  // Cloudflare D1, KV & R2 Production Bindings (ytuongkh-lamwebap):
-  // 1) Uncomment below & verify database_id / kv id / bucket_name
-  // 2) Apply migrations:
-  //    npx wrangler d1 migrations apply ytuongkh-lamwebap-db --remote
-  // 3) Set secrets:
-  //    npx wrangler secret put GEMINI_API_KEY
-  // 4) Deploy:
-  //    npx wrangler deploy
-  // ,
-  // "d1_databases": [
-  //   {
-  //     "binding": "CORE_DB",
-  //     "database_name": "ytuongkh-lamwebap-db",
-  //     "database_id": "<YOUR_CLOUDFLARE_D1_DATABASE_ID>",
-  //     "migrations_dir": "migrations"
-  //   }
-  // ],
-  // "kv_namespaces": [
-  //   {
-  //     "binding": "CORE_CACHE_KV",
-  //     "id": "<YOUR_CLOUDFLARE_KV_NAMESPACE_ID>"
-  //   }
-  // ],
-  // "r2_buckets": [
-  //   {
-  //     "binding": "R2",
-  //     "bucket_name": "ytuongkh-lamwebap-r2"
-  //   }
-  // ]
+  },
+  "d1_databases": [
+    {
+      "binding": "CORE_DB",
+      "database_name": "ytuongkh-lamwebap-db",
+      "database_id": "14f0a4f6-e619-45c7-a2cc-f5877ac03abb",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "CORE_CACHE_KV",
+      "id": "36b11cc36f5d4d9a9dee0b00b37a9e52"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "R2",
+      "bucket_name": "ytuongkh-lamwebap-r2"
+    }
+  ]
 }

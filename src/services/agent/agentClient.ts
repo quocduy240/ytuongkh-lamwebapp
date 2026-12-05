@@ -39,10 +39,14 @@ import { AGENCY_AGENT_TOOL_DECLARATIONS, executeAllowedAgentTool } from './tools
 export interface R2BucketLike {
   put: (
     key: string,
-    value: string | ArrayBuffer | ReadableStream,
+    value: string | ArrayBuffer | Uint8Array | ReadableStream,
     options?: { httpMetadata?: { contentType?: string } }
   ) => Promise<unknown>;
-  get?: (key: string) => Promise<{ text: () => Promise<string> } | null>;
+  get?: (key: string) => Promise<{
+    text: () => Promise<string>;
+    arrayBuffer?: () => Promise<ArrayBuffer>;
+    httpMetadata?: { contentType?: string };
+  } | null>;
 }
 
 export interface EdgeExecutionContextLike {

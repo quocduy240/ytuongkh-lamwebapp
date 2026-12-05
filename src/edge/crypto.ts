@@ -109,6 +109,40 @@ export async function sha256Hex(input: string): Promise<string> {
     .join('');
 }
 
+export async function hmacSha256Hex(payload: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    textEncoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sigBuffer = await crypto.subtle.sign('HMAC', key, textEncoder.encode(payload));
+  const bytes = new Uint8Array(sigBuffer);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function verifyHmacSha256Signature(
+  payload: string,
+  providedSignature: string,
+  secret: string
+): Promise<boolean> {
+  const cleanSecret = secret.trim();
+  const cleanSig = providedSignature.trim().replace(/^sha256=/i, '').toLowerCase();
+  if (!cleanSecret || !cleanSig || !/^[0-9a-f]{64}$/.test(cleanSig)) {
+    return false;
+  }
+  const expected = await hmacSha256Hex(payload, cleanSecret);
+  if (expected.length !== cleanSig.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i += 1) {
+    diff |= expected.charCodeAt(i) ^ cleanSig.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 export function maskPhoneForStorage(phone: string): string {
   const clean = phone.trim();
   if (clean.length <= 6) return '******';

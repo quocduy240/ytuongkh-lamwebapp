@@ -24,7 +24,8 @@ import {
   UploadedAsset,
   ValidationErrors,
 } from '../types/ideaForm';
-import { compressImage } from '../utils/imageCompressor';
+import { compressImage, uploadCompressedImageToR2 } from '../utils/imageCompressor';
+import { computeInstantPackageEstimate } from '../utils/packageEstimator';
 import { InfoTooltip } from './InfoTooltip';
 
 interface Step2ExtendedInfoProps {
@@ -233,6 +234,8 @@ export function Step2ExtendedInfo({
       const compressedAssets: UploadedAsset[] = [];
       for (const file of imageFiles) {
         const result = await compressImage(file, compressionCfg);
+        const uploadRes = await uploadCompressedImageToR2(result);
+        const uploadedUrl = uploadRes.ok && uploadRes.fileUrl ? uploadRes.fileUrl : undefined;
         const compressedBytes = result.sizeKB * 1024;
         compressedAssets.push({
           id: `asset-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -240,7 +243,8 @@ export function Step2ExtendedInfo({
           size: compressedBytes,
           sizeKB: result.sizeKB,
           type: result.mimeType,
-          dataUrl: result.base64,
+          dataUrl: uploadedUrl || result.base64,
+          fileUrl: uploadedUrl,
           isOversized: compressedBytes > maxImageBytes,
           compressed: Boolean(compressionCfg?.enabled),
           width: result.width,
@@ -303,8 +307,55 @@ export function Step2ExtendedInfo({
     onNotify(t.step2.aiVisionAppliedToast);
   };
 
+  const liveEstimate = useMemo(() => computeInstantPackageEstimate(data, lang), [data, lang]);
+
   return (
     <div className="space-y-9">
+      {/* Transparent Live Budget Estimator Widget (Updates instantly as features & style change) */}
+      <div className="rounded-xl border border-[#0B192C]/15 bg-[#0B192C] p-4 sm:p-5 text-white">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#FCA5A5]">
+              {isEn ? 'LIVE TRANSPARENT ESTIMATOR' : 'DỰ TOÁN CHI PHÍ & TIẾN ĐỘ MINH BẠCH'}
+            </p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-display text-lg sm:text-xl font-extrabold text-white tabular-nums">
+                {liveEstimate.priceRangeLabel}
+              </span>
+              <span className="text-xs font-medium text-slate-300">
+                {liveEstimate.tierName}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-200 tabular-nums border-t border-white/10 pt-2.5 sm:border-t-0 sm:pt-0">
+            <div>
+              <span className="block text-[10px] uppercase tracking-wider text-slate-400">
+                {isEn ? 'Complimentary Demo' : 'Bản Demo 0đ'}
+              </span>
+              <strong className="font-semibold text-emerald-300">
+                {liveEstimate.demoEtaLabel}
+              </strong>
+            </div>
+            <span className="h-6 w-px bg-white/15" aria-hidden="true" />
+            <div>
+              <span className="block text-[10px] uppercase tracking-wider text-slate-400">
+                {isEn ? 'Selected Modules' : 'Tính năng đã chọn'}
+              </span>
+              <strong className="font-semibold text-white">
+                {data.features.length}{' '}
+                {isEn ? 'modules' : 'nhóm'}
+              </strong>
+            </div>
+          </div>
+        </div>
+        <p className="mt-2.5 text-[11px] leading-relaxed text-slate-300">
+          {isEn
+            ? 'Updates live as you toggle features below. Includes Cloudflare Edge hosting, SSL, and anti-bot security — 0 VND to preview your real interactive Demo.'
+            : 'Tự động cập nhật ngay khi bạn chọn/bỏ tính năng bên dưới. Đã gồm kiến trúc Edge Cloudflare, bảo mật dữ liệu & bản Demo tương tác 0đ để duyệt trước khi chốt.'}
+        </p>
+      </div>
+
       <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
         {t.step2.optionalBannerPrefix}{' '}
         <strong className="font-semibold text-[#0B192C]">{t.step2.optionalBannerStrong}</strong>
@@ -835,7 +886,7 @@ export function Step2ExtendedInfo({
                           >
                             <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
                               <img
-                                src={asset.dataUrl}
+                                src={asset.fileUrl || asset.dataUrl}
                                 alt={asset.name}
                                 referrerPolicy="no-referrer"
                                 className="h-full w-full object-cover"
@@ -848,15 +899,22 @@ export function Step2ExtendedInfo({
                               >
                                 {asset.name}
                               </p>
-                              <p
-                                className={`mt-0.5 font-mono text-[11px] tabular-nums ${
-                                  asset.isOversized
-                                    ? 'font-semibold text-amber-700'
-                                    : 'text-slate-500'
-                                }`}
-                              >
-                                {displayKB} KB
-                              </p>
+                              <div className="mt-0.5 flex items-center justify-between gap-1">
+                                <p
+                                  className={`font-mono text-[11px] tabular-nums ${
+                                    asset.isOversized
+                                      ? 'font-semibold text-amber-700'
+                                      : 'text-slate-500'
+                                  }`}
+                                >
+                                  {displayKB} KB
+                                </p>
+                                {asset.fileUrl && (
+                                  <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-emerald-700">
+                                    R2 Cloud
+                                  </span>
+                                )}
+                              </div>
                             </div>
                             <button
                               type="button"

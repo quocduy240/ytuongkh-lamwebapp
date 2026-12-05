@@ -38,6 +38,7 @@ interface ThankYouViewProps {
   cooldownHours?: number;
   onCreateNew: () => void;
   onOpenPlaybook: () => void;
+  onOpenClientPortal?: (token: string) => void;
 }
 
 function formatCooldownRemaining(ms: number, isEn: boolean): string {
@@ -56,6 +57,7 @@ export function ThankYouView({
   cooldownHours = 24,
   onCreateNew,
   onOpenPlaybook,
+  onOpenClientPortal,
 }: ThankYouViewProps) {
   const { lang, t, catalog, isAdmin, siteSettings, adminSettings } = useAppContext();
   const { formData, requestCode, submittedAt } = record;
@@ -75,6 +77,27 @@ export function ThankYouView({
   const [verifiedIdentity, setVerifiedIdentity] = useState<ProjectIdentity | null>(null);
   const [emailDeliveredLive, setEmailDeliveredLive] = useState<boolean>(false);
   const [copiedZaloMsg, setCopiedZaloMsg] = useState<boolean>(false);
+  const [copiedTrackingLink, setCopiedTrackingLink] = useState<boolean>(false);
+
+  const publicTrackingUrl = useMemo(() => {
+    if (!record.portalAccessToken) return '';
+    try {
+      return `${window.location.origin}/client/${encodeURIComponent(record.portalAccessToken)}`;
+    } catch {
+      return `https://${APP_DOMAIN}/client/${encodeURIComponent(record.portalAccessToken)}`;
+    }
+  }, [record.portalAccessToken]);
+
+  const handleCopyTrackingUrl = async () => {
+    if (!publicTrackingUrl) return;
+    try {
+      await navigator.clipboard.writeText(publicTrackingUrl);
+      setCopiedTrackingLink(true);
+      window.setTimeout(() => setCopiedTrackingLink(false), 3000);
+    } catch {
+      // Ignore clipboard restriction
+    }
+  };
 
   const estimate = useMemo(
     () => computeInstantPackageEstimate(formData, lang),
@@ -224,6 +247,66 @@ export function ThankYouView({
           <span>{APP_DOMAIN}</span>
         </p>
       </div>
+
+      {/* Phase 2.3: Live 24–48h Demo Progress Tracking Link Card */}
+      {record.portalAccessToken && publicTrackingUrl && (
+        <section className="no-print rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-800">
+                {isEn ? 'LIVE 24–48H DEMO TRACKER' : 'LINK THEO DÕI TIẾN ĐỘ BẢN DEMO 24–48H'}
+              </p>
+              <h3 className="mt-1 font-display text-sm sm:text-base font-bold text-[#0B192C]">
+                {isEn
+                  ? 'Bookmark your private progress tracker — no login required'
+                  : 'Lưu đường link riêng để xem tiến độ dựng Demo theo thời gian thực'}
+              </h3>
+              <p className="mt-1 truncate font-mono text-xs text-slate-700" title={publicTrackingUrl}>
+                {publicTrackingUrl}
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleCopyTrackingUrl()}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap"
+              >
+                {copiedTrackingLink ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                    <span>{isEn ? 'Copied Link' : 'Đã sao chép link'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isEn ? 'Copy Tracker Link' : 'Chép link theo dõi'}</span>
+                  </>
+                )}
+              </button>
+
+              {onOpenClientPortal ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenClientPortal(record.portalAccessToken!)}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132845] transition-colors whitespace-nowrap"
+                >
+                  <span>{isEn ? 'Open Progress Tracker' : 'Xem tiến độ ngay'}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : (
+                <a
+                  href={publicTrackingUrl}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132845] transition-colors whitespace-nowrap"
+                >
+                  <span>{isEn ? 'Open Progress Tracker' : 'Xem tiến độ ngay'}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* High-Conversion Studio Fast-Track Zalo Card */}
       <section className="no-print overflow-hidden rounded-xl border border-[#0B192C]/15 bg-[#0B192C] text-white">

@@ -32,6 +32,51 @@ export function validateStep1(data: IdeaFormData, lang: Language = 'vi'): Valida
   const errors: ValidationErrors = {};
   const isEn = lang === 'en';
 
+  if (!data.websiteType) {
+    errors.websiteType = isEn
+      ? 'Please choose a category (or select "Not sure / Need advice").'
+      : 'Vui lòng chọn 1 loại hình phù hợp (hoặc chọn "Chưa rõ / Nhờ tư vấn").';
+  }
+
+  if (data.templateReferenceUrl.trim() && !isValidUrlLoose(data.templateReferenceUrl)) {
+    errors.templateReferenceUrl = isEn
+      ? 'Please paste a valid website link (e.g., https://example.com).'
+      : 'Đường link web mẫu chưa đúng định dạng (ví dụ: https://tenweb.com).';
+  }
+
+  return errors;
+}
+
+export function validateStep2(data: IdeaFormData, lang: Language = 'vi'): ValidationErrors {
+  const errors: ValidationErrors = {};
+  const isEn = lang === 'en';
+
+  if (data.domainStatus === 'have_domain' && !data.existingDomain.trim()) {
+    errors.existingDomain = isEn
+      ? 'Please enter the domain name you already own (e.g., yourcompany.com).'
+      : 'Vui lòng nhập tên miền bạn đang sở hữu (ví dụ: tencongty.vn).';
+  }
+
+  const linkErrors: Record<string, string> = {};
+  data.referenceLinks.forEach((link) => {
+    if (link.url.trim() && !isValidUrlLoose(link.url)) {
+      linkErrors[link.id] = isEn
+        ? 'Invalid website URL format (e.g., https://example.com).'
+        : 'Đường link chưa đúng định dạng website (ví dụ: https://tenweb.com).';
+    }
+  });
+
+  if (Object.keys(linkErrors).length > 0) {
+    errors.referenceLinks = linkErrors;
+  }
+
+  return errors;
+}
+
+export function validateStep3(data: IdeaFormData, lang: Language = 'vi'): ValidationErrors {
+  const errors: ValidationErrors = {};
+  const isEn = lang === 'en';
+
   if (!data.fullName.trim()) {
     errors.fullName = isEn
       ? 'Please enter your full name so we know how to address you.'
@@ -65,61 +110,11 @@ export function validateStep1(data: IdeaFormData, lang: Language = 'vi'): Valida
   if (!data.email.trim()) {
     errors.email = isEn
       ? 'Email is required to verify your request and send your private Demo link.'
-      : 'Vui lòng nhập Email (bắt buộc để xác minh chính chủ và gửi link bản Demo).';
+      : 'Vui lòng nhập Email (bắt buộc để gửi link bản Demo & link theo dõi tiến độ).';
   } else if (!EMAIL_REGEX.test(data.email.trim())) {
     errors.email = isEn
       ? 'Please enter a valid email address (e.g., hello@company.com).'
       : 'Địa chỉ email chưa hợp lệ (ví dụ: ten@congty.vn).';
-  }
-
-  if (!data.brandName.trim()) {
-    errors.brandName = isEn
-      ? 'Please enter your brand, shop, or project name.'
-      : 'Vui lòng nhập tên thương hiệu, cửa hàng hoặc tên dự án.';
-  }
-
-  if (!data.websiteType) {
-    errors.websiteType = isEn
-      ? 'Please choose a category (or select "Not sure / Need advice").'
-      : 'Vui lòng chọn 1 loại hình phù hợp (hoặc chọn "Chưa rõ / Nhờ tư vấn").';
-  }
-
-  if (data.templateReferenceUrl.trim() && !isValidUrlLoose(data.templateReferenceUrl)) {
-    errors.templateReferenceUrl = isEn
-      ? 'Please paste a valid website link (e.g., https://example.com).'
-      : 'Đường link web mẫu chưa đúng định dạng (ví dụ: https://tenweb.com).';
-  }
-
-  if (!data.industry.trim()) {
-    errors.industry = isEn
-      ? 'Please enter your business industry (e.g., Travel, Spa, Retail...).'
-      : 'Vui lòng cho biết lĩnh vực kinh doanh của bạn (ví dụ: Du lịch, Spa, Thời trang...).';
-  }
-
-  return errors;
-}
-
-export function validateStep2(data: IdeaFormData, lang: Language = 'vi'): ValidationErrors {
-  const errors: ValidationErrors = {};
-  const isEn = lang === 'en';
-
-  if (data.domainStatus === 'have_domain' && !data.existingDomain.trim()) {
-    errors.existingDomain = isEn
-      ? 'Please enter the domain name you already own (e.g., yourcompany.com).'
-      : 'Vui lòng nhập tên miền bạn đang sở hữu (ví dụ: tencongty.vn).';
-  }
-
-  const linkErrors: Record<string, string> = {};
-  data.referenceLinks.forEach((link) => {
-    if (link.url.trim() && !isValidUrlLoose(link.url)) {
-      linkErrors[link.id] = isEn
-        ? 'Invalid website URL format (e.g., https://example.com).'
-        : 'Đường link chưa đúng định dạng website (ví dụ: https://tenweb.com).';
-    }
-  });
-
-  if (Object.keys(linkErrors).length > 0) {
-    errors.referenceLinks = linkErrors;
   }
 
   return errors;

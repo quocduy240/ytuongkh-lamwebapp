@@ -10,8 +10,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { CONTACT_CHANNEL_OPTIONS } from '../data/defaultConfig';
-import { ContactChannel, DemoStyleId, IdeaFormData, ValidationErrors } from '../types/ideaForm';
+import { DemoStyleId, IdeaFormData, ValidationErrors } from '../types/ideaForm';
 import type { AiIntakeAutofillFields } from '../types/refinement';
 import { AiIntakeAutoFillBar } from './AiIntakeAutoFillBar';
 import { InfoTooltip } from './InfoTooltip';
@@ -87,8 +86,6 @@ const QUICK_START_PRESETS: QuickStartPreset[] = [
   },
 ];
 
-const EMAIL_SIMPLE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function Step1BasicInfo({
   data,
   errors,
@@ -116,22 +113,15 @@ export function Step1BasicInfo({
     }
   }, [data.primaryGoal]);
 
-  const activeChannelObj =
-    CONTACT_CHANNEL_OPTIONS.find((c) => c.id === data.contactChannel) ||
-    CONTACT_CHANNEL_OPTIONS[0];
-
   const selectedTypeObj = activeWebsiteTypes.find((item) => item.id === data.websiteType);
   const isUnsureType = data.websiteType === 'unsure';
 
-  // Live deterministic completion tracker for Step 1 required fields
+  // Live deterministic completion tracker for Step 1 idea-discovery (zero personal contact friction)
   const step1Completion = useMemo(() => {
     const checks = [
-      data.fullName.trim().length >= 2,
-      EMAIL_SIMPLE_RE.test(data.email.trim()),
-      data.phoneZalo.trim().length >= 7,
-      data.brandName.trim().length >= 1,
       Boolean(data.websiteType),
-      data.industry.trim().length >= 2,
+      data.industry.trim().length >= 2 || data.brandName.trim().length >= 2,
+      Boolean(data.primaryGoal),
     ];
     const done = checks.filter(Boolean).length;
     return {
@@ -139,18 +129,8 @@ export function Step1BasicInfo({
       total: checks.length,
       pct: Math.round((done / checks.length) * 100),
     };
-  }, [
-    data.fullName,
-    data.email,
-    data.phoneZalo,
-    data.brandName,
-    data.websiteType,
-    data.industry,
-  ]);
+  }, [data.websiteType, data.industry, data.brandName, data.primaryGoal]);
 
-  const isEmailValid = EMAIL_SIMPLE_RE.test(data.email.trim()) && !errors.email;
-  const isPhoneValid = data.phoneZalo.trim().length >= 7 && !errors.phoneZalo;
-  const isNameValid = data.fullName.trim().length >= 2 && !errors.fullName;
   const isBrandValid = data.brandName.trim().length >= 1 && !errors.brandName;
 
   const handleSelectPreset = (preset: QuickStartPreset) => {
@@ -179,7 +159,9 @@ export function Step1BasicInfo({
       <div className="rounded-xl border border-slate-200/90 bg-[#F8FAFC] px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-semibold text-[#0B192C]">
-            {isEn ? 'Step 1 Quick Readiness' : 'Tiến độ thông tin bắt buộc (Bước 1)'}
+            {isEn
+              ? 'Step 1 · Idea Discovery (No contact info required yet)'
+              : 'Bước 1 · Khám phá ý tưởng (Chưa cần nhập SĐT hay Email)'}
           </span>
           <span
             className={`font-mono font-semibold tabular-nums ${
@@ -267,161 +249,24 @@ export function Step1BasicInfo({
         />
       )}
 
-      {/* Section 1: Contact & Project Identity */}
+      {/* Section 1: Project Brand & Existing Site (Lightweight, Contact Deferred to Step 3) */}
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3.5 border-b border-slate-200">
           <h2 className="font-display text-lg font-bold text-[#0B192C] sm:text-xl">
-            {t.step1.sec1Title}
+            {isEn ? '01. Brand / Project Identity' : '01. Tên thương hiệu & Website hiện tại'}
           </h2>
           <span className="text-xs text-slate-500">
-            <span className="font-semibold text-[#C8102E]">*</span> {t.step1.requiredNote}
+            {isEn
+              ? 'Contact info will only be requested at Step 3'
+              : 'SĐT / Email chỉ nhập ở Bước 3 sau khi xem dự toán'}
           </span>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 sm:gap-5 sm:grid-cols-2">
-          <div>
-            <label htmlFor="fullName" className="block text-sm font-semibold text-[#0B192C]">
-              {t.step1.fullNameLabel} <span className="text-[#C8102E]">*</span>
-            </label>
-            <div className="relative mt-1.5">
-              <input
-                id="fullName"
-                type="text"
-                autoComplete="name"
-                value={data.fullName}
-                onChange={(e) => onChange('fullName', e.target.value)}
-                placeholder={t.step1.fullNamePh}
-                aria-invalid={Boolean(errors.fullName)}
-                className={`block min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 pr-9 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 transition-colors focus:border-[#0B192C] focus:outline-none ${
-                  errors.fullName
-                    ? 'border-[#C8102E] bg-red-50/30'
-                    : isNameValid
-                      ? 'border-emerald-500/60'
-                      : 'border-slate-300'
-                }`}
-              />
-              {isNameValid && (
-                <CheckCircle2
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-            {errors.fullName && (
-              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
-                {errors.fullName}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="email" className="block text-sm font-semibold text-[#0B192C]">
-              {t.step1.emailLabel} <span className="text-[#C8102E]">*</span>
-            </label>
-            <div className="relative mt-1.5">
-              <input
-                id="email"
-                type="email"
-                inputMode="email"
-                required
-                autoComplete="email"
-                value={data.email}
-                onChange={(e) => onChange('email', e.target.value)}
-                placeholder={t.step1.emailPh}
-                aria-invalid={Boolean(errors.email)}
-                className={`block min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 pr-9 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 transition-colors focus:border-[#0B192C] focus:outline-none ${
-                  errors.email
-                    ? 'border-[#C8102E] bg-red-50/30'
-                    : isEmailValid
-                      ? 'border-emerald-500/60'
-                      : 'border-slate-300'
-                }`}
-              />
-              {isEmailValid && (
-                <CheckCircle2
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-            {errors.email && (
-              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
-                {errors.email}
-              </p>
-            )}
-          </div>
-
-          <div className="sm:col-span-2">
-            <label htmlFor="phoneZalo" className="block text-sm font-semibold text-[#0B192C]">
-              {t.step1.phoneLabel} <span className="text-[#C8102E]">*</span>
-            </label>
-            <div
-              role="group"
-              aria-label={isEn ? 'Preferred messaging channel' : 'Chọn kênh liên hệ ưu tiên'}
-              className="mt-2 flex snap-x snap-mandatory items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
-            >
-              {CONTACT_CHANNEL_OPTIONS.map((ch) => {
-                const active = (data.contactChannel || 'zalo') === ch.id;
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onChange('contactChannel', ch.id as ContactChannel)}
-                    className={`min-h-[44px] sm:min-h-[40px] snap-start rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'border-[#0B192C] bg-[#0B192C] text-white'
-                        : 'border-slate-200 bg-[#F8FAFC] text-slate-600 hover:border-slate-400 hover:text-[#0B192C]'
-                    }`}
-                  >
-                    {ch.label[lang]}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="relative mt-2">
-              <input
-                id="phoneZalo"
-                type={
-                  data.contactChannel === 'messenger' || data.contactChannel === 'telegram'
-                    ? 'text'
-                    : 'tel'
-                }
-                inputMode={
-                  data.contactChannel === 'messenger' || data.contactChannel === 'telegram'
-                    ? 'text'
-                    : 'tel'
-                }
-                autoComplete="tel"
-                value={data.phoneZalo}
-                onChange={(e) => onChange('phoneZalo', e.target.value)}
-                placeholder={activeChannelObj.placeholder[lang]}
-                aria-invalid={Boolean(errors.phoneZalo)}
-                className={`block min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 pr-9 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 transition-colors focus:border-[#0B192C] focus:outline-none tabular-nums ${
-                  errors.phoneZalo
-                    ? 'border-[#C8102E] bg-red-50/30'
-                    : isPhoneValid
-                      ? 'border-emerald-500/60'
-                      : 'border-slate-300'
-                }`}
-              />
-              {isPhoneValid && (
-                <CheckCircle2
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-            {errors.phoneZalo && (
-              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
-                {errors.phoneZalo}
-              </p>
-            )}
-          </div>
-
           <div className="sm:col-span-2">
             <label htmlFor="brandName" className="block text-sm font-semibold text-[#0B192C]">
-              {t.step1.brandLabel} <span className="text-[#C8102E]">*</span>
+              {t.step1.brandLabel}{' '}
+              <span className="font-normal text-slate-400">{t.step1.optionalTag}</span>
             </label>
             <div className="relative mt-1.5">
               <input

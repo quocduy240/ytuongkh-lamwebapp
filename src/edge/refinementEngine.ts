@@ -12,6 +12,7 @@ import type {
   AiIntakeAutofillFields,
   AiIntakeAutofillRequest,
   AiIntakeAutofillResponse,
+  AiIntakePreviewBlueprint,
   RefinementBatch,
   RefinementProject,
 } from '../types/refinement.ts';
@@ -347,6 +348,23 @@ export async function runAiIntakeAutofillWithGemini(
             type: Type.STRING,
             description: '1 short natural sentence explaining what details were detected and filled (never mention AI or models).',
           },
+          previewHeroHeadline: {
+            type: Type.STRING,
+            description: 'Sharp 6-12 word homepage hero headline tailored to the client business.',
+          },
+          previewHeroSubheadline: {
+            type: Type.STRING,
+            description: '1 concise sentence explaining value proposition for the homepage hero.',
+          },
+          previewPrimaryCta: {
+            type: Type.STRING,
+            description: 'Short 2-5 word primary CTA button label.',
+          },
+          previewSections: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: '4-5 short homepage section titles in logical conversion order.',
+          },
         },
       },
     },
@@ -435,10 +453,61 @@ export async function runAiIntakeAutofillWithGemini(
       ? `Auto-filled ${extractedCount} brief fields from your notes.`
       : `Hệ thống đã phân tích và điền sẵn ${extractedCount} nhóm thông tin vào biểu mẫu.`);
 
+  const fallbackBrand =
+    fields.brandName ||
+    urlMeta?.title?.split(/[|\-–]/)[0]?.trim().slice(0, 60) ||
+    (lang === 'en' ? 'Your Brand Studio' : 'Thương Hiệu Của Bạn');
+
+  const rawSections = Array.isArray(parsed.previewSections)
+    ? parsed.previewSections
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 1)
+        .map((s) => s.trim().slice(0, 48))
+        .slice(0, 5)
+    : [];
+
+  const previewBlueprint: AiIntakePreviewBlueprint = {
+    brandName: fallbackBrand,
+    heroHeadline:
+      typeof parsed.previewHeroHeadline === 'string' && parsed.previewHeroHeadline.trim()
+        ? parsed.previewHeroHeadline.trim().slice(0, 120)
+        : lang === 'en'
+          ? `Modern digital experience built for ${fallbackBrand}`
+          : `Giải pháp Website & Webapp chuyên nghiệp cho ${fallbackBrand}`,
+    heroSubheadline:
+      typeof parsed.previewHeroSubheadline === 'string' && parsed.previewHeroSubheadline.trim()
+        ? parsed.previewHeroSubheadline.trim().slice(0, 200)
+        : fields.businessSummary ||
+          (lang === 'en'
+            ? 'Fast mobile-first interface backed by clean operational workflows and automated customer intake.'
+            : 'Giao diện tinh gọn chuẩn di động kết hợp quy trình vận hành tự động và bảo mật dữ liệu khách hàng.'),
+    primaryCta:
+      typeof parsed.previewPrimaryCta === 'string' && parsed.previewPrimaryCta.trim()
+        ? parsed.previewPrimaryCta.trim().slice(0, 36)
+        : fields.primaryGoal === 'booking'
+          ? lang === 'en'
+            ? 'Book Now'
+            : 'Đặt lịch ngay'
+          : fields.primaryGoal === 'sales'
+            ? lang === 'en'
+              ? 'Shop Collection'
+              : 'Xem sản phẩm'
+            : lang === 'en'
+              ? 'Get Free Consultation'
+              : 'Nhận tư vấn ngay',
+    sections:
+      rawSections.length >= 3
+        ? rawSections
+        : lang === 'en'
+          ? ['Hero & Value Proposition', 'Core Services', 'Client Proof', 'Interactive Form & CTA']
+          : ['Khối Mở đầu & Giá trị cốt lõi', 'Dịch vụ / Sản phẩm nổi bật', 'Dự án & Đánh giá thực tế', 'Đặt lịch / Liên hệ 1 chạm'],
+    accentHex: fields.brandColors?.[0] || '#0B192C',
+  };
+
   return {
     ok: true,
     modelUsed: 'gemini-4-hydrogen',
     fields,
+    previewBlueprint,
     extractedCount,
     sourceSignals: {
       usedText: description.length > 0,

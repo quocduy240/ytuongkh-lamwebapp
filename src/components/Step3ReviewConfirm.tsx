@@ -1,7 +1,18 @@
 import { useMemo } from 'react';
-import { AlertTriangle, Check, Clock, Compass, Edit3, Loader2, Send } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Edit3,
+  Loader2,
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { FormStep, IdeaFormData } from '../types/ideaForm';
+import { CONTACT_CHANNEL_OPTIONS } from '../data/defaultConfig';
+import { ContactChannel, FormStep, IdeaFormData, ValidationErrors } from '../types/ideaForm';
 import { computeInstantPackageEstimate } from '../utils/packageEstimator';
 import {
   formatFileSize,
@@ -19,8 +30,11 @@ import {
 import { InfoTooltip } from './InfoTooltip';
 import { TurnstileWidget } from './TurnstileWidget';
 
+const EMAIL_SIMPLE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 interface Step3ReviewConfirmProps {
   data: IdeaFormData;
+  errors?: ValidationErrors;
   isSubmitting: boolean;
   submitError: string | null;
   cooldownRemainingMs?: number;
@@ -47,6 +61,7 @@ function formatCooldownShort(ms: number, lang: 'vi' | 'en'): string {
 
 export function Step3ReviewConfirm({
   data,
+  errors = {},
   isSubmitting,
   submitError,
   cooldownRemainingMs = 0,
@@ -60,6 +75,12 @@ export function Step3ReviewConfirm({
 }: Step3ReviewConfirmProps) {
   const { lang, t, catalog, siteSettings, isAdmin } = useAppContext();
   const isEn = lang === 'en';
+  const activeChannelObj =
+    CONTACT_CHANNEL_OPTIONS.find((c) => c.id === data.contactChannel) ||
+    CONTACT_CHANNEL_OPTIONS[0];
+  const isNameValid = data.fullName.trim().length >= 2 && !errors.fullName;
+  const isEmailValid = EMAIL_SIMPLE_RE.test(data.email.trim()) && !errors.email;
+  const isPhoneValid = data.phoneZalo.trim().length >= 7 && !errors.phoneZalo;
 
   const selectedFeatureLabels = resolveFeatureLabels(catalog, data.features, lang);
   const selectedAiTasks = data.features.includes('ai_web_automation')
@@ -404,6 +425,168 @@ export function Step3ReviewConfirm({
                 </div>
               )}
             </dl>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Progressive Disclosure Contact Info (Asked right before Demo delivery) */}
+      <section className="rounded-2xl border-2 border-[#0B192C]/15 bg-[#FAFBFD] p-4 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-2 pb-3.5 border-b border-slate-200">
+          <div>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C8102E]">
+              {isEn ? 'FINAL STEP · DEMO DELIVERY' : 'BƯỚC CUỐI · NHẬN LINK DEMO 0Đ'}
+            </p>
+            <h3 className="mt-1 font-display text-base sm:text-lg font-bold text-[#0B192C]">
+              {isEn
+                ? 'Where should we send your interactive Demo link?'
+                : 'Thông tin nhận link Demo tương tác & Mã theo dõi 24–48h'}
+            </h3>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{isEn ? 'AES-256-GCM Protected' : 'Mã hóa AES-256-GCM'}</span>
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="fullName" className="block text-sm font-semibold text-[#0B192C]">
+              {t.step1.fullNameLabel} <span className="text-[#C8102E]">*</span>
+            </label>
+            <div className="relative mt-1.5">
+              <input
+                id="fullName"
+                type="text"
+                autoComplete="name"
+                value={data.fullName}
+                onChange={(e) => onChange('fullName', e.target.value)}
+                placeholder={t.step1.fullNamePh}
+                aria-invalid={Boolean(errors.fullName)}
+                className={`block min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 pr-9 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 transition-colors focus:border-[#0B192C] focus:outline-none ${
+                  errors.fullName
+                    ? 'border-[#C8102E] bg-red-50/30'
+                    : isNameValid
+                      ? 'border-emerald-500/60'
+                      : 'border-slate-300'
+                }`}
+              />
+              {isNameValid && (
+                <CheckCircle2
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+            {errors.fullName && (
+              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
+                {errors.fullName}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="email" className="block text-sm font-semibold text-[#0B192C]">
+              {t.step1.emailLabel} <span className="text-[#C8102E]">*</span>
+            </label>
+            <div className="relative mt-1.5">
+              <input
+                id="email"
+                type="email"
+                inputMode="email"
+                required
+                autoComplete="email"
+                value={data.email}
+                onChange={(e) => onChange('email', e.target.value)}
+                placeholder={t.step1.emailPh}
+                aria-invalid={Boolean(errors.email)}
+                className={`block min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 pr-9 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 transition-colors focus:border-[#0B192C] focus:outline-none ${
+                  errors.email
+                    ? 'border-[#C8102E] bg-red-50/30'
+                    : isEmailValid
+                      ? 'border-emerald-500/60'
+                      : 'border-slate-300'
+                }`}
+              />
+              {isEmailValid && (
+                <CheckCircle2
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+            {errors.email && (
+              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
+                {errors.email}
+              </p>
+            )}
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="phoneZalo" className="block text-sm font-semibold text-[#0B192C]">
+              {t.step1.phoneLabel} <span className="text-[#C8102E]">*</span>
+            </label>
+            <div
+              role="group"
+              aria-label={isEn ? 'Preferred messaging channel' : 'Chọn kênh liên hệ ưu tiên'}
+              className="mt-2 flex snap-x snap-mandatory items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+            >
+              {CONTACT_CHANNEL_OPTIONS.map((ch) => {
+                const active = (data.contactChannel || 'zalo') === ch.id;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChange('contactChannel', ch.id as ContactChannel)}
+                    className={`min-h-[42px] sm:min-h-[38px] snap-start rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'border-[#0B192C] bg-[#0B192C] text-white'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:text-[#0B192C]'
+                    }`}
+                  >
+                    {ch.label[lang]}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="relative mt-2">
+              <input
+                id="phoneZalo"
+                type={
+                  data.contactChannel === 'messenger' || data.contactChannel === 'telegram'
+                    ? 'text'
+                    : 'tel'
+                }
+                inputMode={
+                  data.contactChannel === 'messenger' || data.contactChannel === 'telegram'
+                    ? 'text'
+                    : 'tel'
+                }
+                autoComplete="tel"
+                value={data.phoneZalo}
+                onChange={(e) => onChange('phoneZalo', e.target.value)}
+                placeholder={activeChannelObj.placeholder[lang]}
+                aria-invalid={Boolean(errors.phoneZalo)}
+                className={`block min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 pr-9 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 transition-colors focus:border-[#0B192C] focus:outline-none tabular-nums ${
+                  errors.phoneZalo
+                    ? 'border-[#C8102E] bg-red-50/30'
+                    : isPhoneValid
+                      ? 'border-emerald-500/60'
+                      : 'border-slate-300'
+                }`}
+              />
+              {isPhoneValid && (
+                <CheckCircle2
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+            {errors.phoneZalo && (
+              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
+                {errors.phoneZalo}
+              </p>
+            )}
           </div>
         </div>
       </section>

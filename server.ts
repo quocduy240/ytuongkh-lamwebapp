@@ -47,6 +47,7 @@ function getRuntimeEnv(): EdgeEnv {
     CLOUDFLARE_D1_DATABASE_ID: process.env.CLOUDFLARE_D1_DATABASE_ID,
     VERIFY_SIGNING_SECRET: process.env.VERIFY_SIGNING_SECRET,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+    VIETQR_WEBHOOK_SECRET: process.env.VIETQR_WEBHOOK_SECRET,
     FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
     APP_URL: process.env.APP_URL || 'https://ytuongkh.duyvo.win',
     RUNTIME_NAME: 'node-express',
@@ -105,6 +106,15 @@ async function sendWebResponse(webResponse: Response, res: ExpressResponse): Pro
       reader.releaseLock();
       res.end();
     }
+    return;
+  }
+
+  if (
+    contentType.startsWith('image/') ||
+    contentType.includes('application/octet-stream')
+  ) {
+    const buf = Buffer.from(await webResponse.arrayBuffer());
+    res.send(buf);
     return;
   }
 

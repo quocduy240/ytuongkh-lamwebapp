@@ -73,6 +73,7 @@ export interface CompressedImageResult {
   name: string;
   mimeType: string;
   base64: string;
+  fileUrl?: string;
   sizeKB: number;
   width?: number;
   height?: number;
@@ -87,6 +88,7 @@ export interface UploadedAsset {
   sizeKB: number;
   type: string;
   dataUrl: string;
+  fileUrl?: string;
   isOversized: boolean;
   compressed?: boolean;
   width?: number;
@@ -100,6 +102,7 @@ export interface UploadedAssetMeta {
   size: number;
   sizeKB?: number;
   type: string;
+  fileUrl?: string;
   isOversized: boolean;
   compressed?: boolean;
   width?: number;
@@ -527,6 +530,7 @@ export interface SubmittedRecord {
   piiEncrypted?: boolean;
   encryptedPii?: EncryptedPiiEnvelope;
   aiTriageSummary?: string;
+  portalAccessToken?: string;
   workflowMeta?: SubmissionWorkflowMeta;
   studioPack?: StudioMasterPack;
 }

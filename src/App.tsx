@@ -10,10 +10,12 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { BeforeAfterSlider } from './components/BeforeAfterSlider';
 import { CompletedProjectsSection } from './components/CompletedProjectsSection';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroSection, type SolutionNeedId } from './components/HeroSection';
+import { IcebergArchitectureSection } from './components/IcebergArchitectureSection';
 import { MetricStripAndProcess } from './components/MetricStripAndProcess';
 import { PlaybookDrawer } from './components/PlaybookDrawer';
 import { SeasonalAtmosphereCanvas } from './components/SeasonalAtmosphereCanvas';
@@ -78,7 +80,7 @@ import type { AiIntakeAutofillFields } from './types/refinement';
 import { ALL_DEMO_TEMPLATE_IDS, DEMO_TEMPLATE_REGISTRY } from './data/demoTemplates';
 import { computeInstantPackageEstimate } from './utils/packageEstimator';
 import { generateAIStudioPrompt, generateRequestCode } from './utils/promptGenerator';
-import { hasErrors, validateStep1, validateStep2 } from './utils/validation';
+import { hasErrors, validateStep1, validateStep2, validateStep3 } from './utils/validation';
 
 const DRAFT_STORAGE_KEY = 'ytuongkh_duyvo_win_draft_v2';
 const COOLDOWN_STORAGE_KEY = 'ytuongkh_duyvo_win_cooldown_v1';
@@ -865,6 +867,14 @@ export default function App() {
       return;
     }
 
+    const step3Errors = validateStep3(formData, lang);
+    if (hasErrors(step3Errors)) {
+      setErrors(step3Errors);
+      setCurrentStep(3);
+      focusFirstErrorField(step3Errors);
+      return;
+    }
+
     setSubmitError(null);
 
     // Client-side Honeypot & Time-Trap check (controlled by Backend siteSettings.security)
@@ -928,6 +938,7 @@ export default function App() {
       type: a.type,
       isOversized: a.isOversized,
       compressed: Boolean(a.compressed),
+      ...(a.fileUrl ? { fileUrl: a.fileUrl } : {}),
       ...(a.width ? { width: a.width } : {}),
       ...(a.height ? { height: a.height } : {}),
       ...(a.aspectRatio ? { aspectRatio: a.aspectRatio } : {}),
@@ -1059,6 +1070,36 @@ export default function App() {
       source = 'local';
     }
 
+    // Layer 4: Register public Demo 24-48h tracking link in D1 + trigger non-blocking Edge Lead Triage
+    let portalAccessToken: string | undefined;
+    try {
+      const regRes = await fetch('/api/crm/public/register-intake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestCode,
+          submissionId: firestoreDocId,
+          fullName: formData.fullName.trim(),
+          brandName: (formData.brandName || formData.fullName).trim(),
+          industry: formData.industry.trim(),
+          websiteType: formData.websiteType,
+          contactChannel: formData.contactChannel || 'zalo',
+          packageScope: `${instantEst.tierName} (${instantEst.priceRangeLabel})`,
+          clientVisionSummary: briefSummaryParts.join(' · ').slice(0, 1200),
+          existingDomain: formData.existingDomain || '',
+          timeline: formData.timeline || '',
+        }),
+      });
+      if (regRes.ok) {
+        const regData = (await regRes.json()) as { ok?: boolean; portalAccessToken?: string };
+        if (regData.ok && typeof regData.portalAccessToken === 'string') {
+          portalAccessToken = regData.portalAccessToken;
+        }
+      }
+    } catch {
+      // Non-blocking fallback when Edge CRM endpoint is unavailable
+    }
+
     const record: SubmittedRecord = {
       id: firestoreDocId,
       requestCode,
@@ -1074,6 +1115,7 @@ export default function App() {
       source,
       piiEncrypted: Boolean(encryptionEnvelope?.piiEncrypted),
       encryptedPii: encryptionEnvelope?.encryptedPii,
+      portalAccessToken,
     };
 
     const nowMs = Date.now();
@@ -1406,12 +1448,24 @@ export default function App() {
             onSelectSolutionNeed={handleSelectSolutionNeed}
           />
 
+          {/* Phase 1.1: Build Immediate Visual Trust BEFORE Intake Form */}
+          <CompletedProjectsSection
+            onAdoptProjectForBrief={handleAdoptCompletedProjectForBrief}
+          />
+
+          <BeforeAfterSlider
+            onActionClick={() => handleSelectSolutionNeed('upgrade_existing')}
+          />
+
+          {/* 3/7 Iceberg Architecture: Show 7/10 Operational Depth Behind 3/10 UI */}
+          <IcebergArchitectureSection onStartForm={scrollToFormTop} />
+
           {/* Crisp Bright Studio Intake Card */}
           <section
             id="bieu-mau"
             ref={formCardRef}
             aria-label={t.formCard.title}
-            className="relative z-10 mx-auto -mt-8 max-w-4xl px-3.5 sm:-mt-12 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
+            className="relative z-10 mx-auto my-8 sm:my-12 max-w-4xl px-3.5 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
           >
             {/* Warm Referral Attribution Ribbon when arriving via ?ref=CODE */}
             {formData.referralCode && !submittedRecord && (
@@ -1676,6 +1730,11 @@ export default function App() {
                       cooldownHours={cooldownHours}
                       onCreateNew={handleCreateNew}
                       onOpenPlaybook={() => setIsPlaybookOpen(true)}
+                      onOpenClientPortal={(token) => {
+                        setActiveClientPortalToken(token);
+                        syncUrlParams({ client: token });
+                        window.scrollTo({ top: 0 });
+                      }}
                     />
                   </motion.div>
                 ) : (
@@ -1710,6 +1769,7 @@ export default function App() {
                     {currentStep === 3 && (
                       <Step3ReviewConfirm
                         data={formData}
+                        errors={errors}
                         isSubmitting={isSubmitting}
                         submitError={submitError}
                         cooldownRemainingMs={cooldownRemainingMs}
@@ -1766,10 +1826,6 @@ export default function App() {
             </div>
           </div>
         </section>
-
-        <CompletedProjectsSection
-          onAdoptProjectForBrief={handleAdoptCompletedProjectForBrief}
-        />
 
         <MetricStripAndProcess
           onOpenTemplate={(templateId) => {

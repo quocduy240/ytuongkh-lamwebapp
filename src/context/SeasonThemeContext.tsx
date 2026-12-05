@@ -203,23 +203,25 @@ export function SeasonThemeProvider({
   const [particlesEnabled, setParticlesEnabled] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(PARTICLES_PREF_KEY);
-      if (saved === 'false') return false;
       if (saved === 'true') return true;
+      if (saved === 'false') return false;
     } catch {
       // Ignore storage restrictions
     }
-    return config.enableAmbientParticles;
+    return false;
   });
 
-  // Sync particles preference when admin changes global default (unless user explicitly toggled)
+  // Respect user's explicit toggle; stay calm/off by default unless explicitly opted-in
   useEffect(() => {
     try {
       const saved = localStorage.getItem(PARTICLES_PREF_KEY);
-      if (saved === null) {
-        setParticlesEnabled(config.enableAmbientParticles);
+      if (saved === 'true') {
+        setParticlesEnabled(true);
+      } else {
+        setParticlesEnabled(false);
       }
     } catch {
-      setParticlesEnabled(config.enableAmbientParticles);
+      setParticlesEnabled(false);
     }
   }, [config.enableAmbientParticles]);
 

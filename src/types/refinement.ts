@@ -119,10 +119,20 @@ export interface AiIntakeAutofillFields {
   freeformNotes?: string;
 }
 
+export interface AiIntakePreviewBlueprint {
+  brandName: string;
+  heroHeadline: string;
+  heroSubheadline: string;
+  primaryCta: string;
+  sections: string[];
+  accentHex?: string;
+}
+
 export interface AiIntakeAutofillResponse {
   ok: boolean;
   modelUsed: string;
   fields: AiIntakeAutofillFields;
+  previewBlueprint?: AiIntakePreviewBlueprint;
   extractedCount: number;
   sourceSignals: {
     usedText: boolean;

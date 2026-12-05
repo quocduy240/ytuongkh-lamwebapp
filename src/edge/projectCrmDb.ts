@@ -1435,3 +1435,200 @@ export async function restoreProjectCrmSnapshotD1(
 
   return { restoredProjects, restoredEvents };
 }
+
+export interface PublicCrmProgressPayload {
+  projectCode: string;
+  requestCode: string;
+  brandName: string;
+  industry: string;
+  stage: ProjectLifecycleStage;
+  stageLabelVi: string;
+  demoUrl: string;
+  liveUrl: string;
+  targetLaunchDate: string;
+  packageScope: string;
+  updatedAt: string;
+  createdAt: string;
+  publicEvents: Array<{
+    id: string;
+    category: ProjectEventCategory;
+    title: string;
+    content: string;
+    eventAt: string;
+    versionTag: string;
+  }>;
+}
+
+/**
+ * Public read-only Demo 24-48h Progress Tracker lookup by portal token (deal_token).
+ * Strictly strips all private contact PII (phone/email) and internal admin/AI notes.
+ */
+export async function getPublicCrmProgressByTokenD1(
+  db: D1DatabaseLike,
+  token: string
+): Promise<PublicCrmProgressPayload | null> {
+  await ensureProjectCrmSchema(db);
+  const cleanToken = token.trim().slice(0, 96);
+  if (cleanToken.length < 12) return null;
+
+  const row = await db
+    .prepare(
+      `SELECT id, project_code, request_code, brand_name, industry, stage,
+              demo_url, live_url, target_launch_date, package_scope, created_at, updated_at
+       FROM crm_projects
+       WHERE deal_token = ?
+       LIMIT 1`
+    )
+    .bind(cleanToken)
+    .first<Record<string, unknown>>();
+
+  if (!row) return null;
+
+  const eventsRes = await db
+    .prepare(
+      `SELECT id, category, title, content, event_at, version_tag
+       FROM crm_project_events
+       WHERE project_id = ?
+       ORDER BY event_at DESC, created_at DESC
+       LIMIT 30`
+    )
+    .bind(String(row.id))
+    .all<Record<string, unknown>>();
+
+  const stage = sanitizeStage(row.stage, 'intake');
+  const publicEvents = eventsRes.results
+    .filter((ev) => {
+      const title = String(ev.title || '');
+      return !title.startsWith('[INTERNAL]') && !title.startsWith('[AI-TRIAGE]');
+    })
+    .map((ev) => ({
+      id: String(ev.id || ''),
+      category: sanitizeCategory(ev.category, 'stage_change'),
+      title: String(ev.title || ''),
+      content: String(ev.content || '').slice(0, 420),
+      eventAt: String(ev.event_at || ''),
+      versionTag: String(ev.version_tag || ''),
+    }));
+
+  return {
+    projectCode: String(row.project_code || ''),
+    requestCode: String(row.request_code || ''),
+    brandName: String(row.brand_name || ''),
+    industry: String(row.industry || ''),
+    stage,
+    stageLabelVi: STAGE_LABEL_VI[stage],
+    demoUrl: String(row.demo_url || ''),
+    liveUrl: String(row.live_url || ''),
+    targetLaunchDate: String(row.target_launch_date || ''),
+    packageScope: String(row.package_scope || ''),
+    createdAt: String(row.created_at || ''),
+    updatedAt: String(row.updated_at || ''),
+    publicEvents,
+  };
+}
+
+/**
+ * Phase 3.2: Deterministic VietQR Bank Transfer Reconciliation.
+ * Matches PRJ-*, REQ-*, or DVW-* codes in transfer description, updates paid_amount_vnd & stage,
+ * and logs an immutable deposit confirmation event.
+ */
+export async function applyVietQrDepositReconciliationD1(
+  db: D1DatabaseLike,
+  params: {
+    referenceCode: string;
+    amountVnd: number;
+    transactionId: string;
+    bankCode?: string;
+    rawContent?: string;
+  }
+): Promise<{
+  matched: boolean;
+  projectId?: string;
+  projectCode?: string;
+  newPaidVnd?: number;
+  paymentStatus?: ProjectPaymentStatus;
+}> {
+  await ensureProjectCrmSchema(db);
+  const code = params.referenceCode.trim().toUpperCase().slice(0, 64);
+  const amount = Math.max(0, Math.round(Number(params.amountVnd) || 0));
+  if (!code || amount <= 0) return { matched: false };
+
+  const row = await db
+    .prepare(
+      `SELECT id, project_code, request_code, contract_value_vnd, paid_amount_vnd, stage
+       FROM crm_projects
+       WHERE UPPER(project_code) = ? OR UPPER(request_code) = ? OR UPPER(deal_token) = ?
+       LIMIT 1`
+    )
+    .bind(code, code, code)
+    .first<Record<string, unknown>>();
+
+  if (!row) return { matched: false };
+
+  const projectId = String(row.id);
+  const contractVal = Math.max(0, Number(row.contract_value_vnd) || 0);
+  const prevPaid = Math.max(0, Number(row.paid_amount_vnd) || 0);
+  const nextPaid = prevPaid + amount;
+  const nextPaymentStatus: ProjectPaymentStatus =
+    contractVal > 0 && nextPaid >= contractVal ? 'paid_full' : 'deposit_paid';
+  const currentStage = sanitizeStage(row.stage, 'intake');
+  const nextStage: ProjectLifecycleStage =
+    currentStage === 'intake' || currentStage === 'consulting' || currentStage === 'demo'
+      ? 'deposit'
+      : currentStage;
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `UPDATE crm_projects
+       SET paid_amount_vnd = ?, payment_status = ?, stage = ?, updated_at = ?
+       WHERE id = ?`
+    )
+    .bind(nextPaid, nextPaymentStatus, nextStage, now, projectId)
+    .run();
+
+  await addCrmProjectEventD1(db, projectId, {
+    category: 'client_care',
+    title: `Xác nhận thanh toán VietQR tự động (+${amount.toLocaleString('vi-VN')}đ)`,
+    content: [
+      `Mã giao dịch: ${params.transactionId || 'N/A'}`,
+      params.bankCode ? `Ngân hàng: ${params.bankCode}` : '',
+      `Tổng đã thanh toán: ${nextPaid.toLocaleString('vi-VN')}đ`,
+      params.rawContent ? `Nội dung CK: ${params.rawContent.slice(0, 180)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    actorName: 'VietQR Auto-Reconcile',
+    isPinned: true,
+  });
+
+  return {
+    matched: true,
+    projectId,
+    projectCode: String(row.project_code || ''),
+    newPaidVnd: nextPaid,
+    paymentStatus: nextPaymentStatus,
+  };
+}
+
+/**
+ * Phase 3.3: Fetch CRM projects due for proactive care outreach (next_care_date <= today).
+ */
+export async function listCareDueCrmProjectsD1(
+  db: D1DatabaseLike,
+  limit = 10
+): Promise<ProjectCrmRecord[]> {
+  await ensureProjectCrmSchema(db);
+  const today = todayYmd();
+  const safeLimit = Math.max(1, Math.min(25, limit));
+  const res = await db
+    .prepare(
+      `SELECT * FROM crm_projects
+       WHERE next_care_date != '' AND next_care_date <= ?
+       ORDER BY next_care_date ASC, updated_at DESC
+       LIMIT ?`
+    )
+    .bind(today, safeLimit)
+    .all<Record<string, unknown>>();
+  return res.results.map((r) => mapProjectRow(r));
+}

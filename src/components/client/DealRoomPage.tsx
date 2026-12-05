@@ -21,6 +21,7 @@ import {
 } from '../../services/dealRoomService';
 import type { DealRoomRecord } from '../../types/dealRoom';
 import { APP_DOMAIN } from '../../types/ideaForm';
+import { BeforeAfterSlider } from '../BeforeAfterSlider';
 
 interface DealRoomPageProps {
   dealToken: string;
@@ -402,6 +403,27 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
               <strong className="text-[#0B192C]">{VND_FMT.format(room.roiEstimate.monthlyValueVnd)} đ/tháng</strong>.
             </p>
           </div>
+        </section>
+
+        {/* Interactive Before/After Visual Slider */}
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5">
+          <BeforeAfterSlider
+            compact
+            data={{
+              beforeLabel: `TRƯỚC · ${room.brandName} (Bản cũ / Chưa tối ưu)`,
+              afterLabel: `SAU · ${room.brandName} (${room.tierName})`,
+              beforeSpeed: room.qaComparison?.oldTtfbMs ? `${room.qaComparison.oldTtfbMs}ms TTFB` : '5.4s LCP',
+              afterSpeed: room.qaComparison?.demoTtfbMs ? `${room.qaComparison.demoTtfbMs}ms TTFB` : '0.7s LCP',
+              beforeMobileScore:
+                room.qaComparison?.oldScore !== null && room.qaComparison?.oldScore !== undefined
+                  ? `${room.qaComparison.oldScore}/100`
+                  : '41/100',
+              afterMobileScore:
+                room.qaComparison?.demoScore !== null && room.qaComparison?.demoScore !== undefined
+                  ? `${room.qaComparison.demoScore}/100`
+                  : '96/100',
+            }}
+          />
         </section>
 
         {/* Section 3: Transparent Pricing + 1-Click Approval + Dynamic VietQR Deposit */}

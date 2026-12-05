@@ -9,10 +9,87 @@
  * - Firebase Admin ID Token Verification via Google JWKS (Web Crypto RS256)
  */
 
-const AUTHORIZED_ADMIN_EMAILS = new Set<string>([
+export const BOOTSTRAP_ADMIN_EMAILS = [
   'duyvothucduong@gmail.com',
   'quocduy240@gmail.com',
-]);
+] as const;
+
+const AUTHORIZED_ADMIN_EMAILS = new Set<string>(BOOTSTRAP_ADMIN_EMAILS);
+const DYNAMIC_ADMINS_KV_KEY = 'security:dynamic_admins:v1';
+
+interface KvLikeForSecurity {
+  get: (key: string) => Promise<string | null>;
+  put: (key: string, value: string, options?: { expirationTtl?: number }) => Promise<void>;
+}
+
+let dynamicAdminCache: { emails: string[]; expiresAt: number } | null = null;
+
+export async function loadDynamicAdminEmails(
+  kv?: KvLikeForSecurity | null
+): Promise<{ bootstrap: string[]; dynamic: string[]; effective: string[] }> {
+  const bootstrap = [...BOOTSTRAP_ADMIN_EMAILS];
+  const now = Date.now();
+  if (dynamicAdminCache && dynamicAdminCache.expiresAt > now) {
+    const effective = Array.from(new Set([...bootstrap, ...dynamicAdminCache.emails]));
+    return { bootstrap, dynamic: dynamicAdminCache.emails, effective };
+  }
+
+  let dynamic: string[] = [];
+  if (kv) {
+    try {
+      const raw = await kv.get(DYNAMIC_ADMINS_KV_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          dynamic = parsed
+            .filter((item): item is string => typeof item === 'string')
+            .map((e) => e.trim().toLowerCase())
+            .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+            .slice(0, 25);
+        }
+      }
+    } catch {
+      dynamic = [];
+    }
+  }
+
+  dynamicAdminCache = { emails: dynamic, expiresAt: now + 60_000 };
+  const effective = Array.from(new Set([...bootstrap, ...dynamic]));
+  return { bootstrap, dynamic, effective };
+}
+
+export async function saveDynamicAdminEmails(
+  kv: KvLikeForSecurity | null | undefined,
+  emails: string[]
+): Promise<{ bootstrap: string[]; dynamic: string[]; effective: string[]; persistedToKv: boolean }> {
+  const clean = Array.from(
+    new Set(
+      emails
+        .map((e) => String(e || '').trim().toLowerCase())
+        .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+        .filter((e) => !AUTHORIZED_ADMIN_EMAILS.has(e))
+    )
+  ).slice(0, 25);
+
+  dynamicAdminCache = { emails: clean, expiresAt: Date.now() + 60_000 };
+  let persistedToKv = false;
+  if (kv) {
+    try {
+      await kv.put(DYNAMIC_ADMINS_KV_KEY, JSON.stringify(clean));
+      persistedToKv = true;
+    } catch {
+      persistedToKv = false;
+    }
+  }
+  const bootstrap = [...BOOTSTRAP_ADMIN_EMAILS];
+  return {
+    bootstrap,
+    dynamic: clean,
+    effective: Array.from(new Set([...bootstrap, ...clean])),
+    persistedToKv,
+  };
+}
+
 const GOOGLE_JWKS_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 
@@ -398,7 +475,8 @@ export interface VerifiedUserClaims {
 
 export async function verifyFirebaseUserBearer(
   authHeader: string | null,
-  expectedProjectId: string
+  expectedProjectId: string,
+  kv?: KvLikeForSecurity | null
 ): Promise<{ ok: true; user: VerifiedUserClaims } | { ok: false; error: string }> {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return { ok: false, error: 'Missing Authorization Bearer token.' };
@@ -468,13 +546,19 @@ export async function verifyFirebaseUserBearer(
       return { ok: false, error: 'Invalid ID token signature.' };
     }
 
+    let isAdmin = AUTHORIZED_ADMIN_EMAILS.has(email);
+    if (!isAdmin && kv) {
+      const dynamicList = await loadDynamicAdminEmails(kv);
+      isAdmin = dynamicList.effective.includes(email);
+    }
+
     return {
       ok: true,
       user: {
         uid: payload.sub,
         email,
         displayName: (payload.name || email.split('@')[0] || 'Thành viên').slice(0, 120),
-        role: AUTHORIZED_ADMIN_EMAILS.has(email) ? 'admin' : 'member',
+        role: isAdmin ? 'admin' : 'member',
       },
     };
   } catch (err) {
@@ -487,9 +571,10 @@ export async function verifyFirebaseUserBearer(
 
 export async function verifyFirebaseAdminBearer(
   authHeader: string | null,
-  expectedProjectId: string
+  expectedProjectId: string,
+  kv?: KvLikeForSecurity | null
 ): Promise<{ ok: true; admin: VerifiedAdminClaims } | { ok: false; error: string }> {
-  const verified = await verifyFirebaseUserBearer(authHeader, expectedProjectId);
+  const verified = await verifyFirebaseUserBearer(authHeader, expectedProjectId, kv);
   if (!verified.ok) return verified;
   if (verified.user.role !== 'admin') {
     return { ok: false, error: 'Authenticated account is not the authorized Admin.' };

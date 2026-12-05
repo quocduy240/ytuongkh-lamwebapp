@@ -23,6 +23,7 @@ import {
   maskEmailForStorage,
   maskPhoneForStorage,
   sha256Hex,
+  verifyHmacSha256Signature,
 } from './crypto.ts';
 import {
   buildSafeProjectIdentity,
@@ -108,9 +109,12 @@ import type {
 } from '../types/projectCrm.ts';
 import {
   addCrmProjectEventD1,
+  applyVietQrDepositReconciliationD1,
   deleteCrmProjectD1,
   deleteCrmProjectEventD1,
   getCrmProjectDetailD1,
+  getPublicCrmProgressByTokenD1,
+  listCareDueCrmProjectsD1,
   listCrmProjectsD1,
   updateCrmProjectEventD1,
   upsertCrmProjectD1,
@@ -155,7 +159,9 @@ import {
   DEFAULT_ALLOWED_WEBHOOK_HOSTS,
   detectAiScraperOrBot,
   extractClientIp,
+  loadDynamicAdminEmails,
   recordSubmissionCooldown,
+  saveDynamicAdminEmails,
   validateSafeWebhookUrl,
   verifyFirebaseAdminBearer,
   verifyFirebaseUserBearer,
@@ -204,6 +210,7 @@ export interface EdgeEnv {
   CLOUDFLARE_D1_DATABASE_ID?: string;
   VERIFY_SIGNING_SECRET?: string;
   STRIPE_SECRET_KEY?: string;
+  VIETQR_WEBHOOK_SECRET?: string;
   FIREBASE_PROJECT_ID?: string;
   APP_URL?: string;
   RUNTIME_NAME?: 'cloudflare-worker' | 'node-express';
@@ -221,6 +228,72 @@ export interface EdgeEnv {
     delete?: (key: string) => Promise<void>;
   };
   R2?: R2BucketLike;
+}
+
+const LOCAL_R2_FILE_CACHE = new Map<string, { bytes: Uint8Array; contentType: string }>();
+const MAX_R2_UPLOAD_BYTES = 2 * 1024 * 1024; // 2MB strict ceiling
+const SAFE_R2_FILE_KEY_REGEX = /^intake\/[a-zA-Z0-9._-]+$/;
+
+function detectValidatedImageMagicBytes(
+  bytes: Uint8Array
+): { ext: 'jpg' | 'png' | 'webp'; contentType: string } | null {
+  if (bytes.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { ext: 'jpg', contentType: 'image/jpeg' };
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return { ext: 'png', contentType: 'image/png' };
+  }
+  // WebP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { ext: 'webp', contentType: 'image/webp' };
+  }
+  return null;
+}
+
+function decodeBase64DataUrlToBytes(dataUrl: string): Uint8Array | null {
+  try {
+    const commaIdx = dataUrl.indexOf(',');
+    const raw = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+    const clean = raw.replace(/\s+/g, '');
+    if (!clean || clean.length > 3_100_000) return null;
+    const bin = atob(clean);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) {
+      out[i] = bin.charCodeAt(i);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function generateSecurePortalToken(): string {
+  const bytes = new Uint8Array(18);
+  crypto.getRandomValues(bytes);
+  return `trk_${Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')}`;
 }
 
 // Lightweight fallback keeps Cloudflare Worker bundle free of frontend catalog/playbook text
@@ -4500,6 +4573,428 @@ export async function handleEdgeApiRequest(
     }
   }
 
+  // ============================================================================
+  // PHASE 0.2: CLOUDFLARE R2 INTAKE IMAGE UPLOAD & PUBLIC IMMUTABLE FILE SERVING
+  // ============================================================================
+
+  // ROUTE 50: POST /api/upload — Magic-Byte Validated Image Upload (<= 2MB) to Cloudflare R2
+  if (pathname === '/api/upload' && method === 'POST') {
+    const rate = checkSlidingWindowRateLimit(`r2-upload:${clientIp}`, 20);
+    if (!rate.allowed) {
+      return jsonResponse(
+        { error: 'Bạn tải ảnh quá nhanh. Vui lòng thử lại sau vài giây.' },
+        429,
+        corsHeaders
+      );
+    }
+
+    const reqContentType = (request.headers.get('content-type') || '').toLowerCase();
+    let bytes: Uint8Array | null = null;
+
+    if (reqContentType.includes('application/json')) {
+      const body = await safeReadJson<{ dataUrl?: string; fileName?: string }>(request);
+      if (body?.dataUrl && typeof body.dataUrl === 'string') {
+        bytes = decodeBase64DataUrlToBytes(body.dataUrl);
+      }
+    } else if (reqContentType.startsWith('image/')) {
+      try {
+        const ab = await request.arrayBuffer();
+        bytes = new Uint8Array(ab);
+      } catch {
+        bytes = null;
+      }
+    }
+
+    if (!bytes || bytes.length === 0) {
+      return jsonResponse({ error: 'Không có dữ liệu hình ảnh hợp lệ.' }, 400, corsHeaders);
+    }
+    if (bytes.length > MAX_R2_UPLOAD_BYTES) {
+      return jsonResponse(
+        { error: 'Ảnh vượt quá giới hạn tối đa 2MB sau nén.' },
+        413,
+        corsHeaders
+      );
+    }
+
+    const detected = detectValidatedImageMagicBytes(bytes);
+    if (!detected) {
+      return jsonResponse(
+        { error: 'Chỉ chấp nhận tệp ảnh thật định dạng JPEG, PNG hoặc WebP.' },
+        415,
+        corsHeaders
+      );
+    }
+
+    const randBytes = new Uint8Array(12);
+    crypto.getRandomValues(randBytes);
+    const randHex = Array.from(randBytes)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    const fileKey = `intake/${Date.now()}_${randHex}.${detected.ext}`;
+
+    let storage: 'r2' | 'memory' = 'memory';
+    if (env.R2) {
+      try {
+        await env.R2.put(fileKey, bytes, {
+          httpMetadata: { contentType: detected.contentType },
+        });
+        storage = 'r2';
+      } catch {
+        storage = 'memory';
+      }
+    }
+
+    if (storage === 'memory') {
+      LOCAL_R2_FILE_CACHE.set(fileKey, { bytes, contentType: detected.contentType });
+      if (LOCAL_R2_FILE_CACHE.size > 40) {
+        const oldestKey = LOCAL_R2_FILE_CACHE.keys().next().value;
+        if (oldestKey) LOCAL_R2_FILE_CACHE.delete(oldestKey);
+      }
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        key: fileKey,
+        url: `/api/files/${fileKey}`,
+        sizeBytes: bytes.length,
+        contentType: detected.contentType,
+        storage,
+      },
+      201,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 51: GET /api/files/* — Serve Uploaded Intake Images with Safe Key Guard & Immutable Cache
+  if (pathname.startsWith('/api/files/') && (method === 'GET' || method === 'HEAD')) {
+    const rawKey = decodeURIComponent(pathname.slice('/api/files/'.length));
+    if (!SAFE_R2_FILE_KEY_REGEX.test(rawKey) || rawKey.includes('..')) {
+      return jsonResponse({ error: 'Invalid file key.' }, 400, corsHeaders);
+    }
+
+    let fileBytes: ArrayBuffer | Uint8Array | null = null;
+    let contentType = rawKey.endsWith('.png')
+      ? 'image/png'
+      : rawKey.endsWith('.webp')
+        ? 'image/webp'
+        : 'image/jpeg';
+
+    if (env.R2?.get) {
+      try {
+        const obj = await env.R2.get(rawKey);
+        if (obj && obj.arrayBuffer) {
+          fileBytes = await obj.arrayBuffer();
+          if (obj.httpMetadata?.contentType) {
+            contentType = obj.httpMetadata.contentType;
+          }
+        }
+      } catch {
+        // Fallback to local memory cache
+      }
+    }
+
+    if (!fileBytes) {
+      const mem = LOCAL_R2_FILE_CACHE.get(rawKey);
+      if (mem) {
+        fileBytes = mem.bytes;
+        contentType = mem.contentType;
+      }
+    }
+
+    if (!fileBytes) {
+      return jsonResponse({ error: 'File not found.' }, 404, corsHeaders);
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': contentType,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+      ...corsHeaders,
+    };
+    if (method === 'HEAD') {
+      return new Response(null, { status: 200, headers });
+    }
+    const bodyBuffer =
+      fileBytes instanceof Uint8Array
+        ? fileBytes.buffer.slice(fileBytes.byteOffset, fileBytes.byteOffset + fileBytes.byteLength)
+        : fileBytes;
+    return new Response(bodyBuffer as ArrayBuffer, { status: 200, headers });
+  }
+
+  // ============================================================================
+  // PHASE 2.3 & 3.1: PUBLIC DEMO 24–48H PROGRESS TRACKER + AUTO LEAD TRIAGE
+  // ============================================================================
+
+  // ROUTE 52: POST /api/crm/public/register-intake — Issue Instant Public Tracking Link + Background Triage
+  if (pathname === '/api/crm/public/register-intake' && method === 'POST') {
+    const rate = checkSlidingWindowRateLimit(`crm-public-intake:${clientIp}`, 12);
+    if (!rate.allowed) {
+      return jsonResponse({ error: 'Too many requests. Please try again later.' }, 429, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      requestCode?: string;
+      submissionId?: string;
+      fullName?: string;
+      brandName?: string;
+      industry?: string;
+      websiteType?: string;
+      contactChannel?: string;
+      packageScope?: string;
+      clientVisionSummary?: string;
+      existingDomain?: string;
+      timeline?: string;
+    }>(request);
+
+    const requestCode = String(body?.requestCode || '').trim().slice(0, 64);
+    const brandName = String(body?.brandName || body?.fullName || '').trim().slice(0, 140);
+    if (!requestCode || !brandName) {
+      return jsonResponse({ error: 'Missing requestCode or brandName.' }, 400, corsHeaders);
+    }
+
+    const portalAccessToken = generateSecurePortalToken();
+    try {
+      const saved = await upsertCrmProjectD1(db, {
+        requestCode,
+        submissionId: String(body?.submissionId || '').trim().slice(0, 80),
+        dealToken: portalAccessToken,
+        clientName: String(body?.fullName || brandName).trim().slice(0, 120),
+        brandName,
+        industry: String(body?.industry || '').trim().slice(0, 120),
+        contactChannel: String(body?.contactChannel || 'zalo').trim().slice(0, 40),
+        leadSource: 'Form Website',
+        stage: 'intake',
+        domainName: String(body?.existingDomain || '').trim().slice(0, 140),
+        packageScope: String(body?.packageScope || '').trim().slice(0, 240),
+        clientVisionSummary: String(body?.clientVisionSummary || '').trim().slice(0, 1200),
+        nextAction: 'Lập phương án kiến trúc & dựng bản Demo tương tác 24-48h',
+        actorName: 'Hệ thống Tiếp nhận',
+      });
+
+      const finalToken = saved.project.dealToken || portalAccessToken;
+
+      // Phase 3.1: Non-blocking Background Lead Triage via Isolated Edge AI Agent (never delays client response)
+      const triageWork = (async () => {
+        try {
+          const triageRes = await executeEdgeAgent(
+            {
+              taskId: 'lead_triage',
+              lang: 'vi',
+              prompt: `Phân loại hồ sơ mới ${requestCode} của ${brandName} (${body?.websiteType || 'web'}, ngành ${body?.industry || 'chưa rõ'}). Mô tả: ${body?.clientVisionSummary || 'Chưa có mô tả chi tiết'}.`,
+              context: {
+                requestCode,
+                brandName,
+                industry: body?.industry || '',
+                websiteType: body?.websiteType || '',
+                packageScope: body?.packageScope || '',
+                timeline: body?.timeline || '',
+              },
+            },
+            {
+              apiKey: env.GEMINI_API_KEY,
+              db,
+              kv: resolveCoreKv(env) || undefined,
+              r2: env.R2,
+              callerRole: 'public',
+              callerId: `intake:${requestCode}`,
+              ctx,
+            }
+          );
+          if (triageRes.ok && triageRes.data) {
+            const out = triageRes.data as unknown as Record<string, unknown>;
+            const priority = String(out.tier || 'B');
+            const summary = String(out.normalizedSummary || '').slice(0, 600);
+            await addCrmProjectEventD1(db, saved.project.id, {
+              category: 'tech_step',
+              title: `[AI-TRIAGE] Tự động phân loại hồ sơ (Hạng ${priority})`,
+              content:
+                summary ||
+                `Đã chạy phân loại nhanh tự động (${triageRes.degradedMode ? 'Pure-Code Fallback' : triageRes.modelUsed}).`,
+              actorName: 'Edge AI Triage',
+            });
+          }
+        } catch {
+          // Non-fatal background work
+        }
+      })();
+
+      if (ctx?.waitUntil) {
+        ctx.waitUntil(triageWork);
+      } else {
+        void triageWork;
+      }
+
+      return jsonResponse(
+        {
+          ok: true,
+          portalAccessToken: finalToken,
+          trackingUrl: `/client/${finalToken}`,
+          projectCode: saved.project.projectCode,
+          stage: saved.project.stage,
+        },
+        200,
+        corsHeaders
+      );
+    } catch (err) {
+      return jsonResponse(
+        { error: err instanceof Error ? err.message : 'Unable to register public tracking link.' },
+        500,
+        corsHeaders
+      );
+    }
+  }
+
+  // ROUTE 53: GET /api/crm/public/progress/:token — Read-Only Sanitized 6-Stage Demo Progress
+  const crmProgressMatch = pathname.match(/^\/api\/crm\/public\/progress\/([a-zA-Z0-9_-]{12,96})$/);
+  if (crmProgressMatch && method === 'GET') {
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const token = crmProgressMatch[1];
+    const progress = await getPublicCrmProgressByTokenD1(db, token);
+    if (!progress) {
+      return jsonResponse({ error: 'Không tìm thấy liên kết theo dõi tiến độ Demo.' }, 404, corsHeaders);
+    }
+    return jsonResponse({ ok: true, progress }, 200, corsHeaders);
+  }
+
+  // ============================================================================
+  // PHASE 3.2: AUTOMATED VIETQR BANK TRANSFER RECONCILIATION WEBHOOK (HMAC-SHA256)
+  // ============================================================================
+
+  // ROUTE 54: POST /api/payments/vietqr/webhook
+  if (pathname === '/api/payments/vietqr/webhook' && method === 'POST') {
+    const rate = checkSlidingWindowRateLimit(`vietqr-webhook:${clientIp}`, 40);
+    if (!rate.allowed) {
+      return jsonResponse({ error: 'Rate limit exceeded.' }, 429, corsHeaders);
+    }
+
+    const webhookSecret = (env.VIETQR_WEBHOOK_SECRET || env.VERIFY_SIGNING_SECRET || '').trim();
+    if (!webhookSecret) {
+      return jsonResponse(
+        { error: 'VIETQR_WEBHOOK_SECRET is not configured on Edge runtime.' },
+        503,
+        corsHeaders
+      );
+    }
+
+    const rawBody = await request.text();
+    const providedSig =
+      request.headers.get('x-vietqr-signature') ||
+      request.headers.get('x-webhook-signature') ||
+      '';
+    const sigValid = await verifyHmacSha256Signature(rawBody, providedSig, webhookSecret);
+    if (!sigValid) {
+      return jsonResponse({ error: 'Invalid HMAC-SHA256 webhook signature.' }, 401, corsHeaders);
+    }
+
+    let payload: Record<string, unknown> = {};
+    try {
+      payload = JSON.parse(rawBody) as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: 'Invalid JSON payload.' }, 400, corsHeaders);
+    }
+
+    const transferContent = String(
+      payload.content || payload.description || payload.addInfo || payload.transferContent || ''
+    ).trim();
+    const amountVnd = Math.round(
+      Number(payload.amount || payload.transferAmount || payload.amountVnd || 0) || 0
+    );
+    const transactionId = String(
+      payload.transactionId || payload.referenceCode || payload.id || `VQR-${Date.now()}`
+    ).slice(0, 80);
+    const bankCode = String(payload.bankCode || payload.gateway || '').slice(0, 32);
+
+    if (!transferContent || amountVnd <= 0) {
+      return jsonResponse({ error: 'Missing transfer content or positive amount.' }, 400, corsHeaders);
+    }
+
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    // Extract standardized reference token (DVW-..., REQ-..., PRJ-..., ORD-...)
+    const codeMatch = transferContent.toUpperCase().match(/\b(?:DVW|REQ|PRJ|ORD)-[A-Z0-9-]{3,40}\b/);
+    const matchedCode = codeMatch ? codeMatch[0] : '';
+    if (!matchedCode) {
+      return jsonResponse(
+        { ok: true, matched: false, reason: 'No DVW/REQ/PRJ/ORD code detected in transfer content.' },
+        200,
+        corsHeaders
+      );
+    }
+
+    let orderMatched = false;
+    if (matchedCode.startsWith('ORD-')) {
+      const updatedOrder = await updateCoreOrderStatusD1(
+        db,
+        matchedCode,
+        'confirmed',
+        `VietQR Auto-Reconciled +${amountVnd.toLocaleString('vi-VN')}đ (TX: ${transactionId})`
+      );
+      orderMatched = Boolean(updatedOrder);
+    }
+
+    const crmRes = await applyVietQrDepositReconciliationD1(db, {
+      referenceCode: matchedCode,
+      amountVnd,
+      transactionId,
+      bankCode,
+      rawContent: transferContent,
+    });
+
+    return jsonResponse(
+      {
+        ok: true,
+        matchedCode,
+        crmMatched: crmRes.matched,
+        orderMatched,
+        projectCode: crmRes.projectCode,
+        newPaidVnd: crmRes.newPaidVnd,
+        paymentStatus: crmRes.paymentStatus,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ============================================================================
+  // PHASE 3.4: DYNAMIC ADMIN EMAILS BACKED BY CLOUDFLARE KV
+  // ============================================================================
+
+  // ROUTE 55: GET/POST /api/security/dynamic-admins (Admin Bearer required)
+  if (pathname === '/api/security/dynamic-admins' && (method === 'GET' || method === 'POST')) {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+
+    if (method === 'GET') {
+      const data = await loadDynamicAdminEmails(kv);
+      return jsonResponse({ ok: true, ...data, kvBound: Boolean(kv) }, 200, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ emails?: string[] }>(request);
+    if (!body || !Array.isArray(body.emails)) {
+      return jsonResponse({ error: 'emails array is required.' }, 400, corsHeaders);
+    }
+    const saved = await saveDynamicAdminEmails(kv, body.emails);
+    return jsonResponse({ ok: true, ...saved }, 200, corsHeaders);
+  }
+
   return jsonResponse({ error: 'API route not found.' }, 404, corsHeaders);
 }
 
@@ -4507,6 +5002,7 @@ export async function handleEdgeApiRequest(
  * Scheduled Cloudflare Cron Handler
  * 1) Sweeps matured client feedback refinement batches and triggers one-time Admin webhooks.
  * 2) Runs Autonomous Idle Tech Radar (0-token RSS + spare-token AI synthesis when enabled).
+ * 3) Phase 3.3: Scans CRM projects due for follow-up care (next_care_date <= today) and drafts personalized Zalo/Email notes.
  */
 export async function handleScheduledCron(env: EdgeEnv): Promise<void> {
   const { db } = resolveCoreD1(env);
@@ -4546,6 +5042,57 @@ export async function handleScheduledCron(env: EdgeEnv): Promise<void> {
     }
   } catch {
     // Keep scheduled tech radar resilient
+  }
+
+  // Phase 3.3: Automated CRM Proactive Care Digest for projects where next_care_date <= today
+  try {
+    const dueProjects = await listCareDueCrmProjectsD1(db, 6);
+    if (dueProjects.length > 0) {
+      const digestLines: string[] = [];
+      for (const proj of dueProjects) {
+        const careRes = await executeEdgeAgent(
+          {
+            taskId: 'crm_care_draft',
+            lang: 'vi',
+            prompt: `Soạn tin nhắn chăm sóc khách hàng ${proj.clientName} (${proj.brandName}, mã ${proj.projectCode}) đang ở giai đoạn ${proj.stage}. Việc cần trao đổi: ${proj.nextAction || 'Hỏi thăm trải nghiệm website và hỗ trợ tối ưu'}.`,
+            context: {
+              projectCode: proj.projectCode,
+              clientName: proj.clientName,
+              brandName: proj.brandName,
+              stage: proj.stage,
+              nextAction: proj.nextAction,
+              liveUrl: proj.liveUrl || proj.demoUrl,
+            },
+          },
+          {
+            apiKey: env.GEMINI_API_KEY,
+            db,
+            kv: resolveCoreKv(env) || undefined,
+            r2: env.R2,
+            callerRole: 'admin',
+            callerId: 'cron:crm-care',
+          }
+        );
+        const out = (careRes.data || {}) as unknown as Record<string, unknown>;
+        const draftMsg = String(out.messageVi || out.subject || proj.nextAction || '').slice(0, 320);
+        digestLines.push(`• ${proj.brandName} (${proj.projectCode}) [${proj.stage}]: ${draftMsg}`);
+      }
+
+      if (env.RESEND_API_KEY && digestLines.length > 0) {
+        await dispatchEmailNotification({
+          to: 'duyvothucduong@gmail.com',
+          subject: `[CRM Auto-Care] ${dueProjects.length} dự án đến lịch chăm sóc hôm nay`,
+          textBody: `Danh sách dự án đến lịch chăm sóc:\n\n${digestLines.join('\n')}`,
+          htmlBody: `<div style="font-family:sans-serif;padding:16px;color:#0B192C;"><h3>Dự án đến lịch chăm sóc (${dueProjects.length})</h3><ul>${digestLines
+            .map((l) => `<li>${l.replace(/</g, '&lt;')}</li>`)
+            .join('')}</ul></div>`,
+          provider: 'resend',
+          resendApiKey: env.RESEND_API_KEY,
+        });
+      }
+    }
+  } catch {
+    // Keep scheduled CRM care resilient
   }
 }
 

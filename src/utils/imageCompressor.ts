@@ -291,3 +291,38 @@ export async function compressImage(
     extractedColors,
   };
 }
+
+/**
+ * Uploads a client-compressed image to Cloudflare R2 via POST /api/upload.
+ * Falls back gracefully (returning { ok: false }) when offline so the form stays usable.
+ */
+export async function uploadCompressedImageToR2(
+  compressed: CompressedImageResult
+): Promise<{ ok: boolean; fileUrl?: string; key?: string; error?: string }> {
+  try {
+    const resp = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: compressed.name,
+        mimeType: compressed.mimeType,
+        dataUrl: compressed.base64,
+      }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as {
+      ok?: boolean;
+      url?: string;
+      key?: string;
+      error?: string;
+    };
+    if (!resp.ok || !data.ok || !data.url) {
+      return { ok: false, error: data.error || `Upload failed (${resp.status})` };
+    }
+    return { ok: true, fileUrl: data.url, key: data.key };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unable to reach /api/upload.',
+    };
+  }
+}
