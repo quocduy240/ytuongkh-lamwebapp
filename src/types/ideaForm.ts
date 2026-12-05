@@ -50,7 +50,9 @@ export type BackendTabId =
   | 'catalog'
   | 'playbook'
   | 'ai_agents'
-  | 'security_edge';
+  | 'security_edge'
+  | 'seo_studio'
+  | 'portfolio_projects';
 
 export type WebhookDeliveryMode = 'direct_gas' | 'edge_proxy';
 export type AiTier = 'eco' | 'standard' | 'deep';
@@ -565,6 +567,93 @@ export interface CustomConfigEntry {
   description: string;
 }
 
+export type SeoChangeFreq = 'daily' | 'weekly' | 'monthly';
+
+export interface SeoRouteRule {
+  id: string;
+  pathPattern: string;
+  labelVi: string;
+  labelEn: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  keywords: LocalizedText;
+  ogImageUrl?: string;
+  indexable: boolean;
+  changefreq: SeoChangeFreq;
+  priority: number;
+  includeInSitemap: boolean;
+}
+
+export interface SeoFaqItem {
+  id: string;
+  question: LocalizedText;
+  answer: LocalizedText;
+  enabled: boolean;
+}
+
+export interface PublicSeoConfig {
+  enabled: boolean;
+  siteName: string;
+  canonicalOrigin: string;
+  defaultTitle: LocalizedText;
+  defaultDescription: LocalizedText;
+  defaultKeywords: LocalizedText;
+  ogImageUrl: string;
+  ogImageAlt: LocalizedText;
+  twitterHandle: string;
+  twitterCard: 'summary_large_image' | 'summary';
+  allowIndexing: boolean;
+  enableHreflang: boolean;
+  enableJsonLd: boolean;
+  enableEdgeHtmlRewriter: boolean;
+  enableDynamicSitemap: boolean;
+  includeDemoTemplatesInSitemap: boolean;
+  includeCoreCmsInSitemap: boolean;
+  blockAiScrapersInRobots: boolean;
+  customRobotsDisallow: string[];
+  googleSiteVerification: string;
+  bingSiteVerification: string;
+  organizationName: string;
+  organizationLogoUrl: string;
+  organizationPhone: string;
+  organizationEmail: string;
+  serviceArea: string;
+  priceRange: string;
+  sameAsUrls: string[];
+  routeRules: SeoRouteRule[];
+  faqItems: SeoFaqItem[];
+  updatedAt?: string;
+}
+
+export interface PortfolioFeatureHighlight {
+  id: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  areaTag: string;
+  highlightMetric?: string;
+}
+
+export interface CompletedWebProject {
+  id: string;
+  url: string;
+  domain: string;
+  title: LocalizedText;
+  tagline: LocalizedText;
+  summary: LocalizedText;
+  category: LocalizedText;
+  suggestedWebsiteType: string;
+  thumbnailUrl: string;
+  faviconUrl?: string;
+  themeColor: string;
+  techBadges: string[];
+  features: PortfolioFeatureHighlight[];
+  embedAllowed: boolean;
+  status: 'published' | 'hidden';
+  displayOrder: number;
+  scrapedAt?: string;
+  extractorVersion?: string;
+}
+
 export interface PublicSiteSettings {
   schemaVersion: number;
   contactZalo: string;
@@ -580,6 +669,8 @@ export interface PublicSiteSettings {
   security: PublicSecurityConfig;
   analytics?: PublicAnalyticsConfig;
   seasonalTheme?: SeasonalThemeConfig;
+  seo?: PublicSeoConfig;
+  completedProjects?: CompletedWebProject[];
   customFlags: CustomConfigEntry[];
 }
 

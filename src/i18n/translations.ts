@@ -273,6 +273,8 @@ export const UI_COPY = {
         playbook: 'Cẩm nang Ngữ cảnh',
         ai_agents: 'AI Agents & Token',
         security_edge: 'Bảo mật & Hạ tầng Edge',
+        seo_studio: 'SEO & Sitemap Toàn diện',
+        portfolio_projects: 'Dự án Web đã làm',
       },
       statusLabels: {
         new: 'Mới tiếp nhận',
@@ -570,6 +572,8 @@ export const UI_COPY = {
         playbook: 'Contextual Playbook',
         ai_agents: 'AI Agents & Token',
         security_edge: 'Security & Edge Infra',
+        seo_studio: 'SEO & Sitemap Studio',
+        portfolio_projects: 'Completed Web Projects',
       },
       statusLabels: {
         new: 'New Brief',

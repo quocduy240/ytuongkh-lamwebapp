@@ -1,14 +1,27 @@
 /**
  * Cloudflare Workers Production Entrypoint (ytuongkh.duyvo.win)
  * Serves:
- *  1. Multi-layer Anti-AI-Scraper Edge Guard + Production Security Headers (CSP, HSTS, COOP)
- *  2. Serverless /api/* Edge Routes (Crypto, Anti-Bot, Server Webhook Proxy, AI Agent Router)
- *  3. High-speed Static Assets SPA via Cloudflare ASSETS binding
- *  4. Scheduled Cron Triggers for cost-optimized background AI cycles
+ *  1. Dynamic Edge SEO endpoints (/robots.txt, /sitemap.xml) backed by Cloudflare KV & D1
+ *  2. Multi-layer Anti-AI-Scraper Edge Guard + Production Security Headers (CSP, HSTS, COOP)
+ *  3. Serverless /api/* Edge Routes (Crypto, Anti-Bot, Server Webhook Proxy, AI Agent Router, SEO)
+ *  4. High-speed Static Assets SPA via Cloudflare ASSETS binding + First-Byte HTMLRewriter (SEO + 4-Season Theme)
+ *  5. Scheduled Cron Triggers for cost-optimized background AI cycles
  */
 
-import { type EdgeEnv, handleEdgeApiRequest, handleScheduledCron } from '../edge/router.ts';
+import {
+  type EdgeEnv,
+  handleEdgeApiRequest,
+  handleScheduledCron,
+  serveDynamicRobotsTxt,
+  serveDynamicSitemapXml,
+} from '../edge/router.ts';
 import { loadSeasonConfigAtEdge, resolveActiveSeason } from '../edge/seasonEngine.ts';
+import {
+  escapeHtmlAttr,
+  loadSeoConfigAtEdge,
+  resolveSeoForUrl,
+  safeJsonLdStringify,
+} from '../edge/seoEngine.ts';
 import { buildSecurityHeaders, detectAiScraperOrBot } from '../edge/security.ts';
 
 interface CloudflareAssetsBinding {
@@ -17,7 +30,9 @@ interface CloudflareAssetsBinding {
 
 interface HtmlRewriterElementLike {
   setAttribute(name: string, value: string): HtmlRewriterElementLike;
+  setInnerContent(content: string, options?: { html?: boolean }): HtmlRewriterElementLike;
   append(content: string, options?: { html?: boolean }): HtmlRewriterElementLike;
+  remove(): HtmlRewriterElementLike;
 }
 
 interface HtmlRewriterLike {
@@ -47,24 +62,24 @@ interface ExecutionContext {
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
+    const workerEnv: EdgeEnv = {
+      ...env,
+      RUNTIME_NAME: 'cloudflare-worker',
+    };
 
-    // Always allow robots.txt to be served cleanly from Static Assets
-    if (url.pathname === '/robots.txt') {
-      if (env.ASSETS) {
-        return env.ASSETS.fetch(request);
-      }
-      return new Response('User-agent: *\nAllow: /\nDisallow: /api/\n', {
-        status: 200,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      });
+    // Dynamic Edge /robots.txt synced with Backend SEO Studio (KV)
+    if (url.pathname === '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveDynamicRobotsTxt(request, workerEnv);
+    }
+
+    // Dynamic Edge /sitemap.xml synced with Backend SEO Studio (KV) + D1 Published CMS Posts
+    if (url.pathname === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveDynamicSitemapXml(request, workerEnv);
     }
 
     // Route all /api/* traffic to unified platform-agnostic Edge API router
     if (url.pathname.startsWith('/api/')) {
-      return handleEdgeApiRequest(request, {
-        ...env,
-        RUNTIME_NAME: 'cloudflare-worker',
-      });
+      return handleEdgeApiRequest(request, workerEnv);
     }
 
     // Block aggressive AI scraping bots at the edge before serving HTML pages
@@ -103,46 +118,146 @@ export default {
       mutableHeaders.set(key, val);
     }
 
-    // Cloudflare Edge HTMLRewriter: inject active 4-season theme on first byte (Zero-FOUC)
+    // Cloudflare Edge HTMLRewriter: first-byte SEO injection + active 4-season Zero-FOUC injection
     const contentType = mutableHeaders.get('content-type') || '';
     const isHtmlResponse = isDocumentRequest && contentType.includes('text/html');
     if (isHtmlResponse && typeof HTMLRewriter === 'function') {
       try {
         const edgeStartMs = Date.now();
         const kvBinding = env.CORE_CACHE_KV || env.KV;
-        const { config } = await loadSeasonConfigAtEdge(kvBinding);
-        const resolved = resolveActiveSeason(config, Date.now());
+        const [{ config: seasonConfig }, { config: seoConfig }] = await Promise.all([
+          loadSeasonConfigAtEdge(kvBinding),
+          loadSeoConfigAtEdge(kvBinding),
+        ]);
+        const resolvedSeason = resolveActiveSeason(seasonConfig, Date.now());
+        const resolvedSeo = resolveSeoForUrl(url, seoConfig);
         const durMs = Math.max(0, Date.now() - edgeStartMs);
 
-        if (resolved.enabled) {
-          mutableHeaders.set('X-CF-Season', resolved.season);
-          mutableHeaders.set(
-            'Server-Timing',
-            `cf-season;dur=${durMs};desc="${resolved.season}"`
-          );
+        // Always emit X-Robots-Tag header for search crawlers (especially noindex on private/admin routes)
+        mutableHeaders.set('X-Robots-Tag', resolvedSeo.robots);
 
+        const timingParts: string[] = [];
+        if (resolvedSeason.enabled) {
+          mutableHeaders.set('X-CF-Season', resolvedSeason.season);
+          timingParts.push(`cf-season;dur=${durMs};desc="${resolvedSeason.season}"`);
+        }
+        if (seoConfig.enabled && seoConfig.enableEdgeHtmlRewriter) {
+          mutableHeaders.set('X-CF-SEO', resolvedSeo.isPrivateRoute ? 'noindex-private' : 'edge-rewritten');
+          timingParts.push(`cf-seo;dur=${durMs}`);
+        }
+        if (timingParts.length > 0) {
+          mutableHeaders.set('Server-Timing', timingParts.join(', '));
+        }
+
+        const shouldRewriteSeo = seoConfig.enabled && seoConfig.enableEdgeHtmlRewriter;
+        if (resolvedSeason.enabled || shouldRewriteSeo) {
           const baseResp = new Response(assetResponse.body, {
             status: assetResponse.status,
             statusText: assetResponse.statusText,
             headers: mutableHeaders,
           });
 
-          return new HTMLRewriter()
-            .on('html', {
-              element(el) {
-                el.setAttribute('data-season', resolved.season);
-              },
-            })
-            .on('head', {
-              element(el) {
-                // Allowlisted scalar season identifier only — zero untrusted user string injection
+          let rewriter = new HTMLRewriter().on('html', {
+            element(el) {
+              if (resolvedSeason.enabled) {
+                el.setAttribute('data-season', resolvedSeason.season);
+              }
+              if (shouldRewriteSeo) {
+                el.setAttribute('lang', resolvedSeo.lang);
+              }
+            },
+          });
+
+          if (shouldRewriteSeo) {
+            // Cleanly replace static head tags with Edge-resolved route-accurate SEO metadata
+            rewriter = rewriter
+              .on('title', {
+                element(el) {
+                  el.setInnerContent(resolvedSeo.title, { html: false });
+                },
+              })
+              .on('meta[name="description"]', { element(el) { el.remove(); } })
+              .on('meta[name="keywords"]', { element(el) { el.remove(); } })
+              .on('meta[name="robots"]', { element(el) { el.remove(); } })
+              .on('meta[property^="og:"]', { element(el) { el.remove(); } })
+              .on('meta[name^="twitter:"]', { element(el) { el.remove(); } })
+              .on('meta[name="google-site-verification"]', { element(el) { el.remove(); } })
+              .on('meta[name="msvalidate.01"]', { element(el) { el.remove(); } })
+              .on('link[rel="canonical"]', { element(el) { el.remove(); } })
+              .on('link[rel="alternate"][hreflang]', { element(el) { el.remove(); } })
+              .on('script#static-seo-jsonld', { element(el) { el.remove(); } })
+              .on('script#edge-seo-jsonld', { element(el) { el.remove(); } });
+          }
+
+          rewriter = rewriter.on('head', {
+            element(el) {
+              if (resolvedSeason.enabled) {
+                // Allowlisted scalar season identifier only
                 el.append(
-                  `<meta name="cf-season-edge" content="${resolved.season}" data-remaining-ms="${resolved.remainingMs}" data-server-ms="${resolved.serverNowMs}" />`,
+                  `<meta name="cf-season-edge" content="${resolvedSeason.season}" data-remaining-ms="${resolvedSeason.remainingMs}" data-server-ms="${resolvedSeason.serverNowMs}" />`,
                   { html: true }
                 );
-              },
-            })
-            .transform(baseResp);
+              }
+              if (shouldRewriteSeo) {
+                const tags: string[] = [
+                  `<meta name="description" content="${escapeHtmlAttr(resolvedSeo.description)}" />`,
+                  `<meta name="robots" content="${escapeHtmlAttr(resolvedSeo.robots)}" />`,
+                ];
+                if (resolvedSeo.keywords) {
+                  tags.push(
+                    `<meta name="keywords" content="${escapeHtmlAttr(resolvedSeo.keywords)}" />`
+                  );
+                }
+                if (!resolvedSeo.isPrivateRoute) {
+                  tags.push(
+                    `<link rel="canonical" href="${escapeHtmlAttr(resolvedSeo.canonicalUrl)}" />`
+                  );
+                  for (const alt of resolvedSeo.hreflangLinks) {
+                    tags.push(
+                      `<link rel="alternate" hreflang="${escapeHtmlAttr(alt.hreflang)}" href="${escapeHtmlAttr(alt.href)}" />`
+                    );
+                  }
+                  tags.push(
+                    `<meta property="og:type" content="website" />`,
+                    `<meta property="og:site_name" content="${escapeHtmlAttr(resolvedSeo.ogSiteName)}" />`,
+                    `<meta property="og:locale" content="${escapeHtmlAttr(resolvedSeo.ogLocale)}" />`,
+                    `<meta property="og:title" content="${escapeHtmlAttr(resolvedSeo.ogTitle)}" />`,
+                    `<meta property="og:description" content="${escapeHtmlAttr(resolvedSeo.ogDescription)}" />`,
+                    `<meta property="og:url" content="${escapeHtmlAttr(resolvedSeo.ogUrl)}" />`,
+                    `<meta property="og:image" content="${escapeHtmlAttr(resolvedSeo.ogImage)}" />`,
+                    `<meta property="og:image:alt" content="${escapeHtmlAttr(resolvedSeo.ogImageAlt)}" />`,
+                    `<meta name="twitter:card" content="${escapeHtmlAttr(resolvedSeo.twitterCard)}" />`,
+                    `<meta name="twitter:title" content="${escapeHtmlAttr(resolvedSeo.ogTitle)}" />`,
+                    `<meta name="twitter:description" content="${escapeHtmlAttr(resolvedSeo.ogDescription)}" />`,
+                    `<meta name="twitter:image" content="${escapeHtmlAttr(resolvedSeo.ogImage)}" />`
+                  );
+                  if (resolvedSeo.twitterSite) {
+                    tags.push(
+                      `<meta name="twitter:site" content="${escapeHtmlAttr(resolvedSeo.twitterSite)}" />`
+                    );
+                  }
+                  if (resolvedSeo.googleSiteVerification) {
+                    tags.push(
+                      `<meta name="google-site-verification" content="${escapeHtmlAttr(resolvedSeo.googleSiteVerification)}" />`
+                    );
+                  }
+                  if (resolvedSeo.bingSiteVerification) {
+                    tags.push(
+                      `<meta name="msvalidate.01" content="${escapeHtmlAttr(resolvedSeo.bingSiteVerification)}" />`
+                    );
+                  }
+                  if (resolvedSeo.jsonLdGraph) {
+                    tags.push(
+                      `<script type="application/ld+json" id="edge-seo-jsonld">${safeJsonLdStringify(resolvedSeo.jsonLdGraph)}</script>`
+                    );
+                  }
+                }
+                el.append(tags.join('\n'), { html: true });
+              }
+            },
+          });
+
+          return rewriter.transform(baseResp);
         }
       } catch {
         // Graceful degradation: serve normal asset response if HTMLRewriter fails

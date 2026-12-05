@@ -1,4 +1,4 @@
-# ytuongkh.duyvo.win — Anti-AI-Scraper & Sensitive Route Protection
+# ytuongkh.duyvo.win — Dynamic Edge SEO & Anti-AI-Scraper Protection
 User-agent: GPTBot
 Disallow: /
 
@@ -41,4 +41,13 @@ Disallow: /
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin
+Disallow: /client/
+Disallow: /deal/
+Disallow: /preview/
 Disallow: /*?admin=true
+Disallow: /*?client=
+Disallow: /*?deal=
+Disallow: /*?preview=
+
+Sitemap: https://ytuongkh.duyvo.win/sitemap.xml

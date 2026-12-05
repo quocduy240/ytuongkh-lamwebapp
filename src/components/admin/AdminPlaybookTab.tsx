@@ -407,6 +407,7 @@ export function AdminPlaybookTab({ onNotify }: AdminPlaybookTabProps) {
                 'submissions',
                 'project_crm',
                 'demo_sandbox',
+                'portfolio_projects',
                 'core_hub',
                 'crm_devops',
                 'contracts_invoices',
@@ -416,6 +417,7 @@ export function AdminPlaybookTab({ onNotify }: AdminPlaybookTabProps) {
                 'catalog',
                 'playbook',
                 'ai_agents',
+                'seo_studio',
                 'security_edge',
               ] as BackendTabId[]
             ).map((tabId) => (

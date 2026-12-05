@@ -7,6 +7,11 @@ import {
   PublicSiteSettings,
   SeasonalThemeConfig,
 } from '../types/ideaForm';
+import { DEFAULT_SEO_CONFIG, sanitizeSeoConfig } from '../edge/seoEngine';
+import {
+  DEFAULT_COMPLETED_PROJECTS,
+  sanitizeCompletedProjectsList,
+} from '../edge/portfolioScraperEngine';
 
 export const CURRENT_SCHEMA_VERSION = 4;
 
@@ -140,6 +145,8 @@ export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
     syncWithCloudflareEdge: true,
     cycleAnchorMs: 1735689600000,
   },
+  seo: DEFAULT_SEO_CONFIG,
+  completedProjects: DEFAULT_COMPLETED_PROJECTS,
   customFlags: [
     {
       id: 'cfg-demo-eta',
@@ -1146,6 +1153,68 @@ export const DEFAULT_ADMIN_SETTINGS: AdminIntegrationsSettings = {
         },
       ],
     },
+    seo_studio: {
+      pageTitle: {
+        vi: 'Cẩm nang Tab Quản trị SEO Toàn diện (Frontend & Edge)',
+        en: 'Full-Stack SEO Studio Playbook (Frontend & Edge)',
+      },
+      intro: {
+        vi: 'Quản lý tập trung thẻ Title/Description song ngữ VI-EN, OpenGraph chia sẻ Zalo/Facebook, Schema.org JSON-LD, robots.txt và sitemap.xml động đồng bộ thẳng lên Cloudflare Edge KV.',
+        en: 'Manage bilingual VI/EN meta tags, OpenGraph social cards, Schema.org JSON-LD, dynamic robots.txt, and XML sitemaps synced to Firestore and Cloudflare Edge KV.',
+      },
+      entries: [
+        {
+          id: 'adm-seo-1',
+          title: {
+            vi: 'Quy tắc vàng để đạt 100/100 điểm SEO chuẩn Google',
+            en: 'Checklist for 100/100 Technical & On-Page SEO',
+          },
+          quickSummary: {
+            vi: 'Giữ thẻ Title 30–60 ký tự, Meta Description 120–160 ký tự, bật Schema.org JSON-LD + FAQPage và bật Edge HTMLRewriter để bot tìm kiếm đọc được ngay từ byte đầu tiên.',
+            en: 'Keep Titles 30–60 chars, Descriptions 120–160 chars, enable Schema.org JSON-LD + FAQPage, and keep Edge HTMLRewriter active for first-byte crawler visibility.',
+          },
+          example: {
+            vi: 'Sau khi lưu, bấm kiểm tra trực tiếp /sitemap.xml và /robots.txt để xác nhận các tuyến /admin, /client, /deal luôn được khóa noindex an toàn.',
+            en: 'After saving, open /sitemap.xml and /robots.txt directly to verify public URLs are listed while /admin, /client, and /deal remain blocked.',
+          },
+          tip: {
+            vi: 'Mỗi lần bấm "Lưu & Đồng bộ Edge", cấu hình SEO sẽ cập nhật tức thì vào Firestore và Cloudflare KV mà không cần build lại code.',
+            en: 'Clicking "Save & Sync Edge" updates both Firestore and Cloudflare KV instantly with zero rebuild required.',
+          },
+        },
+      ],
+    },
+    portfolio_projects: {
+      pageTitle: {
+        vi: 'Cẩm nang Tab Dự án Web đã làm & Plugin Quét URL Code thuần',
+        en: 'Completed Web Projects & Pure-Code URL Plugin Playbook',
+      },
+      intro: {
+        vi: 'Thêm mới và biên tập các dự án web thực tế hiển thị ngoài trang chủ. Chỉ cần dán đường link web, plugin 100% code thuần tại Edge sẽ tự động bóc tách tiêu đề, mô tả, ảnh đại diện, màu thương hiệu, tính năng và kiểm tra khả năng nhúng iframe.',
+        en: 'Manage live showcase websites on the homepage. Paste any HTTPS link and the 100% deterministic Edge plugin extracts title, description, cover image, theme color, headings, and iframe embed compatibility automatically.',
+      },
+      entries: [
+        {
+          id: 'adm-port-1',
+          title: {
+            vi: 'Thêm dự án mới trong 10 giây bằng Plugin Code thuần',
+            en: 'Import a live project in 10 seconds (100% Pure Code)',
+          },
+          quickSummary: {
+            vi: 'Dán URL (vd: https://tenmien.com/) → Bấm "Quét & Nhập bằng Code thuần" → Kiểm tra lại 4 thẻ tính năng vừa bóc tách → Bấm "Lưu lên Firestore" để xuất bản ngay ra Frontend.',
+            en: 'Paste any public HTTPS URL → Click "Scrape with Pure Code" → Review the structured feature cards → Save to Firestore to publish immediately.',
+          },
+          example: {
+            vi: 'Ba dự án mẫu chuẩn ban đầu: daythemnhantri.com, langthangboston.com, toankhaisang.app.',
+            en: 'Initial live showcase projects: daythemnhantri.com, langthangboston.com, toankhaisang.app.',
+          },
+          tip: {
+            vi: 'Plugin tự kiểm tra header X-Frame-Options & CSP frame-ancestors để bật chế độ khung xem phù hợp mà không gây lỗi khung trắng cho khách.',
+            en: 'The plugin automatically inspects X-Frame-Options and CSP frame-ancestors to configure the live preview frame cleanly.',
+          },
+        },
+      ],
+    },
     refinement_hub: {
       pageTitle: {
         vi: 'Cẩm nang Quy trình Tinh chỉnh Demo & Làm việc thông minh 1-Click',
@@ -1436,6 +1505,8 @@ export function mergeSiteSettings(
       ...(remote.analytics || {}),
     },
     seasonalTheme: mergeSeasonalThemeConfig(remote.seasonalTheme),
+    seo: sanitizeSeoConfig(remote.seo),
+    completedProjects: sanitizeCompletedProjectsList(remote.completedProjects),
     customFlags: Array.isArray(remote.customFlags)
       ? remote.customFlags
       : DEFAULT_SITE_SETTINGS.customFlags,

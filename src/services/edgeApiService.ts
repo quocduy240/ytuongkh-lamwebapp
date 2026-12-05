@@ -4,6 +4,7 @@ import {
   AiOrchestrationConfig,
   AiRunRecord,
   CloudflareWorkerDeploymentInfo,
+  CompletedWebProject,
   CustomDemoBlueprint,
   DemoFeedbackActionType,
   DomainAdvancedFeature,
@@ -14,6 +15,7 @@ import {
   Language,
   LeadQualification,
   ProjectIdentity,
+  PublicSeoConfig,
   SeasonalThemeConfig,
   SeasonId,
   StudioMasterPack,
@@ -637,4 +639,104 @@ export async function syncSeasonalConfigToEdge(
     };
   }
 }
+
+export async function fetchEdgeSeoConfig(): Promise<{
+  config: PublicSeoConfig;
+  kvBacked?: boolean;
+  runtime?: string;
+} | null> {
+  try {
+    const resp = await fetch('/api/edge/seo-config', { method: 'GET' });
+    if (!resp.ok) return null;
+    return (await resp.json()) as {
+      config: PublicSeoConfig;
+      kvBacked?: boolean;
+      runtime?: string;
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function syncSeoConfigToEdge(
+  seo: PublicSeoConfig
+): Promise<{ ok: boolean; kvBacked?: boolean; runtime?: string; error?: string }> {
+  try {
+    const authHeaders = await getAdminBearerHeader();
+    const resp = await fetch('/api/edge/seo-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ seo }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as {
+      ok?: boolean;
+      kvBacked?: boolean;
+      runtime?: string;
+      error?: string;
+    };
+    if (!resp.ok) {
+      return { ok: false, error: data.error || 'Failed to sync SEO config to Edge.' };
+    }
+    return { ok: true, kvBacked: Boolean(data.kvBacked), runtime: data.runtime };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Edge SEO sync unavailable.',
+    };
+  }
+}
+
+export interface PortfolioScrapeDiagnostics {
+  httpStatus: number;
+  finalUrl: string;
+  responseTimeMs: number;
+  embedAllowed: boolean;
+  extractedHeadingsCount: number;
+  navLinksCount: number;
+  hasOpenGraph: boolean;
+  hasJsonLd: boolean;
+  serverHeader?: string;
+}
+
+export async function scrapeCompletedProjectByUrl(url: string): Promise<{
+  ok: true;
+  project: CompletedWebProject;
+  diagnostics: PortfolioScrapeDiagnostics;
+} | {
+  ok: false;
+  error: string;
+}> {
+  try {
+    const authHeaders = await getAdminBearerHeader();
+    const resp = await fetch('/api/edge/portfolio-scrape', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ url }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as {
+      ok?: boolean;
+      project?: CompletedWebProject;
+      diagnostics?: PortfolioScrapeDiagnostics;
+      error?: string;
+    };
+    if (!resp.ok || !data.ok || !data.project || !data.diagnostics) {
+      return {
+        ok: false,
+        error: data.error || 'Không thể trích xuất thông tin từ đường dẫn này.',
+      };
+    }
+    return {
+      ok: true,
+      project: data.project,
+      diagnostics: data.diagnostics,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Lỗi kết nối dịch vụ quét URL.',
+    };
+  }
+}
+
+
 

@@ -166,7 +166,16 @@ import {
   resolveActiveSeason,
   saveSeasonConfigAtEdge,
 } from './seasonEngine.ts';
-import type { SeasonalThemeConfig } from '../types/ideaForm.ts';
+import {
+  buildRobotsTxt,
+  buildSitemapXml,
+  loadSeoConfigAtEdge,
+  runDeterministicSeoAudit,
+  saveSeoConfigAtEdge,
+  type SitemapCmsPost,
+} from './seoEngine.ts';
+import { scrapePublicWebsitePureCode } from './portfolioScraperEngine.ts';
+import type { PublicSeoConfig, SeasonalThemeConfig } from '../types/ideaForm.ts';
 
 export interface EdgeEnv {
   GEMINI_API_KEY?: string;
@@ -585,6 +594,111 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
         ...corsHeaders,
         'Cache-Control': 'no-store',
         'X-CF-Season': resolved.season,
+      }
+    );
+  }
+
+  // Route 1D: GET /api/edge/seo-config — Public read-only Edge SEO config + deterministic audit
+  if (pathname === '/api/edge/seo-config' && (method === 'GET' || method === 'HEAD')) {
+    const kvBinding = env.CORE_CACHE_KV || env.KV;
+    const { config, kvBacked } = await loadSeoConfigAtEdge(kvBinding);
+    const audit = runDeterministicSeoAudit(config);
+    const extraHeaders: Record<string, string> = {
+      ...corsHeaders,
+      'Cache-Control': 'public, max-age=30, stale-while-revalidate=120',
+    };
+    if (method === 'HEAD') {
+      return new Response(null, {
+        status: 200,
+        headers: { ...buildSecurityHeaders(true), ...extraHeaders },
+      });
+    }
+    return jsonResponse(
+      {
+        config,
+        audit,
+        kvBacked,
+        runtime: env.RUNTIME_NAME || 'cloudflare-worker',
+      },
+      200,
+      extraHeaders
+    );
+  }
+
+  // Route 1E: POST /api/edge/seo-config — Admin-verified Cloudflare KV sync for SEO Studio
+  if (pathname === '/api/edge/seo-config' && method === 'POST') {
+    const adminCheck = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!adminCheck.ok) {
+      return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ seo?: Partial<PublicSeoConfig> }>(request);
+    if (!body || !body.seo || typeof body.seo !== 'object') {
+      return jsonResponse({ error: 'Invalid SEO configuration payload.' }, 400, corsHeaders);
+    }
+
+    const kvBinding = env.CORE_CACHE_KV || env.KV;
+    const { config, kvBacked } = await saveSeoConfigAtEdge(body.seo, kvBinding);
+    const audit = runDeterministicSeoAudit(config);
+
+    return jsonResponse(
+      {
+        ok: true,
+        config,
+        audit,
+        kvBacked,
+        runtime: env.RUNTIME_NAME || 'cloudflare-worker',
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+      }
+    );
+  }
+
+  // Route 1F: GET /api/edge/robots.txt & /api/edge/sitemap.xml — Preview/diagnostics aliases
+  if (pathname === '/api/edge/robots.txt' && (method === 'GET' || method === 'HEAD')) {
+    return serveDynamicRobotsTxt(request, env);
+  }
+  if (pathname === '/api/edge/sitemap.xml' && (method === 'GET' || method === 'HEAD')) {
+    return serveDynamicSitemapXml(request, env);
+  }
+
+  // Route 1G: POST /api/edge/portfolio-scrape — Admin-only 100% Pure-Code URL Extractor Plugin
+  if (pathname === '/api/edge/portfolio-scrape' && method === 'POST') {
+    const adminCheck = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!adminCheck.ok) {
+      return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ url?: string }>(request);
+    if (!body || typeof body.url !== 'string' || !body.url.trim()) {
+      return jsonResponse({ error: 'Vui lòng cung cấp đường dẫn URL hợp lệ.' }, 400, corsHeaders);
+    }
+
+    const scraped = await scrapePublicWebsitePureCode(body.url);
+    if (!scraped.ok) {
+      return jsonResponse({ error: scraped.error }, 422, corsHeaders);
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        project: scraped.data.project,
+        diagnostics: scraped.data.diagnostics,
+        runtime: env.RUNTIME_NAME || 'cloudflare-worker',
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
       }
     );
   }
@@ -4267,3 +4381,58 @@ export async function handleScheduledCron(env: EdgeEnv): Promise<void> {
     // Keep scheduled tech radar resilient
   }
 }
+
+/**
+ * Dynamic Edge /robots.txt generator backed by Cloudflare KV SEO config
+ */
+export async function serveDynamicRobotsTxt(request: Request, env: EdgeEnv): Promise<Response> {
+  const kvBinding = env.CORE_CACHE_KV || env.KV;
+  const { config } = await loadSeoConfigAtEdge(kvBinding);
+  const origin = config.canonicalOrigin || env.APP_URL || new URL(request.url).origin;
+  const body = buildRobotsTxt(config, origin);
+  const headers: Record<string, string> = {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'public, max-age=300, stale-while-revalidate=900',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (request.method.toUpperCase() === 'HEAD') {
+    return new Response(null, { status: 200, headers });
+  }
+  return new Response(body, { status: 200, headers });
+}
+
+/**
+ * Dynamic Edge /sitemap.xml generator backed by Cloudflare KV SEO config + D1 published CMS posts
+ */
+export async function serveDynamicSitemapXml(request: Request, env: EdgeEnv): Promise<Response> {
+  const kvBinding = env.CORE_CACHE_KV || env.KV;
+  const { config } = await loadSeoConfigAtEdge(kvBinding);
+  const origin = config.canonicalOrigin || env.APP_URL || new URL(request.url).origin;
+
+  let cmsPosts: SitemapCmsPost[] = [];
+  if (config.includeCoreCmsInSitemap) {
+    try {
+      const { db } = resolveCoreD1(env);
+      if (db) {
+        const posts = await listCoreCmsPostsD1(db, true);
+        cmsPosts = posts
+          .filter((p) => p.status === 'published' && p.slug)
+          .map((p) => ({ slug: p.slug, updatedAt: p.updatedAt }));
+      }
+    } catch {
+      // Non-fatal: sitemap still renders all static & demo URLs if D1 is not bound
+    }
+  }
+
+  const xml = buildSitemapXml(config, origin, { cmsPosts });
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/xml; charset=utf-8',
+    'Cache-Control': 'public, max-age=300, stale-while-revalidate=900',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (request.method.toUpperCase() === 'HEAD') {
+    return new Response(null, { status: 200, headers });
+  }
+  return new Response(xml, { status: 200, headers });
+}
+

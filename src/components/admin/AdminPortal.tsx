@@ -14,10 +14,12 @@ import {
   FileSpreadsheet,
   FolderKanban,
   Gift,
+  Globe,
   Layers,
   Loader2,
   LogOut,
   Search,
+  SearchCheck,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -47,10 +49,12 @@ import { AdminCrmDevOpsTab } from './AdminCrmDevOpsTab';
 import { AdminDemoSandboxTab } from './AdminDemoSandboxTab';
 import { AdminPackagesPromoTab } from './AdminPackagesPromoTab';
 import { AdminPlaybookTab } from './AdminPlaybookTab';
+import { AdminPortfolioProjectsTab } from './AdminPortfolioProjectsTab';
 import { AdminProjectCrmTab } from './AdminProjectCrmTab';
 import { AdminReferralsCareTab } from './AdminReferralsCareTab';
 import { AdminRefinementHubTab } from './AdminRefinementHubTab';
 import { AdminSecurityEdgeTab } from './AdminSecurityEdgeTab';
+import { AdminSeoStudioTab } from './AdminSeoStudioTab';
 import { AdminSubmissionsTab } from './AdminSubmissionsTab';
 
 interface AdminPortalProps {
@@ -86,6 +90,7 @@ export function AdminPortal({
     user,
     authReady,
     isAdmin,
+    siteSettings,
     adminSettings,
     submissions,
     demoSites,
@@ -221,6 +226,11 @@ export function AdminPortal({
           { id: 'refinement_hub', icon: Zap, count: refinementReadyCount },
           { id: 'architect_studio', icon: Cpu },
           { id: 'demo_sandbox', icon: Sparkles },
+          {
+            id: 'portfolio_projects',
+            icon: Globe,
+            count: (siteSettings.completedProjects || []).length,
+          },
           { id: 'core_hub', icon: ShoppingBag },
         ],
       },
@@ -245,6 +255,7 @@ export function AdminPortal({
         labelEn: 'AI & Platform',
         items: [
           { id: 'ai_agents', icon: Bot, count: aiRuns.length },
+          { id: 'seo_studio', icon: SearchCheck },
           { id: 'security_edge', icon: Shield },
           { id: 'config', icon: Sliders },
           { id: 'catalog', icon: Layers },
@@ -256,6 +267,7 @@ export function AdminPortal({
       submissions.length,
       crmSummary.total,
       refinementReadyCount,
+      siteSettings.completedProjects?.length,
       agencyClients.length,
       agencyContracts.length,
       agencyInvoices.length,
@@ -859,6 +871,9 @@ export function AdminPortal({
               onNotify={onNotify}
             />
           )}
+          {activeTab === 'portfolio_projects' && (
+            <AdminPortfolioProjectsTab onNotify={onNotify} />
+          )}
           {activeTab === 'core_hub' && (
             <AdminCoreHubTab
               onOpenCoreWorkspace={onOpenCoreWorkspace}
@@ -881,6 +896,7 @@ export function AdminPortal({
             <AdminReferralsCareTab onNotify={onNotify} />
           )}
           {activeTab === 'ai_agents' && <AdminAiAgentsTab onNotify={onNotify} />}
+          {activeTab === 'seo_studio' && <AdminSeoStudioTab onNotify={onNotify} />}
           {activeTab === 'security_edge' && <AdminSecurityEdgeTab onNotify={onNotify} />}
           {activeTab === 'config' && <AdminConfigTab onNotify={onNotify} />}
           {activeTab === 'catalog' && (

@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { CompletedProjectsSection } from './components/CompletedProjectsSection';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroSection, type SolutionNeedId } from './components/HeroSection';
@@ -17,6 +18,7 @@ import { MetricStripAndProcess } from './components/MetricStripAndProcess';
 import { PlaybookDrawer } from './components/PlaybookDrawer';
 import { SeasonalAtmosphereCanvas } from './components/SeasonalAtmosphereCanvas';
 import { SeasonalThemeControl } from './components/SeasonalThemeControl';
+import { type SeoActiveView, useSeoHead } from './components/SeoHeadManager';
 import { Step1BasicInfo } from './components/Step1BasicInfo';
 import { Step2ExtendedInfo } from './components/Step2ExtendedInfo';
 import { Step3ReviewConfirm } from './components/Step3ReviewConfirm';
@@ -62,6 +64,7 @@ const CoreLiveWorkspacePage = lazy(() =>
 import { PublicCaseStudiesStrip } from './components/PublicCaseStudiesStrip';
 import type { CoreWorkspaceTab } from './components/core/CoreLiveWorkspacePage';
 import {
+  CompletedWebProject,
   DemoStyleId,
   FormStep,
   FrontendPlaybookKey,
@@ -303,6 +306,28 @@ export default function App() {
 
   const formCardRef = useRef<HTMLDivElement>(null);
   const lastTrackedPageRef = useRef<string>('');
+
+  const activeSeoView: SeoActiveView = activeCustomDemoId
+    ? 'preview'
+    : activeClientPortalToken
+      ? 'client'
+      : activeDealRoomToken
+        ? 'deal'
+        : isAdminView
+          ? 'admin'
+          : activeCoreTab
+            ? 'core'
+            : standaloneDemoStyle
+              ? 'demo'
+              : 'home';
+
+  useSeoHead({
+    seoConfig: siteSettings.seo,
+    lang,
+    activeView: activeSeoView,
+    demoId: standaloneDemoStyle,
+    coreTab: activeCoreTab,
+  });
 
   // Privacy-first automatic page view tracking across public views & intake steps
   useEffect(() => {
@@ -785,6 +810,40 @@ export default function App() {
       lang === 'en'
         ? `Selected "${template.name.en}" — share any tweaks you want in the brief below!`
         : `Đã chọn mẫu "${template.name.vi}" — hãy chia sẻ thêm điểm bạn muốn biến tấu để Studio đáp ứng nhanh nhất nhé!`
+    );
+    window.setTimeout(scrollToFormTop, 100);
+  };
+
+  const handleAdoptCompletedProjectForBrief = (project: CompletedWebProject) => {
+    const tagLine =
+      lang === 'en'
+        ? `[Live Reference Project: ${project.title.en} (${project.url}) — ${project.category.en}]`
+        : `[Tham khảo dự án thực tế: ${project.title.vi} (${project.url}) — ${project.category.vi}]`;
+
+    setFormData((prev) => {
+      const existingNotes = (prev.freeformNotes || '').trim();
+      const nextNotes = existingNotes.includes(project.domain)
+        ? existingNotes
+        : existingNotes
+          ? `${existingNotes}\n${tagLine}`
+          : tagLine;
+
+      return {
+        ...prev,
+        templateReferenceUrl: project.url,
+        websiteType: prev.websiteType || project.suggestedWebsiteType || 'custom_webapp',
+        brandColors:
+          prev.brandColors.length > 0 ? prev.brandColors : [project.themeColor, '#0B192C'],
+        freeformNotes: nextNotes,
+      };
+    });
+
+    setSubmittedRecord(null);
+    setCurrentStep(1);
+    showToast(
+      lang === 'en'
+        ? `Linked "${project.title.en}" as your reference — describe your business below for a free Demo!`
+        : `Đã gắn dự án thực tế "${project.title.vi}" làm mẫu tham khảo — hãy điền thông tin để nhận bản Demo 0đ!`
     );
     window.setTimeout(scrollToFormTop, 100);
   };
@@ -1623,6 +1682,10 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        <CompletedProjectsSection
+          onAdoptProjectForBrief={handleAdoptCompletedProjectForBrief}
+        />
 
         <MetricStripAndProcess
           onOpenTemplate={(templateId) => {

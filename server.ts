@@ -11,7 +11,12 @@ import http from 'http';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { createCloudflareD1RestAdapter } from './src/edge/cloudflareDb.ts';
-import { type EdgeEnv, handleEdgeApiRequest } from './src/edge/router.ts';
+import {
+  type EdgeEnv,
+  handleEdgeApiRequest,
+  serveDynamicRobotsTxt,
+  serveDynamicSitemapXml,
+} from './src/edge/router.ts';
 import { buildSecurityHeaders } from './src/edge/security.ts';
 import { getLocalD1SqliteAdapter } from './src/server/localD1Sqlite.ts';
 
@@ -50,7 +55,7 @@ function getRuntimeEnv(): EdgeEnv {
   };
 }
 
-async function bridgeExpressToEdge(req: ExpressRequest, res: ExpressResponse): Promise<void> {
+function toWebRequest(req: ExpressRequest): Request {
   const protocol = req.protocol || 'http';
   const host = req.get('host') || `localhost:${PORT}`;
   const fullUrl = `${protocol}://${host}${req.originalUrl}`;
@@ -73,13 +78,14 @@ async function bridgeExpressToEdge(req: ExpressRequest, res: ExpressResponse): P
         : JSON.stringify(req.body)
       : undefined;
 
-  const webRequest = new Request(fullUrl, {
+  return new Request(fullUrl, {
     method,
     headers,
     body: rawBody,
   });
+}
 
-  const webResponse = await handleEdgeApiRequest(webRequest, getRuntimeEnv());
+async function sendWebResponse(webResponse: Response, res: ExpressResponse): Promise<void> {
   res.status(webResponse.status);
   webResponse.headers.forEach((val, key) => {
     res.setHeader(key, val);
@@ -88,11 +94,28 @@ async function bridgeExpressToEdge(req: ExpressRequest, res: ExpressResponse): P
   res.send(text);
 }
 
+async function bridgeExpressToEdge(req: ExpressRequest, res: ExpressResponse): Promise<void> {
+  const webResponse = await handleEdgeApiRequest(toWebRequest(req), getRuntimeEnv());
+  await sendWebResponse(webResponse, res);
+}
+
 async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
   app.disable('x-powered-by');
   app.use(express.json({ limit: '15mb' }));
+
+  // Mount dynamic SEO /robots.txt and /sitemap.xml identical to Cloudflare Workers Edge
+  app.get('/robots.txt', (req, res) => {
+    void serveDynamicRobotsTxt(toWebRequest(req), getRuntimeEnv()).then((r) =>
+      sendWebResponse(r, res)
+    );
+  });
+  app.get('/sitemap.xml', (req, res) => {
+    void serveDynamicSitemapXml(toWebRequest(req), getRuntimeEnv()).then((r) =>
+      sendWebResponse(r, res)
+    );
+  });
 
   // Mount unified /api/* Edge Gateway routes
   app.all('/api/*', (req, res) => {

@@ -30,6 +30,7 @@ export function Header({ onStartForm }: HeaderProps) {
 
   const navLinks = [
     { href: '#bieu-mau', label: t.nav.submitIdea },
+    { href: '#du-an-da-lam', label: lang === 'en' ? 'Live Projects' : 'Dự án đã làm' },
     { href: '#giai-phap', label: lang === 'en' ? '3 Solutions' : '3 Giải pháp' },
     { href: '#mau-demo', label: t.nav.liveDemos },
     { href: '#quy-trinh', label: t.nav.process },
