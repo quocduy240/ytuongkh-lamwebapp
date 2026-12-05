@@ -25,6 +25,7 @@ import {
   AiTaskPriority,
   AiTier,
 } from '../../types/ideaForm';
+import { EdgeAgentBridgePanel } from './EdgeAgentBridgePanel';
 
 interface AdminAiAgentsTabProps {
   onNotify: (msg: string) => void;
@@ -823,6 +824,9 @@ export function AdminAiAgentsTab({ onNotify }: AdminAiAgentsTabProps) {
           </div>
         )}
       </section>
+
+      {/* Section 5: Isolated Edge AI Agent Bridge, Timeout Guard (3000ms), Fallback & D1 Telemetry */}
+      <EdgeAgentBridgePanel onNotify={onNotify} />
     </div>
   );
 }

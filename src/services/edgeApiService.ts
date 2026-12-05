@@ -20,6 +20,13 @@ import {
   SeasonId,
   StudioMasterPack,
 } from '../types/ideaForm';
+import type { AgentSelfTestCaseResult } from './agent/agentClient';
+import type { AiUsageTelemetrySummary } from './agent/guardrails';
+import type {
+  AgentMatrixSummary,
+  EdgeAgentExecuteRequest,
+  EdgeAgentExecuteResponse,
+} from './agent/schemas';
 
 async function getAdminBearerHeader(): Promise<Record<string, string>> {
   const user = auth.currentUser;
@@ -737,6 +744,81 @@ export async function scrapeCompletedProjectByUrl(url: string): Promise<{
     };
   }
 }
+
+// =========================================================================
+// ISOLATED EDGE AI AGENT BRIDGE & TELEMETRY WRAPPERS (/api/agent/*)
+// =========================================================================
+
+export interface EdgeAgentTelemetryPayload {
+  ok: boolean;
+  matrix: AgentMatrixSummary;
+  telemetry: AiUsageTelemetrySummary;
+  bindings: {
+    runtime: string;
+    d1Active: boolean;
+    d1Mode: string;
+    kvActive: boolean;
+    r2Active: boolean;
+    geminiKeyConfigured: boolean;
+  };
+}
+
+export async function executeEdgeAgentAtEdge(
+  payload: EdgeAgentExecuteRequest
+): Promise<EdgeAgentExecuteResponse> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/agent/execute', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify(payload),
+  });
+  const data = (await resp.json().catch(() => ({}))) as EdgeAgentExecuteResponse & { error?: string };
+  if (!data || typeof data.taskId !== 'string') {
+    throw new Error(data?.error || 'Edge Agent request failed.');
+  }
+  return data;
+}
+
+export async function fetchEdgeAgentTelemetryAtEdge(): Promise<EdgeAgentTelemetryPayload> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/agent/telemetry', {
+    method: 'GET',
+    headers: { ...authHeaders },
+  });
+  const data = (await resp.json().catch(() => ({}))) as EdgeAgentTelemetryPayload & { error?: string };
+  if (!resp.ok || !data.ok) {
+    throw new Error(data.error || 'Failed to load Edge Agent telemetry.');
+  }
+  return data;
+}
+
+export async function runEdgeAgentSelfTestAtEdge(): Promise<{
+  ok: boolean;
+  ranAt: string;
+  cases: AgentSelfTestCaseResult[];
+}> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/agent/self-test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify({}),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    ok?: boolean;
+    ranAt?: string;
+    cases?: AgentSelfTestCaseResult[];
+    error?: string;
+  };
+  if (!resp.ok || !Array.isArray(data.cases)) {
+    throw new Error(data.error || 'Failed to execute Edge Agent self-test.');
+  }
+  return {
+    ok: Boolean(data.ok),
+    ranAt: data.ranAt || new Date().toISOString(),
+    cases: data.cases,
+  };
+}
+
 
 
 

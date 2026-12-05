@@ -60,7 +60,7 @@ interface ExecutionContext {
 }
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const workerEnv: EdgeEnv = {
       ...env,
@@ -79,7 +79,7 @@ export default {
 
     // Route all /api/* traffic to unified platform-agnostic Edge API router
     if (url.pathname.startsWith('/api/')) {
-      return handleEdgeApiRequest(request, workerEnv);
+      return handleEdgeApiRequest(request, workerEnv, ctx);
     }
 
     // Block aggressive AI scraping bots at the edge before serving HTML pages

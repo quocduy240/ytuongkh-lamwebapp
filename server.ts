@@ -90,6 +90,24 @@ async function sendWebResponse(webResponse: Response, res: ExpressResponse): Pro
   webResponse.headers.forEach((val, key) => {
     res.setHeader(key, val);
   });
+
+  const contentType = webResponse.headers.get('content-type') || '';
+  if (contentType.includes('text/event-stream') && webResponse.body) {
+    res.flushHeaders?.();
+    const reader = webResponse.body.getReader();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) res.write(Buffer.from(value));
+      }
+    } finally {
+      reader.releaseLock();
+      res.end();
+    }
+    return;
+  }
+
   const text = await webResponse.text();
   res.send(text);
 }

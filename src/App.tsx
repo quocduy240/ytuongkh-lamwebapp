@@ -1445,33 +1445,33 @@ export default function App() {
 
             <div className="season-form-card rounded-2xl border">
             {/* Workspace Card Toolbar: Title + Draft Auto-Save + VI/EN Switcher + Contextual Playbook Button */}
-            <div className="border-b border-slate-200/80 px-4 py-4 sm:px-9 sm:py-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-display text-sm sm:text-base font-bold tracking-tight text-[#0B192C]">
+            <div className="border-b border-slate-200/80 px-3.5 py-3.5 sm:px-9 sm:py-5">
+              <div className="flex items-start justify-between gap-2.5 sm:items-center">
+                <div className="min-w-0">
+                  <p className="font-display text-sm sm:text-base font-bold tracking-tight text-[#0B192C] leading-snug">
                     {t.formCard.title}
                   </p>
                   {!submittedRecord && (
                     <p className="mt-0.5 text-[11px] font-medium text-slate-500">
                       {lang === 'en'
-                        ? 'Auto-saved on this device · Takes under 2 minutes'
-                        : 'Tự động lưu nháp trên thiết bị · Chỉ mất khoảng 2 phút'}
+                        ? 'Auto-saved · Under 2 mins'
+                        : 'Tự lưu nháp · Chỉ ~2 phút'}
                     </p>
                   )}
                 </div>
 
-                <div className="no-print flex flex-wrap items-center gap-2">
+                <div className="no-print flex items-center gap-1.5 sm:gap-2 shrink-0">
                   {/* Unified VI / EN Language Switcher (Preserves all form inputs) */}
                   <div
                     role="group"
                     aria-label="Language switcher"
-                    className="inline-flex items-center rounded-lg border border-slate-200 bg-[#FAFBFD] p-0.5 text-xs"
+                    className="inline-flex items-center rounded-lg border border-slate-200 bg-[#FAFBFD] p-0.5 text-[11px] sm:text-xs"
                   >
                     <button
                       type="button"
                       onClick={() => setLang('vi')}
                       aria-pressed={lang === 'vi'}
-                      className={`min-h-[36px] min-w-[38px] rounded-md px-2.5 py-1.5 font-semibold transition-colors whitespace-nowrap ${
+                      className={`min-h-[34px] min-w-[32px] sm:min-h-[36px] sm:min-w-[38px] rounded-md px-2 sm:px-2.5 py-1 font-semibold transition-colors whitespace-nowrap ${
                         lang === 'vi'
                           ? 'bg-[#0B192C] text-white'
                           : 'text-slate-600 hover:text-[#0B192C]'
@@ -1483,7 +1483,7 @@ export default function App() {
                       type="button"
                       onClick={() => setLang('en')}
                       aria-pressed={lang === 'en'}
-                      className={`min-h-[36px] min-w-[38px] rounded-md px-2.5 py-1.5 font-semibold transition-colors whitespace-nowrap ${
+                      className={`min-h-[34px] min-w-[32px] sm:min-h-[36px] sm:min-w-[38px] rounded-md px-2 sm:px-2.5 py-1 font-semibold transition-colors whitespace-nowrap ${
                         lang === 'en'
                           ? 'bg-[#0B192C] text-white'
                           : 'text-slate-600 hover:text-[#0B192C]'
@@ -1493,76 +1493,160 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Contextual Playbook Button */}
+                  {/* Contextual Playbook Button (Compact label on smartphone) */}
                   <button
                     type="button"
                     onClick={() => setIsPlaybookOpen(true)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex min-h-[38px] sm:min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap shrink-0"
                   >
-                    <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t.formCard.stepGuideBtn}</span>
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="sm:hidden">{lang === 'en' ? 'Guide' : 'Gợi ý'}</span>
+                    <span className="hidden sm:inline">{t.formCard.stepGuideBtn}</span>
                   </button>
                 </div>
               </div>
 
-              {/* 3-Step Stylized Editorial Progress Tabs */}
+              {/* 3-Step Responsive Stepper: Compact Zero-Overflow Segmented Rail on Smartphone + Editorial Cards on Tablet/Desktop */}
               {!submittedRecord && (
-                <ol className="mt-4 sm:mt-5 grid grid-cols-3 gap-1.5 sm:gap-4" aria-label="Form progress">
-                  {([1, 2, 3] as FormStep[]).map((stepNum, idx) => {
-                    const meta = t.formCard.steps[idx];
-                    const isActive = currentStep === stepNum;
-                    const isCompleted = currentStep > stepNum;
-                    const stepCode = `0${stepNum}`;
-                    return (
-                      <li key={stepNum}>
-                        <button
-                          type="button"
-                          onClick={() => handleStepTabClick(stepNum)}
-                          aria-current={isActive ? 'step' : undefined}
-                          className={`group flex min-h-[48px] w-full flex-col justify-center rounded-xl border px-2.5 py-2.5 text-left transition-all sm:px-4 sm:py-3.5 ${
-                            isActive
-                              ? 'border-[#0B192C] bg-[#0B192C] text-white'
-                              : isCompleted
-                                ? 'border-slate-200/90 bg-[#FAFBFD] text-[#0B192C] hover:border-[#0B192C]'
-                                : 'border-slate-200/80 bg-white text-slate-500 hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="inline-flex items-baseline gap-1.5 sm:gap-2 min-w-0">
+                <div className="mt-3.5 sm:mt-5">
+                  {/* Smartphone Compact Segmented Step Rail (< sm) */}
+                  <div className="sm:hidden">
+                    <ol
+                      className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200/90 bg-slate-100/80 p-1"
+                      aria-label="Form progress"
+                    >
+                      {([1, 2, 3] as FormStep[]).map((stepNum) => {
+                        const isActive = currentStep === stepNum;
+                        const isCompleted = currentStep > stepNum;
+                        const compactLabel =
+                          lang === 'en'
+                            ? stepNum === 1
+                              ? 'Basics'
+                              : stepNum === 2
+                                ? 'Details'
+                                : 'Confirm'
+                            : stepNum === 1
+                              ? 'Cơ bản'
+                              : stepNum === 2
+                                ? 'Mở rộng'
+                                : 'Xác nhận';
+                        return (
+                          <li key={stepNum} className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStepTabClick(stepNum)}
+                              aria-current={isActive ? 'step' : undefined}
+                              className={`flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-center transition-all duration-150 ${
+                                isActive
+                                  ? 'bg-[#0B192C] text-white shadow-xs'
+                                  : isCompleted
+                                    ? 'bg-white text-[#0B192C] shadow-[0_1px_2px_rgba(11,25,44,0.06)]'
+                                    : 'text-slate-600 active:bg-white/70'
+                              }`}
+                            >
                               <span
-                                className={`font-mono text-[10.5px] sm:text-[11px] font-semibold tabular-nums shrink-0 ${
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold tabular-nums ${
                                   isActive
-                                    ? 'text-[#FCA5A5]'
+                                    ? 'bg-[#C8102E] text-white'
                                     : isCompleted
-                                      ? 'text-[#C8102E]'
-                                      : 'text-slate-400'
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : 'bg-slate-200/80 text-slate-600'
                                 }`}
                               >
-                                {stepCode}
+                                {isCompleted ? (
+                                  <Check className="h-3 w-3 stroke-[3]" aria-hidden="true" />
+                                ) : (
+                                  stepNum
+                                )}
                               </span>
-                              <span className="font-display text-[11.5px] font-bold sm:text-sm whitespace-nowrap truncate">
-                                {meta.title}
+                              <span className="font-display text-[12px] font-bold leading-none whitespace-nowrap">
+                                {compactLabel}
                               </span>
-                            </span>
-                            {isCompleted && (
-                              <Check
-                                className="h-3.5 w-3.5 shrink-0 text-[#C8102E] stroke-[3]"
-                                aria-hidden="true"
-                              />
-                            )}
-                          </div>
-                          <span
-                            className={`mt-1 hidden text-xs sm:block truncate ${
-                              isActive ? 'text-slate-300' : 'text-slate-500'
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+
+                    {/* Slim Continuous Progress Bar + Quiet Active Step Subtitle */}
+                    <div className="mt-2 flex items-center justify-between gap-2 px-0.5 text-[11px] text-slate-500">
+                      <span className="font-mono font-semibold text-[#0B192C] tabular-nums whitespace-nowrap shrink-0">
+                        {lang === 'en' ? `Step ${currentStep}/3` : `Bước ${currentStep}/3`}
+                      </span>
+                      <span className="text-slate-300" aria-hidden="true">·</span>
+                      <span className="truncate font-medium text-slate-600">
+                        {t.formCard.steps[currentStep - 1]?.subtitle}
+                      </span>
+                    </div>
+                    <div
+                      className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200/80"
+                      aria-hidden="true"
+                    >
+                      <div
+                        className="h-full rounded-full bg-[#C8102E] transition-all duration-200"
+                        style={{ width: `${(currentStep / 3) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Tablet & Desktop Editorial 3-Step Cards (>= sm) */}
+                  <ol className="hidden sm:grid sm:grid-cols-3 sm:gap-4" aria-label="Form progress">
+                    {([1, 2, 3] as FormStep[]).map((stepNum, idx) => {
+                      const meta = t.formCard.steps[idx];
+                      const isActive = currentStep === stepNum;
+                      const isCompleted = currentStep > stepNum;
+                      const stepCode = `0${stepNum}`;
+                      return (
+                        <li key={stepNum}>
+                          <button
+                            type="button"
+                            onClick={() => handleStepTabClick(stepNum)}
+                            aria-current={isActive ? 'step' : undefined}
+                            className={`group flex min-h-[56px] w-full flex-col justify-center rounded-xl border px-4 py-3.5 text-left transition-all ${
+                              isActive
+                                ? 'border-[#0B192C] bg-[#0B192C] text-white'
+                                : isCompleted
+                                  ? 'border-slate-200/90 bg-[#FAFBFD] text-[#0B192C] hover:border-[#0B192C]'
+                                  : 'border-slate-200/80 bg-white text-slate-500 hover:border-slate-300'
                             }`}
                           >
-                            {meta.subtitle}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="inline-flex items-baseline gap-2 min-w-0">
+                                <span
+                                  className={`font-mono text-[11px] font-semibold tabular-nums shrink-0 ${
+                                    isActive
+                                      ? 'text-[#FCA5A5]'
+                                      : isCompleted
+                                        ? 'text-[#C8102E]'
+                                        : 'text-slate-400'
+                                  }`}
+                                >
+                                  {stepCode}
+                                </span>
+                                <span className="font-display text-sm font-bold whitespace-nowrap truncate">
+                                  {meta.title}
+                                </span>
+                              </span>
+                              {isCompleted && (
+                                <Check
+                                  className="h-3.5 w-3.5 shrink-0 text-[#C8102E] stroke-[3]"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </div>
+                            <span
+                              className={`mt-1 block text-xs truncate ${
+                                isActive ? 'text-slate-300' : 'text-slate-500'
+                              }`}
+                            >
+                              {meta.subtitle}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
               )}
             </div>
 
@@ -1731,31 +1815,38 @@ export default function App() {
         onOpenDemo={(sid) => setModalDemoStyle(sid)}
       />
 
-      {/* Smartphone Thumb-Zone Sticky Action Bar (Compact, <= 15% mobile height cap) */}
+      {/* Smartphone Thumb-Zone Sticky Action Bar (Compact, zero text overflow, <= 15% mobile height cap) */}
       {!submittedRecord && (
         <div
           className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_-8px_24px_-12px_rgba(11,25,44,0.14)] md:hidden"
           role="region"
           aria-label={lang === 'en' ? 'Form step actions' : 'Điều hướng bước biểu mẫu'}
         >
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3.5 py-2">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3 py-2">
             {currentStep > 1 ? (
               <button
                 type="button"
                 onClick={handlePrevStep}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-[#0B192C] active:bg-slate-100 whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold text-[#0B192C] active:bg-slate-100 whitespace-nowrap shrink-0"
               >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{t.formCard.backBtn}</span>
               </button>
             ) : (
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] font-bold tracking-wider text-slate-500 tabular-nums">
-                  {lang === 'en' ? `Step ${currentStep}/3` : `Bước ${currentStep}/3`}
-                </p>
-                <p className="truncate text-[11px] font-medium text-slate-400">
-                  {t.formCard.steps[currentStep - 1]?.title}
-                </p>
+              <div className="flex items-center gap-1.5 pl-1 shrink-0">
+                <div className="flex items-center gap-1" aria-hidden="true">
+                  {[1, 2, 3].map((dot) => (
+                    <span
+                      key={dot}
+                      className={`h-1.5 rounded-full transition-all ${
+                        dot === currentStep ? 'w-4 bg-[#C8102E]' : 'w-1.5 bg-slate-300'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="font-mono text-[11px] font-bold text-slate-600 tabular-nums whitespace-nowrap">
+                  {currentStep}/3
+                </span>
               </div>
             )}
 
@@ -1763,10 +1854,16 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleNextStep}
-                className="inline-flex min-h-[44px] flex-1 max-w-[230px] items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 text-sm font-semibold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
+                className="inline-flex min-h-[44px] flex-1 max-w-[220px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
               >
                 <span className="truncate">
-                  {currentStep === 1 ? t.formCard.nextStep1 : t.formCard.nextStep2}
+                  {lang === 'en'
+                    ? currentStep === 1
+                      ? 'Next: Details'
+                      : 'Next: Confirm'
+                    : currentStep === 1
+                      ? 'Bước 2 · Mở rộng'
+                      : 'Bước 3 · Xác nhận'}
                 </span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
@@ -1775,17 +1872,19 @@ export default function App() {
                 type="button"
                 disabled={isSubmitting || (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0)}
                 onClick={() => void handleSubmit()}
-                className="inline-flex min-h-[44px] flex-1 max-w-[240px] items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 text-sm font-semibold text-white shadow-sm active:bg-[#A50D26] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex min-h-[44px] flex-1 max-w-[230px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
               >
                 {isSubmitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
-                    <span className="truncate">{t.step3.submittingBtn}</span>
+                    <span className="truncate">{lang === 'en' ? 'Sending...' : 'Đang gửi...'}</span>
                   </>
                 ) : (
                   <>
-                    <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{t.step3.submitBtn}</span>
+                    <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {lang === 'en' ? 'Send & Get Demo' : 'Gửi & Nhận Demo'}
+                    </span>
                   </>
                 )}
               </button>

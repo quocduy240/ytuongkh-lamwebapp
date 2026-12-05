@@ -175,6 +175,19 @@ import {
   type SitemapCmsPost,
 } from './seoEngine.ts';
 import { scrapePublicWebsitePureCode } from './portfolioScraperEngine.ts';
+import {
+  createEdgeAgentSseStream,
+  type EdgeExecutionContextLike,
+  executeEdgeAgent,
+  type R2BucketLike,
+  runEdgeAgentSelfTestSuite,
+} from '../services/agent/agentClient.ts';
+import { getAiUsageTelemetrySummaryD1 } from '../services/agent/guardrails.ts';
+import {
+  AGENT_CAPABILITY_MATRIX,
+  type EdgeAgentExecuteRequest,
+  isValidTaskId,
+} from '../services/agent/schemas.ts';
 import type { PublicSeoConfig, SeasonalThemeConfig } from '../types/ideaForm.ts';
 
 export interface EdgeEnv {
@@ -207,6 +220,7 @@ export interface EdgeEnv {
     put: (key: string, value: string, options?: { expirationTtl?: number }) => Promise<void>;
     delete?: (key: string) => Promise<void>;
   };
+  R2?: R2BucketLike;
 }
 
 // Lightweight fallback keeps Cloudflare Worker bundle free of frontend catalog/playbook text
@@ -428,7 +442,11 @@ async function safeReadJson<T>(request: Request): Promise<T | null> {
   }
 }
 
-export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Promise<Response> {
+export async function handleEdgeApiRequest(
+  request: Request,
+  env: EdgeEnv,
+  ctx?: EdgeExecutionContextLike
+): Promise<Response> {
   const url = new URL(request.url);
   const pathname = url.pathname;
   const method = request.method.toUpperCase();
@@ -701,6 +719,155 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
         'Cache-Control': 'no-store',
       }
     );
+  }
+
+  // Route 1H: POST /api/agent/execute — Isolated Edge AI Agent (3000ms Guard, SSE, Graceful Fallback)
+  if (pathname === '/api/agent/execute' && method === 'POST') {
+    const adminCheck = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!adminCheck.ok) {
+      return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
+    }
+
+    const body = await safeReadJson<Partial<EdgeAgentExecuteRequest>>(request);
+    if (!body || !isValidTaskId(body.taskId) || typeof body.prompt !== 'string') {
+      return jsonResponse(
+        {
+          error:
+            'Payload không hợp lệ. Yêu cầu taskId thuộc danh sách cho phép và chuỗi prompt.',
+          allowedTasks: AGENT_CAPABILITY_MATRIX.entries.map((e) => e.id),
+        },
+        400,
+        corsHeaders
+      );
+    }
+
+    const { db } = resolveCoreD1(env);
+    const kv = resolveCoreKv(env) || undefined;
+    const callerEmail = adminCheck.admin.email || 'admin';
+    const deps = {
+      apiKey: env.GEMINI_API_KEY,
+      db: db || undefined,
+      kv,
+      r2: env.R2,
+      callerRole: 'admin' as const,
+      callerId: callerEmail,
+      callerEmail,
+      ctx,
+    };
+
+    const agentReq: EdgeAgentExecuteRequest = {
+      taskId: body.taskId,
+      prompt: body.prompt,
+      context:
+        body.context && typeof body.context === 'object' && !Array.isArray(body.context)
+          ? body.context
+          : undefined,
+      lang: body.lang === 'en' ? 'en' : 'vi',
+      stream: Boolean(body.stream),
+      bypassCache: Boolean(body.bypassCache),
+      timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
+      simulateFailure:
+        body.simulateFailure === 'timeout' ||
+        body.simulateFailure === 'upstream_500' ||
+        body.simulateFailure === 'invalid_schema'
+          ? body.simulateFailure
+          : null,
+    };
+
+    const wantsSse =
+      agentReq.stream || (request.headers.get('accept') || '').includes('text/event-stream');
+
+    if (wantsSse) {
+      const stream = createEdgeAgentSseStream(agentReq, deps);
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          ...buildSecurityHeaders(true),
+          ...corsHeaders,
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-store',
+          Connection: 'keep-alive',
+        },
+      });
+    }
+
+    const result = await executeEdgeAgent(agentReq, deps);
+    const httpStatus = !result.ok && result.blockedReason ? 422 : 200;
+    return jsonResponse(result, httpStatus, {
+      ...corsHeaders,
+      'Cache-Control': 'no-store',
+      'X-Edge-Agent-Degraded': String(result.degradedMode),
+      'X-Edge-Agent-Latency-Ms': String(result.latencyMs),
+    });
+  }
+
+  // Route 1I: GET /api/agent/telemetry — D1 ai_usage_logs summary + Balanced Code-vs-AI Matrix
+  if (pathname === '/api/agent/telemetry' && method === 'GET') {
+    const adminCheck = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!adminCheck.ok) {
+      return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
+    }
+
+    const { db, mode } = resolveCoreD1(env);
+    const kv = resolveCoreKv(env);
+    const telemetry = await getAiUsageTelemetrySummaryD1(db || undefined);
+
+    return jsonResponse(
+      {
+        ok: true,
+        matrix: AGENT_CAPABILITY_MATRIX,
+        telemetry,
+        bindings: {
+          runtime: env.RUNTIME_NAME || 'cloudflare-worker',
+          d1Active: Boolean(db),
+          d1Mode: mode,
+          kvActive: Boolean(kv),
+          r2Active: Boolean(env.R2),
+          geminiKeyConfigured: Boolean((env.GEMINI_API_KEY || '').trim()),
+        },
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+      }
+    );
+  }
+
+  // Route 1J: POST /api/agent/self-test — Automated 3-Case Verification (Happy Path / Fallback / Prompt Injection)
+  if (pathname === '/api/agent/self-test' && method === 'POST') {
+    const adminCheck = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!adminCheck.ok) {
+      return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
+    }
+
+    const { db } = resolveCoreD1(env);
+    const kv = resolveCoreKv(env) || undefined;
+    const callerEmail = adminCheck.admin.email || 'admin';
+    const report = await runEdgeAgentSelfTestSuite({
+      apiKey: env.GEMINI_API_KEY,
+      db: db || undefined,
+      kv,
+      r2: env.R2,
+      callerRole: 'admin',
+      callerId: callerEmail,
+      callerEmail,
+      ctx,
+    });
+
+    return jsonResponse(report, 200, {
+      ...corsHeaders,
+      'Cache-Control': 'no-store',
+    });
   }
 
   // Route 2: POST /api/security/prepare-submission

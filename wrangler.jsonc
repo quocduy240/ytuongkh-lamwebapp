@@ -30,16 +30,19 @@
   "triggers": {
     "crons": ["0 1 * * *"]
   }
-  // Cloudflare D1 & KV Production Bindings:
-  // 1) Run: npx wrangler d1 create ytuongkh-core-db
-  // 2) Run: npx wrangler kv namespace create CORE_CACHE_KV
-  // 3) Uncomment below & paste your real database_id / id, then run:
-  //    npx wrangler d1 migrations apply ytuongkh-core-db --remote && npm run cf:deploy
+  // Cloudflare D1, KV & R2 Production Bindings (ytuongkh-lamwebap):
+  // 1) Uncomment below & verify database_id / kv id / bucket_name
+  // 2) Apply migrations:
+  //    npx wrangler d1 migrations apply ytuongkh-lamwebap-db --remote
+  // 3) Set secrets:
+  //    npx wrangler secret put GEMINI_API_KEY
+  // 4) Deploy:
+  //    npx wrangler deploy
   // ,
   // "d1_databases": [
   //   {
   //     "binding": "CORE_DB",
-  //     "database_name": "ytuongkh-core-db",
+  //     "database_name": "ytuongkh-lamwebap-db",
   //     "database_id": "<YOUR_CLOUDFLARE_D1_DATABASE_ID>",
   //     "migrations_dir": "migrations"
   //   }
@@ -48,6 +51,12 @@
   //   {
   //     "binding": "CORE_CACHE_KV",
   //     "id": "<YOUR_CLOUDFLARE_KV_NAMESPACE_ID>"
+  //   }
+  // ],
+  // "r2_buckets": [
+  //   {
+  //     "binding": "R2",
+  //     "bucket_name": "ytuongkh-lamwebap-r2"
   //   }
   // ]
 }
