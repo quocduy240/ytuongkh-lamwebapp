@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Eye,
   Globe,
   Link2,
   MessageSquareText,
@@ -16,6 +15,7 @@ import { ContactChannel, DemoStyleId, IdeaFormData, ValidationErrors } from '../
 import type { AiIntakeAutofillFields } from '../types/refinement';
 import { AiIntakeAutoFillBar } from './AiIntakeAutoFillBar';
 import { InfoTooltip } from './InfoTooltip';
+import { WebsiteTypeVisualSelector } from './WebsiteTypeVisualSelector';
 
 interface Step1BasicInfoProps {
   data: IdeaFormData;
@@ -500,67 +500,15 @@ export function Step1BasicInfo({
           <InfoTooltip guideKey="websiteType" />
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {activeWebsiteTypes.map((type) => {
-            const isSelected = data.websiteType === type.id;
-            return (
-              <div
-                key={type.id}
-                onClick={() => onChange('websiteType', type.id)}
-                role="button"
-                tabIndex={0}
-                aria-pressed={isSelected}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onChange('websiteType', type.id);
-                  }
-                }}
-                className={`group flex min-h-[116px] cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition-all active:scale-[0.99] ${
-                  isSelected
-                    ? 'border-[#0B192C] bg-[#0B192C]/[0.04] ring-1 ring-[#0B192C]'
-                    : 'border-slate-200 bg-white hover:border-slate-400'
-                }`}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-display text-sm font-bold text-[#0B192C]">
-                      {type.label[lang]}
-                    </span>
-                    <span
-                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                        isSelected
-                          ? 'border-[#C8102E] bg-[#C8102E] text-white'
-                          : 'border-slate-300 bg-white'
-                      }`}
-                    >
-                      {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
-                    </span>
-                  </div>
-                  {type.desc && (
-                    <p className="mt-2 text-xs leading-relaxed text-slate-600">{type.desc[lang]}</p>
-                  )}
-                </div>
-
-                {siteSettings.enableDemoShowcase && type.demoStyleId && (
-                  <div className="mt-3 pt-2 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onPreviewDemo(type.demoStyleId!);
-                      }}
-                      className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#C8102E] hover:underline whitespace-nowrap"
-                    >
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t.step1.viewDemoShort}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <WebsiteTypeVisualSelector
+          types={activeWebsiteTypes}
+          selectedTypeId={data.websiteType}
+          lang={lang}
+          enableDemoShowcase={siteSettings.enableDemoShowcase}
+          viewDemoLabel={t.step1.viewDemoShort}
+          onSelect={(typeId) => onChange('websiteType', typeId)}
+          onPreviewDemo={onPreviewDemo}
+        />
 
         {/* Contextual Similar Website URL Input */}
         {selectedTypeObj && (
