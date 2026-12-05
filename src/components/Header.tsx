@@ -37,7 +37,7 @@ export function Header({ onStartForm }: HeaderProps) {
   ];
 
   return (
-    <header className="pt-safe sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
+    <header className="pt-safe season-header-surface sticky top-0 z-30 border-b backdrop-blur-md">
       <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-2.5 sm:gap-8 px-3.5 sm:px-6 lg:px-8">
         {/* Zone 1: Single-line brand wordmark */}
         <a

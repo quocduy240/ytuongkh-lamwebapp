@@ -5,6 +5,7 @@ import {
   LocalizedText,
   PublicPlaybookConfig,
   PublicSiteSettings,
+  SeasonalThemeConfig,
 } from '../types/ideaForm';
 
 export const CURRENT_SCHEMA_VERSION = 4;
@@ -120,6 +121,24 @@ export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
     provider: 'privacy_first',
     ga4MeasurementId: '',
     plausibleDomain: '',
+  },
+  seasonalTheme: {
+    enabled: true,
+    mode: 'interval_cycle',
+    intervalMinutes: 1,
+    enabledSeasons: ['spring', 'summer', 'autumn', 'winter'],
+    fixedSeason: 'spring',
+    timeWindows: [
+      { season: 'spring', startTime: '05:00', endTime: '10:59' },
+      { season: 'summer', startTime: '11:00', endTime: '15:59' },
+      { season: 'autumn', startTime: '16:00', endTime: '20:59' },
+      { season: 'winter', startTime: '21:00', endTime: '04:59' },
+    ],
+    timezone: 'Asia/Ho_Chi_Minh',
+    allowManualSwitch: true,
+    enableAmbientParticles: true,
+    syncWithCloudflareEdge: true,
+    cycleAnchorMs: 1735689600000,
   },
   customFlags: [
     {
@@ -1416,9 +1435,42 @@ export function mergeSiteSettings(
       ...DEFAULT_SITE_SETTINGS.analytics!,
       ...(remote.analytics || {}),
     },
+    seasonalTheme: mergeSeasonalThemeConfig(remote.seasonalTheme),
     customFlags: Array.isArray(remote.customFlags)
       ? remote.customFlags
       : DEFAULT_SITE_SETTINGS.customFlags,
+  };
+}
+
+export function mergeSeasonalThemeConfig(
+  remote?: Partial<SeasonalThemeConfig> | null
+): SeasonalThemeConfig {
+  const base = DEFAULT_SITE_SETTINGS.seasonalTheme!;
+  if (!remote) return base;
+  const validSeasons = new Set(['spring', 'summer', 'autumn', 'winter']);
+  const filteredSeasons = Array.isArray(remote.enabledSeasons)
+    ? remote.enabledSeasons.filter((s): s is SeasonalThemeConfig['fixedSeason'] =>
+        validSeasons.has(s)
+      )
+    : base.enabledSeasons;
+  const parsedInterval = Number(remote.intervalMinutes);
+  const clampedInterval =
+    Number.isFinite(parsedInterval) && parsedInterval >= 0.25 && parsedInterval <= 1440
+      ? Math.round(parsedInterval * 100) / 100
+      : base.intervalMinutes;
+
+  return {
+    ...base,
+    ...remote,
+    intervalMinutes: clampedInterval,
+    enabledSeasons: filteredSeasons.length > 0 ? filteredSeasons : base.enabledSeasons,
+    fixedSeason: validSeasons.has(remote.fixedSeason || '')
+      ? (remote.fixedSeason as SeasonalThemeConfig['fixedSeason'])
+      : base.fixedSeason,
+    timeWindows:
+      Array.isArray(remote.timeWindows) && remote.timeWindows.length > 0
+        ? remote.timeWindows
+        : base.timeWindows,
   };
 }
 

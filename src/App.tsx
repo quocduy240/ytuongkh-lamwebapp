@@ -15,12 +15,15 @@ import { Header } from './components/Header';
 import { HeroSection, type SolutionNeedId } from './components/HeroSection';
 import { MetricStripAndProcess } from './components/MetricStripAndProcess';
 import { PlaybookDrawer } from './components/PlaybookDrawer';
+import { SeasonalAtmosphereCanvas } from './components/SeasonalAtmosphereCanvas';
+import { SeasonalThemeControl } from './components/SeasonalThemeControl';
 import { Step1BasicInfo } from './components/Step1BasicInfo';
 import { Step2ExtendedInfo } from './components/Step2ExtendedInfo';
 import { Step3ReviewConfirm } from './components/Step3ReviewConfirm';
 import { ThankYouView } from './components/ThankYouView';
 import { submitToWebhook } from './config/webhook';
 import { useAppContext } from './context/AppContext';
+import { SeasonThemeProvider } from './context/SeasonThemeContext';
 import { getMockIdeaFormData } from './data/mockData';
 import { trackPageView } from './services/analyticsService';
 import { prepareSubmissionAtEdge } from './services/edgeApiService';
@@ -1329,57 +1332,59 @@ export default function App() {
   const hasAnyValidationError = hasErrors(errors);
 
   return (
-    <div
-      className={`min-h-screen flex flex-col bg-[#F8FAFC] text-[#0B192C] ${
-        !submittedRecord ? 'pb-20 md:pb-0' : ''
-      }`}
-    >
-      <Header onStartForm={scrollToFormTop} />
+    <SeasonThemeProvider rawConfig={siteSettings.seasonalTheme} activeOnPage={true}>
+      <div
+        className={`season-shell relative min-h-screen flex flex-col text-[#0B192C] ${
+          !submittedRecord ? 'pb-20 md:pb-0' : ''
+        }`}
+      >
+        <SeasonalAtmosphereCanvas />
+        <Header onStartForm={scrollToFormTop} />
 
-      <main className="flex-1">
-        <HeroSection
-          onStartForm={scrollToFormTop}
-          onSelectSolutionNeed={handleSelectSolutionNeed}
-        />
+        <main className="relative z-10 flex-1">
+          <HeroSection
+            onStartForm={scrollToFormTop}
+            onSelectSolutionNeed={handleSelectSolutionNeed}
+          />
 
-        {/* Crisp Bright Studio Intake Card */}
-        <section
-          id="bieu-mau"
-          ref={formCardRef}
-          aria-label={t.formCard.title}
-          className="relative z-10 mx-auto -mt-8 max-w-4xl px-3.5 sm:-mt-12 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
-        >
-          {/* Warm Referral Attribution Ribbon when arriving via ?ref=CODE */}
-          {formData.referralCode && !submittedRecord && (
-            <div className="no-print mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs text-emerald-950">
-              <div className="flex items-center gap-2 min-w-0">
-                <Gift className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <p className="leading-snug">
-                  <strong className="font-semibold">
-                    {lang === 'en' ? 'Friend Referral Active:' : 'Ưu đãi Khách hàng Giới thiệu:'}
-                  </strong>{' '}
-                  <span className="font-mono font-bold text-[#0B192C]">
-                    {formData.referralCode}
-                  </span>{' '}
-                  <span className="text-emerald-800">
-                    {lang === 'en'
-                      ? '— Your welcome discount will be attached to this project brief.'
-                      : '— Quyền lợi giảm giá bạn thân sẽ được tự động gắn vào hồ sơ dự án này.'}
-                  </span>
-                </p>
+          {/* Crisp Bright Studio Intake Card */}
+          <section
+            id="bieu-mau"
+            ref={formCardRef}
+            aria-label={t.formCard.title}
+            className="relative z-10 mx-auto -mt-8 max-w-4xl px-3.5 sm:-mt-12 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
+          >
+            {/* Warm Referral Attribution Ribbon when arriving via ?ref=CODE */}
+            {formData.referralCode && !submittedRecord && (
+              <div className="no-print mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs text-emerald-950">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Gift className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <p className="leading-snug">
+                    <strong className="font-semibold">
+                      {lang === 'en' ? 'Friend Referral Active:' : 'Ưu đãi Khách hàng Giới thiệu:'}
+                    </strong>{' '}
+                    <span className="font-mono font-bold text-[#0B192C]">
+                      {formData.referralCode}
+                    </span>{' '}
+                    <span className="text-emerald-800">
+                      {lang === 'en'
+                        ? '— Your welcome discount will be attached to this project brief.'
+                        : '— Quyền lợi giảm giá bạn thân sẽ được tự động gắn vào hồ sơ dự án này.'}
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={lang === 'en' ? 'Remove referral code' : 'Gỡ mã giới thiệu'}
+                  onClick={() => handleFieldChange('referralCode', '')}
+                  className="shrink-0 rounded p-1 text-emerald-700 hover:bg-emerald-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                aria-label={lang === 'en' ? 'Remove referral code' : 'Gỡ mã giới thiệu'}
-                onClick={() => handleFieldChange('referralCode', '')}
-                className="shrink-0 rounded p-1 text-emerald-700 hover:bg-emerald-100"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+            )}
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_20px_50px_-24px_rgba(11,25,44,0.12)]">
+            <div className="season-form-card rounded-2xl border">
             {/* Workspace Card Toolbar: Title + Draft Auto-Save + VI/EN Switcher + Contextual Playbook Button */}
             <div className="border-b border-slate-200/80 px-4 py-4 sm:px-9 sm:py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1726,6 +1731,9 @@ export default function App() {
         </div>
       )}
 
+      {/* Compact, Refined 4-Season Switcher Control */}
+      <SeasonalThemeControl hasMobileBottomBar={!submittedRecord} />
+
       {/* Non-overlapping Responsive Toast Notification (Full-width balanced on Mobile, Top-Right on Desktop) */}
       <AnimatePresence>
         {toastMessage && (
@@ -1743,5 +1751,6 @@ export default function App() {
         )}
       </AnimatePresence>
     </div>
+    </SeasonThemeProvider>
   );
 }

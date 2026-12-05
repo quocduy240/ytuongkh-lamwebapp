@@ -161,6 +161,12 @@ import {
   verifyFirebaseUserBearer,
   verifyTurnstileToken,
 } from './security.ts';
+import {
+  loadSeasonConfigAtEdge,
+  resolveActiveSeason,
+  saveSeasonConfigAtEdge,
+} from './seasonEngine.ts';
+import type { SeasonalThemeConfig } from '../types/ideaForm.ts';
 
 export interface EdgeEnv {
   GEMINI_API_KEY?: string;
@@ -506,6 +512,82 @@ export async function handleEdgeApiRequest(request: Request, env: EdgeEnv): Prom
   }
 
   const projectId = env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853';
+
+  // Route 1B: GET /api/edge/season-state — Cloudflare Edge Clock + KV-cached 4-Season state
+  if (pathname === '/api/edge/season-state' && (method === 'GET' || method === 'HEAD')) {
+    const startMs = Date.now();
+    const kvBinding = env.CORE_CACHE_KV || env.KV;
+    const { config, kvBacked } = await loadSeasonConfigAtEdge(kvBinding);
+
+    // Inspect Cloudflare request.cf metadata when running at Cloudflare Edge
+    const cfMeta = (request as Request & { cf?: { colo?: string; timezone?: string } }).cf;
+    const edgeColo = typeof cfMeta?.colo === 'string' ? cfMeta.colo : undefined;
+    const edgeTimezone = typeof cfMeta?.timezone === 'string' ? cfMeta.timezone : undefined;
+
+    const resolved = resolveActiveSeason(config, Date.now());
+    const durMs = Math.max(0, Date.now() - startMs);
+
+    const extraHeaders: Record<string, string> = {
+      ...corsHeaders,
+      'Cache-Control': 'public, max-age=5, stale-while-revalidate=30',
+      'X-CF-Season': resolved.season,
+      'Server-Timing': `cf-season;dur=${durMs};desc="${resolved.season}"`,
+    };
+
+    if (method === 'HEAD') {
+      return new Response(null, {
+        status: 200,
+        headers: { ...buildSecurityHeaders(true), ...extraHeaders },
+      });
+    }
+
+    return jsonResponse(
+      {
+        ...resolved,
+        edgeColo: edgeColo || (env.RUNTIME_NAME === 'cloudflare-worker' ? 'EDGE' : 'LOCAL'),
+        edgeTimezone: edgeTimezone || resolved.edgeTimezone,
+        kvBacked,
+        runtime: env.RUNTIME_NAME || 'cloudflare-worker',
+      },
+      200,
+      extraHeaders
+    );
+  }
+
+  // Route 1C: POST /api/edge/season-config — Admin-verified Cloudflare KV sync for 4-Season schedule
+  if (pathname === '/api/edge/season-config' && method === 'POST') {
+    const adminCheck = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!adminCheck.ok) {
+      return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ seasonalTheme?: Partial<SeasonalThemeConfig> }>(request);
+    if (!body || !body.seasonalTheme || typeof body.seasonalTheme !== 'object') {
+      return jsonResponse({ error: 'Invalid seasonalTheme configuration payload.' }, 400, corsHeaders);
+    }
+
+    const kvBinding = env.CORE_CACHE_KV || env.KV;
+    const { config, kvBacked } = await saveSeasonConfigAtEdge(body.seasonalTheme, kvBinding);
+    const resolved = resolveActiveSeason(config, Date.now());
+
+    return jsonResponse(
+      {
+        ok: true,
+        kvBacked,
+        runtime: env.RUNTIME_NAME || 'cloudflare-worker',
+        ...resolved,
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+        'X-CF-Season': resolved.season,
+      }
+    );
+  }
 
   // Route 2: POST /api/security/prepare-submission
   // Verifies Honeypot, Time-Trap, optional Turnstile, Layer-2 Anti-Spam Cooldown (Admin exempt),

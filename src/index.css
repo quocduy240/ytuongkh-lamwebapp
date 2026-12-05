@@ -14,28 +14,99 @@
   --color-crimson-700: #A50D26;
 }
 
+:root {
+  --season-canvas: #F8FAFC;
+  --season-surface-tint: #FFFFFF;
+  --season-border: rgba(203, 213, 225, 0.85);
+  --season-accent: #C8102E;
+  --season-secondary: #0B192C;
+  --season-aura-primary: transparent;
+  --season-aura-secondary: transparent;
+  --season-ribbon: linear-gradient(90deg, #0B192C 0%, #C8102E 100%);
+  --season-header-bg: rgba(255, 255, 255, 0.94);
+  --season-card-glow: rgba(11, 25, 44, 0.11);
+}
+
+/* Xuân — Khởi sắc Hoa Đào & Lá Non (Porcelain Ivory + Soft Blossom & Sage) */
+html[data-season="spring"] {
+  --season-canvas: #FAFDF9;
+  --season-surface-tint: #FFFDFD;
+  --season-border: rgba(212, 228, 217, 0.9);
+  --season-accent: #BE185D;
+  --season-secondary: #059669;
+  --season-aura-primary: rgba(244, 114, 182, 0.11);
+  --season-aura-secondary: rgba(16, 185, 129, 0.09);
+  --season-ribbon: linear-gradient(90deg, #059669 0%, #EC4899 52%, #BE185D 100%);
+  --season-header-bg: rgba(252, 254, 251, 0.92);
+  --season-card-glow: rgba(190, 24, 93, 0.1);
+}
+
+/* Hạ — Nắng Sớm Biển Xanh (Crisp Coastal Sky + Sunbeam Gold) */
+html[data-season="summer"] {
+  --season-canvas: #F6FBFF;
+  --season-surface-tint: #FFFFFF;
+  --season-border: rgba(202, 224, 242, 0.9);
+  --season-accent: #0284C7;
+  --season-secondary: #D97706;
+  --season-aura-primary: rgba(14, 165, 233, 0.12);
+  --season-aura-secondary: rgba(245, 158, 11, 0.11);
+  --season-ribbon: linear-gradient(90deg, #0284C7 0%, #38BDF8 50%, #F59E0B 100%);
+  --season-header-bg: rgba(248, 252, 255, 0.92);
+  --season-card-glow: rgba(2, 132, 199, 0.11);
+}
+
+/* Thu — Lá Phong Vàng & Hoàng Hôn (Warm Archival Cream + Amber & Maple Crimson) */
+html[data-season="autumn"] {
+  --season-canvas: #FDFBF6;
+  --season-surface-tint: #FFFEFC;
+  --season-border: rgba(235, 220, 200, 0.92);
+  --season-accent: #B45309;
+  --season-secondary: #C8102E;
+  --season-aura-primary: rgba(217, 119, 6, 0.12);
+  --season-aura-secondary: rgba(200, 16, 46, 0.08);
+  --season-ribbon: linear-gradient(90deg, #D97706 0%, #B45309 52%, #C8102E 100%);
+  --season-header-bg: rgba(254, 252, 248, 0.92);
+  --season-card-glow: rgba(180, 83, 9, 0.11);
+}
+
+/* Đông — Sương Mai Tinh Khiết & Tuyết Nhẹ (Alpine Frost Slate + Crisp Sapphire) */
+html[data-season="winter"] {
+  --season-canvas: #F4F8FD;
+  --season-surface-tint: #FCFEFF;
+  --season-border: rgba(206, 219, 238, 0.92);
+  --season-accent: #1D4ED8;
+  --season-secondary: #0EA5E9;
+  --season-aura-primary: rgba(59, 130, 246, 0.11);
+  --season-aura-secondary: rgba(99, 102, 241, 0.09);
+  --season-ribbon: linear-gradient(90deg, #0F172A 0%, #1D4ED8 52%, #38BDF8 100%);
+  --season-header-bg: rgba(247, 250, 254, 0.92);
+  --season-card-glow: rgba(29, 78, 216, 0.11);
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: #F8FAFC;
+    background-color: var(--season-canvas);
     color: #0B192C;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
+    transition: background-color 950ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   body {
     min-height: 100vh;
     min-height: 100dvh;
-    background-color: #F8FAFC;
+    background-color: var(--season-canvas);
     color: #0B192C;
     overflow-x: clip;
     -webkit-tap-highlight-color: rgba(11, 25, 44, 0.08);
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
+    transition: background-color 950ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   img,
@@ -74,6 +145,50 @@
     outline: 2px solid #0B192C;
     outline-offset: 2px;
   }
+}
+
+/* Smooth Seasonal Shell & Atmospheric Layer */
+.season-shell {
+  background-color: var(--season-canvas);
+  transition: background-color 950ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.season-header-surface {
+  background-color: var(--season-header-bg);
+  border-color: var(--season-border);
+  transition:
+    background-color 900ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.season-top-ribbon {
+  background-image: var(--season-ribbon);
+  transition: opacity 700ms ease;
+}
+
+.season-form-card {
+  background-color: var(--season-surface-tint);
+  border-color: var(--season-border);
+  box-shadow: 0 22px 54px -26px var(--season-card-glow);
+  transition:
+    background-color 900ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 900ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.season-aura-wash {
+  background:
+    radial-gradient(640px 420px at 8% 4%, var(--season-aura-primary), transparent 68%),
+    radial-gradient(680px 440px at 92% 14%, var(--season-aura-secondary), transparent 70%),
+    radial-gradient(560px 380px at 50% 96%, var(--season-aura-primary), transparent 72%);
+  transition: opacity 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Smooth View Transitions API dissolve for manual season switching */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tabular-nums {

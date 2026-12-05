@@ -14,6 +14,8 @@ import {
   Language,
   LeadQualification,
   ProjectIdentity,
+  SeasonalThemeConfig,
+  SeasonId,
   StudioMasterPack,
 } from '../types/ideaForm';
 
@@ -582,3 +584,57 @@ export async function sendFactoryEmailAtEdge(params: {
     errors: data.errors || [],
   };
 }
+
+export interface EdgeSeasonStateResponse {
+  season: SeasonId;
+  nextSeason: SeasonId;
+  remainingMs: number;
+  intervalMs: number;
+  serverNowMs: number;
+  mode: SeasonalThemeConfig['mode'];
+  enabled: boolean;
+  config: SeasonalThemeConfig;
+  edgeColo?: string;
+  edgeTimezone?: string;
+  kvBacked?: boolean;
+  runtime?: string;
+}
+
+export async function fetchEdgeSeasonState(): Promise<EdgeSeasonStateResponse | null> {
+  try {
+    const resp = await fetch('/api/edge/season-state', { method: 'GET' });
+    if (!resp.ok) return null;
+    return (await resp.json()) as EdgeSeasonStateResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function syncSeasonalConfigToEdge(
+  seasonalTheme: SeasonalThemeConfig
+): Promise<{ ok: boolean; kvBacked?: boolean; season?: SeasonId; error?: string }> {
+  try {
+    const authHeaders = await getAdminBearerHeader();
+    const resp = await fetch('/api/edge/season-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ seasonalTheme }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as {
+      ok?: boolean;
+      kvBacked?: boolean;
+      season?: SeasonId;
+      error?: string;
+    };
+    if (!resp.ok) {
+      return { ok: false, error: data.error || 'Failed to sync seasonal config to Edge.' };
+    }
+    return { ok: true, kvBacked: Boolean(data.kvBacked), season: data.season };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Edge seasonal sync unavailable.',
+    };
+  }
+}
+

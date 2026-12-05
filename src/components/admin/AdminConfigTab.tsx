@@ -1,7 +1,22 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Loader2, Plus, RotateCcw, Save, Shield, Trash2 } from 'lucide-react';
+import {
+  BarChart3,
+  Clock,
+  Cloud,
+  Flower2,
+  Leaf,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Save,
+  Shield,
+  Snowflake,
+  Sun,
+  Trash2,
+} from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { DEFAULT_ADMIN_SETTINGS, DEFAULT_SITE_SETTINGS } from '../../data/defaultConfig';
+import { syncSeasonalConfigToEdge } from '../../services/edgeApiService';
 import { saveAdminSettingsDoc, savePublicConfigDoc } from '../../services/firestoreService';
 import {
   AdminIntegrationsSettings,
@@ -10,6 +25,9 @@ import {
   Language,
   PrdLanguage,
   PublicSiteSettings,
+  SeasonalThemeConfig,
+  SeasonalThemeMode,
+  SeasonId,
 } from '../../types/ideaForm';
 
 interface AdminConfigTabProps {
@@ -38,12 +56,55 @@ export function AdminConfigTab({ onNotify }: AdminConfigTabProps) {
     setSavingPublic(true);
     try {
       await savePublicConfigDoc('site_settings', draftPublic, user.uid);
-      onNotify(t.admin.savedSuccess);
+      if (draftPublic.seasonalTheme) {
+        await syncSeasonalConfigToEdge(draftPublic.seasonalTheme);
+      }
+      onNotify(
+        isEn
+          ? 'Saved public config & synced 4-Season schedule to Cloudflare Edge.'
+          : 'Đã lưu cấu hình Frontend & đồng bộ lịch 4 mùa lên Cloudflare Edge.'
+      );
     } catch {
       onNotify(isEn ? 'Failed to save public settings.' : 'Lỗi khi lưu cấu hình Frontend.');
     } finally {
       setSavingPublic(false);
     }
+  };
+
+  const currentSeasonCfg: SeasonalThemeConfig =
+    draftPublic.seasonalTheme || DEFAULT_SITE_SETTINGS.seasonalTheme!;
+
+  const patchSeasonalTheme = (patch: Partial<SeasonalThemeConfig>) => {
+    setDraftPublic((prev) => ({
+      ...prev,
+      seasonalTheme: {
+        ...(DEFAULT_SITE_SETTINGS.seasonalTheme!),
+        ...(prev.seasonalTheme || {}),
+        ...patch,
+      },
+    }));
+  };
+
+  const toggleSeasonInRotation = (seasonId: SeasonId) => {
+    const existing = currentSeasonCfg.enabledSeasons || ['spring', 'summer', 'autumn', 'winter'];
+    const has = existing.includes(seasonId);
+    if (has && existing.length <= 1) return; // Always keep at least 1 active season
+    const ordered: SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
+    const next = has
+      ? existing.filter((s) => s !== seasonId)
+      : ordered.filter((s) => s === seasonId || existing.includes(s));
+    patchSeasonalTheme({ enabledSeasons: next });
+  };
+
+  const updateTimeWindow = (
+    seasonId: SeasonId,
+    field: 'startTime' | 'endTime',
+    value: string
+  ) => {
+    const nextWindows = currentSeasonCfg.timeWindows.map((win) =>
+      win.season === seasonId ? { ...win, [field]: value } : win
+    );
+    patchSeasonalTheme({ timeWindows: nextWindows });
   };
 
   const handleSavePrivate = async () => {
@@ -400,6 +461,310 @@ export function AdminConfigTab({ onNotify }: AdminConfigTabProps) {
                   />
                 </div>
               )}
+            </div>
+          )}
+        </div>
+
+        {/* 4-Season Living Theme & Cloudflare Edge Schedule Settings */}
+        <div className="border-t border-slate-200 pt-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B192C]">
+                <Flower2 className="h-4 w-4 text-[#C8102E]" aria-hidden="true" />
+                <span>
+                  {isEn
+                    ? 'Four-Season Theme & Cloudflare Edge Rotation Schedule'
+                    : 'Giao diện 4 Mùa (Xuân · Hạ · Thu · Đông) & Lịch chuyển tự động'}
+                </span>
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {isEn
+                  ? 'Smoothly transitions theme atmosphere via CSS variables & Cloudflare Edge HTMLRewriter + KV without interrupting customer typing.'
+                  : 'Tự động luân chuyển sắc thái 4 mùa mượt mà bằng CSS Variables kết hợp Cloudflare Edge (HTMLRewriter + KV), hoàn toàn không ảnh hưởng lúc khách nhập liệu.'}
+              </p>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#0B192C]">
+              <span>{isEn ? 'Enable 4-Season Theme' : 'Bật chủ đề 4 mùa'}</span>
+              <input
+                type="checkbox"
+                checked={currentSeasonCfg.enabled}
+                onChange={(e) => patchSeasonalTheme({ enabled: e.target.checked })}
+                className="h-4 w-4 accent-[#C8102E]"
+              />
+            </label>
+          </div>
+
+          {currentSeasonCfg.enabled && (
+            <div className="space-y-4 rounded-xl border border-slate-200/90 bg-[#F8FAFC] p-4">
+              {/* Row 1: Rotation Mode + Interval (Minutes) + Timezone */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B192C]">
+                    {isEn ? 'Scheduling Mode' : 'Chế độ lịch trình chuyển mùa'}
+                  </label>
+                  <select
+                    value={currentSeasonCfg.mode}
+                    onChange={(e) =>
+                      patchSeasonalTheme({ mode: e.target.value as SeasonalThemeMode })
+                    }
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-[#0B192C]"
+                  >
+                    <option value="interval_cycle">
+                      {isEn
+                        ? 'Auto-rotate by Interval (Minutes)'
+                        : 'Tự chuyển luân phiên theo số phút'}
+                    </option>
+                    <option value="time_schedule">
+                      {isEn
+                        ? 'Daily Time-of-Day Schedule (HH:MM)'
+                        : 'Lịch trình theo khung giờ trong ngày'}
+                    </option>
+                    <option value="calendar_schedule">
+                      {isEn
+                        ? 'Real Calendar Season (Monthly)'
+                        : 'Tự động theo tháng / mùa thực tế'}
+                    </option>
+                    <option value="fixed">
+                      {isEn ? 'Fixed Single Season' : 'Khóa cố định 1 mùa'}
+                    </option>
+                  </select>
+                </div>
+
+                {currentSeasonCfg.mode === 'interval_cycle' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#0B192C]">
+                      {isEn
+                        ? 'Rotation Interval (Minutes · Default 1)'
+                        : 'Chu kỳ đổi mùa (Phút · Mặc định 1 phút)'}
+                    </label>
+                    <div className="mt-1 flex items-center gap-2">
+                      <input
+                        type="number"
+                        step="0.25"
+                        min={0.25}
+                        max={1440}
+                        value={currentSeasonCfg.intervalMinutes}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v) && v >= 0.25 && v <= 1440) {
+                            patchSeasonalTheme({ intervalMinutes: v });
+                          }
+                        }}
+                        className="block w-24 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B192C] tabular-nums"
+                      />
+                      <div className="flex flex-wrap gap-1">
+                        {[0.5, 1, 3, 5, 15].map((presetMin) => (
+                          <button
+                            key={presetMin}
+                            type="button"
+                            onClick={() => patchSeasonalTheme({ intervalMinutes: presetMin })}
+                            className={`rounded-md border px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
+                              currentSeasonCfg.intervalMinutes === presetMin
+                                ? 'border-[#0B192C] bg-[#0B192C] text-white'
+                                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'
+                            }`}
+                          >
+                            {presetMin}p
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {currentSeasonCfg.mode === 'fixed' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#0B192C]">
+                      {isEn ? 'Pinned Season' : 'Chọn mùa cố định'}
+                    </label>
+                    <select
+                      value={currentSeasonCfg.fixedSeason}
+                      onChange={(e) =>
+                        patchSeasonalTheme({ fixedSeason: e.target.value as SeasonId })
+                      }
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-[#0B192C]"
+                    >
+                      <option value="spring">{isEn ? 'Spring (Xuân)' : 'Mùa Xuân (Hoa đào)'}</option>
+                      <option value="summer">{isEn ? 'Summer (Hạ)' : 'Mùa Hạ (Nắng biển)'}</option>
+                      <option value="autumn">{isEn ? 'Autumn (Thu)' : 'Mùa Thu (Lá phong)'}</option>
+                      <option value="winter">{isEn ? 'Winter (Đông)' : 'Mùa Đông (Sương tuyết)'}</option>
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0B192C]">
+                    {isEn ? 'Schedule Timezone' : 'Múi giờ áp dụng lịch trình'}
+                  </label>
+                  <select
+                    value={currentSeasonCfg.timezone}
+                    onChange={(e) => patchSeasonalTheme({ timezone: e.target.value })}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-[#0B192C]"
+                  >
+                    <option value="Asia/Ho_Chi_Minh">Asia/Ho_Chi_Minh (GMT+7)</option>
+                    <option value="UTC">UTC (GMT+0)</option>
+                    <option value="America/Los_Angeles">America/Los_Angeles (PT)</option>
+                    <option value="America/New_York">America/New_York (ET)</option>
+                    <option value="Europe/London">Europe/London (GMT)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 2: Active Seasons Participation */}
+              <div>
+                <p className="text-xs font-semibold text-[#0B192C]">
+                  {isEn
+                    ? 'Enabled Seasons in Rotation (keep at least 1)'
+                    : 'Các mùa tham gia luân chuyển (chọn tối thiểu 1 mùa)'}
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {(
+                    [
+                      { id: 'spring' as SeasonId, vi: 'Xuân', en: 'Spring', icon: Flower2, color: '#BE185D' },
+                      { id: 'summer' as SeasonId, vi: 'Hạ', en: 'Summer', icon: Sun, color: '#0284C7' },
+                      { id: 'autumn' as SeasonId, vi: 'Thu', en: 'Autumn', icon: Leaf, color: '#B45309' },
+                      { id: 'winter' as SeasonId, vi: 'Đông', en: 'Winter', icon: Snowflake, color: '#1D4ED8' },
+                    ]
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = currentSeasonCfg.enabledSeasons.includes(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleSeasonInRotation(item.id)}
+                        className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-[#0B192C] bg-white text-[#0B192C]'
+                            : 'border-slate-200 bg-slate-100/70 text-slate-400'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <Icon
+                            className="h-3.5 w-3.5"
+                            style={{ color: active ? item.color : undefined }}
+                            aria-hidden="true"
+                          />
+                          <span>{isEn ? item.en : item.vi}</span>
+                        </span>
+                        <span className="text-[10px] font-mono">
+                          {active ? (isEn ? 'ON' : 'BẬT') : (isEn ? 'OFF' : 'TẮT')}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Conditional Row: Time-of-Day Schedule Windows */}
+              {currentSeasonCfg.mode === 'time_schedule' && (
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3.5">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B192C]">
+                    <Clock className="h-3.5 w-3.5 text-[#C8102E]" aria-hidden="true" />
+                    <span>
+                      {isEn ? 'Daily Time-of-Day Season Windows' : 'Khung giờ hiển thị từng mùa trong ngày'}
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {currentSeasonCfg.timeWindows.map((win) => (
+                      <div
+                        key={win.season}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-[#F8FAFC] px-3 py-2"
+                      >
+                        <span className="text-xs font-semibold text-[#0B192C] capitalize">
+                          {win.season === 'spring'
+                            ? isEn
+                              ? 'Spring'
+                              : 'Xuân'
+                            : win.season === 'summer'
+                              ? isEn
+                                ? 'Summer'
+                                : 'Hạ'
+                              : win.season === 'autumn'
+                                ? isEn
+                                  ? 'Autumn'
+                                  : 'Thu'
+                                : isEn
+                                  ? 'Winter'
+                                  : 'Đông'}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="time"
+                            value={win.startTime}
+                            onChange={(e) =>
+                              updateTimeWindow(win.season, 'startTime', e.target.value)
+                            }
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-xs text-[#0B192C]"
+                          />
+                          <span className="text-xs text-slate-400">–</span>
+                          <input
+                            type="time"
+                            value={win.endTime}
+                            onChange={(e) =>
+                              updateTimeWindow(win.season, 'endTime', e.target.value)
+                            }
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-xs text-[#0B192C]"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Row 3: UX & Cloudflare Edge Switches */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 text-xs font-medium text-[#0B192C]">
+                  <span>
+                    {isEn
+                      ? 'Show compact manual switcher for visitors'
+                      : 'Hiện nút gọn cho khách tự chuyển mùa'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={currentSeasonCfg.allowManualSwitch}
+                    onChange={(e) => patchSeasonalTheme({ allowManualSwitch: e.target.checked })}
+                    className="h-4 w-4 accent-[#C8102E]"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 text-xs font-medium text-[#0B192C]">
+                  <span>
+                    {isEn
+                      ? 'Subtle ambient seasonal particles'
+                      : 'Hiệu ứng không khí nhẹ (hoa, nắng, lá, tuyết)'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={currentSeasonCfg.enableAmbientParticles}
+                    onChange={(e) =>
+                      patchSeasonalTheme({ enableAmbientParticles: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#0B192C]"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 text-xs font-medium text-[#0B192C]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Cloud className="h-3.5 w-3.5 text-[#0284C7] shrink-0" aria-hidden="true" />
+                    <span>
+                      {isEn
+                        ? 'Cloudflare Edge Clock & KV Sync'
+                        : 'Đồng bộ Cloudflare Edge + KV'}
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={currentSeasonCfg.syncWithCloudflareEdge}
+                    onChange={(e) =>
+                      patchSeasonalTheme({ syncWithCloudflareEdge: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#0284C7]"
+                  />
+                </label>
+              </div>
             </div>
           )}
         </div>

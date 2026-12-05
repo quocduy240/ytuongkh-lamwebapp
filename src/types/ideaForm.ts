@@ -136,6 +136,42 @@ export interface PublicAnalyticsConfig {
   plausibleDomain: string;
 }
 
+export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
+export type SeasonalThemeMode =
+  | 'interval_cycle'
+  | 'time_schedule'
+  | 'calendar_schedule'
+  | 'fixed';
+
+export interface SeasonTimeWindow {
+  season: SeasonId;
+  startTime: string; // HH:MM (24h)
+  endTime: string; // HH:MM (24h)
+}
+
+export interface SeasonalThemeConfig {
+  enabled: boolean;
+  mode: SeasonalThemeMode;
+  /** Auto-rotation interval in minutes (default: 1 minute) */
+  intervalMinutes: number;
+  /** Seasons included in rotation order */
+  enabledSeasons: SeasonId[];
+  /** Fixed season when mode === 'fixed' */
+  fixedSeason: SeasonId;
+  /** Time-of-day windows when mode === 'time_schedule' */
+  timeWindows: SeasonTimeWindow[];
+  /** IANA timezone for schedule evaluation (default: Asia/Ho_Chi_Minh) */
+  timezone: string;
+  /** Allow visitors to manually switch season via compact control */
+  allowManualSwitch: boolean;
+  /** Subtle ambient seasonal atmosphere particles */
+  enableAmbientParticles: boolean;
+  /** Sync clock and schedule through Cloudflare Edge Workers + KV */
+  syncWithCloudflareEdge: boolean;
+  /** Epoch ms anchor for deterministic synchronized cycle across devices */
+  cycleAnchorMs: number;
+}
+
 export type AnalyticsEventType =
   | 'page_view'
   | 'demo_modal_open'
@@ -543,6 +579,7 @@ export interface PublicSiteSettings {
   compression: ImageCompressionConfig;
   security: PublicSecurityConfig;
   analytics?: PublicAnalyticsConfig;
+  seasonalTheme?: SeasonalThemeConfig;
   customFlags: CustomConfigEntry[];
 }
 

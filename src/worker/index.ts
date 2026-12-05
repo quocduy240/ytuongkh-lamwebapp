@@ -8,11 +8,27 @@
  */
 
 import { type EdgeEnv, handleEdgeApiRequest, handleScheduledCron } from '../edge/router.ts';
+import { loadSeasonConfigAtEdge, resolveActiveSeason } from '../edge/seasonEngine.ts';
 import { buildSecurityHeaders, detectAiScraperOrBot } from '../edge/security.ts';
 
 interface CloudflareAssetsBinding {
   fetch(input: Request | URL | string, init?: RequestInit): Promise<Response>;
 }
+
+interface HtmlRewriterElementLike {
+  setAttribute(name: string, value: string): HtmlRewriterElementLike;
+  append(content: string, options?: { html?: boolean }): HtmlRewriterElementLike;
+}
+
+interface HtmlRewriterLike {
+  on(
+    selector: string,
+    handlers: { element?: (el: HtmlRewriterElementLike) => void }
+  ): HtmlRewriterLike;
+  transform(response: Response): Response;
+}
+
+declare const HTMLRewriter: (new () => HtmlRewriterLike) | undefined;
 
 interface WorkerEnv extends EdgeEnv {
   ASSETS?: CloudflareAssetsBinding;
@@ -85,6 +101,52 @@ export default {
     const secHeaders = buildSecurityHeaders(false);
     for (const [key, val] of Object.entries(secHeaders)) {
       mutableHeaders.set(key, val);
+    }
+
+    // Cloudflare Edge HTMLRewriter: inject active 4-season theme on first byte (Zero-FOUC)
+    const contentType = mutableHeaders.get('content-type') || '';
+    const isHtmlResponse = isDocumentRequest && contentType.includes('text/html');
+    if (isHtmlResponse && typeof HTMLRewriter === 'function') {
+      try {
+        const edgeStartMs = Date.now();
+        const kvBinding = env.CORE_CACHE_KV || env.KV;
+        const { config } = await loadSeasonConfigAtEdge(kvBinding);
+        const resolved = resolveActiveSeason(config, Date.now());
+        const durMs = Math.max(0, Date.now() - edgeStartMs);
+
+        if (resolved.enabled) {
+          mutableHeaders.set('X-CF-Season', resolved.season);
+          mutableHeaders.set(
+            'Server-Timing',
+            `cf-season;dur=${durMs};desc="${resolved.season}"`
+          );
+
+          const baseResp = new Response(assetResponse.body, {
+            status: assetResponse.status,
+            statusText: assetResponse.statusText,
+            headers: mutableHeaders,
+          });
+
+          return new HTMLRewriter()
+            .on('html', {
+              element(el) {
+                el.setAttribute('data-season', resolved.season);
+              },
+            })
+            .on('head', {
+              element(el) {
+                // Allowlisted scalar season identifier only — zero untrusted user string injection
+                el.append(
+                  `<meta name="cf-season-edge" content="${resolved.season}" data-remaining-ms="${resolved.remainingMs}" data-server-ms="${resolved.serverNowMs}" />`,
+                  { html: true }
+                );
+              },
+            })
+            .transform(baseResp);
+        }
+      } catch {
+        // Graceful degradation: serve normal asset response if HTMLRewriter fails
+      }
     }
 
     return new Response(assetResponse.body, {
