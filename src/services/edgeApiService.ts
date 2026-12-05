@@ -745,6 +745,74 @@ export async function scrapeCompletedProjectByUrl(url: string): Promise<{
   }
 }
 
+export interface CfProvisionedResourceStatus {
+  name: string;
+  id?: string;
+  state: 'created' | 'reused' | 'skipped' | 'failed';
+  message?: string;
+}
+
+export interface ProvisionCloudflareDemoResponse {
+  ok: boolean;
+  mode: 'live' | 'missing_credentials' | 'partial_error';
+  projectSlug: string;
+  d1Name: string;
+  d1Id: string;
+  kvTitle: string;
+  kvId: string;
+  r2Bucket: string;
+  adminToken: string;
+  resources: {
+    d1: CfProvisionedResourceStatus;
+    kv: CfProvisionedResourceStatus;
+    r2: CfProvisionedResourceStatus;
+    queue?: CfProvisionedResourceStatus;
+  };
+  error?: string;
+  hintVi?: string;
+  provisionedAt?: string;
+}
+
+export async function provisionCloudflareDemoInfraAtEdge(params: {
+  projectSlug: string;
+  accountId?: string;
+  includeQueue?: boolean;
+}): Promise<ProvisionCloudflareDemoResponse> {
+  const authHeaders = await getAdminBearerHeader();
+  const resp = await fetch('/api/edge/cf-provision-demo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json().catch(() => ({}))) as Partial<ProvisionCloudflareDemoResponse> & {
+    error?: string;
+  };
+
+  if (!data || typeof data.mode !== 'string') {
+    throw new Error(data?.error || 'Không thể khởi tạo hạ tầng Cloudflare lúc này.');
+  }
+
+  return {
+    ok: Boolean(data.ok),
+    mode: data.mode,
+    projectSlug: data.projectSlug || params.projectSlug,
+    d1Name: data.d1Name || `${params.projectSlug}-db`,
+    d1Id: data.d1Id || '',
+    kvTitle: data.kvTitle || `${params.projectSlug}-kv`,
+    kvId: data.kvId || '',
+    r2Bucket: data.r2Bucket || `${params.projectSlug}-r2`,
+    adminToken: data.adminToken || '',
+    resources: data.resources || {
+      d1: { name: `${params.projectSlug}-db`, state: 'failed' },
+      kv: { name: `${params.projectSlug}-kv`, state: 'failed' },
+      r2: { name: `${params.projectSlug}-r2`, state: 'failed' },
+    },
+    error: data.error,
+    hintVi: data.hintVi,
+    provisionedAt: data.provisionedAt,
+  };
+}
+
 // =========================================================================
 // ISOLATED EDGE AI AGENT BRIDGE & TELEMETRY WRAPPERS (/api/agent/*)
 // =========================================================================

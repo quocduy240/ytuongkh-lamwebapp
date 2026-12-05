@@ -894,6 +894,17 @@ export function sanitizeCompletedProjectsList(
       displayOrder: Number.isFinite(Number(item.displayOrder)) ? Number(item.displayOrder) : i + 1,
       scrapedAt: typeof item.scrapedAt === 'string' ? item.scrapedAt : undefined,
       extractorVersion: item.extractorVersion || PORTFOLIO_EXTRACTOR_VERSION,
+      ...(typeof item.isDemoProject === 'boolean' ? { isDemoProject: item.isDemoProject } : {}),
+      ...(typeof item.productionUrl === 'string' &&
+      item.productionUrl.trim().startsWith('https://')
+        ? { productionUrl: item.productionUrl.trim().slice(0, 300) }
+        : {}),
+      ...(typeof item.clientRequestCode === 'string' && item.clientRequestCode.trim()
+        ? { clientRequestCode: sanitizePublicCopy(item.clientRequestCode, 40) }
+        : {}),
+      ...(typeof item.clientName === 'string' && item.clientName.trim()
+        ? { clientName: sanitizePublicCopy(item.clientName, 80) }
+        : {}),
     });
   }
 

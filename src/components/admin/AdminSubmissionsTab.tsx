@@ -33,7 +33,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { AdminConversionRadarPanel } from './AdminConversionRadarPanel';
-import { AiStudioDemoBlueprintModal } from './AiStudioDemoBlueprintModal';
+import {
+  AiStudioDemoBlueprintModal,
+  AiStudioWorkbenchTab,
+} from './AiStudioDemoBlueprintModal';
+import { DemoDeploymentPlaybookPanel } from './DemoDeploymentPlaybookPanel';
 import { ProposalPrintModal } from './ProposalPrintModal';
 import { upsertAdminDealRoom } from '../../services/dealRoomService';
 import { upsertCrmProject } from '../../services/projectCrmService';
@@ -68,9 +72,11 @@ import {
   deleteSubmissionInFirestore,
   saveAiRunToFirestore,
   saveDemoSiteToFirestore,
+  savePublicConfigDoc,
   updateDemoSiteLifecycleInFirestore,
   updateSubmissionWorkflowInFirestore,
 } from '../../services/firestoreService';
+import { sanitizeCompletedProjectsList } from '../../edge/portfolioScraperEngine';
 import {
   buildWorkerEmbedSnippet,
   fetchAdminRefinementOverview,
@@ -79,6 +85,7 @@ import {
 import {
   AiAgentId,
   AiRunRecord,
+  CompletedWebProject,
   DemoFeedbackRecord,
   DemoSiteRecord,
   DomainAdvancedFeature,
@@ -137,6 +144,7 @@ export function AdminSubmissionsTab({
     t,
     user,
     catalog,
+    siteSettings,
     adminSettings,
     agencyCommerce,
     submissions,
@@ -169,6 +177,12 @@ export function AdminSubmissionsTab({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [proposalModalOpen, setProposalModalOpen] = useState(false);
   const [aiStudioBlueprintOpen, setAiStudioBlueprintOpen] = useState(false);
+  const [aiStudioBlueprintTab, setAiStudioBlueprintTab] =
+    useState<AiStudioWorkbenchTab>('blueprint');
+  const openBlueprintAtTab = (tab: AiStudioWorkbenchTab = 'blueprint') => {
+    setAiStudioBlueprintTab(tab);
+    setAiStudioBlueprintOpen(true);
+  };
   const [creatingDealRoom, setCreatingDealRoom] = useState(false);
   const [syncingCrm360, setSyncingCrm360] = useState(false);
   const [radarRefreshTick, setRadarRefreshTick] = useState(0);
@@ -180,6 +194,9 @@ export function AdminSubmissionsTab({
   const [syncedRefinementMap, setSyncedRefinementMap] = useState<
     Record<string, RefinementProject>
   >({});
+  const [refinementPinCountsByKey, setRefinementPinCountsByKey] = useState<Record<string, number>>(
+    {}
+  );
   const [copiedWorkerSnippet, setCopiedWorkerSnippet] = useState(false);
   const [packTab, setPackTab] = useState<'rationale' | 'spec'>('rationale');
   const [copiedPackTab, setCopiedPackTab] = useState(false);
@@ -227,7 +244,15 @@ export function AdminSubmissionsTab({
         for (const p of overview.projects) {
           map[p.projectKey] = p;
         }
+        const pinCounts: Record<string, number> = {};
+        for (const b of overview.batches) {
+          if (b.status !== 'resolved') {
+            const k = b.projectKey.toLowerCase();
+            pinCounts[k] = (pinCounts[k] || 0) + (b.itemCount || b.items?.length || 0);
+          }
+        }
         setSyncedRefinementMap(map);
+        setRefinementPinCountsByKey(pinCounts);
       })
       .catch(() => {
         // Ignore if refinement backend unavailable
@@ -1958,6 +1983,79 @@ export function AdminSubmissionsTab({
                 </div>
               )}
 
+              {/* Interactive 5-Step Demo Deployment Playbook ("Xem là tiến hành ngay") */}
+              <DemoDeploymentPlaybookPanel
+                record={selectedRecord}
+                displayFormData={selectedDisplayFormData}
+                catalog={catalog}
+                adminSettings={adminSettings}
+                lang={lang}
+                isPiiLocked={Boolean(
+                  selectedRecord.piiEncrypted &&
+                    selectedRecord.source !== 'mock' &&
+                    !decryptedMap[selectedRecord.id]
+                )}
+                identity={selectedIdentity}
+                demoSite={selectedDemoSite}
+                demoFeedbacks={selectedFeedbacks}
+                liveRefinementCount={
+                  refinementPinCountsByKey[(selectedIdentity?.demoId || '').toLowerCase()] ||
+                  refinementPinCountsByKey[
+                    `demo-${(selectedDisplayFormData.brandName || selectedRecord.requestCode)
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-+|-+$/g, '')}`
+                  ] ||
+                  0
+                }
+                domainFeatures={domainFeaturesDraft}
+                adminReviewFeedback={adminReviewFeedback}
+                onDecryptPii={
+                  selectedRecord.encryptedPii
+                    ? () => {
+                        void decryptSubmissionPiiBatch([
+                          {
+                            id: selectedRecord.id,
+                            phoneZalo: selectedRecord.encryptedPii?.phoneZalo,
+                            email: selectedRecord.encryptedPii?.email,
+                          },
+                        ])
+                          .then((result) => {
+                            if (Object.keys(result).length > 0) {
+                              setDecryptedMap((prev) => ({ ...prev, ...result }));
+                              onNotify(
+                                isEn
+                                  ? 'Decrypted client contact info successfully.'
+                                  : 'Đã giải mã thành công SĐT/Email của khách hàng.'
+                              );
+                            } else {
+                              onNotify(
+                                isEn
+                                  ? 'Edge decryption unavailable right now. Check PII_ENCRYPTION_KEY in Cloudflare.'
+                                  : 'Chưa thể giải mã từ Edge lúc này. Kiểm tra PII_ENCRYPTION_KEY trên Cloudflare.'
+                              );
+                            }
+                          })
+                          .catch(() => {
+                            onNotify(
+                              isEn
+                                ? 'Could not reach Edge decryption endpoint.'
+                                : 'Không kết nối được API giải mã Edge.'
+                            );
+                          });
+                      }
+                    : undefined
+                }
+                onOpenCrm360={() => void handleOpenIn360Crm()}
+                onOpenBlueprintWorkbench={openBlueprintAtTab}
+                onPreviewLiveDemo={
+                  selectedDemoSite && onPreviewCustomDemo
+                    ? () => onPreviewCustomDemo(selectedDemoSite.demoId)
+                    : undefined
+                }
+                onNotify={onNotify}
+              />
+
               {/* Demo Factory & AI Studio Master Pack Workbench */}
               <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
@@ -2006,7 +2104,7 @@ export function AdminSubmissionsTab({
 
                     <button
                       type="button"
-                      onClick={() => setAiStudioBlueprintOpen(true)}
+                      onClick={() => openBlueprintAtTab('blueprint')}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-[#0B192C] bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132845] whitespace-nowrap shrink-0"
                     >
                       <FileCode2 className="h-3.5 w-3.5 text-[#FCA5A5]" />
@@ -2212,7 +2310,7 @@ export function AdminSubmissionsTab({
 
                   <button
                     type="button"
-                    onClick={() => setAiStudioBlueprintOpen(true)}
+                    onClick={() => openBlueprintAtTab('blueprint')}
                     className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#0B192C] bg-[#FAFBFD] px-3.5 py-2 text-xs font-bold text-[#0B192C] hover:bg-[#0B192C] hover:text-white transition-colors whitespace-nowrap"
                   >
                     <FileCode2 className="h-3.5 w-3.5 text-[#C8102E]" />
@@ -3191,8 +3289,10 @@ export function AdminSubmissionsTab({
           catalog={catalog}
           adminSettings={adminSettings}
           lang={lang}
+          initialTab={aiStudioBlueprintTab}
           identity={selectedIdentity}
           demoSite={selectedDemoSite}
+          demoFeedbacks={selectedFeedbacks}
           domainFeatures={domainFeaturesDraft}
           adminReviewFeedback={adminReviewFeedback}
           onSyncDemoUrlToWorkflow={(url) => {
@@ -3201,6 +3301,29 @@ export function AdminSubmissionsTab({
               deliveredDemoUrl: url,
               status: selectedRecord.status === 'new' ? 'demo_sent' : selectedRecord.status,
             });
+          }}
+          onSaveToPortfolioLibrary={async (newProject: CompletedWebProject) => {
+            if (!user) return;
+            const currentList = sanitizeCompletedProjectsList(siteSettings.completedProjects);
+            const existingIdx = currentList.findIndex(
+              (p) =>
+                p.id === newProject.id ||
+                p.url.replace(/\/+$/, '') === newProject.url.replace(/\/+$/, '') ||
+                (newProject.clientRequestCode &&
+                  p.clientRequestCode === newProject.clientRequestCode)
+            );
+            const nextList =
+              existingIdx >= 0
+                ? currentList.map((p, i) =>
+                    i === existingIdx ? { ...newProject, displayOrder: p.displayOrder } : p
+                  )
+                : [{ ...newProject, displayOrder: 1 }, ...currentList.map((p, i) => ({ ...p, displayOrder: i + 2 }))];
+            const cleaned = sanitizeCompletedProjectsList(nextList);
+            await savePublicConfigDoc(
+              'site_settings',
+              { ...siteSettings, completedProjects: cleaned },
+              user.uid
+            );
           }}
           onNotify={onNotify}
         />

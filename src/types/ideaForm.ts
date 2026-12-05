@@ -656,6 +656,11 @@ export interface CompletedWebProject {
   displayOrder: number;
   scrapedAt?: string;
   extractorVersion?: string;
+  /** Optional Demo-to-Production & Client linkage metadata (Expand-only, backward compatible) */
+  isDemoProject?: boolean;
+  productionUrl?: string;
+  clientRequestCode?: string;
+  clientName?: string;
 }
 
 export interface PublicSiteSettings {

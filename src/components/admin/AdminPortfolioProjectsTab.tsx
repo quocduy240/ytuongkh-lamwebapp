@@ -663,6 +663,26 @@ export function AdminPortfolioProjectsTab({ onNotify }: AdminPortfolioProjectsTa
                           <p className="truncate font-mono text-[11px] text-slate-500">
                             {project.domain}
                           </p>
+                          {(project.isDemoProject || project.clientRequestCode) && (
+                            <p className="mt-0.5 truncate text-[11px] text-slate-600">
+                              <span className="font-semibold text-[#C8102E]">
+                                {project.isDemoProject ? 'DEMO' : 'KH'}
+                              </span>
+                              {project.clientName && <span> · {project.clientName}</span>}
+                              {project.clientRequestCode && (
+                                <span className="font-mono text-slate-500">
+                                  {' '}
+                                  ({project.clientRequestCode})
+                                </span>
+                              )}
+                              {project.productionUrl && (
+                                <span className="font-mono text-emerald-700">
+                                  {' '}
+                                  → {project.productionUrl.replace(/^https?:\/\//, '')}
+                                </span>
+                              )}
+                            </p>
+                          )}
                           <div className="mt-2 flex flex-wrap items-center gap-1.5">
                             <span
                               className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ${

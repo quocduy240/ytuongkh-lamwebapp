@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
   Check,
   CheckCircle2,
   ClipboardPaste,
@@ -8,8 +9,14 @@ import {
   Download,
   ExternalLink,
   FileCode2,
+  Globe,
   KeyRound,
+  Layers,
+  Loader2,
   MessageCircle,
+  MessageSquarePlus,
+  Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -18,6 +25,8 @@ import {
 import {
   AdminIntegrationsSettings,
   CatalogConfig,
+  CompletedWebProject,
+  DemoFeedbackRecord,
   DemoSiteRecord,
   DomainAdvancedFeature,
   IdeaFormData,
@@ -25,23 +34,44 @@ import {
   ProjectIdentity,
   SubmittedRecord,
 } from '../../types/ideaForm';
+import type { RefinementBatch, RefinementProject } from '../../types/refinement';
+import {
+  provisionCloudflareDemoInfraAtEdge,
+  ProvisionCloudflareDemoResponse,
+  scrapeCompletedProjectByUrl,
+} from '../../services/edgeApiService';
+import {
+  fetchAdminRefinementOverview,
+  saveAdminRefinementProject,
+  updateAdminRefinementBatchStatus,
+} from '../../services/refinementService';
 import {
   buildContextualDemoCredentials,
   buildDemoBlueprintFilename,
+  buildRefinementBlueprintFilename,
+  CloudflareAddonServiceId,
   CloudflareInfraConfig,
   DemoLoginContextMode,
   generateAiStudioCloudflareDemoMd,
   generateAiStudioQaAuditPrompts,
+  generateAiStudioRefinementMd,
   generateCloudflareDeployCommands,
   generateCloudflareInfraInjectionPrompt,
   generateClientZaloDemoMessage,
+  generateClientZaloRefinementUpdateMessage,
+  generateGithubActionsCloudflareWorkflow,
   INIT_CF_PROJECT_BASH_SCRIPT,
   parseInitCfProjectOutput,
+  resolveAdaptiveCloudflareStack,
+  resolveDemoVsProductionUrls,
   sanitizeCloudflareProjectSlug,
   suggestCloudflareProjectSlug,
+  UnifiedClientFeedbackItem,
 } from '../../utils/aiStudioDemoBlueprint';
 import { normalizeZaloDirectUrl } from '../../utils/packageEstimator';
 import { downloadTextFile } from '../../utils/promptGenerator';
+
+export type AiStudioWorkbenchTab = 'blueprint' | 'cloudflare' | 'qa' | 'zalo' | 'refine';
 
 interface AiStudioDemoBlueprintModalProps {
   isOpen: boolean;
@@ -51,15 +81,16 @@ interface AiStudioDemoBlueprintModalProps {
   catalog: CatalogConfig;
   adminSettings: AdminIntegrationsSettings;
   lang: Language;
+  initialTab?: AiStudioWorkbenchTab;
   identity?: ProjectIdentity | null;
   demoSite?: DemoSiteRecord;
+  demoFeedbacks?: DemoFeedbackRecord[];
   domainFeatures?: DomainAdvancedFeature[];
   adminReviewFeedback?: string;
   onSyncDemoUrlToWorkflow?: (demoUrl: string) => void;
+  onSaveToPortfolioLibrary?: (project: CompletedWebProject) => Promise<void> | void;
   onNotify: (msg: string) => void;
 }
-
-type WorkbenchTab = 'blueprint' | 'cloudflare' | 'qa' | 'zalo';
 
 const LOCAL_INFRA_CACHE_PREFIX = 'ytuongkh_cf_demo_infra_v1_';
 
@@ -82,11 +113,14 @@ export function AiStudioDemoBlueprintModal({
   catalog,
   adminSettings,
   lang,
+  initialTab = 'blueprint',
   identity,
   demoSite,
+  demoFeedbacks = [],
   domainFeatures = [],
   adminReviewFeedback = '',
   onSyncDemoUrlToWorkflow,
+  onSaveToPortfolioLibrary,
   onNotify,
 }: AiStudioDemoBlueprintModalProps) {
   const isEn = lang === 'en';
@@ -98,23 +132,65 @@ export function AiStudioDemoBlueprintModal({
     [displayFormData, record.requestCode]
   );
 
-  const [activeTab, setActiveTab] = useState<WorkbenchTab>('blueprint');
-  const [projectSlug, setProjectSlug] = useState<string>(defaultSlug);
+  const initialUrlMap = useMemo(
+    () =>
+      resolveDemoVsProductionUrls({
+        formData: displayFormData,
+        projectSlug: defaultSlug,
+        baseDomain,
+        explicitDemoUrl: record.deliveredDemoUrl || demoSite?.subdomainUrl,
+      }),
+    [displayFormData, defaultSlug, baseDomain, record.deliveredDemoUrl, demoSite?.subdomainUrl]
+  );
+
+  const [activeTab, setActiveTab] = useState<AiStudioWorkbenchTab>(initialTab);
+  const [projectSlug, setProjectSlug] = useState<string>(initialUrlMap.demoSlug);
   const [d1Id, setD1Id] = useState<string>('');
   const [kvId, setKvId] = useState<string>('');
-  const [r2Bucket, setR2Bucket] = useState<string>(`${defaultSlug}-r2`);
+  const [r2Bucket, setR2Bucket] = useState<string>(`${initialUrlMap.demoSlug}-r2`);
   const [adminToken, setAdminToken] = useState<string>('');
-  const [demoLiveUrl, setDemoLiveUrl] = useState<string>(
-    record.deliveredDemoUrl || demoSite?.subdomainUrl || `https://${defaultSlug}.${baseDomain}`
-  );
+  const [demoLiveUrl, setDemoLiveUrl] = useState<string>(initialUrlMap.demoUrl);
   const [loginMode, setLoginMode] = useState<DemoLoginContextMode>('auto');
   const [customPassword, setCustomPassword] = useState<string>('');
   const [includeZeroLlmRule, setIncludeZeroLlmRule] = useState<boolean>(true);
   const [includeQaChecklist, setIncludeQaChecklist] = useState<boolean>(true);
+  const [includeGithubActionsWorkflow, setIncludeGithubActionsWorkflow] = useState<boolean>(true);
   const [rawCliPaste, setRawCliPaste] = useState<string>('');
   const [parseFeedback, setParseFeedback] = useState<string | null>(null);
   const [showBashScript, setShowBashScript] = useState<boolean>(false);
+  const [provisioningCfInfra, setProvisioningCfInfra] = useState<boolean>(false);
+  const [cfProvisionResult, setCfProvisionResult] = useState<ProvisionCloudflareDemoResponse | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // D1 Refinement Hub live sync + Auto-Scan Portfolio + Client Feedback -> .md state
+  const [refinementProject, setRefinementProject] = useState<RefinementProject | null>(null);
+  const [refinementBatches, setRefinementBatches] = useState<RefinementBatch[]>([]);
+  const [loadingRefinement, setLoadingRefinement] = useState(false);
+  const [provisioningToken, setProvisioningToken] = useState(false);
+  const [scanningPortfolio, setScanningPortfolio] = useState(false);
+  const [portfolioPublishMode, setPortfolioPublishMode] = useState<'hidden' | 'published'>('hidden');
+  const [lastScannedProject, setLastScannedProject] = useState<CompletedWebProject | null>(null);
+  const [manualFeedbackInput, setManualFeedbackInput] = useState('');
+  const [manualFeedbackPriority, setManualFeedbackPriority] = useState<'high' | 'medium' | 'low'>('high');
+  const [manualFeedbackNotes, setManualFeedbackNotes] = useState<UnifiedClientFeedbackItem[]>([]);
+  const [excludedFeedbackIds, setExcludedFeedbackIds] = useState<Record<string, boolean>>({});
+  const [adminDirective, setAdminDirective] = useState('');
+  const [refinementRound, setRefinementRound] = useState<number>(2);
+  const [markingBatchDone, setMarkingBatchDone] = useState(false);
+  const [customAddonIds, setCustomAddonIds] = useState<CloudflareAddonServiceId[] | null>(null);
+
+  // Reset manual Cloudflare addon overrides & provision result when switching to another client brief
+  useEffect(() => {
+    setCustomAddonIds(null);
+    setCfProvisionResult(null);
+  }, [record.requestCode]);
+
+  // Sync active tab when opened directly from a specific Handbook step
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   // Hydrate per-requestCode local dev infra state (never saved to public Firestore)
   useEffect(() => {
@@ -129,23 +205,32 @@ export function AiStudioDemoBlueprintModal({
 
     const nextSlug = loaded?.projectSlug
       ? sanitizeCloudflareProjectSlug(loaded.projectSlug)
-      : defaultSlug;
+      : initialUrlMap.demoSlug;
+    const resolvedMap = resolveDemoVsProductionUrls({
+      formData: displayFormData,
+      projectSlug: nextSlug,
+      baseDomain,
+      explicitDemoUrl: loaded?.demoLiveUrl || record.deliveredDemoUrl || demoSite?.subdomainUrl,
+    });
     setProjectSlug(nextSlug);
     setD1Id(loaded?.d1Id || '');
     setKvId(loaded?.kvId || '');
     setR2Bucket(loaded?.r2Bucket || `${nextSlug}-r2`);
     setAdminToken(loaded?.adminToken || '');
-    setDemoLiveUrl(
-      loaded?.demoLiveUrl ||
-        record.deliveredDemoUrl ||
-        demoSite?.subdomainUrl ||
-        `https://${nextSlug}.${baseDomain}`
-    );
+    setDemoLiveUrl(resolvedMap.demoUrl);
     setLoginMode(loaded?.loginMode || 'auto');
     setCustomPassword(loaded?.customPassword || '');
     setParseFeedback(null);
     setRawCliPaste('');
-  }, [isOpen, storageKey, defaultSlug, record.deliveredDemoUrl, demoSite?.subdomainUrl, baseDomain]);
+  }, [
+    isOpen,
+    storageKey,
+    initialUrlMap.demoSlug,
+    displayFormData,
+    record.deliveredDemoUrl,
+    demoSite?.subdomainUrl,
+    baseDomain,
+  ]);
 
   // Persist local dev workbench edits to localStorage
   useEffect(() => {
@@ -179,8 +264,65 @@ export function AiStudioDemoBlueprintModal({
   ]);
 
   const cleanSlug = useMemo(() => sanitizeCloudflareProjectSlug(projectSlug), [projectSlug]);
+  const urlMap = useMemo(
+    () =>
+      resolveDemoVsProductionUrls({
+        formData: displayFormData,
+        projectSlug: cleanSlug,
+        baseDomain,
+        explicitDemoUrl: demoLiveUrl,
+      }),
+    [displayFormData, cleanSlug, baseDomain, demoLiveUrl]
+  );
   const filename = useMemo(() => buildDemoBlueprintFilename(cleanSlug), [cleanSlug]);
   const brandName = (displayFormData.brandName || displayFormData.fullName || cleanSlug).trim();
+  const refinementProjectKey = refinementProject?.projectKey || identity?.demoId || urlMap.demoSlug;
+
+  // Fetch matching D1 Refinement Hub project & client comment batches when modal opens
+  const loadRefinementData = async () => {
+    setLoadingRefinement(true);
+    try {
+      const overview = await fetchAdminRefinementOverview();
+      const candidateKeys = new Set(
+        [
+          identity?.demoId,
+          urlMap.demoSlug,
+          urlMap.baseSlug,
+          cleanSlug,
+          record.requestCode.toLowerCase(),
+        ]
+          .filter(Boolean)
+          .map((s) => String(s).toLowerCase())
+      );
+
+      const matchedProject =
+        overview.projects.find((p) => candidateKeys.has(p.projectKey.toLowerCase())) ||
+        overview.projects.find((p) =>
+          p.title.toLowerCase().includes(record.requestCode.toLowerCase())
+        ) ||
+        null;
+
+      setRefinementProject(matchedProject);
+
+      const matchedBatches = overview.batches.filter((b) => {
+        if (matchedProject && b.projectKey === matchedProject.projectKey) return true;
+        return candidateKeys.has(b.projectKey.toLowerCase());
+      });
+      setRefinementBatches(matchedBatches);
+      if (matchedProject && matchedProject.currentRound >= 1) {
+        setRefinementRound(Math.max(2, matchedProject.currentRound + 1));
+      }
+    } catch {
+      // Fail-safe when local D1 is not active
+    } finally {
+      setLoadingRefinement(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    void loadRefinementData();
+  }, [isOpen, record.requestCode]);
 
   const infraConfig: CloudflareInfraConfig = useMemo(
     () => ({
@@ -191,9 +333,9 @@ export function AiStudioDemoBlueprintModal({
       kvId: kvId.trim(),
       r2Bucket: r2Bucket.trim() || `${cleanSlug}-r2`,
       adminToken: adminToken.trim(),
-      demoLiveUrl: demoLiveUrl.trim() || `https://${cleanSlug}.${baseDomain}`,
+      demoLiveUrl: urlMap.demoUrl,
     }),
-    [cleanSlug, d1Id, kvId, r2Bucket, adminToken, demoLiveUrl, baseDomain]
+    [cleanSlug, d1Id, kvId, r2Bucket, adminToken, urlMap.demoUrl]
   );
 
   const credentials = useMemo(
@@ -209,6 +351,48 @@ export function AiStudioDemoBlueprintModal({
     [displayFormData, cleanSlug, record.requestCode, loginMode, customPassword, infraConfig.adminToken]
   );
 
+  const hubOrigin =
+    typeof window !== 'undefined' && window.location.origin.startsWith('https://')
+      ? window.location.origin
+      : 'https://ytuongkh.duyvo.win';
+
+  const adaptiveStack = useMemo(
+    () =>
+      resolveAdaptiveCloudflareStack({
+        formData: displayFormData,
+        projectSlug: cleanSlug,
+        infra: infraConfig,
+        domainFeatures,
+        baseDomain,
+        refinementHub: {
+          projectKey: refinementProjectKey,
+          widgetToken: refinementProject?.widgetToken || '',
+          hubOrigin,
+        },
+        overrideAddonIds: customAddonIds ?? undefined,
+      }),
+    [
+      displayFormData,
+      cleanSlug,
+      infraConfig,
+      domainFeatures,
+      baseDomain,
+      refinementProjectKey,
+      refinementProject?.widgetToken,
+      hubOrigin,
+      customAddonIds,
+    ]
+  );
+
+  const handleToggleCloudflareAddon = (addonId: CloudflareAddonServiceId) => {
+    const currentEnabledIds = adaptiveStack.activeAddons.map((a) => a.id);
+    const exists = currentEnabledIds.includes(addonId);
+    const nextIds = exists
+      ? currentEnabledIds.filter((id) => id !== addonId)
+      : [...currentEnabledIds, addonId];
+    setCustomAddonIds(nextIds);
+  };
+
   const markdownBlueprint = useMemo(
     () =>
       generateAiStudioCloudflareDemoMd({
@@ -222,8 +406,15 @@ export function AiStudioDemoBlueprintModal({
         adminReviewFeedback,
         credentials,
         infra: infraConfig,
+        refinementHub: {
+          projectKey: refinementProjectKey,
+          widgetToken: refinementProject?.widgetToken || '',
+          hubOrigin,
+        },
+        selectedCloudflareAddons: customAddonIds ?? undefined,
         includeZeroLlmRule,
         includeQaChecklist,
+        includeGithubActionsWorkflow,
         baseDomain,
       }),
     [
@@ -236,9 +427,120 @@ export function AiStudioDemoBlueprintModal({
       adminReviewFeedback,
       credentials,
       infraConfig,
+      refinementProjectKey,
+      refinementProject?.widgetToken,
+      hubOrigin,
+      customAddonIds,
       includeZeroLlmRule,
       includeQaChecklist,
+      includeGithubActionsWorkflow,
       baseDomain,
+    ]
+  );
+
+  const githubActionsYaml = useMemo(
+    () =>
+      generateGithubActionsCloudflareWorkflow({
+        projectSlug: cleanSlug,
+        d1Name: infraConfig.d1Name,
+      }),
+    [cleanSlug, infraConfig.d1Name]
+  );
+
+  // Unified client feedback feed: D1 Pin-to-Comment + /gop-y + Firestore demoFeedbacks + Admin Zalo notes
+  const unifiedFeedbackItems: UnifiedClientFeedbackItem[] = useMemo(() => {
+    const items: UnifiedClientFeedbackItem[] = [];
+
+    refinementBatches.forEach((batch) => {
+      (batch.items || []).forEach((pin) => {
+        items.push({
+          id: `d1_${pin.id}`,
+          source: 'd1_pin',
+          authorName: pin.authorName || displayFormData.fullName || 'Khách hàng',
+          category: pin.category || 'ui',
+          priority:
+            pin.priority === 'high' || pin.priority === 'low' ? pin.priority : 'medium',
+          pagePath: pin.pagePath,
+          sectionLabel: pin.sectionLabel,
+          coordXPct: pin.coordXPct,
+          coordYPct: pin.coordYPct,
+          viewportType: pin.viewportType,
+          comment: pin.comment,
+          createdAt: pin.createdAt,
+          roundNumber: batch.roundNumber,
+        });
+      });
+    });
+
+    demoFeedbacks.forEach((fb) => {
+      if (!fb.message && !fb.actionType) return;
+      items.push({
+        id: `fs_${fb.id}`,
+        source: 'firestore_demo',
+        authorName: displayFormData.fullName || 'Khách hàng',
+        category: fb.actionType || 'feedback',
+        priority: fb.actionType === 'request_revision' ? 'high' : 'medium',
+        comment:
+          fb.message ||
+          `Khách chọn hành động: ${fb.actionType} (${fb.selectedPackage || 'chưa chọn gói'})`,
+        createdAt: fb.createdAt,
+      });
+    });
+
+    manualFeedbackNotes.forEach((m) => items.push(m));
+    return items;
+  }, [refinementBatches, demoFeedbacks, manualFeedbackNotes, displayFormData.fullName]);
+
+  const activeSelectedFeedbacks = useMemo(
+    () => unifiedFeedbackItems.filter((item) => !excludedFeedbackIds[item.id]),
+    [unifiedFeedbackItems, excludedFeedbackIds]
+  );
+
+  const refinementFilename = useMemo(
+    () => buildRefinementBlueprintFilename(cleanSlug, refinementRound),
+    [cleanSlug, refinementRound]
+  );
+
+  const refinementMarkdown = useMemo(
+    () =>
+      generateAiStudioRefinementMd({
+        record,
+        formData: displayFormData,
+        projectSlug: cleanSlug,
+        demoLiveUrl: urlMap.demoUrl,
+        productionUrl: urlMap.productionUrl,
+        roundNumber: refinementRound,
+        feedbackItems: activeSelectedFeedbacks,
+        adminDirective,
+      }),
+    [
+      record,
+      displayFormData,
+      cleanSlug,
+      urlMap.demoUrl,
+      urlMap.productionUrl,
+      refinementRound,
+      activeSelectedFeedbacks,
+      adminDirective,
+    ]
+  );
+
+  const refinementZaloMessage = useMemo(
+    () =>
+      generateClientZaloRefinementUpdateMessage({
+        formData: displayFormData,
+        demoLiveUrl: urlMap.demoUrl,
+        roundNumber: refinementRound,
+        feedbackCount: activeSelectedFeedbacks.length,
+        highlightNotes: activeSelectedFeedbacks.map((f) => f.comment.slice(0, 90)),
+        lang: record.submittedLanguage || 'vi',
+      }),
+    [
+      displayFormData,
+      urlMap.demoUrl,
+      refinementRound,
+      activeSelectedFeedbacks,
+      record.submittedLanguage,
     ]
   );
 
@@ -277,6 +579,229 @@ export function AiStudioDemoBlueprintModal({
 
   if (!isOpen) return null;
 
+  const handleProvisionCloudflareDirect = async () => {
+    setProvisioningCfInfra(true);
+    try {
+      const res = await provisionCloudflareDemoInfraAtEdge({
+        projectSlug: cleanSlug,
+        accountId: adminSettings.securityEdge?.cloudflareAccountId?.trim() || undefined,
+        includeQueue: adaptiveStack.needsQueueHandler,
+      });
+      setCfProvisionResult(res);
+      if (res.d1Id) setD1Id(res.d1Id);
+      if (res.kvId) setKvId(res.kvId);
+      if (res.r2Bucket) setR2Bucket(res.r2Bucket);
+      if (res.adminToken && !adminToken.trim()) setAdminToken(res.adminToken);
+
+      if (res.ok) {
+        onNotify(
+          `Đã khởi tạo thật D1 + KV + R2 cho "${res.projectSlug}" trên Cloudflare và tự điền ID vào file .md!`
+        );
+      } else if (res.mode === 'missing_credentials') {
+        onNotify(
+          'Chưa gắn CLOUDFLARE_API_TOKEN trên Server — đã sinh sẵn ADMIN_TOKEN, bạn có thể dùng lệnh init-cf-project.sh ở Bước 02.'
+        );
+      } else {
+        onNotify(res.error || 'Khởi tạo Cloudflare chưa hoàn tất đủ 3 tài nguyên — xem chi tiết bên dưới.');
+      }
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Không thể kết nối API khởi tạo Cloudflare lúc này.'
+      );
+    } finally {
+      setProvisioningCfInfra(false);
+    }
+  };
+
+  const handleProvisionRefinementToken = async () => {
+    setProvisioningToken(true);
+    try {
+      const res = await saveAdminRefinementProject({
+        projectKey: refinementProjectKey,
+        title: `${brandName} (${record.requestCode})`,
+        clientName: displayFormData.fullName || brandName,
+        clientEmail: displayFormData.email || '',
+        demoUrl: urlMap.demoUrl,
+        cloudflareWorkerUrl: urlMap.demoUrl,
+        aistudioProjectUrl: `https://aistudio.google.com/apps?authuser=${encodeURIComponent(
+          adminSettings.demoFactory.aiStudioWorkspaceEmail || 'quocduy240@gmail.com'
+        )}`,
+      });
+      setRefinementProject(res.project);
+      onNotify(
+        `Đã kích hoạt Token nhận góp ý trực tiếp cho "${res.project.projectKey}" và tự động nhúng vào file .md!`
+      );
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Không thể kết nối D1 Refinement Hub lúc này — file .md vẫn giữ nguyên bảng demo_feedbacks cục bộ.'
+      );
+    } finally {
+      setProvisioningToken(false);
+    }
+  };
+
+  const handleScanLiveDemoToLibrary = async () => {
+    const targetUrl = urlMap.demoUrl.trim();
+    if (!targetUrl.startsWith('https://')) {
+      onNotify('Vui lòng nhập đường dẫn Demo Live bắt đầu bằng https:// trước khi quét.');
+      return;
+    }
+
+    setScanningPortfolio(true);
+    try {
+      const scraped = await scrapeCompletedProjectByUrl(targetUrl);
+      let finalProject: CompletedWebProject;
+
+      if (scraped.ok) {
+        finalProject = {
+          ...scraped.project,
+          id: `demo-${urlMap.baseSlug}-${record.requestCode.toLowerCase().replace(/[^a-z0-9]/g, '').slice(-6)}`,
+          url: targetUrl,
+          suggestedWebsiteType: displayFormData.websiteType || scraped.project.suggestedWebsiteType,
+          status: portfolioPublishMode,
+          isDemoProject: true,
+          productionUrl: urlMap.productionUrl,
+          clientRequestCode: record.requestCode,
+          clientName: displayFormData.fullName || brandName,
+          title: {
+            vi: scraped.project.title.vi || `${brandName} (Bản Demo)`,
+            en: scraped.project.title.en || `${brandName} (Live Demo)`,
+          },
+        };
+      } else {
+        // Graceful fallback if DNS is still propagating or offline during local dev
+        const domainHost = targetUrl.replace(/^https?:\/\//, '').split('/')[0];
+        finalProject = {
+          id: `demo-${urlMap.baseSlug}-${record.requestCode.toLowerCase().replace(/[^a-z0-9]/g, '').slice(-6)}`,
+          url: targetUrl,
+          domain: domainHost,
+          title: { vi: `${brandName} (Demo)`, en: `${brandName} (Demo)` },
+          tagline: {
+            vi: `Bản Demo thiết kế riêng cho ${brandName} (${displayFormData.industry || 'Doanh nghiệp'})`,
+            en: `Custom interactive demo built for ${brandName}`,
+          },
+          summary: {
+            vi: `Bản Demo Full-Stack Cloudflare triển khai từ hồ sơ ${record.requestCode}. Link trang thật dự kiến: ${urlMap.productionUrl}.`,
+            en: `Full-Stack Cloudflare Demo built from brief ${record.requestCode}. Target production: ${urlMap.productionUrl}.`,
+          },
+          category: { vi: 'Bản Demo Khách hàng', en: 'Client Live Demo' },
+          suggestedWebsiteType: displayFormData.websiteType || 'company_profile',
+          thumbnailUrl: '/og-cover.jpg',
+          themeColor: '#0B192C',
+          techBadges: ['Cloudflare Workers', 'D1 + KV + R2', 'Zero-LLM'],
+          features: [
+            {
+              id: 'f-1',
+              areaTag: 'Giao diện & UX',
+              title: { vi: 'Thiết kế Responsive theo thương hiệu', en: 'Brand-tailored Responsive UI' },
+              description: {
+                vi: `Tối ưu hiển thị điện thoại 375px và luồng chuyển đổi cho ${brandName}.`,
+                en: `Mobile-first 375px layout and conversion flow for ${brandName}.`,
+              },
+            },
+            {
+              id: 'f-2',
+              areaTag: 'Backend + Góp ý',
+              title: { vi: 'Quản trị D1/R2 & Góp ý trực tiếp /gop-y', en: 'D1/R2 Admin & Direct /gop-y Feedback' },
+              description: {
+                vi: 'Tích hợp sẵn trang quản trị và công cụ ghim comment tinh chỉnh trực tiếp.',
+                en: 'Built-in Admin panel and live Pin-to-Comment refinement tool.',
+              },
+            },
+          ],
+          embedAllowed: true,
+          status: portfolioPublishMode,
+          displayOrder: 1,
+          scrapedAt: new Date().toISOString(),
+          isDemoProject: true,
+          productionUrl: urlMap.productionUrl,
+          clientRequestCode: record.requestCode,
+          clientName: displayFormData.fullName || brandName,
+        };
+      }
+
+      if (onSaveToPortfolioLibrary) {
+        await onSaveToPortfolioLibrary(finalProject);
+      }
+      if (onSyncDemoUrlToWorkflow) {
+        onSyncDemoUrlToWorkflow(targetUrl);
+      }
+      void saveAdminRefinementProject({
+        projectKey: refinementProjectKey,
+        title: `${brandName} (${record.requestCode})`,
+        clientName: displayFormData.fullName || brandName,
+        clientEmail: displayFormData.email || '',
+        demoUrl: targetUrl,
+        cloudflareWorkerUrl: targetUrl,
+      })
+        .then((res) => setRefinementProject(res.project))
+        .catch(() => {});
+
+      setLastScannedProject(finalProject);
+      onNotify(
+        scraped.ok
+          ? `Đã quét live ${targetUrl} (code thuần 100%) & lưu vào Thư viện Dự án kèm thông tin khách ${brandName}!`
+          : `Link chưa phản hồi HTML công khai — đã tự tạo & lưu hồ sơ Demo ${brandName} vào Thư viện Dự án!`
+      );
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Lỗi khi quét link Demo và lưu vào Thư viện.'
+      );
+    } finally {
+      setScanningPortfolio(false);
+    }
+  };
+
+  const handleAddManualFeedbackNote = () => {
+    const text = manualFeedbackInput.trim();
+    if (text.length < 3) return;
+    setManualFeedbackNotes((prev) => [
+      ...prev,
+      {
+        id: `adm_${Date.now()}`,
+        source: 'admin_note',
+        authorName: displayFormData.fullName || 'Khách (qua Zalo)',
+        category: 'tinh_chinh',
+        priority: manualFeedbackPriority,
+        comment: text,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    setManualFeedbackInput('');
+  };
+
+  const handleMarkActiveBatchesApplied = async () => {
+    const activeBatches = refinementBatches.filter(
+      (b) => b.status === 'collecting' || b.status === 'ready_for_admin' || b.status === 'in_progress'
+    );
+    if (activeBatches.length === 0) {
+      onNotify('Không có đợt góp ý D1 nào đang chờ đánh dấu hoàn tất.');
+      return;
+    }
+    setMarkingBatchDone(true);
+    try {
+      await Promise.all(
+        activeBatches.map((b) =>
+          updateAdminRefinementBatchStatus({
+            batchId: b.id,
+            status: 'resolved',
+            notifyWebhook: false,
+          })
+        )
+      );
+      await loadRefinementData();
+      onNotify(`Đã chốt hoàn tất ${activeBatches.length} đợt góp ý trên D1 — sẵn sàng nhận góp ý đợt mới!`);
+    } catch {
+      onNotify('Chưa cập nhật được trạng thái đợt góp ý trên D1.');
+    } finally {
+      setMarkingBatchDone(false);
+    }
+  };
+
   const copyText = async (key: string, text: string, successMsg: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -299,8 +824,8 @@ export function AiStudioDemoBlueprintModal({
     if (!rawCliPaste.trim()) {
       setParseFeedback(
         isEn
-          ? 'Paste your init-cf-project terminal output or CLOUDFLARE_BLUEPRINT.md first.'
-          : 'Hãy dán kết quả từ Terminal (init-cf-project) hoặc nội dung CLOUDFLARE_BLUEPRINT.md vào ô trên.'
+          ? 'Paste your init-cf-project.sh terminal output or CLOUDFLARE_BLUEPRINT.md first.'
+          : 'Hãy dán kết quả từ Terminal (init-cf-project.sh) hoặc nội dung CLOUDFLARE_BLUEPRINT.md vào ô trên.'
       );
       return;
     }
@@ -372,7 +897,7 @@ export function AiStudioDemoBlueprintModal({
             </h2>
             <p className="mt-0.5 font-mono text-[11px] text-slate-300 truncate">
               File: <strong className="text-white">{filename}</strong> · CLI:{' '}
-              <code className="text-emerald-300">init-cf-project {cleanSlug}</code>
+              <code className="text-emerald-300">init-cf-project.sh {cleanSlug}</code>
             </p>
           </div>
 
@@ -418,8 +943,8 @@ export function AiStudioDemoBlueprintModal({
                 onClick={() =>
                   void copyText(
                     'init-cmd',
-                    `init-cf-project ${cleanSlug}`,
-                    `Đã chép lệnh: init-cf-project ${cleanSlug}`
+                    `init-cf-project.sh ${cleanSlug}`,
+                    `Đã chép lệnh: init-cf-project.sh ${cleanSlug}`
                   )
                 }
                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-[#0B192C] hover:border-[#0B192C]"
@@ -429,7 +954,7 @@ export function AiStudioDemoBlueprintModal({
                 ) : (
                   <Terminal className="h-3.5 w-3.5 text-[#C8102E]" />
                 )}
-                <span>init-cf-project {cleanSlug}</span>
+                <span>init-cf-project.sh {cleanSlug}</span>
               </button>
             </div>
 
@@ -452,7 +977,7 @@ export function AiStudioDemoBlueprintModal({
           </div>
 
           <nav
-            className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+            className="grid grid-cols-2 gap-1.5 sm:grid-cols-5"
             aria-label="Quy trình Build Demo AI Studio"
           >
             {(
@@ -460,8 +985,8 @@ export function AiStudioDemoBlueprintModal({
                 {
                   id: 'blueprint',
                   num: '01',
-                  label: isEn ? 'Blueprint .md' : 'File Blueprint .md',
-                  sub: `${markdownBlueprint.split('\n').length} dòng`,
+                  label: isEn ? 'Blueprint .md' : 'File .md + Góp ý',
+                  sub: refinementProject?.widgetToken ? 'Đã gắn Token' : `${markdownBlueprint.split('\n').length} dòng`,
                 },
                 {
                   id: 'cloudflare',
@@ -472,16 +997,22 @@ export function AiStudioDemoBlueprintModal({
                 {
                   id: 'qa',
                   num: '03',
-                  label: isEn ? '6-Pillar QA Audit' : 'Kiểm tra 6 Trụ Cột',
-                  sub: 'OWASP · Perf · UX',
+                  label: isEn ? '6-Pillar QA Audit' : 'QA 6 Trụ Cột',
+                  sub: 'Temp 0.1–0.2',
                 },
                 {
                   id: 'zalo',
                   num: '04',
-                  label: isEn ? 'Client Zalo Handoff' : 'Gửi Zalo & Login',
-                  sub: credentials.modeUsed === 'email' ? 'Theo Email' : credentials.modeUsed === 'phone' ? 'Theo SĐT' : 'Token',
+                  label: isEn ? 'Scan Live & Zalo' : 'Quét Live & Zalo',
+                  sub: lastScannedProject ? 'Đã lưu TV' : 'demo → thật',
                 },
-              ] as Array<{ id: WorkbenchTab; num: string; label: string; sub: string }>
+                {
+                  id: 'refine',
+                  num: '05',
+                  label: isEn ? 'Feedback → .md' : 'Góp ý → .md Sửa',
+                  sub: `${unifiedFeedbackItems.length} góp ý`,
+                },
+              ] as Array<{ id: AiStudioWorkbenchTab; num: string; label: string; sub: string }>
             ).map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -504,7 +1035,7 @@ export function AiStudioDemoBlueprintModal({
                       BƯỚC {tab.num}
                     </span>
                     <span
-                      className={`font-mono text-[10px] ${
+                      className={`font-mono text-[10px] tabular-nums ${
                         active ? 'text-slate-300' : 'text-slate-400'
                       }`}
                     >
@@ -545,6 +1076,15 @@ export function AiStudioDemoBlueprintModal({
                     />
                     <span>Nhúng Checklist QA 6 Trụ Cột</span>
                   </label>
+                  <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#0B192C]">
+                    <input
+                      type="checkbox"
+                      checked={includeGithubActionsWorkflow}
+                      onChange={(e) => setIncludeGithubActionsWorkflow(e.target.checked)}
+                      className="h-4 w-4 accent-[#C8102E]"
+                    />
+                    <span>Nhúng GitHub Actions CI/CD</span>
+                  </label>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -575,6 +1115,193 @@ export function AiStudioDemoBlueprintModal({
                     <span>Tải {filename}</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Express 4-Hop Flow Strip: Copy .md -> AI Studio -> GitHub -> Cloudflare -> Demo WebApp */}
+              <div className="rounded-xl border border-slate-200 bg-[#0B192C] px-4 py-3 text-white">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#FCA5A5]">
+                      LUỒNG TỐC HÀNH 1 LƯỢT
+                    </span>
+                    <span className="font-semibold text-white">1. Tạo D1+KV+R2 (1-Click)</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <span className="font-semibold text-white">2. Copy .md (đủ ID thật)</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <span className="font-semibold text-white">3. AI Studio → Push GitHub</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <span className="font-semibold text-emerald-300">4. Cloudflare Auto-Deploy</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={provisioningCfInfra}
+                    onClick={() => void handleProvisionCloudflareDirect()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#A50D26] disabled:opacity-60 whitespace-nowrap shrink-0"
+                  >
+                    {provisioningCfInfra ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Cloud className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {provisioningCfInfra
+                        ? 'Đang tạo D1 + KV + R2...'
+                        : infraConfig.d1Id && infraConfig.kvId
+                          ? 'Đã có ID thật · Kiểm tra lại CF'
+                          : 'Tạo ngay D1 + KV + R2 (Thay init-cf-project.sh)'}
+                    </span>
+                  </button>
+                </div>
+
+                {cfProvisionResult && (
+                  <div
+                    className={`mt-2.5 rounded-lg border px-3 py-2 text-[11px] ${
+                      cfProvisionResult.ok
+                        ? 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
+                        : 'border-amber-400/40 bg-amber-950/50 text-amber-100'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
+                      <span>
+                        D1 ({cfProvisionResult.d1Name}):{' '}
+                        <strong>
+                          {cfProvisionResult.resources.d1.state === 'created'
+                            ? 'Tạo mới'
+                            : cfProvisionResult.resources.d1.state === 'reused'
+                              ? 'Tái dùng'
+                              : cfProvisionResult.resources.d1.state}
+                        </strong>
+                        {cfProvisionResult.d1Id ? ` · ${cfProvisionResult.d1Id.slice(0, 8)}…` : ''}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        KV ({cfProvisionResult.kvTitle}):{' '}
+                        <strong>
+                          {cfProvisionResult.resources.kv.state === 'created'
+                            ? 'Tạo mới'
+                            : cfProvisionResult.resources.kv.state === 'reused'
+                              ? 'Tái dùng'
+                              : cfProvisionResult.resources.kv.state}
+                        </strong>
+                        {cfProvisionResult.kvId ? ` · ${cfProvisionResult.kvId.slice(0, 8)}…` : ''}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        R2 ({cfProvisionResult.r2Bucket}):{' '}
+                        <strong>
+                          {cfProvisionResult.resources.r2.state === 'created'
+                            ? 'Tạo mới'
+                            : cfProvisionResult.resources.r2.state === 'reused'
+                              ? 'Tái dùng'
+                              : cfProvisionResult.resources.r2.state}
+                        </strong>
+                      </span>
+                    </div>
+                    {cfProvisionResult.error && (
+                      <p className="mt-1 text-amber-200">
+                        {cfProvisionResult.error}{' '}
+                        {cfProvisionResult.hintVi ? `— ${cfProvisionResult.hintVi}` : ''}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Adaptive Cloudflare Services Auto-Selector (Core 4 + Profile-Driven Add-ons) */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <Layers className="h-4 w-4 text-[#C8102E] shrink-0" aria-hidden="true" />
+                      <h3 className="font-display text-xs sm:text-sm font-bold text-[#0B192C]">
+                        Hạ tầng Cloudflare Tự cấu hình theo Hồ sơ Dự án (nhúng sẵn trong <code>wrangler.jsonc</code>)
+                      </h3>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-slate-600">
+                      <strong className="text-[#0B192C]">Lõi bắt buộc (4):</strong> Workers + Assets · D1 (
+                      <code>{infraConfig.d1Name}</code>) · KV (<code>{infraConfig.kvTitle}</code>) · R2 (
+                      <code>{infraConfig.r2Bucket}</code>)
+                    </p>
+                  </div>
+                  {customAddonIds !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setCustomAddonIds(null)}
+                      className="text-[11px] font-semibold text-[#C8102E] hover:underline whitespace-nowrap shrink-0"
+                    >
+                      Khôi phục tự động đề xuất
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {adaptiveStack.addonServices.map((svc) => (
+                    <button
+                      key={svc.id}
+                      type="button"
+                      onClick={() => handleToggleCloudflareAddon(svc.id)}
+                      aria-pressed={svc.enabled}
+                      className={`flex flex-col rounded-lg border px-3 py-2 text-left transition-colors ${
+                        svc.enabled
+                          ? 'border-[#0B192C] bg-[#FAFBFD] text-[#0B192C]'
+                          : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-xs font-bold truncate">
+                          {svc.shortLabel}
+                        </span>
+                        <span className="flex items-center gap-1 text-[10px] font-mono shrink-0">
+                          {svc.recommended && (
+                            <span className="font-semibold text-[#C8102E]">Đề xuất</span>
+                          )}
+                          <span
+                            className={`flex h-4 w-4 items-center justify-center rounded border ${
+                              svc.enabled
+                                ? 'border-[#0B192C] bg-[#0B192C] text-white'
+                                : 'border-slate-300 bg-white'
+                            }`}
+                          >
+                            {svc.enabled && <Check className="h-3 w-3" strokeWidth={3} />}
+                          </span>
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-600">
+                        {svc.reasonVi}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Embedded Comment + /gop-y Feedback & Demo-vs-Production Rule Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold text-[#0B192C]">
+                    Đã nhúng cứng: Widget Comment ghim điểm + Trang góp ý <code>/gop-y</code> + Bảng D1 <code>demo_feedbacks</code>
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Link Demo: <code className="font-mono font-semibold text-[#C8102E]">{urlMap.demoUrl}</code> · Link Trang thật:{' '}
+                    <code className="font-mono font-semibold text-emerald-700">{urlMap.productionUrl}</code>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={provisioningToken}
+                  onClick={() => void handleProvisionRefinementToken()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAFBFD] px-3 py-1.5 text-[11px] font-semibold text-[#0B192C] hover:border-[#0B192C] disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  {provisioningToken ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <MessageSquarePlus className="h-3.5 w-3.5 text-[#C8102E]" />
+                  )}
+                  <span>
+                    {refinementProject?.widgetToken
+                      ? `Đã gắn Token Góp ý (${refinementProject.projectKey})`
+                      : 'Kích hoạt Token nhận góp ý trực tiếp'}
+                  </span>
+                </button>
               </div>
 
               {/* Contextual Login Preview Strip */}
@@ -612,15 +1339,48 @@ export function AiStudioDemoBlueprintModal({
             </div>
           )}
 
-          {/* TAB 2: PARALLEL CLOUDFLARE INFRASTRUCTURE (init-cf-project + D1/KV/R2 INJECTION) */}
+          {/* TAB 2: CLOUDFLARE INFRASTRUCTURE (1-CLICK API PROVISION + FALLBACK init-cf-project.sh + GITHUB ACTIONS) */}
           {activeTab === 'cloudflare' && (
             <div className="space-y-5">
-              {/* Step 2A: Run CLI in parallel */}
+              {/* Step 2A-Primary: 1-Click Server-Side Cloudflare API Provisioning */}
+              <div className="rounded-xl border border-slate-200 bg-[#0B192C] p-4 text-white space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#FCA5A5]">
+                      CÁCH NHANH NHẤT · 0 CẦN MỞ TERMINAL
+                    </p>
+                    <h3 className="mt-0.5 font-display text-sm font-bold text-white">
+                      Khởi tạo 1-Click D1 + KV + R2 trực tiếp qua Cloudflare API (Server-Side Token)
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-300">
+                      Tự tạo hoặc tái dùng <code>{infraConfig.d1Name}</code>, <code>{infraConfig.kvTitle}</code>,{' '}
+                      <code>{infraConfig.r2Bucket}</code> và bơm thẳng ID thật vào <code>wrangler.jsonc</code> trong file <code>.md</code>.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={provisioningCfInfra}
+                    onClick={() => void handleProvisionCloudflareDirect()}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#C8102E] px-4 py-2 text-xs font-bold text-white hover:bg-[#A50D26] disabled:opacity-60 whitespace-nowrap shrink-0"
+                  >
+                    {provisioningCfInfra ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Cloud className="h-4 w-4" />
+                    )}
+                    <span>
+                      {provisioningCfInfra ? 'Đang khởi tạo trên Cloudflare...' : 'Khởi tạo ngay D1 + KV + R2'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Step 2A-Fallback: Run CLI in parallel */}
               <div className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#C8102E]">
-                      SONG SONG TRONG LÚC AI STUDIO ĐANG BUILD CODE
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      PHƯƠNG ÁN DỰ PHÒNG TERMINAL (KHI CHƯA GẮN CLOUDFLARE_API_TOKEN)
                     </p>
                     <h3 className="mt-0.5 font-display text-sm font-bold text-[#0B192C]">
                       Bước 2A · Chạy lệnh khởi tạo D1 + KV + R2 trên Terminal Dev
@@ -636,14 +1396,14 @@ export function AiStudioDemoBlueprintModal({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0B192C] px-3.5 py-2.5 font-mono text-xs text-emerald-300">
-                  <code>init-cf-project {cleanSlug}</code>
+                  <code>init-cf-project.sh {cleanSlug}</code>
                   <button
                     type="button"
                     onClick={() =>
                       void copyText(
                         'cli-init-2',
-                        `init-cf-project ${cleanSlug}`,
-                        `Đã chép lệnh init-cf-project ${cleanSlug}`
+                        `init-cf-project.sh ${cleanSlug}`,
+                        `Đã chép lệnh init-cf-project.sh ${cleanSlug}`
                       )
                     }
                     className="inline-flex items-center gap-1 rounded bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/20"
@@ -657,8 +1417,8 @@ export function AiStudioDemoBlueprintModal({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-medium text-slate-600">
-                        Lưu thành <code>/usr/local/bin/init-cf-project</code> và chạy{' '}
-                        <code>chmod +x /usr/local/bin/init-cf-project</code>:
+                        Lưu thành <code>/usr/local/bin/init-cf-project.sh</code> và chạy{' '}
+                        <code>chmod +x /usr/local/bin/init-cf-project.sh</code>:
                       </span>
                       <button
                         type="button"
@@ -680,6 +1440,41 @@ export function AiStudioDemoBlueprintModal({
                     </pre>
                   </div>
                 )}
+              </div>
+
+              {/* Step 2A-CI: Ready-to-copy GitHub Actions Auto-Deploy Workflow */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-[#0B192C]">
+                      CI/CD Tự động: <code>.github/workflows/deploy-cloudflare.yml</code> (đã nhúng sẵn trong file .md)
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Mỗi khi Push code lên <code>main</code>, GitHub tự build, migrate D1, nạp Secrets và deploy Cloudflare (đọc từ GitHub Secrets, 0 lộ khóa trong repo).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyText(
+                        'gh-actions-yaml',
+                        githubActionsYaml,
+                        'Đã sao chép .github/workflows/deploy-cloudflare.yml!'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                  >
+                    {copiedKey === 'gh-actions-yaml' ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copiedKey === 'gh-actions-yaml' ? 'Đã chép YAML' : 'Copy Workflow YAML'}</span>
+                  </button>
+                </div>
+                <pre className="max-h-44 overflow-auto rounded-lg bg-[#0B192C] p-3 font-mono text-[11px] leading-relaxed text-slate-200">
+                  {githubActionsYaml}
+                </pre>
               </div>
 
               {/* Step 2B: Smart 1-Paste Auto Parser */}
@@ -707,7 +1502,7 @@ export function AiStudioDemoBlueprintModal({
                   rows={3}
                   value={rawCliPaste}
                   onChange={(e) => setRawCliPaste(e.target.value)}
-                  placeholder='Dán kết quả từ lệnh init-cf-project vào đây (vd: ✅ D1 ID: ... / ✅ KV ID: ... / 🔑 ADMIN_TOKEN: ...)'
+                  placeholder='Dán kết quả từ lệnh init-cf-project.sh vào đây (vd: ✅ D1 ID: ... / ✅ KV ID: ... / 🔑 ADMIN_TOKEN: ...)'
                   className="w-full rounded-lg border border-slate-300 bg-[#FAFBFD] p-2.5 font-mono text-xs text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
                 />
 
@@ -763,7 +1558,7 @@ export function AiStudioDemoBlueprintModal({
                       type="text"
                       value={adminToken}
                       onChange={(e) => setAdminToken(e.target.value)}
-                      placeholder="32 ký tự hex từ init-cf-project..."
+                      placeholder="32 ký tự hex từ init-cf-project.sh..."
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs text-[#0B192C]"
                     />
                   </div>
@@ -894,9 +1689,81 @@ export function AiStudioDemoBlueprintModal({
             </div>
           )}
 
-          {/* TAB 4: CONTEXTUAL CREDENTIALS & CLIENT ZALO HANDOFF MESSAGE */}
+          {/* TAB 4: SCAN LIVE DEMO -> PORTFOLIO LIBRARY & CLIENT ZALO HANDOFF */}
           {activeTab === 'zalo' && (
             <div className="space-y-4">
+              {/* Demo vs Production URL Map + 1-Click Auto-Scan to Portfolio Library */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-[#0B192C]">
+                      Tự quét Link Demo Live → Lưu Thư viện Dự án & Gắn Thông tin Khách
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      {urlMap.differenceRuleVi}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <select
+                      value={portfolioPublishMode}
+                      onChange={(e) => setPortfolioPublishMode(e.target.value as 'hidden' | 'published')}
+                      aria-label="Chế độ hiển thị trên Thư viện"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B192C]"
+                    >
+                      <option value="hidden">Lưu Thư viện (Nội bộ Admin)</option>
+                      <option value="published">Hiển thị công khai Trang chủ</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={scanningPortfolio}
+                      onClick={() => void handleScanLiveDemoToLibrary()}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#132845] disabled:opacity-60 whitespace-nowrap"
+                    >
+                      {scanningPortfolio ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Globe className="h-3.5 w-3.5 text-emerald-300" />
+                      )}
+                      <span>
+                        {scanningPortfolio
+                          ? 'Đang quét URL (code thuần)...'
+                          : 'Quét Demo Live & Lưu Thư viện'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Clear side-by-side Demo vs Production Domain Strip */}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 rounded-lg border border-slate-200 bg-[#FAFBFD] p-3 text-xs">
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#C8102E]">
+                      LINK DEMO (Có chữ &ldquo;demo&rdquo; đầu)
+                    </p>
+                    <p className="mt-0.5 font-mono font-bold text-[#0B192C] break-all">
+                      {urlMap.demoUrl}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold text-emerald-700">
+                      LINK TRANG THẬT (Sau chốt đơn — bỏ chữ &ldquo;demo&rdquo;)
+                    </p>
+                    <p className="mt-0.5 font-mono font-bold text-[#0B192C] break-all">
+                      {urlMap.productionUrl}
+                    </p>
+                  </div>
+                </div>
+
+                {lastScannedProject && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs text-emerald-900">
+                    <span>
+                      Đã lưu vào Thư viện Dự án: <strong>{lastScannedProject.title.vi}</strong> · Mã khách:{' '}
+                      <code className="font-mono">{lastScannedProject.clientRequestCode}</code> · Trạng thái:{' '}
+                      <strong>{lastScannedProject.status === 'published' ? 'Công khai' : 'Nội bộ Admin'}</strong>
+                    </span>
+                  </div>
+                )}
+              </div>
+
               <div className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-4 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-sm font-bold text-[#0B192C]">
@@ -926,7 +1793,7 @@ export function AiStudioDemoBlueprintModal({
                       type="url"
                       value={demoLiveUrl}
                       onChange={(e) => setDemoLiveUrl(e.target.value)}
-                      placeholder={`https://${cleanSlug}.${baseDomain}`}
+                      placeholder={urlMap.demoUrl}
                       className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-[#0B192C]"
                     />
                   </div>
@@ -982,7 +1849,7 @@ export function AiStudioDemoBlueprintModal({
                   <div className="flex items-center gap-2">
                     <MessageCircle className="h-4 w-4 text-emerald-700" />
                     <h4 className="font-display text-sm font-bold text-[#0B192C]">
-                      Tin nhắn Zalo mời khách trải nghiệm Frontend & Đăng nhập Backend
+                      Tin nhắn Zalo mời khách trải nghiệm Frontend, Backend & Góp ý trực tiếp
                     </h4>
                   </div>
 
@@ -993,7 +1860,7 @@ export function AiStudioDemoBlueprintModal({
                         void copyText(
                           'zalo-handoff',
                           zaloMessage,
-                          'Đã chép trọn bộ tin nhắn Zalo kèm link Demo & thông tin đăng nhập Backend!'
+                          'Đã chép trọn bộ tin nhắn Zalo kèm link Demo, tài khoản Backend & hướng dẫn góp ý!'
                         )
                       }
                       className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#C8102E] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#A50D26]"
@@ -1032,6 +1899,275 @@ export function AiStudioDemoBlueprintModal({
                 <pre className="max-h-72 overflow-auto rounded-xl border border-slate-200 bg-[#FAFBFD] p-4 font-sans text-xs leading-relaxed text-[#0B192C] whitespace-pre-wrap">
                   {zaloMessage}
                 </pre>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: PROGRESSIVE CLIENT FEEDBACK -> AI STUDIO REFINEMENT .MD */}
+          {activeTab === 'refine' && (
+            <div className="space-y-4">
+              {/* Refinement Hub Connection Banner */}
+              <div className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <MessageSquarePlus className="h-4 w-4 text-[#C8102E]" />
+                    <span className="font-display font-bold text-[#0B192C]">
+                      Luồng Góp ý Khách hàng (Comment ghim điểm + Trang /gop-y) → Xuất .md Tinh chỉnh
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Project Key: <code className="font-mono font-semibold text-[#0B192C]">{refinementProjectKey}</code> ·{' '}
+                    {refinementProject?.widgetToken
+                      ? 'Đã kích hoạt đồng bộ trực tiếp về Backend'
+                      : 'Chưa kích hoạt Token đồng bộ (bấm nút bên phải để kích hoạt & nhúng vào .md)'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={loadingRefinement}
+                    onClick={() => void loadRefinementData()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${loadingRefinement ? 'animate-spin' : ''}`} />
+                    <span>Tải góp ý mới nhất</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={provisioningToken}
+                    onClick={() => void handleProvisionRefinementToken()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#132845] disabled:opacity-60"
+                  >
+                    {provisioningToken ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <KeyRound className="h-3.5 w-3.5 text-emerald-300" />
+                    )}
+                    <span>
+                      {refinementProject?.widgetToken ? 'Cập nhật Token Góp ý' : 'Kích hoạt Token Góp ý'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Aggregated Client Feedback List + Quick Add Manual Note */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-display text-xs font-bold text-[#0B192C]">
+                      Danh sách Góp ý của khách ({activeSelectedFeedbacks.length}/{unifiedFeedbackItems.length} được chọn)
+                    </h4>
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="text-slate-500">Đợt:</span>
+                      <input
+                        type="number"
+                        min={2}
+                        max={20}
+                        value={refinementRound}
+                        onChange={(e) => setRefinementRound(Math.max(2, Number(e.target.value) || 2))}
+                        className="w-14 rounded border border-slate-300 px-2 py-0.5 font-mono text-xs font-bold text-[#0B192C]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quick-add verbal/Zalo client comment */}
+                  <div className="space-y-2 border-b border-slate-200 pb-3">
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={manualFeedbackInput}
+                        onChange={(e) => setManualFeedbackInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddManualFeedbackNote();
+                          }
+                        }}
+                        placeholder="Thêm nhanh góp ý khách nhắn Zalo / gọi điện..."
+                        className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-[#0B192C] placeholder:text-slate-400"
+                      />
+                      <select
+                        value={manualFeedbackPriority}
+                        onChange={(e) =>
+                          setManualFeedbackPriority(e.target.value as 'high' | 'medium' | 'low')
+                        }
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-[#0B192C]"
+                      >
+                        <option value="high">Gấp</option>
+                        <option value="medium">Cần sửa</option>
+                        <option value="low">Gợi ý</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handleAddManualFeedbackNote}
+                        className="inline-flex items-center justify-center rounded-lg bg-[#0B192C] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#132845]"
+                        aria-label="Thêm góp ý"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {unifiedFeedbackItems.length === 0 ? (
+                    <p className="py-4 text-xs leading-relaxed text-slate-500">
+                      Chưa có comment nào từ bản Demo Live. Khi khách ghim góp ý trực tiếp trên trang Demo (hoặc gửi từ trang <code>/gop-y</code>), danh sách sẽ hiện tức thì ở đây — hoặc bạn nhập nhanh góp ý Zalo ở ô phía trên.
+                    </p>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 pr-1">
+                      {unifiedFeedbackItems.map((item) => {
+                        const checked = !excludedFeedbackIds[item.id];
+                        return (
+                          <label
+                            key={item.id}
+                            className="flex items-start gap-2.5 py-2.5 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setExcludedFeedbackIds((prev) => ({
+                                  ...prev,
+                                  [item.id]: checked,
+                                }))
+                              }
+                              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0B192C]"
+                            />
+                            <div className="min-w-0 flex-1 text-xs">
+                              <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-slate-500">
+                                <span
+                                  className={
+                                    item.priority === 'high'
+                                      ? 'font-bold text-[#C8102E]'
+                                      : 'font-semibold text-[#0B192C]'
+                                  }
+                                >
+                                  {item.priority === 'high' ? 'P0 Gấp' : item.priority === 'medium' ? 'P1 Sửa' : 'P2 Gợi ý'}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span>{item.authorName}</span>
+                                {item.pagePath && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <code className="font-mono text-[10px]">{item.pagePath}</code>
+                                  </>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-slate-800 leading-relaxed">{item.comment}</p>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="pt-2 border-t border-slate-200">
+                    <label className="block text-[11px] font-bold text-slate-600">
+                      Chỉ đạo kỹ thuật bổ sung của Admin (tùy chọn)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={adminDirective}
+                      onChange={(e) => setAdminDirective(e.target.value)}
+                      placeholder="VD: Giữ nguyên font hiện tại, tăng kích thước nút gọi Zalo trên mobile..."
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-[#0B192C]"
+                    />
+                  </div>
+                </div>
+
+                {/* Generated Refinement .md + Instant Copy to AI Studio */}
+                <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display text-xs sm:text-sm font-bold text-[#0B192C]">
+                        File .md Tinh chỉnh cho AI Studio: <code className="font-mono text-[#C8102E]">{refinementFilename}</code>
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        Copy dán thẳng vào phiên AI Studio đang build Demo để cập nhật tức thì theo đúng ý khách.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadTextFile(
+                            refinementMarkdown,
+                            refinementFilename,
+                            'text/markdown;charset=utf-8'
+                          );
+                          onNotify(`Đã tải file ${refinementFilename}!`);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Tải .md</span>
+                      </button>
+                      <a
+                        href={aiStudioWorkspaceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          void copyText(
+                            'refine-md',
+                            refinementMarkdown,
+                            `Đã chép ${refinementFilename} & mở AI Studio — chỉ cần dán (Ctrl/Cmd+V) để tinh chỉnh ngay!`
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#A50D26]"
+                      >
+                        {copiedKey === 'refine-md' ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>Copy .md & Mở AI Studio</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <pre className="max-h-64 overflow-auto rounded-lg border border-slate-200 bg-[#FAFBFD] p-3 font-mono text-[11px] leading-relaxed text-[#0B192C] whitespace-pre-wrap">
+                    {refinementMarkdown}
+                  </pre>
+
+                  {/* Post-Refinement Zalo Notification + Mark D1 Batch Done */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyText(
+                            'zalo-refine-done',
+                            refinementZaloMessage,
+                            `Đã chép tin nhắn Zalo báo khách hoàn tất tinh chỉnh đợt v${refinementRound}!`
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#132845]"
+                      >
+                        {copiedKey === 'zalo-refine-done' ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        )}
+                        <span>Copy tin Zalo báo đã sửa v{refinementRound}</span>
+                      </button>
+                      {refinementBatches.some((b) => b.status !== 'resolved') && (
+                        <button
+                          type="button"
+                          disabled={markingBatchDone}
+                          onClick={() => void handleMarkActiveBatchesApplied()}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
+                        >
+                          {markingBatchDone ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>Đánh dấu đã cập nhật xong</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}

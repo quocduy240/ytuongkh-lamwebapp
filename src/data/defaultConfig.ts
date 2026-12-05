@@ -997,18 +997,59 @@ export const DEFAULT_ADMIN_SETTINGS: AdminIntegrationsSettings = {
       entries: [
         {
           id: 'adm-sub-1',
-          title: { vi: 'Quy trình xử lý 1 hồ sơ mới', en: 'Handling a new client brief' },
+          title: {
+            vi: 'Luồng Tốc Hành 4 Chạm: Copy .md → AI Studio → GitHub → Cloudflare → Demo Live',
+            en: '4-Hop Express Flow: Copy .md → AI Studio → GitHub → Cloudflare → Live Demo',
+          },
           quickSummary: {
-            vi: 'Mở chi tiết hồ sơ → Chọn ngôn ngữ PRD (VI / EN / Song ngữ) → Bấm Copy hoặc Tải .md → Dán vào Google AI Studio Build Mode.',
-            en: 'Open the brief → pick PRD language (VI / EN / Bilingual) → Copy or Download .md → paste directly into Build Mode.',
+            vi: 'Hệ thống tự đọc hồ sơ khách để cấu hình sẵn Workers + D1 + KV + R2 cùng các dịch vụ Cloudflare phù hợp dự án (Turnstile, Rate Limit, Cron, Images CDN, Queues, Durable Objects, Stream...) ngay trong file .md 1-shot kèm Clean Architecture 3 lớp & Widget Góp ý /gop-y.',
+            en: 'Auto-configures Workers + D1 + KV + R2 plus project-specific Cloudflare services (Turnstile, Rate Limit, Cron, Images CDN, Queues, DO, Stream) inside a 1-shot Clean Architecture .md ready for GitHub → Cloudflare Workers Builds.',
           },
           example: {
-            vi: 'Sau khi dựng xong bản Demo, dán link Demo vào ô "Link Demo đã gửi" và chuyển trạng thái sang "Đã gửi Demo".',
-            en: 'Once the prototype is live, save the link under "Delivered Demo URL" and mark status as "Demo Sent".',
+            vi: 'Bấm "Copy .md & Mở AI Studio" → dán 1 lần → bấm Push to GitHub → nối Cloudflare Workers Builds (npm run build / npx wrangler deploy) → Worker tự bootstrap D1 là Demo WebApp chạy LIVE ngay!',
+            en: 'Click "Copy .md & Open AI Studio" → paste once → Push to GitHub → connect Cloudflare Workers Builds → auto-bootstrap D1 → Demo WebApp is live immediately.',
           },
           tip: {
-            vi: 'Xuất PRD chế độ "Song ngữ" hoặc "Tiếng Anh" thường giúp AI hiểu cấu trúc UI chuẩn xác hơn trong khi vẫn giữ đúng nội dung Tiếng Việt của khách.',
-            en: 'Exporting "Bilingual" keeps exact Vietnamese client copy while giving clear English architectural instructions.',
+            vi: 'Có thể bật/tắt tùy chọn các dịch vụ Cloudflare bổ sung trực tiếp ở Bước 01 trong Modal — wrangler.jsonc và src/worker/env.ts trong file .md cập nhật tức thì.',
+            en: 'Toggle any optional Cloudflare add-on in Step 01 of the Modal to instantly regenerate wrangler.jsonc and Worker Env contracts.',
+          },
+        },
+        {
+          id: 'adm-sub-2',
+          title: {
+            vi: 'Tùy chọn CLI song song (init-cf-project.sh) & Kiểm định QA 6 Trụ Cột',
+            en: 'Optional Parallel CLI (init-cf-project.sh) & 6-Pillar QA Audit',
+          },
+          quickSummary: {
+            vi: 'Nếu muốn điền sẵn D1_ID + KV_ID thật trước khi Push GitHub, chạy lệnh init-cf-project.sh demo-<slug> → dán log vào Bước 02 để Regex tự điền vào wrangler.jsonc; trước khi bàn giao có thể chạy nhanh QA 6 Trụ Cột (Temp 0.1–0.2).',
+            en: 'Optionally run init-cf-project.sh demo-<slug> and paste terminal logs in Step 02 to inject real D1/KV/R2 IDs before deploying, then run 6-Pillar QA.',
+          },
+          example: {
+            vi: 'Mọi dịch vụ nâng cao (Queues, Email Routing, Turnstile, Stream) đều có Adapter dự phòng an toàn (Zero-Crash Fallback) nên không bao giờ lỗi 500 trên gói Cloudflare Free.',
+            en: 'All add-on services use graceful Clean Architecture adapters so deployments never crash on Cloudflare Free plans.',
+          },
+          tip: {
+            vi: 'ADMIN_TOKEN luôn chỉ lưu cục bộ trình duyệt Dev và nạp bằng Cloudflare Secrets — tuyệt đối không ghi lên Firestore hay Git.',
+            en: 'ADMIN_TOKEN stays strictly in local dev storage and Cloudflare Secrets — never exposed to public databases.',
+          },
+        },
+        {
+          id: 'adm-sub-3',
+          title: {
+            vi: 'Bước 05–06: Tự Quét Demo Live → Thư viện Dự án & Xuất .md Tinh chỉnh theo Góp ý Khách',
+            en: 'Steps 05–06: Auto-Scan Demo → Portfolio Library & Client Feedback → Refinement .md',
+          },
+          quickSummary: {
+            vi: 'Bấm "Quét Demo Live & Lưu Thư viện" (code thuần 100%) để gắn tự động thông tin khách + gửi Zalo. Khi khách comment góp ý trên Demo, mở Bước 05 để xuất ngay file refine-demo-...-v2-aistudio.md copy dán AI Studio cập nhật tức thì trước chốt đơn.',
+            en: 'Click "Scan Demo Live & Save Library" (100% pure code) + send Zalo. When client comments arrive, open Step 05 to generate refine-demo-...-v2-aistudio.md for instant AI Studio updates.',
+          },
+          example: {
+            vi: 'Mọi góp ý từ Comment ghim điểm, trang /gop-y và ghi chú Zalo được gom theo mức ưu tiên P0/P1/P2 kèm chỉ thị Anti-Regression để AI Studio sửa chính xác không làm hỏng code cũ.',
+            en: 'Aggregates pinned comments, /gop-y entries, and Zalo notes by priority (P0/P1/P2) with strict anti-regression guardrails.',
+          },
+          tip: {
+            vi: 'Sau khi deploy lại đợt tinh chỉnh v2/v3, bấm "Copy tin Zalo báo đã sửa" ngay dưới khung .md để báo khách duyệt và chốt chuyển sang tên miền chính thức.',
+            en: 'After re-deploying each refinement round, use the 1-click Zalo update message to get final sign-off and switch to the production domain.',
           },
         },
       ],

@@ -25,6 +25,7 @@ import {
   sha256Hex,
   verifyHmacSha256Signature,
 } from './crypto.ts';
+import { provisionCloudflareDemoInfra } from './cfProvisioner.ts';
 import {
   buildSafeProjectIdentity,
   deployDemoWorkerToCloudflare,
@@ -787,6 +788,57 @@ export async function handleEdgeApiRequest(
         runtime: env.RUNTIME_NAME || 'cloudflare-worker',
       },
       200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+      }
+    );
+  }
+
+  // Route 1G2: POST /api/edge/cf-provision-demo — Admin-only 1-Click Cloudflare D1 + KV + R2 Provisioner
+  // Replaces manual `init-cf-project.sh <slug>` CLI using server-side CLOUDFLARE_API_TOKEN.
+  if (pathname === '/api/edge/cf-provision-demo' && method === 'POST') {
+    const adminCheck = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId
+    );
+    if (!adminCheck.ok) {
+      return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
+    }
+
+    const ip = extractClientIp(request);
+    const rate = checkSlidingWindowRateLimit(`cf_provision:${adminCheck.admin.email || ip}`, 12);
+    if (!rate.allowed) {
+      return jsonResponse(
+        { error: 'Thao tác khởi tạo Cloudflare quá nhanh. Vui lòng đợi vài giây rồi thử lại.' },
+        429,
+        corsHeaders
+      );
+    }
+
+    const body = await safeReadJson<{
+      projectSlug?: string;
+      accountId?: string;
+      includeQueue?: boolean;
+    }>(request);
+
+    if (!body || typeof body.projectSlug !== 'string' || !body.projectSlug.trim()) {
+      return jsonResponse({ error: 'Thiếu tên slug dự án (projectSlug) hợp lệ.' }, 400, corsHeaders);
+    }
+
+    const result = await provisionCloudflareDemoInfra({
+      apiToken: env.CLOUDFLARE_API_TOKEN,
+      accountId: (body.accountId || '').trim() || env.CLOUDFLARE_ACCOUNT_ID,
+      projectSlug: body.projectSlug,
+      includeQueue: Boolean(body.includeQueue),
+    });
+
+    return jsonResponse(
+      {
+        ...result,
+        runtime: env.RUNTIME_NAME || 'cloudflare-worker',
+      },
+      result.mode === 'missing_credentials' ? 200 : result.ok ? 200 : 422,
       {
         ...corsHeaders,
         'Cache-Control': 'no-store',

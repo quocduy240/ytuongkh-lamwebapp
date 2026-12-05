@@ -4,7 +4,7 @@
  * Converts collected client intake briefs into:
  *  1) `demo-<project-slug>-aistudio-cloudflare.md` — Full-Stack Clean Architecture +
  *     Zero-LLM + 6-Pillar QA Audit specification ready for Google AI Studio.
- *  2) Parallel Cloudflare provisioning CLI (`init-cf-project <slug>`) + Regex auto-parser
+ *  2) Parallel Cloudflare provisioning CLI (`init-cf-project.sh <slug>`) + Regex auto-parser
  *     for terminal / CLOUDFLARE_BLUEPRINT.md output (D1_ID, KV_ID, R2_BUCKET, ADMIN_TOKEN).
  *  3) Follow-up Prompt #2 to bind live D1 + KV + R2 infrastructure into the AI Studio build.
  *  4) 6-Pillar Pre-Release QA Audit prompts (Core Flows, Edge Cases, OWASP, Perf, UI/A11y, Code).
@@ -58,6 +58,101 @@ export interface ContextualDemoCredentials {
   adminPath: string;
 }
 
+export interface RefinementHubLinkConfig {
+  projectKey: string;
+  widgetToken?: string;
+  hubOrigin?: string;
+}
+
+export interface DemoVsProductionUrlMap {
+  baseSlug: string;
+  demoSlug: string;
+  demoUrl: string;
+  productionUrl: string;
+  customDomainDetected: string | null;
+  differenceRuleVi: string;
+  differenceRuleEn: string;
+}
+
+export type CloudflareAddonServiceId =
+  | 'turnstile'
+  | 'waf_rate_limit'
+  | 'images_cdn'
+  | 'cron_triggers'
+  | 'queues'
+  | 'email_routing'
+  | 'durable_objects'
+  | 'stream_video'
+  | 'web_analytics';
+
+export interface AdaptiveCloudflareServiceItem {
+  id: CloudflareAddonServiceId;
+  name: string;
+  shortLabel: string;
+  bindingKey: string;
+  tierNote: 'free_ready' | 'optional_paid';
+  recommended: boolean;
+  enabled: boolean;
+  reasonVi: string;
+  workerEnvLine: string;
+  adapterFile: string;
+  implementationGuideVi: string;
+}
+
+export interface AdaptiveCloudflareStackPlan {
+  coreServices: Array<{
+    name: string;
+    bindingKey: string;
+    resourceName: string;
+    roleVi: string;
+  }>;
+  addonServices: AdaptiveCloudflareServiceItem[];
+  activeAddons: AdaptiveCloudflareServiceItem[];
+  stackSummaryLine: string;
+  wranglerJsonc: string;
+  workerEnvLines: string[];
+  needsScheduledHandler: boolean;
+  needsQueueHandler: boolean;
+  needsDurableObjectExport: boolean;
+}
+
+export interface AdminVisualRationale {
+  brandName: string;
+  requestCode: string;
+  websiteTypeLabel: string;
+  industryLabel: string;
+  goalLabel: string;
+  visualStyleLabel: string;
+  timelineLabel: string;
+  budgetLabel: string;
+  complexityTierVi: string;
+  complexityTierEn: string;
+  estimatedPriceRangeVi: string;
+  leadScore: number | null;
+  leadTier: string | null;
+  frontendHighlightsVi: string[];
+  backendHighlightsVi: string[];
+  riskChecks: Array<{ level: 'ok' | 'warn'; textVi: string; textEn: string }>;
+  urlMap: DemoVsProductionUrlMap;
+  adaptiveStack: AdaptiveCloudflareStackPlan;
+}
+
+export interface UnifiedClientFeedbackItem {
+  id: string;
+  source: 'd1_pin' | 'firestore_demo' | 'admin_note';
+  authorName: string;
+  category: string;
+  priority: 'high' | 'medium' | 'low';
+  pagePath?: string;
+  sectionLabel?: string;
+  coordXPct?: number;
+  coordYPct?: number;
+  viewportType?: string;
+  comment: string;
+  createdAt?: string;
+  roundNumber?: number;
+}
+
 export interface AiStudioDemoBlueprintParams {
   record: SubmittedRecord;
   formData: IdeaFormData;
@@ -69,8 +164,11 @@ export interface AiStudioDemoBlueprintParams {
   adminReviewFeedback?: string;
   credentials: ContextualDemoCredentials;
   infra?: Partial<CloudflareInfraConfig>;
+  refinementHub?: RefinementHubLinkConfig;
+  selectedCloudflareAddons?: CloudflareAddonServiceId[];
   includeZeroLlmRule?: boolean;
   includeQaChecklist?: boolean;
+  includeGithubActionsWorkflow?: boolean;
   baseDomain?: string;
 }
 
@@ -85,7 +183,7 @@ export interface ParsedCfInitOutput {
 }
 
 /**
- * Deterministic slug normalizer matching Cloudflare Workers & `init-cf-project` rules:
+ * Deterministic slug normalizer matching Cloudflare Workers & `init-cf-project.sh` rules:
  * lowercase, alphanumeric + hyphens only, no leading/trailing hyphens, max 32 chars.
  */
 export function sanitizeCloudflareProjectSlug(raw: string): string {
@@ -125,8 +223,616 @@ export function suggestCloudflareProjectSlug(
  * Builds exact output filename requested: `demo-<ten-du-an>-aistudio-cloudflare.md`
  */
 export function buildDemoBlueprintFilename(projectSlug: string): string {
-  const clean = sanitizeCloudflareProjectSlug(projectSlug);
+  const clean = sanitizeCloudflareProjectSlug(projectSlug).replace(/^demo-/, '');
   return `demo-${clean}-aistudio-cloudflare.md`;
+}
+
+export function buildRefinementBlueprintFilename(projectSlug: string, roundNumber: number): string {
+  const clean = sanitizeCloudflareProjectSlug(projectSlug).replace(/^demo-/, '');
+  const safeRound = Math.max(2, Math.floor(roundNumber || 2));
+  return `refine-demo-${clean}-v${safeRound}-aistudio.md`;
+}
+
+/**
+ * Extracts a clean hostname (e.g. "trungtamnhantri.com") if the client provided a real domain.
+ */
+function extractCleanCustomDomain(raw?: string): string | null {
+  const value = (raw || '').trim().toLowerCase();
+  if (!value) return null;
+  const cleaned = value
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .replace(/^demo\./, '')
+    .split('/')[0]
+    .trim();
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(cleaned) && !cleaned.endsWith('.duyvo.win')) {
+    return cleaned;
+  }
+  return null;
+}
+
+/**
+ * Standardizes the Demo vs. Production URL convention:
+ * - Link Demo and Link Trang Thật differ strictly by the leading "demo" prefix:
+ *   • Custom domain: `https://demo.<domain>` vs `https://<domain>`
+ *   • Platform subdomain: `https://demo-<slug>.<baseDomain>` vs `https://<slug>.<baseDomain>`
+ */
+export function resolveDemoVsProductionUrls(params: {
+  formData: IdeaFormData;
+  projectSlug: string;
+  baseDomain?: string;
+  explicitDemoUrl?: string;
+}): DemoVsProductionUrlMap {
+  const baseDomain = (params.baseDomain || 'duyvo.win').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const cleanSlug = sanitizeCloudflareProjectSlug(params.projectSlug);
+  const baseSlug = cleanSlug.replace(/^demo-/, '') || 'client-web';
+  const demoSlug = `demo-${baseSlug}`.slice(0, 32).replace(/-+$/, '');
+
+  const customDomain = extractCleanCustomDomain(params.formData.existingDomain);
+
+  const defaultDemoUrl = customDomain
+    ? `https://demo.${customDomain}`
+    : `https://${demoSlug}.${baseDomain}`;
+  const productionUrl = customDomain
+    ? `https://${customDomain}`
+    : `https://${baseSlug}.${baseDomain}`;
+
+  const explicitClean = (params.explicitDemoUrl || '').trim();
+  const demoUrl = explicitClean.startsWith('https://') ? explicitClean : defaultDemoUrl;
+
+  return {
+    baseSlug,
+    demoSlug,
+    demoUrl,
+    productionUrl,
+    customDomainDetected: customDomain,
+    differenceRuleVi: customDomain
+      ? `Khác đúng tiền tố "demo." ở đầu: demo.${customDomain} (Demo) → ${customDomain} (Trang thật)`
+      : `Khác đúng chữ "demo-" ở đầu: ${demoSlug}.${baseDomain} (Demo) → ${baseSlug}.${baseDomain} (Trang thật)`,
+    differenceRuleEn: customDomain
+      ? `Differs only by leading "demo.": demo.${customDomain} (Demo) → ${customDomain} (Production)`
+      : `Differs only by leading "demo-": ${demoSlug}.${baseDomain} (Demo) → ${baseSlug}.${baseDomain} (Production)`,
+  };
+}
+
+/**
+ * 100% Pure Deterministic Cloudflare Architecture Selector.
+ * Always provisions the Core 4 Stack (Workers + Assets, D1, KV, R2), then inspects the
+ * client's profile (websiteType, industry, features, notes, domainFeatures) to auto-select
+ * matching Cloudflare Edge services & emit a ready-to-deploy `wrangler.jsonc` for the
+ * shortest 1-shot pipeline: Copy .md -> AI Studio -> GitHub -> Cloudflare -> Demo WebApp.
+ */
+export function resolveAdaptiveCloudflareStack(params: {
+  formData: IdeaFormData;
+  projectSlug: string;
+  infra?: Partial<CloudflareInfraConfig>;
+  domainFeatures?: DomainAdvancedFeature[];
+  baseDomain?: string;
+  refinementHub?: RefinementHubLinkConfig;
+  overrideAddonIds?: CloudflareAddonServiceId[];
+}): AdaptiveCloudflareStackPlan {
+  const { formData, infra, domainFeatures = [], baseDomain = 'duyvo.win', refinementHub } = params;
+  const slug = sanitizeCloudflareProjectSlug(params.projectSlug);
+  const d1Name = infra?.d1Name?.trim() || `${slug}-db`;
+  const d1Id = infra?.d1Id?.trim() || '<D1_DATABASE_ID>';
+  const kvTitle = infra?.kvTitle?.trim() || `${slug}-kv`;
+  const kvId = infra?.kvId?.trim() || '<KV_NAMESPACE_ID>';
+  const r2Bucket = infra?.r2Bucket?.trim() || `${slug}-r2`;
+
+  const urlMap = resolveDemoVsProductionUrls({
+    formData,
+    projectSlug: slug,
+    baseDomain,
+    explicitDemoUrl: infra?.demoLiveUrl,
+  });
+
+  const featureSet = new Set((formData.features || []).map((f) => f.toLowerCase()));
+  const websiteType = (formData.websiteType || '').toLowerCase();
+  const searchableText = [
+    websiteType,
+    formData.industry || '',
+    formData.primaryGoal || '',
+    formData.primaryGoalDetail || '',
+    formData.businessSummary || '',
+    formData.otherFeature || '',
+    formData.freeformNotes || '',
+    ...(formData.aiAutomationTasks || []),
+    ...domainFeatures.filter((d) => d.selected).map((d) => `${d.title} ${d.category} ${d.implementationHint}`),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const hasKeyword = (re: RegExp) => re.test(searchableText);
+
+  const isEcommerce =
+    websiteType.includes('ecommerce') ||
+    featureSet.has('ecommerce') ||
+    featureSet.has('online_payment') ||
+    hasKeyword(/bán hàng|giỏ hàng|đơn hàng|thanh toán|vietqr|momo|vnpay|shop|cửa hàng|sản phẩm|kho/);
+  const isBooking =
+    websiteType.includes('booking') ||
+    websiteType.includes('nail') ||
+    featureSet.has('booking_calendar') ||
+    hasKeyword(/đặt lịch|lịch hẹn|booking|spa|nail|salon|nha khoa|phòng khám|tư vấn lịch|khung giờ/);
+  const isVisualHeavy =
+    isEcommerce ||
+    isBooking ||
+    websiteType.includes('portfolio') ||
+    websiteType.includes('real_estate') ||
+    hasKeyword(/bất động sản|nội thất|kiến trúc|nhà hàng|cafe|khách sạn|homestay|thời trang|ảnh|gallery|thư viện|menu|nhiếp ảnh/);
+  const isRealtime =
+    hasKeyword(/realtime|thời gian thực|chat trực tiếp|live chat|lớp học|phòng học|bảng trắng|multiplayer|đấu giá|websocket|đồng bộ trực tiếp|giữ chỗ tức thì/);
+  const isVideoCourse =
+    websiteType.includes('education') ||
+    hasKeyword(/video|khóa học|bài giảng|học trực tuyến|lms|livestream|stream|khóa đào tạo|clip/);
+  const hasAsyncWorkflows =
+    isEcommerce ||
+    isBooking ||
+    featureSet.has('crm_integration') ||
+    featureSet.has('ai_web_automation') ||
+    hasKeyword(/webhook|zalo|crm|đồng bộ|tự động gửi|thông báo đơn|hàng đợi|queue|google sheet/);
+  const hasScheduledJobs =
+    isBooking ||
+    isEcommerce ||
+    isVideoCourse ||
+    featureSet.has('ai_web_automation') ||
+    hasKeyword(/nhắc lịch|định kỳ|báo cáo ngày|tổng hợp|cron|hết hạn|tự động làm mới/);
+  const hasEmailNeed =
+    isEcommerce ||
+    isBooking ||
+    featureSet.has('member_portal') ||
+    featureSet.has('crm_integration') ||
+    hasKeyword(/email|xác nhận đơn|hóa đơn|báo giá|đăng ký thành viên|liên hệ/);
+  const hasAnalyticsSeo =
+    featureSet.has('seo_analytics') ||
+    featureSet.has('blog_cms') ||
+    websiteType.includes('landing') ||
+    websiteType.includes('corporate') ||
+    websiteType.includes('company') ||
+    hasKeyword(/seo|google|quảng cáo|landing|thương hiệu|chuyển đổi|analytics|thống kê/);
+
+  const rawAddons: Omit<AdaptiveCloudflareServiceItem, 'enabled'>[] = [
+    {
+      id: 'turnstile',
+      name: 'Cloudflare Turnstile (Chống Bot Form)',
+      shortLabel: 'Turnstile',
+      bindingKey: 'TURNSTILE_SECRET_KEY',
+      tierNote: 'free_ready',
+      recommended: true,
+      reasonVi: 'Bảo vệ form liên hệ/đặt lịch/đặt hàng và trang /gop-y khỏi spam bot mà không gây khó chịu cho khách.',
+      workerEnvLine: '  TURNSTILE_SITE_KEY?: string;\n  TURNSTILE_SECRET_KEY?: string;',
+      adapterFile: 'src/worker/adapters/turnstileAdapter.ts',
+      implementationGuideVi:
+        'Xác thực token Turnstile ở POST công khai nếu có `env.TURNSTILE_SECRET_KEY`; tự động bỏ qua mượt mà (fail-open có log) ở chế độ Demo chưa gắn secret.',
+    },
+    {
+      id: 'waf_rate_limit',
+      name: 'Cloudflare Edge Rate Limit & Anti-Scraper',
+      shortLabel: 'Edge Rate Limit',
+      bindingKey: 'KV Sliding Window + Security Headers',
+      tierNote: 'free_ready',
+      recommended: true,
+      reasonVi: 'Chặn brute-force đăng nhập /admin, chống cào dữ liệu AI (GPTBot/CCBot) và giới hạn tần suất ghi API.',
+      workerEnvLine: '  RATE_LIMIT_MAX_PER_MIN?: string;',
+      adapterFile: 'src/worker/middleware/securityEdge.ts',
+      implementationGuideVi:
+        'Gắn middleware giới hạn theo IP qua `env.KV` (mặc định 60 req/phút, riêng `/api/auth/verify` tối đa 10 lần/phút) + Security Headers (CSP, X-Frame-Options, Referrer-Policy) + `robots.txt` chặn AI scraper.',
+    },
+    {
+      id: 'images_cdn',
+      name: 'Cloudflare Images / R2 CDN Optimization',
+      shortLabel: 'Images CDN',
+      bindingKey: '/api/files/* + WebP/Cache',
+      tierNote: 'free_ready',
+      recommended: isVisualHeavy,
+      reasonVi: isVisualHeavy
+        ? 'Ngành giàu hình ảnh — tự động nén ảnh client (<= 1600px, WebP/JPEG), phục vụ từ R2 kèm Cache-Control immutable + lazy loading.'
+        : 'Tối ưu băng thông ảnh R2 và tốc độ tải LCP trên 4G điện thoại.',
+      workerEnvLine: '  R2_PUBLIC_BASE_URL?: string;',
+      adapterFile: 'src/worker/adapters/mediaAdapter.ts',
+      implementationGuideVi:
+        'Nén ảnh ngay phía trình duyệt trước khi upload lên R2 (`<= 2MB`), phục vụ qua `/api/files/:key` kèm `ETag`, `Cache-Control: public, max-age=31536000, immutable` và hỗ trợ `cdn-cgi/image` khi bật trên domain thật.',
+    },
+    {
+      id: 'cron_triggers',
+      name: 'Cloudflare Cron Triggers (Tác vụ Định kỳ)',
+      shortLabel: 'Cron Triggers',
+      bindingKey: 'triggers.crons',
+      tierNote: 'free_ready',
+      recommended: hasScheduledJobs,
+      reasonVi: hasScheduledJobs
+        ? 'Tự động dọn phiên cũ, tổng hợp đơn/lịch hẹn mỗi ngày và làm ấm KV cache mà không cần server ngoài.'
+        : 'Chạy lịch tự động định kỳ (dọn dữ liệu tạm, báo cáo tổng hợp).',
+      workerEnvLine: '  CRON_WEBHOOK_URL?: string;',
+      adapterFile: 'src/worker/jobs/scheduledJobs.ts',
+      implementationGuideVi:
+        'Export handler `scheduled(controller, env, ctx)` trong `src/worker/index.ts` để dọn session hết hạn, thống kê nhanh đơn/lịch hẹn trong ngày vào D1 `job_logs` và làm mới KV cache.',
+    },
+    {
+      id: 'web_analytics',
+      name: 'Cloudflare Web Analytics & SEO Edge',
+      shortLabel: 'SEO & Analytics',
+      bindingKey: 'CF_WEB_ANALYTICS_TOKEN',
+      tierNote: 'free_ready',
+      recommended: hasAnalyticsSeo,
+      reasonVi: hasAnalyticsSeo
+        ? 'Chuẩn hóa SEO (sitemap.xml, robots.txt, JSON-LD động từ D1) và đo lường chuyển đổi nhẹ không xâm phạm quyền riêng tư.'
+        : 'Đo lượt truy cập chuẩn Privacy-First + sitemap động trên Edge.',
+      workerEnvLine: '  CF_WEB_ANALYTICS_TOKEN?: string;',
+      adapterFile: 'src/worker/routes/seoRoutes.ts',
+      implementationGuideVi:
+        'Phục vụ động `/sitemap.xml`, `/robots.txt` và thẻ OpenGraph/JSON-LD chuẩn ngành; chèn script Cloudflare Web Analytics chỉ khi có `CF_WEB_ANALYTICS_TOKEN`.',
+    },
+    {
+      id: 'email_routing',
+      name: 'Cloudflare Email Workers / Webhook Alert',
+      shortLabel: 'Email / Alert',
+      bindingKey: 'SEND_EMAIL (hoặc Webhook)',
+      tierNote: 'optional_paid',
+      recommended: hasEmailNeed,
+      reasonVi: hasEmailNeed
+        ? 'Gửi xác nhận tự động khi khách đặt lịch/đặt hàng/gửi liên hệ mà không làm chậm phản hồi UI.'
+        : 'Gửi email thông báo tự động khi có khách hàng mới.',
+      workerEnvLine: '  NOTIFY_WEBHOOK_URL?: string;\n  ADMIN_NOTIFY_EMAIL?: string;',
+      adapterFile: 'src/worker/adapters/notifyAdapter.ts',
+      implementationGuideVi:
+        'Đóng gói qua `notifyAdapter.ts` chạy nền bằng `ctx.waitUntil(...)`: ưu tiên bắn Webhook/Email Workers nếu đã cấu hình, tự động ghi log vào bảng D1 `job_logs` nếu chưa gắn biến môi trường (0 lỗi 500).',
+    },
+    {
+      id: 'queues',
+      name: 'Cloudflare Queues (Hàng đợi Xử lý Nền)',
+      shortLabel: 'Queues',
+      bindingKey: 'JOBS_QUEUE (Adapter dự phòng)',
+      tierNote: 'optional_paid',
+      recommended: hasAsyncWorkflows,
+      reasonVi: hasAsyncWorkflows
+        ? 'Tách tác vụ nặng (đồng bộ đơn/CRM/Zalo webhook, xuất dữ liệu) ra xử lý bất đồng bộ, giữ API phản hồi < 30ms.'
+        : 'Xử lý tác vụ nền có retry khi tải cao.',
+      workerEnvLine: '  JOBS_QUEUE?: Queue<unknown>;',
+      adapterFile: 'src/worker/adapters/queueAdapter.ts',
+      implementationGuideVi:
+        'Tạo `enqueueJob(env, ctx, payload)`: nếu `env.JOBS_QUEUE` đã gắn thì đẩy vào Cloudflare Queue, ngược lại chạy trực tiếp qua `ctx.waitUntil(...)` + ghi trạng thái vào D1 `job_logs` (tương thích hoàn hảo cả gói Free lẫn Paid).',
+    },
+    {
+      id: 'durable_objects',
+      name: 'Cloudflare Durable Objects (Realtime State)',
+      shortLabel: 'Durable Objects',
+      bindingKey: 'ROOM_DO (SQLite-backed)',
+      tierNote: 'free_ready',
+      recommended: isRealtime,
+      reasonVi: isRealtime
+        ? 'Hồ sơ có yếu tố tương tác thời gian thực / giữ chỗ đồng thời — dùng Durable Objects SQLite WebSocket giữ trạng thái tức thì.'
+        : 'Dùng cho phòng chat/lớp học trực tuyến hoặc khóa suất giữ chỗ đồng thời.',
+      workerEnvLine: '  ROOM_DO?: DurableObjectNamespace;',
+      adapterFile: 'src/worker/durable/RoomStateDO.ts',
+      implementationGuideVi:
+        'Triển khai `RoomStateDO` dùng WebSocket Hibernation API trong `src/worker/durable/RoomStateDO.ts`, có fallback REST polling qua D1 nếu chưa bật DO binding.',
+    },
+    {
+      id: 'stream_video',
+      name: 'Cloudflare Stream (Video / Khóa học HLS)',
+      shortLabel: 'Stream Video',
+      bindingKey: 'CF_STREAM_ACCOUNT_ID',
+      tierNote: 'optional_paid',
+      recommended: isVideoCourse,
+      reasonVi: isVideoCourse
+        ? 'Phát video bài giảng/giới thiệu mượt mà bằng HLS chống tải lậu (Signed URL), dự phòng R2/iframe cho bản Demo.'
+        : 'Hạ tầng video HLS tối ưu băng thông cho khóa học hoặc video thương hiệu.',
+      workerEnvLine: '  CF_STREAM_ACCOUNT_ID?: string;\n  CF_STREAM_TOKEN?: string;',
+      adapterFile: 'src/worker/adapters/streamAdapter.ts',
+      implementationGuideVi:
+        'Bọc trình phát video trong `streamAdapter.ts`: dùng Cloudflare Stream HLS khi có `CF_STREAM_ACCOUNT_ID`, tự fallback về MP4 trên R2 hoặc YouTube privacy-enhanced embed ở bản Demo.',
+    },
+  ];
+
+  const overrideSet = params.overrideAddonIds ? new Set(params.overrideAddonIds) : null;
+  const addonServices: AdaptiveCloudflareServiceItem[] = rawAddons.map((item) => ({
+    ...item,
+    enabled: overrideSet ? overrideSet.has(item.id) : item.recommended,
+  }));
+  const activeAddons = addonServices.filter((s) => s.enabled);
+
+  const coreServices = [
+    {
+      name: 'Cloudflare Workers + Static Assets',
+      bindingKey: 'ASSETS',
+      resourceName: slug,
+      roleVi: 'Chạy toàn bộ SPA React (`./dist`) + REST API `/api/*` trên cùng 1 Edge Worker (< 30ms, 0 CORS).',
+    },
+    {
+      name: 'Cloudflare D1 (SQLite Edge DB)',
+      bindingKey: 'DB',
+      resourceName: d1Name,
+      roleVi: 'Lưu trữ dữ liệu nghiệp vụ, đơn hàng/lịch hẹn, tài khoản quản trị & bảng góp ý `demo_feedbacks`.',
+    },
+    {
+      name: 'Cloudflare KV (Edge Cache)',
+      bindingKey: 'KV',
+      resourceName: kvTitle,
+      roleVi: 'Cache đọc công khai (< 20ms), cấu hình thương hiệu và bộ đếm chống spam Rate Limit.',
+    },
+    {
+      name: 'Cloudflare R2 (Object Storage)',
+      bindingKey: 'R2',
+      resourceName: r2Bucket,
+      roleVi: 'Lưu ảnh/media upload trực tiếp từ điện thoại (0đ phí băng thông egress).',
+    },
+  ];
+
+  const enabledIds = new Set(activeAddons.map((a) => a.id));
+  const needsScheduledHandler = enabledIds.has('cron_triggers');
+  const needsQueueHandler = enabledIds.has('queues');
+  const needsDurableObjectExport = enabledIds.has('durable_objects');
+
+  const wranglerLines: string[] = [
+    '{',
+    '  "$schema": "node_modules/wrangler/config-schema.json",',
+    `  "name": "${slug}",`,
+    '  "main": "src/worker/index.ts",',
+    '  "compatibility_date": "2026-12-01",',
+    '  "compatibility_flags": ["nodejs_compat"],',
+    '  "observability": {',
+    '    "enabled": true',
+    '  },',
+    '  "assets": {',
+    '    "directory": "./dist",',
+    '    "binding": "ASSETS",',
+    '    "not_found_handling": "single-page-application",',
+    '    "run_worker_first": ["/api/*", "/sitemap.xml", "/robots.txt"]',
+    '  },',
+    '  "vars": {',
+    '    "APP_ENV": "demo",',
+    `    "DEMO_BASE_URL": "${urlMap.demoUrl}",`,
+    `    "PRODUCTION_URL": "${urlMap.productionUrl}",`,
+    `    "REFINEMENT_HUB_URL": "${(refinementHub?.hubOrigin || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '')}",`,
+    `    "REFINEMENT_PROJECT_KEY": "${refinementHub?.projectKey || urlMap.demoSlug}",`,
+    `    "ENABLED_CF_SERVICES": "${['workers', 'd1', 'kv', 'r2', ...activeAddons.map((a) => a.id)].join(',')}"`,
+    '  },',
+    '  "d1_databases": [',
+    '    {',
+    '      "binding": "DB",',
+    `      "database_name": "${d1Name}",`,
+    `      "database_id": "${d1Id}",`,
+    '      "migrations_dir": "migrations"',
+    '    }',
+    '  ],',
+    '  "kv_namespaces": [',
+    '    {',
+    '      "binding": "KV",',
+    `      "id": "${kvId}"`,
+    '    }',
+    '  ],',
+    '  "r2_buckets": [',
+    '    {',
+    '      "binding": "R2",',
+    `      "bucket_name": "${r2Bucket}"`,
+    '    }',
+    '  ]',
+  ];
+
+  if (needsScheduledHandler) {
+    wranglerLines[wranglerLines.length - 1] += ',';
+    wranglerLines.push(
+      '  "triggers": {',
+      '    "crons": ["0 1 * * *"]',
+      '  }'
+    );
+  }
+
+  if (needsDurableObjectExport) {
+    wranglerLines[wranglerLines.length - 1] += ',';
+    wranglerLines.push(
+      '  "durable_objects": {',
+      '    "bindings": [',
+      '      {',
+      '        "name": "ROOM_DO",',
+      '        "class_name": "RoomStateDO"',
+      '      }',
+      '    ]',
+      '  },',
+      '  "migrations": [',
+      '    {',
+      '      "tag": "v1",',
+      '      "new_sqlite_classes": ["RoomStateDO"]',
+      '    }',
+      '  ]'
+    );
+  }
+
+  if (needsQueueHandler) {
+    wranglerLines.push(
+      '  // Mở khóa khối "queues" bên dưới khi bật Workers Paid trên Cloudflare Dashboard (gói Free tự fallback ctx.waitUntil + D1 job_logs):',
+      '  // "queues": {',
+      `  //   "producers": [{ "binding": "JOBS_QUEUE", "queue": "${slug}-jobs" }],`,
+      `  //   "consumers": [{ "queue": "${slug}-jobs", "max_batch_size": 10 }]`,
+      '  // }'
+    );
+  }
+
+  if (enabledIds.has('email_routing')) {
+    wranglerLines.push(
+      '  // Tùy chọn gửi Email trực tiếp qua Cloudflare Email Routing (hoặc dùng NOTIFY_WEBHOOK_URL):',
+      '  // "send_email": [{ "name": "SEND_EMAIL" }]'
+    );
+  }
+
+  wranglerLines.push('}');
+
+  const workerEnvLines = [
+    '  ASSETS: Fetcher;',
+    '  DB?: D1Database;',
+    '  KV?: KVNamespace;',
+    '  R2?: R2Bucket;',
+    '  ADMIN_TOKEN?: string;',
+    '  DEMO_LOGIN_ID?: string;',
+    '  DEMO_LOGIN_PASS?: string;',
+    '  APP_ENV?: string;',
+    '  DEMO_BASE_URL?: string;',
+    '  PRODUCTION_URL?: string;',
+    '  REFINEMENT_HUB_URL?: string;',
+    '  REFINEMENT_PROJECT_KEY?: string;',
+    ...activeAddons.map((a) => a.workerEnvLine),
+  ];
+
+  const stackSummaryLine = [
+    'Workers + Assets',
+    'D1',
+    'KV',
+    'R2',
+    ...activeAddons.map((a) => a.shortLabel),
+  ].join(' + ');
+
+  return {
+    coreServices,
+    addonServices,
+    activeAddons,
+    stackSummaryLine,
+    wranglerJsonc: wranglerLines.join('\n'),
+    workerEnvLines,
+    needsScheduledHandler,
+    needsQueueHandler,
+    needsDurableObjectExport,
+  };
+}
+
+/**
+ * 100% Pure Deterministic Admin Executive Rationale ("Giải trình trực quan cho Admin").
+ * Summarizes the client brief, 3/10 Frontend + 7/10 Backend Cloudflare plan,
+ * Demo-vs-Production domain map, and missing-data risk checks in < 2ms.
+ */
+export function buildAdminVisualBriefRationale(params: {
+  record: SubmittedRecord;
+  formData: IdeaFormData;
+  catalog: CatalogConfig;
+  projectSlug: string;
+  baseDomain?: string;
+  explicitDemoUrl?: string;
+  isPiiLocked?: boolean;
+}): AdminVisualRationale {
+  const { record, formData, catalog, projectSlug, baseDomain = 'duyvo.win', explicitDemoUrl, isPiiLocked } = params;
+  const brandName = (formData.brandName || formData.fullName || record.requestCode).trim();
+  const websiteTypeLabel = resolveWebsiteTypeLabel(catalog, formData.websiteType, 'vi');
+  const industryLabel = (formData.industry || 'Đa ngành / Chưa ghi rõ').trim();
+  const goalLabel = resolvePrimaryGoalLabel(catalog, formData.primaryGoal, 'vi');
+  const visualStyleLabel = resolveVisualStyleLabel(catalog, formData.visualStyle, 'vi');
+  const timelineLabel = resolveTimelineLabel(catalog, formData.timeline, 'vi');
+  const budgetLabel = resolveDesignBudgetLabel(catalog, formData.designBudget, 'vi');
+  const featureLabels = resolveFeatureLabels(catalog, formData.features, 'vi');
+  const estimate = computeInstantPackageEstimate(formData, 'vi');
+  const urlMap = resolveDemoVsProductionUrls({
+    formData,
+    projectSlug,
+    baseDomain,
+    explicitDemoUrl,
+  });
+
+  const featureCount = featureLabels.length;
+  const isWebApp = formData.websiteType === 'custom_webapp' || formData.websiteType === 'ecommerce_store';
+  const complexityTierVi =
+    isWebApp || featureCount >= 7
+      ? 'Chuyên sâu (Demo lõi 24–48h · Full 7–10 ngày)'
+      : featureCount >= 4
+        ? 'Tiêu chuẩn (Demo 12–24h · Full 3–5 ngày)'
+        : 'Tinh gọn (Demo 2–4h · Full 1–3 ngày)';
+  const complexityTierEn =
+    isWebApp || featureCount >= 7
+      ? 'Advanced (Core Demo 24–48h · Full 7–10d)'
+      : featureCount >= 4
+        ? 'Standard (Demo 12–24h · Full 3–5d)'
+        : 'Rapid (Demo 2–4h · Full 1–3d)';
+
+  const frontendHighlightsVi = [
+    `Loại hình: ${websiteTypeLabel} · Phong cách: ${visualStyleLabel}`,
+    `Mục tiêu chuyển đổi chính: ${goalLabel}`,
+    featureCount > 0
+      ? `Tính năng ưu tiên (${featureCount}): ${featureLabels.slice(0, 4).join(', ')}${featureCount > 4 ? ` (+${featureCount - 4})` : ''}`
+      : 'Trọng tâm giới thiệu dịch vụ rõ ràng, nút gọi/Zalo tức thì, chuẩn 375px Mobile-First',
+    'Nhúng sẵn Nút Góp ý ghim điểm + Trang /gop-y để khách comment tinh chỉnh ngay trên bản Demo',
+  ];
+
+  const adaptiveStack = resolveAdaptiveCloudflareStack({
+    formData,
+    projectSlug: urlMap.demoSlug,
+    baseDomain,
+    infra: explicitDemoUrl ? { demoLiveUrl: explicitDemoUrl } : undefined,
+  });
+
+  const backendHighlightsVi = [
+    `Hạ tầng tự cấu hình: ${adaptiveStack.stackSummaryLine}`,
+    'Lõi 100% Code Thuần trên Cloudflare Workers (0 gọi LLM, 0 chi phí token duy trì)',
+    'Clean Architecture 3 lớp (src/core · src/worker · src/client) + tự khởi tạo bảng D1 ngay lần chạy đầu',
+    'Luồng tốc hành 4 chạm: Copy .md → AI Studio → Push GitHub → Cloudflare Git Deploy → Demo Live',
+    'Đồng bộ comment khách về Backend ytuongkh.duyvo.win để xuất .md tinh chỉnh tức thì',
+  ];
+
+  const riskChecks: Array<{ level: 'ok' | 'warn'; textVi: string; textEn: string }> = [];
+  if (isPiiLocked) {
+    riskChecks.push({
+      level: 'warn',
+      textVi: 'Hồ sơ đang mã hóa PII — cần giải mã trước để lấy đúng SĐT/Email tạo tài khoản Backend Demo & gửi Zalo.',
+      textEn: 'PII is encrypted — decrypt first to populate real Email/Phone for Demo Backend Login & Zalo.',
+    });
+  } else {
+    riskChecks.push({
+      level: 'ok',
+      textVi: 'Thông tin liên hệ đã sẵn sàng để tạo tài khoản Demo Backend & gửi tin nhắn Zalo.',
+      textEn: 'Client contact details are unlocked for Demo Login & Zalo handoff.',
+    });
+  }
+
+  if (!formData.phoneZalo?.trim() && !formData.email?.trim()) {
+    riskChecks.push({
+      level: 'warn',
+      textVi: 'Thiếu cả SĐT/Zalo và Email — tài khoản Backend Demo sẽ dùng chế độ ADMIN_TOKEN.',
+      textEn: 'Missing both Phone/Zalo and Email — Demo Backend will fall back to ADMIN_TOKEN mode.',
+    });
+  }
+
+  if (!formData.industry?.trim() && !formData.otherFeature?.trim() && !formData.businessSummary?.trim()) {
+    riskChecks.push({
+      level: 'warn',
+      textVi: 'Khách chưa mô tả sâu ngành nghề/yêu cầu riêng — nên bổ sung vài dòng ghi chú Admin trước khi tải .md.',
+      textEn: 'Industry/custom notes are sparse — add a quick Admin note before generating the .md blueprint.',
+    });
+  } else {
+    riskChecks.push({
+      level: 'ok',
+      textVi: 'Đủ ngữ cảnh ngành nghề để AI Studio đổ dữ liệu mẫu tiếng Việt chân thực (không Lorem Ipsum).',
+      textEn: 'Enough domain context for AI Studio to generate realistic Vietnamese seed data.',
+    });
+  }
+
+  if (urlMap.customDomainDetected) {
+    riskChecks.push({
+      level: 'ok',
+      textVi: `Phát hiện tên miền riêng (${urlMap.customDomainDetected}) — quy hoạch Demo: demo.${urlMap.customDomainDetected} → Thật: ${urlMap.customDomainDetected}.`,
+      textEn: `Custom domain detected (${urlMap.customDomainDetected}) — Demo: demo.${urlMap.customDomainDetected} → Prod: ${urlMap.customDomainDetected}.`,
+    });
+  }
+
+  return {
+    brandName,
+    requestCode: record.requestCode,
+    websiteTypeLabel,
+    industryLabel,
+    goalLabel,
+    visualStyleLabel,
+    timelineLabel,
+    budgetLabel,
+    complexityTierVi,
+    complexityTierEn,
+    estimatedPriceRangeVi: `${estimate.tierName} (${estimate.priceRangeLabel})`,
+    leadScore:
+      typeof record.workflowMeta?.leadQualification?.score === 'number'
+        ? record.workflowMeta.leadQualification.score
+        : null,
+    leadTier: record.workflowMeta?.leadQualification?.tier || null,
+    frontendHighlightsVi,
+    backendHighlightsVi,
+    riskChecks,
+    urlMap,
+    adaptiveStack,
+  };
 }
 
 /**
@@ -201,7 +907,7 @@ export function buildContextualDemoCredentials(params: {
 
 /**
  * Pure-Regex parser that extracts Cloudflare resource IDs & ADMIN_TOKEN
- * from pasted `init-cf-project` terminal logs OR `CLOUDFLARE_BLUEPRINT.md`.
+ * from pasted `init-cf-project.sh` terminal logs OR `CLOUDFLARE_BLUEPRINT.md`.
  */
 export function parseInitCfProjectOutput(rawText: string): ParsedCfInitOutput {
   const text = rawText || '';
@@ -408,14 +1114,32 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
     infra,
     includeZeroLlmRule = true,
     includeQaChecklist = true,
+    includeGithubActionsWorkflow = true,
     baseDomain = 'duyvo.win',
   } = params;
 
   const slug = sanitizeCloudflareProjectSlug(params.projectSlug);
   const d1Name = infra?.d1Name?.trim() || `${slug}-db`;
-  const d1Id = infra?.d1Id?.trim() || `<D1_ID_SE_CAP_NHAT_SAU_LENH_INIT_CF_PROJECT>`;
-  const kvId = infra?.kvId?.trim() || `<KV_ID_SE_CAP_NHAT_SAU_LENH_INIT_CF_PROJECT>`;
+  const d1Id = infra?.d1Id?.trim() || '<D1_DATABASE_ID>';
+  const kvId = infra?.kvId?.trim() || '<KV_NAMESPACE_ID>';
   const r2Bucket = infra?.r2Bucket?.trim() || `${slug}-r2`;
+  const hasRealCfIds = Boolean(infra?.d1Id?.trim() && infra?.kvId?.trim());
+  const urlMap = resolveDemoVsProductionUrls({
+    formData,
+    projectSlug: slug,
+    baseDomain,
+    explicitDemoUrl: infra?.demoLiveUrl,
+  });
+  const adaptiveStack = resolveAdaptiveCloudflareStack({
+    formData,
+    projectSlug: slug,
+    infra,
+    domainFeatures: params.domainFeatures,
+    baseDomain,
+    refinementHub: params.refinementHub,
+    overrideAddonIds: params.selectedCloudflareAddons,
+  });
+
   const brandName = (formData.brandName || formData.fullName || slug).trim();
   const websiteTypeLabel = resolveWebsiteTypeLabel(catalog, formData.websiteType, 'vi');
   const primaryGoalLabel = resolvePrimaryGoalLabel(catalog, formData.primaryGoal, 'vi');
@@ -451,9 +1175,22 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
   const selectedDomainFeatures = (params.domainFeatures || []).filter((f) => f.selected);
 
   const lines: string[] = [
-    `# BẢN THIẾT KẾ XÂY DỰNG DEMO FULL-STACK CLOUDFLARE — ${brandName.toUpperCase()}`,
+    `# BẢN THIẾT KẾ 1-SHOT DỰNG DEMO FULL-STACK CLOUDFLARE — ${brandName.toUpperCase()}`,
     `> **File:** \`${buildDemoBlueprintFilename(slug)}\` | **Mã hồ sơ:** \`${record.requestCode}\` | **Slug Cloudflare:** \`${slug}\``,
-    `> **Chế độ sinh file:** 100% Code Thuần (Deterministic — 0 AI Token) · **Hạ tầng đích:** Cloudflare Workers + Static Assets + D1 + KV + R2`,
+    `> **Luồng Tốc Hành 4 Chạm:** \`Copy file .md → AI Studio → Push GitHub → Cloudflare Workers Builds → Demo WebApp Live\``,
+    `> **Hạ tầng Cloudflare Tự động Cấu hình theo Dự án:** \`${adaptiveStack.stackSummaryLine}\``,
+    `> **Chế độ:** 100% Code Thuần (Deterministic — 0 AI Token) · Full-Stack Clean Architecture`,
+    '',
+    '---',
+    '',
+    '## 0. MỤC TIÊU TỐC HÀNH 1 LƯỢT (ZERO BACK-AND-FORTH: AI STUDIO → GITHUB → CLOUDFLARE → LIVE)',
+    '',
+    'Hãy xuất ra **một repository hoàn chỉnh, sạch sẽ, đẩy thẳng từ AI Studio lên GitHub và kết nối Cloudflare Workers Builds là chạy LIVE ngay ở lần deploy đầu tiên**:',
+    '1. **Chạy mượt ở 2 chế độ mà không cần sửa lại mã nguồn:**',
+    '   - *Chế độ Preview trong AI Studio / Local:* Nếu chưa có binding `env.DB` / `env.KV` / `env.R2`, tự động kích hoạt In-Memory / Local fallback sạch sẽ để xem trước giao diện và test UX tức thì.',
+    '   - *Chế độ Cloudflare Production (`GitHub → Cloudflare Workers Builds`):* Tự động dùng thật `env.DB` (D1), `env.KV` (KV), `env.R2` (R2) và các dịch vụ Cloudflare bổ sung bên dưới; **bắt buộc viết hàm `ensureD1Schema(env.DB)` chạy idempotent (`CREATE TABLE IF NOT EXISTS` + seed mẫu 1 lần) ngay ở request đầu tiên** để đẩy GitHub lên Cloudflare là chạy thật ngay không bị lỗi thiếu bảng!',
+    '2. **Bảo vệ chống lỗi Deploy (Zero-Crash Binding Guard):** Mọi dịch vụ bổ sung (Turnstile, Queue, Email, Stream, DO) đều đi qua lớp Adapter riêng trong `src/worker/adapters/` — nếu Admin chưa gắn secret/binding ở lần deploy đầu thì hệ thống tự lùi về phương án dự phòng an toàn (không bao giờ trả lỗi 500).',
+    '3. **Sinh kèm file `CLOUDFLARE_DEPLOY.md` trong thư mục gốc repo:** Tóm tắt đúng 4 bước ngắn gọn để Admin kết nối GitHub repo vào Cloudflare Dashboard → gắn D1/KV/R2 → nạp `ADMIN_TOKEN` → mở link Demo.',
     '',
     '---',
     '',
@@ -461,7 +1198,7 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
 
   if (includeZeroLlmRule) {
     lines.push(
-      '## 1. SYSTEM RULE BẮT BUỘC: 100% CODE THUẦN (ZERO-LLM / DETERMINISTIC-FIRST)',
+      '## 1. SYSTEM RULE BẮT BUỘC: 100% CODE THUẦN & CLEAN ARCHITECTURE 3 LỚP',
       '',
       'Bạn là **Senior Full-Stack Architect & Cloudflare Edge Engineer**. Khi xây dựng bản Demo Website/WebApp cho khách hàng bên dưới, **TUYỆT ĐỐI TUÂN THỦ** các luật cứng sau:',
       '',
@@ -470,12 +1207,40 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
       '- **KHÔNG YÊU CẦU `GEMINI_API_KEY`:** Sản phẩm Demo phải chạy hoàn hảo 100% không cần khóa API AI, chi phí token = `0đ`, độ trễ phản hồi `< 50ms`.',
       '- **KHÔNG IMPORT NODE.JS THUẦN:** Vì chạy trực tiếp trên Cloudflare Workers Edge Runtime, tuyệt đối không dùng `fs`, `path`, `os`, `child_process`. Chỉ dùng Web Standard APIs (`fetch`, `Request`, `Response`, `URL`, `crypto.subtle`, `crypto.randomUUID`).',
       '',
-      '### 1.2. TIÊU CHUẨN KIẾN TRÚC SẠCH (CLEAN ARCHITECTURE — TIẾT KIỆM & BỀN VỮNG)',
-      '- **Tách lớp rõ ràng (Strict Dependency Direction):**',
-      '  - `src/core/` — 100% TypeScript thuần (schema validation, tính toán giá/lịch, chuẩn hóa input, quy tắc nghiệp vụ, không import React/DOM hay Workers runtime).',
-      '  - `src/worker.ts` — Cloudflare Workers Edge Router (REST API `/api/*`, Auth, D1 SQL tham số hóa `?`, KV Cache read-through + invalidation, R2 upload/serve, fallback `env.ASSETS.fetch(request)`).',
-      '  - `src/components/` & `src/pages/` — Giao diện React + Tailwind CSS hiện đại, Full Responsive (ưu tiên trải nghiệm mượt mà trên Smartphone), tách biệt rõ **Frontend Khách hàng** và **Backend Quản trị (`/admin`)**.',
-      '- **Tự kiểm chứng trước khi xuất mã:** Mọi thao tác CRUD, tìm kiếm, lọc, đặt lịch/đặt hàng, đăng nhập Backend, upload ảnh R2 đều là thuật toán tất định (deterministic), lặp lại kết quả 100% nhất quán ngay cả khi ngắt mạng tới mọi nhà cung cấp AI.',
+      '### 1.2. KIẾN TRÚC SẠCH FULL-STACK (STRICT CLEAN ARCHITECTURE — CẤM PHỤ THUỘC NGƯỢC)',
+      'Tổ chức thư mục chuẩn để dễ bảo trì & nâng cấp từ bản Demo lên bản Production chính thức:',
+      '```text',
+      ...(includeGithubActionsWorkflow
+        ? [
+            '├── .github/',
+            '│   └── workflows/',
+            '│       └── deploy-cloudflare.yml   # CI/CD tự động build, migrate D1, nạp Secrets & deploy Cloudflare',
+          ]
+        : []),
+      '├── migrations/',
+      '│   └── 0001_init.sql                # Schema D1 chuẩn + bảng nghiệp vụ + demo_feedbacks + job_logs',
+      '├── src/',
+      '│   ├── core/                        # TẦNG DOMAIN 100% THUẦN (0 React, 0 Workers runtime, 0 Node)',
+      '│   │   ├── contracts/               # TypeScript DTO, API schemas, input validators',
+      '│   │   ├── domain/                  # Logic tính toán giá/lịch/trạng thái, quy tắc nghiệp vụ',
+      '│   │   └── seed/                    # Dữ liệu mẫu tiếng Việt chân thực theo ngành',
+      '│   ├── worker/                      # TẦNG CLOUDFLARE EDGE BACKEND (Workers + D1 + KV + R2 + Add-ons)',
+      '│   │   ├── index.ts                 # Entry fetch()' + (adaptiveStack.needsScheduledHandler ? ' + scheduled()' : '') + (adaptiveStack.needsQueueHandler ? ' + queue()' : '') + (adaptiveStack.needsDurableObjectExport ? ' + export RoomStateDO' : ''),
+      '│   │   ├── env.ts                   # Interface Env đầy đủ cho Workers + D1 + KV + R2 + Add-ons',
+      '│   │   ├── db/bootstrap.ts          # ensureD1Schema(env.DB) idempotent + auto-seed lần chạy đầu',
+      '│   │   ├── middleware/              # Constant-time Auth, Rate Limit KV, Security Headers, CORS',
+      '│   │   ├── routes/                  # Modular API routes (public, admin, upload R2, feedback, seo)',
+      '│   │   └── adapters/                # Các adapter dịch vụ Cloudflare mở rộng (có fallback an toàn)',
+      '│   └── client/                      # TẦNG FRONTEND REACT + TAILWIND (Mobile-First 375px)',
+      '│       ├── pages/                   # Trang Khách hàng, Trang /admin, Trang /gop-y',
+      '│       ├── components/              # UI modules + Floating Comment Pin Widget',
+      '│       └── services/                # API client gọi /api/* (fallback sạch khi preview local)',
+      '├── wrangler.jsonc                   # Cấu hình Cloudflare đầy đủ sẵn sàng GitHub → Cloudflare Deploy',
+      '├── package.json                     # Build & Deploy scripts chuẩn Cloudflare Workers Builds',
+      '└── CLOUDFLARE_DEPLOY.md             # Hướng dẫn 60 giây nối GitHub → Cloudflare Live',
+      '```',
+      '- **Chiều phụ thuộc bắt buộc:** `src/client/` → `src/core/contracts/` và `src/worker/` → `src/core/`. Tuyệt đối không để `src/core/` phụ thuộc ngược vào UI hay Cloudflare runtime.',
+      '- **Tự kiểm chứng trước khi xuất mã:** Mọi thao tác CRUD, tìm kiếm, lọc, đặt lịch/đặt hàng, đăng nhập Backend, upload ảnh R2 đều là thuật toán tất định (deterministic).',
       '',
       '---',
       ''
@@ -554,15 +1319,56 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
     '4. Thử tải ảnh từ điện thoại/máy tính lên Cloudflare R2 (`POST /api/upload` kiểm tra định dạng ảnh & giới hạn `<= 2MB`) và thấy ảnh xuất hiện ngay trên trang chủ.',
     '5. Xem nguồn dữ liệu (`KV_CACHE` vs `D1_DATABASE`) để khách cảm nhận trực tiếp tốc độ Cloudflare Edge.',
     '',
+    '### 3.3. HỆ THỐNG GÓP Ý DẠNG COMMENT + TRANG GÓP Ý TINH CHỈNH (BẮT BUỘC NHÚNG CỨNG NGAY TỪ BẢN DEMO ĐẦU TIÊN)',
+    'Để khách hàng xem Demo là góp ý tinh chỉnh được ngay trước khi chốt đơn (tạo vòng phản hồi tức thì về Backend quản trị `ytuongkh.duyvo.win`), bản Demo BẮT BUỘC có đủ 2 lớp sau:',
+    '',
+    '1. **Nút nổi "Góp ý & Tinh chỉnh" (Floating Comment Pin Widget — 100% Code Thuần):**',
+    '   - Đặt 1 nút nhỏ gọn ở góc dưới phải (không che CTA chính, chiều cao sticky trên mobile `<= 15%`).',
+    '   - Khi khách bấm mở: cho phép chọn **(a) Ghim Comment trực tiếp lên vị trí bất kỳ trên màn hình** (lưu `pagePath`, `sectionLabel`, tọa độ chuẩn hóa `coordXPct`, `coordYPct`, kích thước viewport) HOẶC **(b) Mở nhanh Trang Góp ý `/gop-y`**.',
+    '   - Mỗi comment gồm: Tên người góp ý (điền sẵn tên khách nếu có), Phân loại (`Giao diện UI` / `Nội dung & Chữ` / `Tính năng` / `Bố cục Mobile` / `Lỗi`), Mức ưu tiên (`Gấp` / `Bình thường` / `Gợi ý`), và Nội dung mong muốn chỉnh sửa.',
+    ...(params.refinementHub?.widgetToken
+      ? [
+          `   - **Nhúng sẵn Script Đồng bộ trực tiếp trong \`index.html\`** (kết nối thẳng Cloudflare D1 của \`ytuongkh.duyvo.win\`):`,
+          '     ```html',
+          `     <script src="${(params.refinementHub.hubOrigin || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '')}/api/refinement/widget.js?project=${encodeURIComponent(params.refinementHub.projectKey)}&token=${encodeURIComponent(params.refinementHub.widgetToken)}" defer></script>`,
+          '     ```',
+        ]
+      : []),
+    '2. **Trang chuyên biệt "Góp ý & Yêu cầu Tinh chỉnh" (`/gop-y` hoặc `#gop-y`):**',
+    '   - Thiết kế như một bảng Comment sạch sẽ, thân thiện trên điện thoại để khách liệt kê lần lượt các điểm muốn chỉnh sửa (màu sắc, hình ảnh, chữ, thêm mục, đổi thứ tự...).',
+    '   - Hiển thị danh sách các góp ý khách đã gửi kèm nhãn trạng thái (`Đã ghi nhận` / `Đang tinh chỉnh` / `Đã cập nhật`), cho phép xóa/sửa góp ý vừa gửi và có nút **"Gửi đợt góp ý cho đội kỹ thuật ngay"**.',
+    '3. **Đồng bộ Dữ liệu 2 Lớp (Dual-Sync — Không bao giờ mất góp ý):**',
+    '   - **Lớp 1 (Lưu cục bộ vào D1 của chính bản Demo):** `POST /api/feedback` và `GET /api/feedback` lưu vào bảng `demo_feedbacks`.',
+    `   - **Lớp 2 (Đẩy tức thì về Backend Admin \`ytuongkh.duyvo.win\`):** Gửi kèm \`fetch("${(params.refinementHub?.hubOrigin || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '')}/api/refinement/public/pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectKey: "${params.refinementHub?.projectKey || `demo-${slug.replace(/^demo-/, '')}`}", widgetToken: "${params.refinementHub?.widgetToken || ''}", projectTitle: "${brandName.replace(/"/g, "'")}", clientName: "${(formData.fullName || brandName).replace(/"/g, "'")}", demoUrl: window.location.origin, authorName, category, priority, comment, pagePath, sectionLabel, coordXPct, coordYPct, viewportType, viewportWidth, viewportHeight }) })\` và khi khách bấm gửi đợt thì gọi \`POST /api/refinement/public/flush\`. Nếu mất mạng hoặc chưa gắn token, chỉ cần ghi log nhẹ và vẫn báo thành công nhờ Lớp 1 D1.`,
+    '',
     '---',
     '',
-    '## 4. KHUNG HẠ TẦNG CLOUDFLARE FULL-STACK (TƯƠNG THÍCH `init-cf-project`)',
+    '## 4. HẠ TẦNG CLOUDFLARE FULL-STACK TỰ CẤU HÌNH THEO ĐẶC THÙ DỰ ÁN',
     '',
-    '> **Quy trình làm việc song song:** Trong lúc AI Studio đang build ứng dụng theo file này, lập trình viên sẽ chạy lệnh `init-cf-project ' +
-      slug +
-      '` để khởi tạo thật D1, KV, R2 trên Cloudflare rồi dán ID thật ở bước tiếp theo.',
+    '> **Quy ước Link Demo vs Trang thật (Khác đúng chữ `demo` đầu):**',
+    `> - **Link Demo:** \`${urlMap.demoUrl}\``,
+    `> - **Link Trang Thật (sau chốt đơn):** \`${urlMap.productionUrl}\``,
+    '>',
+    hasRealCfIds
+      ? `> **Trạng thái ID Cloudflare:** Đã điền sẵn \`D1_ID\`, \`KV_ID\`, \`R2_BUCKET\` thật — chỉ cần AI Studio tạo xong → Push GitHub → Connect Cloudflare Workers Builds là chạy LIVE ngay!`
+      : `> **Chế độ Deploy Tốc Hành (GitHub → Cloudflare):** AI Studio xuất trọn bộ \`wrangler.jsonc\` + \`migrations/0001_init.sql\` + \`ensureD1Schema()\`. Sau khi Push GitHub, Admin chỉ cần gắn D1/KV/R2 trên Cloudflare Dashboard (hoặc chạy \`init-cf-project.sh ${slug}\` 1 dòng) là Demo lên sóng ngay!`,
     '',
-    '### 4.1. Thông số tài nguyên Cloudflare',
+    '### 4.1. Bản đồ Dịch vụ Cloudflare được chọn tự động cho dự án này',
+    '',
+    '**A. 4 Trụ cột Lõi Bắt buộc (Core Stack):**',
+    ...adaptiveStack.coreServices.map(
+      (c) => `- **${c.name}** (\`env.${c.bindingKey}\` → \`${c.resourceName}\`): ${c.roleVi}`
+    ),
+    '',
+    '**B. Các Dịch vụ Cloudflare Bổ sung theo Đặc thù Hồ sơ Khách hàng:**',
+    ...(adaptiveStack.activeAddons.length > 0
+      ? adaptiveStack.activeAddons.map(
+          (a) =>
+            `- **[TỰ ĐỘNG CHỌN] ${a.name}** (\`${a.bindingKey}\` · Adapter: \`${a.adapterFile}\`)\n  - *Lý do phù hợp dự án:* ${a.reasonVi}\n  - *Cách cài đặt Clean Architecture:* ${a.implementationGuideVi}`
+        )
+      : ['- *(Dự án tinh gọn — chỉ sử dụng 4 trụ cột lõi Workers + D1 + KV + R2 để tối ưu tốc độ & 0đ chi phí).*']),
+    '',
+    '### 4.2. Thông số Tài nguyên & File `wrangler.jsonc` (Sẵn sàng Cloudflare Workers Builds)',
     '```yaml',
     `PROJECT_NAME: "${slug}"`,
     `D1_NAME: "${d1Name}"`,
@@ -570,45 +1376,16 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
     `KV_TITLE: "${slug}-kv"`,
     `KV_ID: "${kvId}"`,
     `R2_BUCKET: "${r2Bucket}"`,
-    `TARGET_DEMO_URL: "${infra?.demoLiveUrl?.trim() || `https://${slug}.${baseDomain}`}"`,
+    `TARGET_DEMO_URL: "${urlMap.demoUrl}"`,
+    `TARGET_PRODUCTION_URL: "${urlMap.productionUrl}"`,
+    `CLOUDFLARE_STACK: "${adaptiveStack.stackSummaryLine}"`,
     '```',
     '',
-    '### 4.2. File `wrangler.jsonc`',
     '```jsonc',
-    '{',
-    '  "$schema": "node_modules/wrangler/config-schema.json",',
-    `  "name": "${slug}",`,
-    '  "main": "src/worker.ts",',
-    '  "compatibility_date": "2026-12-01",',
-    '  "compatibility_flags": ["nodejs_compat"],',
-    '  "assets": {',
-    '    "directory": "./dist",',
-    '    "binding": "ASSETS",',
-    '    "not_found_handling": "single-page-application"',
-    '  },',
-    '  "d1_databases": [',
-    '    {',
-    '      "binding": "DB",',
-    `      "database_name": "${d1Name}",`,
-    `      "database_id": "${d1Id}"`,
-    '    }',
-    '  ],',
-    '  "kv_namespaces": [',
-    '    {',
-    '      "binding": "KV",',
-    `      "id": "${kvId}"`,
-    '    }',
-    '  ],',
-    '  "r2_buckets": [',
-    '    {',
-    '      "binding": "R2",',
-    `      "bucket_name": "${r2Bucket}"`,
-    '    }',
-    '  ]',
-    '}',
+    adaptiveStack.wranglerJsonc,
     '```',
     '',
-    '### 4.3. File `package.json` (Chuẩn Cloudflare Workers + Vite + React 19)',
+    '### 4.3. File `package.json` (Chuẩn GitHub → Cloudflare Workers Builds)',
     '```json',
     '{',
     `  "name": "${slug}",`,
@@ -621,7 +1398,8 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
     '    "lint": "tsc --noEmit",',
     '    "preview": "wrangler dev",',
     '    "deploy": "wrangler deploy",',
-    `    "db:init": "wrangler d1 execute ${d1Name} --remote --file=./schema.sql"`,
+    `    "db:init": "wrangler d1 execute ${d1Name} --remote --file=./migrations/0001_init.sql",`,
+    `    "db:migrate": "wrangler d1 migrations apply ${d1Name} --remote"`,
     '  },',
     '  "dependencies": {',
     '    "react": "^19.0.0",',
@@ -642,7 +1420,8 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
     '}',
     '```',
     '',
-    '### 4.4. File `schema.sql` (Khởi tạo D1 + Bảng nghiệp vụ theo ngành)',
+    '### 4.4. File `migrations/0001_init.sql` & Cơ chế Tự Khởi Tạo D1 Ngay Lần Chạy Đầu',
+    '> **Quan trọng:** Ngoài việc lưu file `migrations/0001_init.sql`, BẮT BUỘC tạo `src/worker/db/bootstrap.ts` chứa hàm `ensureD1Schema(db)` chạy idempotent 1 lần trong vòng đời isolate để ngay khi push GitHub → Cloudflare là web hoạt động tức thì kèm dữ liệu mẫu ngành, không bị lỗi "no such table"!',
     '```sql',
     'CREATE TABLE IF NOT EXISTS items (',
     '  id INTEGER PRIMARY KEY AUTOINCREMENT,',
@@ -655,32 +1434,75 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
     '  created_at DATETIME DEFAULT CURRENT_TIMESTAMP',
     ');',
     '',
+    'CREATE TABLE IF NOT EXISTS demo_feedbacks (',
+    '  id INTEGER PRIMARY KEY AUTOINCREMENT,',
+    '  author_name TEXT DEFAULT \'Khách hàng\',',
+    '  category TEXT DEFAULT \'ui\',',
+    '  priority TEXT DEFAULT \'medium\',',
+    '  page_path TEXT DEFAULT \'/\',',
+    '  section_label TEXT DEFAULT \'\',',
+    '  coord_x_pct REAL DEFAULT 50,',
+    '  coord_y_pct REAL DEFAULT 50,',
+    '  comment TEXT NOT NULL,',
+    '  status TEXT DEFAULT \'open\',',
+    '  created_at DATETIME DEFAULT CURRENT_TIMESTAMP',
+    ');',
+    '',
+    'CREATE TABLE IF NOT EXISTS job_logs (',
+    '  id INTEGER PRIMARY KEY AUTOINCREMENT,',
+    '  job_type TEXT NOT NULL,',
+    '  payload_json TEXT,',
+    '  status TEXT DEFAULT \'ok\',',
+    '  detail TEXT,',
+    '  created_at DATETIME DEFAULT CURRENT_TIMESTAMP',
+    ');',
+    '',
     domainSchema.extraTablesSql,
     '```',
     '',
-    '### 4.5. Chuẩn `src/worker.ts` (Clean Architecture + Constant-Time Auth + KV Cache + Safe R2)',
+    '### 4.5. Hợp đồng `src/worker/env.ts` & `src/worker/index.ts` (Clean Architecture + Zero-Crash Fallback)',
     '```typescript',
     'export interface Env {',
-    '  ASSETS: Fetcher;',
-    '  DB: D1Database;',
-    '  KV: KVNamespace;',
-    '  R2: R2Bucket;',
-    '  ADMIN_TOKEN: string;',
-    '  DEMO_LOGIN_ID?: string;',
-    '  DEMO_LOGIN_PASS?: string;',
+    ...adaptiveStack.workerEnvLines,
     '}',
     '',
-    '// Yêu cầu triển khai trong src/worker.ts:',
-    '// 1. Constant-time comparison cho Bearer ADMIN_TOKEN và kiểm tra Demo Login (Email/SĐT + Pass)',
-    '// 2. Mọi truy vấn D1 dùng .prepare(...).bind(...) chống SQL Injection tuyệt đối',
-    '// 3. GET /api/items đọc từ env.KV ("cache:items:all", TTL 300s) trước khi query env.DB',
-    '// 4. Mọi lệnh POST/PUT/DELETE xóa cache KV bằng ctx.waitUntil(env.KV.delete("cache:items:all"))',
-    '// 5. POST /api/upload kiểm tra loại ảnh (JPEG/PNG/WebP), kích thước <= 2MB, lưu R2 trả về /api/files/<key>',
-    '// 6. GET /api/files/* kiểm tra regex đường dẫn an toàn chống Path Traversal, set Cache-Control immutable',
-    '// 7. Tự động chạy seed dữ liệu mẫu theo ngành nếu bảng trống trong lần truy cập đầu tiên',
-    '// 8. Mọi route không phải /api/* chuyển về env.ASSETS.fetch(request)',
+    '// Quy tắc bắt buộc trong src/worker/index.ts:',
+    '// 1. Tự chạy await ensureD1Schema(env.DB) 1 lần trên mỗi Worker isolate (nếu env.DB có mặt); nếu thiếu DB thì trả về dữ liệu seed từ src/core/seed/ để preview không bao giờ 500.',
+    '// 2. Constant-time comparison cho Bearer ADMIN_TOKEN và Demo Login (Email/SĐT + Pass từ env.DEMO_LOGIN_ID/PASS hoặc giá trị ngữ cảnh khách).',
+    '// 3. Mọi truy vấn D1 bắt buộc dùng .prepare(...).bind(...) chống SQL Injection tuyệt đối.',
+    '// 4. GET /api/items đọc từ env.KV ("cache:items:all", TTL 300s) trước khi query env.DB; mọi lệnh POST/PUT/DELETE xóa cache bằng ctx.waitUntil(env.KV.delete("cache:items:all")).',
+    '// 5. POST /api/upload kiểm tra MIME ảnh (JPEG/PNG/WebP), kích thước <= 2MB, lưu R2 trả về /api/files/<key>; GET /api/files/* kiểm tra regex chống Path Traversal + Cache-Control immutable.',
+    ...(adaptiveStack.needsScheduledHandler
+      ? ['// 6. Export scheduled(controller, env, ctx) gọi src/worker/jobs/scheduledJobs.ts để chạy Cron Triggers định kỳ.']
+      : []),
+    ...(adaptiveStack.needsQueueHandler
+      ? ['// 7. Export queue(batch, env, ctx) nhận job từ JOBS_QUEUE khi nâng cấp Workers Paid; gói Free tự xử lý qua ctx.waitUntil() trong queueAdapter.ts.']
+      : []),
+    ...(adaptiveStack.needsDurableObjectExport
+      ? ['// 8. Export class RoomStateDO từ src/worker/durable/RoomStateDO.ts để phục vụ WebSocket realtime.']
+      : []),
+    '// 9. Mọi route không thuộc /api/* (trừ /sitemap.xml, /robots.txt) chuyển về env.ASSETS.fetch(request).',
     '```',
-    ''
+    '',
+    '### 4.6. Quy trình Deploy Tốc Hành: GitHub → Cloudflare Workers Builds (Bắt buộc xuất file `CLOUDFLARE_DEPLOY.md`)',
+    'Trong repo bàn giao, AI Studio phải tạo sẵn file `CLOUDFLARE_DEPLOY.md` chứa đúng 4 bước để Admin deploy trong 60 giây:',
+    `1. Từ AI Studio bấm **Push to GitHub** tạo repo \`${slug}\`.`,
+    `2. Vào **Cloudflare Dashboard → Workers & Pages → Create → Import a repository** chọn repo \`${slug}\`:`,
+    '   - **Build command:** `npm run build`',
+    '   - **Deploy command:** `npx wrangler deploy`',
+    `3. Trong tab **Settings → Bindings & Variables** của Worker \`${slug}\`, gắn đúng tên binding: \`DB\` (D1 \`${d1Name}\`), \`KV\` (\`${slug}-kv\`), \`R2\` (\`${r2Bucket}\`) và thêm Secret \`ADMIN_TOKEN\`, \`DEMO_LOGIN_ID\`, \`DEMO_LOGIN_PASS\` (hoặc chạy 1 lệnh \`init-cf-project.sh ${slug}\` rồi điền ID vào \`wrangler.jsonc\`).`,
+    `4. Gắn Custom Domain \`${urlMap.demoUrl.replace(/^https?:\/\//, '')}\` → mở trình duyệt: Worker tự khởi tạo bảng D1 + đổ dữ liệu mẫu ngành → **Demo WebApp LIVE ngay lập tức!**`,
+    '',
+    ...(includeGithubActionsWorkflow
+      ? [
+          '### 4.7. Tự động CI/CD qua GitHub Actions (Bắt buộc tạo `.github/workflows/deploy-cloudflare.yml`)',
+          '> Mỗi lần đẩy code lên nhánh `main` (từ AI Studio hoặc khi tinh chỉnh v2/v3), GitHub Actions tự kiểm tra TypeScript, build Vite, áp dụng D1 migrations, đồng bộ Secrets (nếu có) và deploy lên Cloudflare — **không cần lưu bất kỳ khóa bí mật nào trong mã nguồn**.',
+          '```yaml',
+          generateGithubActionsCloudflareWorkflow({ projectSlug: slug, d1Name }),
+          '```',
+          '',
+        ]
+      : [])
   );
 
   if (includeQaChecklist) {
@@ -690,18 +1512,18 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
       '## 5. RÀNG BUỘC KIỂM THỬ TOÀN DIỆN 6 TRỤ CỘT TRƯỚC KHI XUẤT MÃ',
       '',
       'Trước khi hoàn tất mã nguồn, bắt buộc tự kiểm tra theo **6 Trụ Cột Senior QA & Solutions Architect**:',
-      '1. **Core Flows & Smoke Test:** Biên dịch `tsc --noEmit` & `vite build` 0 lỗi; đủ luồng Frontend + Đăng nhập Backend + CRUD + Upload R2.',
-      '2. **Edge Cases & Async States:** Validate mọi input rỗng/ký tự đặc biệt/file quá cỡ; có trạng thái `Loading`, chống double-submit (disable nút khi đang gửi), bắt lỗi thân thiện không màn hình trắng.',
-      '3. **OWASP Security Audit:** Không hardcode secret xuống Frontend; chống XSS/SQLi/Path Traversal; mọi endpoint ghi (`POST/PUT/DELETE`) bắt buộc qua xác thực phía Worker; riêng form liên hệ/đặt lịch công khai có giới hạn độ dài & rate-limit cơ bản.',
+      '1. **Core Flows & Smoke Test:** Biên dịch `tsc --noEmit` & `vite build` 0 lỗi; đủ luồng Frontend + Đăng nhập Backend + CRUD D1 + Upload R2 + Góp ý `/gop-y`.',
+      '2. **Edge Cases & Async States:** Validate mọi input rỗng/ký tự đặc biệt/file quá cỡ; có trạng thái `Loading`, chống double-submit, graceful fallback khi thiếu binding.',
+      '3. **OWASP Security Audit:** Không hardcode secret xuống Frontend; chống XSS/SQLi/Path Traversal; mọi endpoint ghi (`POST/PUT/DELETE`) bắt buộc xác thực phía Worker; có Rate Limit KV + Security Headers.',
       '4. **Performance & Caching:** Ảnh nén nhẹ + lazy-load; tận dụng Cloudflare KV Cache cho API đọc công khai; không re-render thừa.',
-      '5. **UI/UX & Accessibility (Mobile-First):** Không tràn chữ/vỡ layout trên màn hình 375px; mọi nút cảm ứng `>= 44px`; ảnh có `alt` đầy đủ; độ tương phản dễ đọc.',
-      '6. **Clean Code & Maintainability:** Chia rõ `src/core/`, `src/worker.ts`, `src/components/`; không code chết; log lỗi rõ ràng ở Backend.',
+      '5. **UI/UX & Accessibility (Mobile-First):** Không tràn chữ/vỡ layout trên màn hình 375px; mọi nút cảm ứng `>= 44px`; ảnh có `alt` đầy đủ; độ tương phản chuẩn WCAG AA.',
+      '6. **Clean Code & Maintainability:** Chia đúng 3 tầng `src/core/`, `src/worker/`, `src/client/`; không code chết; xuất sẵn `CLOUDFLARE_DEPLOY.md`.',
       '',
       '---',
       '',
-      '## 6. YÊU CẦU BÀN GIAO NGAY TỪ AI STUDIO',
-      '1. Xây dựng đầy đủ toàn bộ mã nguồn hoàn chỉnh (không viết placeholder `// ...`).',
-      '2. Đảm bảo chạy thử mượt trên chế độ Preview (có fallback dữ liệu mẫu khi chạy local chưa gắn D1) và sẵn sàng deploy 1 lệnh lên Cloudflare Workers khi nhận đủ `D1_ID`, `KV_ID`, `R2_BUCKET` ở lượt tiếp theo.'
+      '## 6. YÊU CẦU BÀN GIAO NGAY TỪ AI STUDIO (1-SHOT PUSH-TO-GITHUB READY)',
+      '1. Xây dựng đầy đủ toàn bộ mã nguồn hoàn chỉnh theo Clean Architecture (tuyệt đối không viết placeholder `// ...`).',
+      '2. Đảm bảo `npm run build` và `npx tsc --noEmit` sạch 0 lỗi để bấm **Push to GitHub → Cloudflare Workers Builds** là chạy thành **Demo WebApp Live** ngay ở lần đầu tiên!'
     );
   }
 
@@ -709,7 +1531,79 @@ export function generateAiStudioCloudflareDemoMd(params: AiStudioDemoBlueprintPa
 }
 
 /**
- * STAGE 2: Follow-up Prompt pasted into AI Studio right after Dev finishes `init-cf-project <slug>`.
+ * Generates a hardened, zero-secret-in-repo `.github/workflows/deploy-cloudflare.yml`
+ * for automated CI/CD: TypeCheck -> Vite Build -> D1 Migrate -> Cloudflare Deploy -> Optional Secret Sync.
+ */
+export function generateGithubActionsCloudflareWorkflow(params: {
+  projectSlug: string;
+  d1Name?: string;
+}): string {
+  const slug = sanitizeCloudflareProjectSlug(params.projectSlug);
+  const d1Name = (params.d1Name || `${slug}-db`).trim();
+  return [
+    `name: Deploy ${slug} to Cloudflare Workers`,
+    '',
+    'on:',
+    '  push:',
+    '    branches: [main]',
+    '  workflow_dispatch:',
+    '',
+    'concurrency:',
+    `  group: deploy-${slug}-\${{ github.ref }}`,
+    '  cancel-in-progress: true',
+    '',
+    'jobs:',
+    '  deploy:',
+    '    runs-on: ubuntu-latest',
+    '    permissions:',
+    '      contents: read',
+    '    steps:',
+    '      - name: Checkout repository',
+    '        uses: actions/checkout@v4',
+    '',
+    '      - name: Setup Node.js 20',
+    '        uses: actions/setup-node@v4',
+    '        with:',
+    '          node-version: 20',
+    '          cache: npm',
+    '',
+    '      - name: Install dependencies',
+    '        run: npm ci',
+    '',
+    '      - name: TypeScript check & Vite production build',
+    '        run: |',
+    '          npm run lint',
+    '          npm run build',
+    '',
+    '      - name: Apply Cloudflare D1 Migrations (remote)',
+    '        env:',
+    '          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}',
+    '          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
+    '        run: |',
+    `          if [ -d "./migrations" ]; then npx wrangler d1 migrations apply ${d1Name} --remote || true; fi`,
+    '',
+    '      - name: Deploy Worker & Static Assets to Cloudflare',
+    '        env:',
+    '          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}',
+    '          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
+    '        run: npx wrangler deploy',
+    '',
+    '      - name: Sync Optional Runtime Secrets (if defined in GitHub Secrets)',
+    '        env:',
+    '          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}',
+    '          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
+    '          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}',
+    '          DEMO_LOGIN_ID: ${{ secrets.DEMO_LOGIN_ID }}',
+    '          DEMO_LOGIN_PASS: ${{ secrets.DEMO_LOGIN_PASS }}',
+    '        run: |',
+    `          if [ -n "$ADMIN_TOKEN" ]; then printf "%s" "$ADMIN_TOKEN" | npx wrangler secret put ADMIN_TOKEN --name ${slug}; fi`,
+    `          if [ -n "$DEMO_LOGIN_ID" ]; then printf "%s" "$DEMO_LOGIN_ID" | npx wrangler secret put DEMO_LOGIN_ID --name ${slug}; fi`,
+    `          if [ -n "$DEMO_LOGIN_PASS" ]; then printf "%s" "$DEMO_LOGIN_PASS" | npx wrangler secret put DEMO_LOGIN_PASS --name ${slug}; fi`,
+  ].join('\n');
+}
+
+/**
+ * STAGE 2: Follow-up Prompt pasted into AI Studio right after Dev finishes `init-cf-project.sh <slug>`.
  */
 export function generateCloudflareInfraInjectionPrompt(params: {
   infra: CloudflareInfraConfig;
@@ -724,7 +1618,7 @@ export function generateCloudflareInfraInjectionPrompt(params: {
   const r2Bucket = infra.r2Bucket || `${slug}-r2`;
 
   return [
-    `Tôi đã chạy xong lệnh \`init-cf-project ${slug}\` trên Cloudflare. Hãy cập nhật ngay cấu hình hạ tầng thật cho bản Demo **${brandName}** để sẵn sàng deploy:`,
+    `Tôi đã chạy xong lệnh \`init-cf-project.sh ${slug}\` trên Cloudflare. Hãy cập nhật ngay cấu hình hạ tầng thật cho bản Demo **${brandName}** để sẵn sàng deploy:`,
     '',
     '### 1. THÔNG SỐ HẠ TẦNG CLOUDFLARE THẬT',
     '```yaml',
@@ -735,14 +1629,14 @@ export function generateCloudflareInfraInjectionPrompt(params: {
     `R2_BUCKET: "${r2Bucket}"`,
     '```',
     '',
-    '### 2. YÊU CẦU CẬP NHẬT NGAY (100% CODE THUẦN — ZERO LLM)',
-    `1. Cập nhật chính xác \`wrangler.jsonc\` với \`name: "${slug}"\`, \`database_name: "${d1Name}"\`, \`database_id: "${d1Id}"\`, \`kv_namespaces[0].id: "${kvId}"\`, \`r2_buckets[0].bucket_name: "${r2Bucket}"\`.`,
-    `2. Cập nhật script \`"db:init"\` trong \`package.json\` thành: \`wrangler d1 execute ${d1Name} --remote --file=./schema.sql\`.`,
-    '3. Trong `src/worker.ts`:',
+    '### 2. YÊU CẦU CẬP NHẬT NGAY (100% CODE THUẦN — ZERO LLM — CLEAN ARCHITECTURE)',
+    `1. Cập nhật chính xác \`wrangler.jsonc\` với \`name: "${slug}"\`, \`database_name: "${d1Name}"\`, \`database_id: "${d1Id}"\`, \`kv_namespaces[0].id: "${kvId}"\`, \`r2_buckets[0].bucket_name: "${r2Bucket}"\` (giữ nguyên toàn bộ các dịch vụ Cloudflare mở rộng đã cấu hình).`,
+    `2. Cập nhật script \`"db:init"\` trong \`package.json\` thành: \`wrangler d1 execute ${d1Name} --remote --file=./migrations/0001_init.sql\`.`,
+    '3. Trong `src/worker/index.ts` & `src/worker/middleware/`:',
     '   - Xác thực `Authorization: Bearer <token>` khớp `env.ADMIN_TOKEN` (so sánh constant-time).',
     `   - Đồng thời hỗ trợ đăng nhập Demo theo ngữ cảnh khách hàng tại \`POST /api/auth/verify\` với tài khoản \`${credentials.loginIdentifier}\` + mật khẩu \`${credentials.demoPassword}\` (ưu tiên đọc từ \`env.DEMO_LOGIN_ID\` / \`env.DEMO_LOGIN_PASS\` nếu có) để trả về session token hợp lệ cho khách tự trải nghiệm CRUD D1 & Upload ảnh R2.`,
     '   - Đảm bảo không còn bất kỳ import Node.js thuần (`fs`, `path`, `os`) hay AI SDK nào.',
-    '4. Kiểm tra lại `npm run build` và `npx tsc --noEmit` đạt 0 lỗi để tôi push GitHub & chạy `npx wrangler deploy`.',
+    '4. Kiểm tra lại `npm run build` và `npx tsc --noEmit` đạt 0 lỗi để tôi bấm **Push to GitHub → Cloudflare Workers Builds** lên sóng ngay.',
   ].join('\n');
 }
 
@@ -758,11 +1652,14 @@ export function generateCloudflareDeployCommands(params: {
   const token = params.infra.adminToken || '<DAN_ADMIN_TOKEN_TU_INIT_CF_PROJECT>';
 
   return [
+    `# === CÁCH 1 (NHANH NHẤT): Push GitHub từ AI Studio -> Cloudflare Workers Builds (Build: npm run build | Deploy: npx wrangler deploy) ===`,
+    `# === CÁCH 2 (CLI TRỰC TIẾP): Chạy 4 lệnh sau trên Terminal ===`,
+    '',
     `# 1. Cài dependencies & Build Frontend`,
     `npm install && npm run build`,
     '',
-    `# 2. Khởi tạo bảng D1 trên Cloudflare Production`,
-    `npx wrangler d1 execute ${d1Name} --remote --file=./schema.sql`,
+    `# 2. Khởi tạo bảng D1 trên Cloudflare Production (Worker cũng tự bootstrap lần chạy đầu)`,
+    `npx wrangler d1 execute ${d1Name} --remote --file=./migrations/0001_init.sql`,
     '',
     `# 3. Deploy Worker & Static Assets lên Cloudflare`,
     `npx wrangler deploy`,
@@ -867,9 +1764,178 @@ export function generateClientZaloDemoMessage(params: {
     `✨ Anh/chị có thể bấm trải nghiệm thử 3 điểm chính:`,
     `1) Trượt xem bố cục, màu sắc và luồng thao tác thực tế trên điện thoại.`,
     `2) Đăng nhập Backend thử chỉnh sửa nội dung hoặc tải 1 tấm ảnh từ điện thoại lên xem tốc độ cập nhật tức thì.`,
-    `3) Ghi chú lại 1–2 điểm anh/chị muốn tinh chỉnh thêm (bố cục, màu sắc, tính năng vận hành) để em hoàn thiện sát nhất với quy trình thực tế của mình.`,
+    `3) Bấm nút **"Góp ý & Tinh chỉnh"** (góc màn hình) hoặc vào mục **${demoUrl}/gop-y** để ghim comment trực tiếp lên đúng chỗ anh/chị muốn chỉnh sửa — góp ý sẽ báo tức thì về hệ thống để em cập nhật ngay!`,
     '',
-    `Bản Demo hoàn toàn miễn phí và mở trải nghiệm trong ${ttlDays} ngày (có thể gia hạn thêm). Anh/chị cứ xem thoải mái rồi nhắn em cảm nhận nhé!`,
+    `Bản Demo hoàn toàn miễn phí và mở trải nghiệm trong ${ttlDays} ngày (có thể gia hạn thêm). Anh/chị cứ xem thoải mái rồi góp ý trực tiếp trên trang hoặc nhắn em nhé!`,
+  ].join('\n');
+}
+
+/**
+ * STAGE 5 (PROGRESSIVE REFINEMENT LOOP):
+ * Pure-code compiler converting real client comments (from Cloudflare D1 Pin-to-Comment,
+ * Demo /gop-y page, Firestore demoFeedbacks, and Admin Zalo notes) into a ready-to-paste
+ * AI Studio Refinement Blueprint `.md` (`refine-demo-<slug>-v<N>-aistudio.md`).
+ */
+export function generateAiStudioRefinementMd(params: {
+  record: SubmittedRecord;
+  formData: IdeaFormData;
+  projectSlug: string;
+  demoLiveUrl: string;
+  productionUrl: string;
+  roundNumber: number;
+  feedbackItems: UnifiedClientFeedbackItem[];
+  adminDirective?: string;
+}): string {
+  const {
+    record,
+    formData,
+    projectSlug,
+    demoLiveUrl,
+    productionUrl,
+    roundNumber,
+    feedbackItems,
+    adminDirective = '',
+  } = params;
+  const slug = sanitizeCloudflareProjectSlug(projectSlug);
+  const brand = (formData.brandName || formData.fullName || slug).trim();
+  const safeRound = Math.max(2, Math.floor(roundNumber || 2));
+
+  const priorityRank = (p: UnifiedClientFeedbackItem['priority']) =>
+    p === 'high' ? 0 : p === 'medium' ? 1 : 2;
+  const sorted = [...feedbackItems].sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority));
+
+  const priorityLabelVi = (p: UnifiedClientFeedbackItem['priority']) =>
+    p === 'high' ? 'P0 - GẤP / ƯU TIÊN CAO' : p === 'medium' ? 'P1 - CẦN CHỈNH' : 'P2 - GỢI Ý TỐI ƯU';
+
+  const sourceLabelVi = (s: UnifiedClientFeedbackItem['source']) =>
+    s === 'd1_pin'
+      ? 'Comment ghim trực tiếp trên Demo'
+      : s === 'firestore_demo'
+        ? 'Phản hồi từ Trang Demo'
+        : 'Ghi chú tổng hợp từ Admin/Zalo';
+
+  const lines: string[] = [
+    `# YÊU CẦU TINH CHỈNH DEMO ĐỢT v${safeRound} — ${brand.toUpperCase()} (\`${slug}\`)`,
+    '',
+    `> **Mã hồ sơ khách hàng:** \`${record.requestCode}\` · **Khách hàng:** ${formData.fullName || brand}`,
+    `> **Link Demo hiện tại:** ${demoLiveUrl}`,
+    `> **Link Trang Thật dự kiến sau chốt đơn:** ${productionUrl}`,
+    `> **Tổng số điểm góp ý cần cập nhật đợt v${safeRound}:** ${sorted.length} mục`,
+    '',
+    '---',
+    '',
+    '## 1. CHỈ THỊ CHỐNG PHÁ VỠ HỆ THỐNG (ANTI-REGRESSION — BẮT BUỘC)',
+    '1. **Chỉnh sửa chính xác theo góp ý khách hàng bên dưới**, KHÔNG tự ý xóa hoặc tái cấu trúc các phần đang chạy ổn định.',
+    '2. **Giữ nguyên 100% hạ tầng Cloudflare đã gắn:** `wrangler.jsonc` (`D1`, `KV`, `R2`), `ADMIN_TOKEN`, tài khoản đăng nhập Backend Demo, và bảng `demo_feedbacks`.',
+    '3. **Giữ nguyên Module Góp ý & Trang `/gop-y`** để khách tiếp tục nghiệm thu & duyệt chốt đơn sau khi cập nhật đợt này.',
+    '4. **Tuyệt đối 100% Code Thuần (ZERO LLM):** Không import `@google/genai`, `openai` hay thư viện Node.js thuần (`fs`, `path`, `os`).',
+    '5. **Kiểm tra Responsive 375px + `npm run build` + `tsc --noEmit`** đạt 0 lỗi sau khi sửa xong.',
+    '',
+    '---',
+    '',
+    '## 2. DANH SÁCH Ý KIẾN KHÁCH HÀNG & YÊU CẦU TINH CHỈNH (ƯU TIÊN TỪ CAO ĐẾN THẤP)',
+    '',
+  ];
+
+  if (sorted.length === 0) {
+    lines.push(
+      '_Chưa có comment tự động nào được chọn — vui lòng bám sát chỉ đạo bổ sung của Admin ở Mục 3 bên dưới._',
+      ''
+    );
+  } else {
+    sorted.forEach((item, idx) => {
+      const locationParts: string[] = [];
+      if (item.pagePath) locationParts.push(`Trang: \`${item.pagePath}\``);
+      if (item.sectionLabel) locationParts.push(`Vùng: ${item.sectionLabel}`);
+      if (typeof item.coordXPct === 'number' && typeof item.coordYPct === 'number') {
+        locationParts.push(`Tọa độ ghim: (${Math.round(item.coordXPct)}%, ${Math.round(item.coordYPct)}%)`);
+      }
+      if (item.viewportType) locationParts.push(`Thiết bị: ${item.viewportType}`);
+
+      lines.push(
+        `### ${String(idx + 1).padStart(2, '0')}. [${priorityLabelVi(item.priority)}] — Loại: ${item.category.toUpperCase()}`,
+        `- **Nguồn:** ${sourceLabelVi(item.source)} · **Người gửi:** ${item.authorName || 'Khách hàng'}`,
+        ...(locationParts.length > 0 ? [`- **Vị trí trên Demo:** ${locationParts.join(' · ')}`] : []),
+        `- **Nội dung góp ý cần xử lý:**`,
+        `  > ${item.comment.replace(/\n+/g, '\n  > ')}`,
+        ''
+      );
+    });
+  }
+
+  if (adminDirective.trim()) {
+    lines.push(
+      '---',
+      '',
+      '## 3. CHỈ ĐẠO KỸ THUẬT BỔ SUNG TỪ ADMIN',
+      '',
+      adminDirective.trim(),
+      ''
+    );
+  }
+
+  lines.push(
+    '---',
+    '',
+    '## 4. CHECKLIST NGHIỆM THU & DEPLOY LẠI NGAY SAU KHI AI STUDIO SỬA XONG',
+    '1. Đối chiếu từng mục góp ý 01 → ' + String(Math.max(1, sorted.length)).padStart(2, '0') + ' đã được xử lý triệt để trên cả Desktop lẫn Mobile 375px.',
+    '2. Xuất báo cáo ngắn gọn liệt kê rõ từng mục đã sửa ở file nào để Admin đối chiếu và nhắn Zalo xác nhận với khách.',
+    '3. Lệnh cập nhật bản Demo Live trên Terminal:',
+    '```bash',
+    'npm run build && npx wrangler deploy',
+    '```'
+  );
+
+  return lines.join('\n');
+}
+
+/**
+ * Ready-to-send Zalo message notifying the client that their Refinement Round vN is live.
+ */
+export function generateClientZaloRefinementUpdateMessage(params: {
+  formData: IdeaFormData;
+  demoLiveUrl: string;
+  roundNumber: number;
+  feedbackCount: number;
+  highlightNotes?: string[];
+  lang?: Language;
+}): string {
+  const {
+    formData,
+    demoLiveUrl,
+    roundNumber,
+    feedbackCount,
+    highlightNotes = [],
+    lang = 'vi',
+  } = params;
+  const brand = (formData.brandName || formData.fullName || 'Website').trim();
+  const clientName = (formData.fullName || (lang === 'en' ? 'there' : 'anh/chị')).trim();
+  const safeRound = Math.max(2, Math.floor(roundNumber || 2));
+
+  if (lang === 'en') {
+    return [
+      `Hi ${clientName},`,
+      '',
+      `We have just published Refinement Update **v${safeRound}** for the **${brand}** Demo based on your ${feedbackCount || 'latest'} feedback point(s):`,
+      ...highlightNotes.slice(0, 5).map((note, idx) => `${idx + 1}. ${note}`),
+      '',
+      `Please review the live update here:`,
+      `${demoLiveUrl}`,
+      '',
+      `If you want any further tweaks, simply drop a comment directly on the Demo or reply here. Once everything feels spot-on, we are ready to move to the official production domain!`,
+    ].join('\n');
+  }
+
+  return [
+    `Chào anh/chị ${clientName},`,
+    '',
+    `Em vừa cập nhật xong bản tinh chỉnh **đợt v${safeRound}** cho bản Demo **${brand}** theo đúng ${feedbackCount > 0 ? `${feedbackCount} góp ý` : 'các yêu cầu'} anh/chị vừa gửi:`,
+    ...highlightNotes.slice(0, 5).map((note, idx) => `${idx + 1}. ${note}`),
+    '',
+    `🌐 Anh/chị bấm xem bản cập nhật mới nhất tại đây (nhớ tải lại trang nếu trình duyệt lưu bộ nhớ đệm):`,
+    `${demoLiveUrl}`,
+    '',
+    `Nếu còn điểm nào muốn tinh chỉnh thêm, anh/chị cứ ghim comment ngay trên trang Demo hoặc nhắn em sửa liền. Nếu bản Demo đã ưng ý hoàn toàn, em sẽ tiến hành chuyển sang tên miền chính thức và bàn giao vận hành cho mình nhé!`,
   ].join('\n');
 }
 
