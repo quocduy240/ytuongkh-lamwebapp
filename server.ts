@@ -20,8 +20,78 @@ import {
 import { buildSecurityHeaders } from './src/edge/security.ts';
 import { getLocalD1SqliteAdapter } from './src/server/localD1Sqlite.ts';
 
+import type { R2BucketLike } from './src/services/agent/agentClient.ts';
+
 const PORT = 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
+
+const LOCAL_R2_READY_DIR = path.resolve(process.cwd(), 'r2_ready_webp');
+const LOCAL_R2_UPLOAD_DIR = path.resolve(process.cwd(), '.data', 'r2');
+
+function resolveContainedPath(rootDir: string, key: string): string | null {
+  const cleanKey = key.replace(/^\/+/, '');
+  if (!cleanKey || cleanKey.includes('..') || cleanKey.includes('\0')) return null;
+  const target = path.resolve(rootDir, cleanKey);
+  if (!target.startsWith(rootDir + path.sep)) return null;
+  return target;
+}
+
+function guessMediaContentType(key: string): string {
+  const lower = key.toLowerCase();
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  return 'application/octet-stream';
+}
+
+function createLocalR2DiskAdapter(): R2BucketLike {
+  return {
+    async put(key, value) {
+      const target = resolveContainedPath(LOCAL_R2_UPLOAD_DIR, key);
+      if (!target) throw new Error('Invalid R2 key');
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      if (typeof value === 'string') {
+        fs.writeFileSync(target, value, 'utf-8');
+      } else if (value instanceof Uint8Array) {
+        fs.writeFileSync(target, Buffer.from(value));
+      } else if (value instanceof ArrayBuffer) {
+        fs.writeFileSync(target, Buffer.from(value));
+      } else {
+        const reader = value.getReader();
+        const chunks: Uint8Array[] = [];
+        while (true) {
+          const { done, value: chunk } = await reader.read();
+          if (done) break;
+          if (chunk) chunks.push(chunk);
+        }
+        fs.writeFileSync(target, Buffer.concat(chunks));
+      }
+      return { key };
+    },
+    async get(key) {
+      const candidates = [
+        resolveContainedPath(LOCAL_R2_UPLOAD_DIR, key),
+        resolveContainedPath(LOCAL_R2_READY_DIR, key),
+      ];
+      for (const filePath of candidates) {
+        if (filePath && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+          const buf = fs.readFileSync(filePath);
+          const contentType = guessMediaContentType(key);
+          return {
+            text: async () => buf.toString('utf-8'),
+            arrayBuffer: async () =>
+              buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+            httpMetadata: { contentType },
+          };
+        }
+      }
+      return null;
+    },
+  };
+}
+
+const LOCAL_R2_ADAPTER = createLocalR2DiskAdapter();
 
 function getRuntimeEnv(): EdgeEnv {
   const cfAccountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
@@ -53,6 +123,7 @@ function getRuntimeEnv(): EdgeEnv {
     RUNTIME_NAME: 'node-express',
     CORE_DB: coreDb,
     CORE_DB_MODE: useRemoteD1 ? 'cloudflare-d1-rest' : 'local-d1-sqlite',
+    R2: LOCAL_R2_ADAPTER,
   };
 }
 

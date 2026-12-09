@@ -6096,7 +6096,9 @@ export async function handleEdgeApiRequest(
       ext: magic.ext,
     });
     const existingSameKey = await getCmsMediaByKeyD1(db, r2Key);
-    if (existingSameKey) {
+    const isUpgradingBlueprintSlot =
+      Boolean(existingSameKey) && existingSameKey?.mimeType === 'image/svg+xml';
+    if (existingSameKey && !isUpgradingBlueprintSlot) {
       r2Key = buildCanonicalCmsR2Key({
         phase: safePhase,
         postSlug: cleanSlug || 'shared',
@@ -6125,7 +6127,10 @@ export async function handleEdgeApiRequest(
     const nowTs = Math.floor(Date.now() / 1000);
     const nowIso = new Date().toISOString();
     const record: CoreCmsMediaItem = {
-      id: `media-${Date.now().toString(36)}-${serverSha256.slice(0, 6)}`,
+      id:
+        isUpgradingBlueprintSlot && existingSameKey
+          ? existingSameKey.id
+          : `media-${Date.now().toString(36)}-${serverSha256.slice(0, 6)}`,
       r2Key,
       postSlug: cleanSlug,
       phase: safePhase,

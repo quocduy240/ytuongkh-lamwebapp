@@ -23,7 +23,10 @@ import type {
   CoreProduct,
   MemberWorkspace,
 } from '../types/corePlatform.ts';
-import { buildAll60CmsArticles } from '../data/cms60ArticlesMatrix.ts';
+import {
+  buildAll60CmsArticles,
+  VERIFIED_190_MEDIA_MANIFEST,
+} from '../data/cms60ArticlesMatrix.ts';
 
 export type CloudflareDbEngineMode =
   | 'cloudflare-d1-binding'
@@ -385,22 +388,15 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
       .run();
   }
 
-  // Idempotent one-time seed for the 60-article 3-phase Drip Publishing matrix (12 published + 48 scheduled)
+  // Idempotent seed & sync for all 60 verified articles (Phase 1–3) + 190 unique R2 media records
   try {
+    const SYNC_TAG = 'system-60-synced-v2';
+    const seedPosts = buildAll60CmsArticles({ baseDateIso: nowIso, mode: 'publish_all_now' });
     const countRow = await db
       .prepare(`SELECT COUNT(*) AS cnt FROM core_cms_posts WHERE series_order > 0`)
       .first<{ cnt?: number }>();
     if (Number(countRow?.cnt || 0) === 0) {
-      const seedPosts = buildAll60CmsArticles({ baseDateIso: nowIso, mode: 'drip_25_days' });
       for (const p of seedPosts) {
-        const seedAuthor =
-          p.seriesOrder && p.seriesOrder >= 1 && p.seriesOrder <= 20
-            ? 'system-phase1-v1'
-            : p.seriesOrder && p.seriesOrder >= 21 && p.seriesOrder <= 40
-              ? 'system-phase2-v1'
-              : p.seriesOrder && p.seriesOrder >= 41 && p.seriesOrder <= 60
-                ? 'system-phase3-v1'
-                : 'system-matrix-60';
         await db
           .prepare(
             `INSERT OR IGNORE INTO core_cms_posts
@@ -420,7 +416,7 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
             p.status,
             JSON.stringify(p.seoTags || []),
             p.authorName,
-            seedAuthor,
+            SYNC_TAG,
             p.createdAt,
             p.updatedAt,
             p.phase || 1,
@@ -441,38 +437,31 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
           .run();
       }
     } else {
-      // Idempotent non-destructive upgrade: replace template-seeded Phase 1–3 rows ('system-matrix-60')
-      // with verified editorial content ('system-phase1-v1' / 'system-phase2-v1' / 'system-phase3-v1') while never touching Admin-edited rows.
+      // Idempotent non-destructive upgrade: sync system-seeded Phase 1–3 rows to full verified content & published visibility
+      // while NEVER touching any row manually edited by Admin.
       const staleVerified = await db
         .prepare(
-          `SELECT COUNT(*) AS cnt FROM core_cms_posts WHERE series_order BETWEEN 1 AND 60 AND updated_by = ?`
+          `SELECT COUNT(*) AS cnt FROM core_cms_posts
+           WHERE series_order BETWEEN 1 AND 60
+             AND updated_by IN ('system-matrix-60', 'system-phase1-v1', 'system-phase2-v1', 'system-phase3-v1')`
         )
-        .bind('system-matrix-60')
         .first<{ cnt?: number }>();
       if (Number(staleVerified?.cnt || 0) > 0) {
-        const verifiedPosts = buildAll60CmsArticles({ baseDateIso: nowIso, mode: 'drip_25_days' }).filter(
-          (p) => p.seriesOrder && p.seriesOrder >= 1 && p.seriesOrder <= 60
-        );
-        for (const p of verifiedPosts) {
-          const nextTag =
-            p.seriesOrder && p.seriesOrder <= 20
-              ? 'system-phase1-v1'
-              : p.seriesOrder && p.seriesOrder <= 40
-                ? 'system-phase2-v1'
-                : 'system-phase3-v1';
+        for (const p of seedPosts) {
           await db
             .prepare(
               `UPDATE core_cms_posts
-               SET title = ?, excerpt = ?, content = ?, read_minutes = ?, reading_minutes = ?,
+               SET title = ?, excerpt = ?, content = ?, category = ?, read_minutes = ?, reading_minutes = ?,
                    status = ?, prev_slug = ?, next_slug = ?, related_slugs_json = ?,
                    cta_preset = ?, cover_media_key = ?, faq_json = ?, tokens_used_json = ?,
                    scheduled_at = ?, published_at = ?, updated_at = ?, updated_by = ?
-               WHERE slug = ? AND updated_by = ?`
+               WHERE slug = ? AND updated_by IN ('system-matrix-60', 'system-phase1-v1', 'system-phase2-v1', 'system-phase3-v1')`
             )
             .bind(
               p.title,
               p.excerpt,
               p.content,
+              p.category,
               p.readMinutes,
               p.readingMinutes || p.readMinutes,
               p.status,
@@ -486,12 +475,53 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
               p.scheduledAt ?? null,
               p.publishedAt ?? null,
               nowIso,
-              nextTag,
-              p.slug,
-              'system-matrix-60'
+              SYNC_TAG,
+              p.slug
             )
             .run();
         }
+      }
+    }
+
+    // Idempotent seed for all 190 verified CMS media slots (linked to the 60 articles; upgraded cleanly when real WebP is uploaded to R2)
+    const mediaCountRow = await db
+      .prepare(`SELECT COUNT(*) AS cnt FROM core_cms_media`)
+      .first<{ cnt?: number }>();
+    if (Number(mediaCountRow?.cnt || 0) < VERIFIED_190_MEDIA_MANIFEST.length) {
+      for (const m of VERIFIED_190_MEDIA_MANIFEST) {
+        const postSlug = m.post_slug || '';
+        const altText = m.alt_text || '';
+        const captionText = m.caption || '';
+        const mediaId = `media-p${m.phase}-${postSlug || 'item'}-${m.role}`.slice(0, 96);
+        const bpHash = `svg-bp-${m.r2_key}`.slice(0, 80);
+        await db
+          .prepare(
+            `INSERT OR IGNORE INTO core_cms_media (
+              id, r2_key, post_slug, phase, role, sha256_hash, mime_type,
+              width, height, size_bytes, alt_text, caption, watermarked,
+              watermark_label, version_ts, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            mediaId,
+            m.r2_key.slice(0, 240),
+            postSlug.slice(0, 140),
+            m.phase,
+            m.role,
+            bpHash,
+            'image/svg+xml',
+            m.width || (m.role === 'cover' ? 1200 : 1280),
+            m.height || (m.role === 'cover' ? 630 : 720),
+            0,
+            altText.slice(0, 300),
+            captionText.slice(0, 500),
+            1,
+            'DemoWeb0đ',
+            1,
+            nowIso,
+            nowIso
+          )
+          .run();
       }
     }
   } catch {
@@ -1419,8 +1449,7 @@ export async function upsertCmsMediaD1(
         width, height, size_bytes, alt_text, caption, watermarked,
         watermark_label, version_ts, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        r2_key = excluded.r2_key,
+      ON CONFLICT(r2_key) DO UPDATE SET
         post_slug = excluded.post_slug,
         phase = excluded.phase,
         role = excluded.role,

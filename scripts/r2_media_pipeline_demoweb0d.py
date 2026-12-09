@@ -465,7 +465,7 @@ def run_pipeline(args: argparse.Namespace) -> int:
             f"'{sql_escape(args.brand)}', "
             f"{version_ts}) "
             "ON CONFLICT(r2_key) DO UPDATE SET "
-            "sha256_hash=excluded.sha256_hash, width=excluded.width, height=excluded.height, "
+            "sha256_hash=excluded.sha256_hash, mime_type=excluded.mime_type, width=excluded.width, height=excluded.height, "
             "size_bytes=excluded.size_bytes, alt_text=excluded.alt_text, caption=excluded.caption, "
             "version_ts=excluded.version_ts, updated_at=CURRENT_TIMESTAMP;"
         )

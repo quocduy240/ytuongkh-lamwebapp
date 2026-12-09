@@ -1426,6 +1426,8 @@ export default function App() {
             window.scrollTo({ top: 0 });
           }}
           onOpenAdminPortal={handleOpenAdminView}
+          onOpenArticleSlug={handleOpenArticleRoute}
+          onNavigateHomeWithPreset={handleNavigateHomeWithPreset}
           onNotify={showToast}
         />
 

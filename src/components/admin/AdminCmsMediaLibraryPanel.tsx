@@ -875,8 +875,14 @@ export function AdminCmsMediaLibraryPanel({
                       GĐ{item.phase}
                     </span>
                   </div>
-                  <div className="absolute right-2 top-2 rounded-md bg-emerald-600/90 px-2 py-0.5 text-[10px] font-bold text-white">
-                    {formatKb(item.sizeBytes)}
+                  <div
+                    className={`absolute right-2 top-2 rounded-md px-2 py-0.5 text-[10px] font-bold text-white ${
+                      item.mimeType === 'image/svg+xml' ? 'bg-indigo-600/90' : 'bg-emerald-600/90'
+                    }`}
+                  >
+                    {item.mimeType === 'image/svg+xml' && item.sizeBytes === 0
+                      ? 'Edge SVG'
+                      : formatKb(item.sizeBytes)}
                   </div>
                 </div>
 

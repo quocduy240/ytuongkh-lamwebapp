@@ -62,7 +62,9 @@ export function AdminCms210MediaFactory({
   const uploadedByKey = useMemo(() => {
     const map = new Map<string, CoreCmsMediaItem>();
     for (const m of uploadedMedia) {
-      map.set(m.r2Key, m);
+      if (m.mimeType !== 'image/svg+xml') {
+        map.set(m.r2Key, m);
+      }
     }
     return map;
   }, [uploadedMedia]);

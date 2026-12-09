@@ -1,13 +1,16 @@
-import { FormEvent, UIEvent, useMemo, useState } from 'react';
+import { FormEvent, UIEvent, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Cloud,
   Command,
+  ExternalLink,
   Heart,
+  HelpCircle,
   Layers,
   Loader2,
   LogIn,
@@ -26,7 +29,9 @@ import {
 import { useAppContext } from '../../context/AppContext';
 import { useCorePlatform } from '../../context/CorePlatformContext';
 import { RETENTION_TOOLKIT_CATALOG } from '../../data/corePlatformDefaults';
+import { fetchResolvedCmsPostBySlug } from '../../services/cmsDynamicService';
 import type {
+  CmsResolvedPostResponse,
   CoreCmsPost,
   CoreOrder,
   CoreOrderStatus,
@@ -34,6 +39,13 @@ import type {
   CoreProduct,
 } from '../../types/corePlatform';
 import type { DemoTemplateId } from '../../types/demoSandbox';
+import {
+  cleanCmsPreviewText,
+  CmsMarkdownBody,
+  CmsR2Figure,
+  DynamicEmbedBlockView,
+  resolveCmsPostLocallyFallback,
+} from './CmsArticleRichContent';
 import { RetentionUtilityHub } from './RetentionUtilityHub';
 
 export type CoreWorkspaceTab = 'commerce' | 'cms' | 'orders' | 'modules';
@@ -43,6 +55,8 @@ interface CoreLiveWorkspacePageProps {
   onExitToIntake: () => void;
   onOpenDemoTemplate: (templateId: DemoTemplateId) => void;
   onOpenAdminPortal: () => void;
+  onOpenArticleSlug?: (slug: string | null) => void;
+  onNavigateHomeWithPreset?: (preset?: string, refSlug?: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -58,9 +72,11 @@ export function CoreLiveWorkspacePage({
   onExitToIntake,
   onOpenDemoTemplate,
   onOpenAdminPortal,
+  onOpenArticleSlug,
+  onNavigateHomeWithPreset,
   onNotify,
 }: CoreLiveWorkspacePageProps) {
-  const { lang, setLang, user } = useAppContext();
+  const { lang, setLang, user, siteSettings } = useAppContext();
   const isEn = lang === 'en';
 
   const {
@@ -91,9 +107,14 @@ export function CoreLiveWorkspacePage({
 
   const [activeTab, setActiveTab] = useState<CoreWorkspaceTab>(initialTab);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedCmsPhase, setSelectedCmsPhase] = useState<'all' | 1 | 2 | 3>('all');
   const [selectedCmsCategory, setSelectedCmsCategory] = useState<string>('all');
+  const [cmsSearchTerm, setCmsSearchTerm] = useState<string>('');
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
   const [readingPost, setReadingPost] = useState<CoreCmsPost | null>(null);
+  const [resolvedReadingPost, setResolvedReadingPost] = useState<CmsResolvedPostResponse | null>(null);
+  const [loadingReadingPost, setLoadingReadingPost] = useState<boolean>(false);
+  const [openDrawerFaqIdx, setOpenDrawerFaqIdx] = useState<number | null>(0);
   const [readingProgress, setReadingProgress] = useState<number>(0);
 
   // Checkout state inside Slide-Over Cart Drawer
@@ -127,9 +148,62 @@ export function CoreLiveWorkspacePage({
   }, [products, selectedCategory]);
 
   const filteredPosts = useMemo(() => {
-    if (selectedCmsCategory === 'all') return cmsPosts;
-    return cmsPosts.filter((p) => p.category === selectedCmsCategory);
-  }, [cmsPosts, selectedCmsCategory]);
+    const q = cmsSearchTerm.trim().toLowerCase();
+    return cmsPosts
+      .filter((p) => {
+        if (selectedCmsPhase !== 'all' && (p.phase || 1) !== selectedCmsPhase) return false;
+        if (selectedCmsCategory !== 'all' && p.category !== selectedCmsCategory) return false;
+        if (q) {
+          const hay = `${p.seriesOrder || ''} ${p.title} ${p.excerpt} ${p.category} ${p.topicCluster || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const pa = a.phase || 1;
+        const pb = b.phase || 1;
+        if (pa !== pb) return pa - pb;
+        return (a.seriesOrder || 999) - (b.seriesOrder || 999);
+      });
+  }, [cmsPosts, selectedCmsPhase, selectedCmsCategory, cmsSearchTerm]);
+
+  // Synchronize full dynamic content, cover & inline R2 images whenever a post is opened in the drawer
+  useEffect(() => {
+    if (!readingPost) {
+      setResolvedReadingPost(null);
+      setLoadingReadingPost(false);
+      return;
+    }
+
+    let cancelled = false;
+    setOpenDrawerFaqIdx(0);
+    // Instant local rich resolution (cover + inline R2 figures + variables) so zero raw markdown ever flashes
+    const instantResolved = resolveCmsPostLocallyFallback(readingPost, {
+      lang,
+      allPosts: cmsPosts,
+      products,
+      completedProjects: siteSettings.completedProjects,
+    });
+    setResolvedReadingPost(instantResolved);
+    setLoadingReadingPost(true);
+
+    fetchResolvedCmsPostBySlug(readingPost.slug, { lang })
+      .then((res) => {
+        if (!cancelled) {
+          setResolvedReadingPost(res);
+        }
+      })
+      .catch(() => {
+        // Keep instant rich fallback intact
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingReadingPost(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [readingPost, lang, cmsPosts, products, siteSettings.completedProjects]);
 
   const visibleOrders = useMemo(() => {
     const q = orderLookupCode.trim().toUpperCase();
@@ -648,20 +722,77 @@ export function CoreLiveWorkspacePage({
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#C8102E]">
-                  {isEn ? 'Core CMS Module · Edge SWR' : 'Phân hệ CMS Nội dung · Cloudflare Edge'}
+                  {isEn
+                    ? `Core CMS Module · ${cmsPosts.length} Synced Articles & 190 R2 Images`
+                    : `Phân hệ CMS Nội dung · Đồng bộ ${cmsPosts.length}/60 Bài viết & 190 Ảnh R2`}
                 </p>
                 <h1 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
                   {isEn ? 'Knowledge Base & Technical Guides' : 'Thư viện Bài viết & Kiến thức Chuyên sâu'}
                 </h1>
               </div>
 
+              <div className="flex flex-wrap items-center gap-2">
+                {onOpenArticleSlug && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenArticleSlug(null)}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#a60c24]"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>{isEn ? 'Full Knowledge Hub' : 'Mở Trang Cẩm nang 60 Bài'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Phase + Search + Category Filters */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[220px] max-w-sm">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={cmsSearchTerm}
+                    onChange={(e) => setCmsSearchTerm(e.target.value)}
+                    placeholder={isEn ? 'Search 60 articles...' : 'Tìm trong 60 bài viết, chủ đề, số bài...'}
+                    className={`w-full rounded-xl border py-2 pl-9 pr-3 text-xs ${
+                      isDark
+                        ? 'border-slate-700 bg-slate-900 text-white placeholder:text-slate-400'
+                        : 'border-slate-200 bg-white text-[#0B192C] placeholder:text-slate-400'
+                    }`}
+                  />
+                </div>
+                {(['all', 1, 2, 3] as const).map((ph) => (
+                  <button
+                    key={String(ph)}
+                    type="button"
+                    onClick={() => setSelectedCmsPhase(ph)}
+                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                      selectedCmsPhase === ph
+                        ? 'border-[#C8102E] bg-[#C8102E] text-white'
+                        : isDark
+                          ? 'border-slate-700 bg-slate-900 text-slate-300'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-[#0B192C]'
+                    }`}
+                  >
+                    {ph === 'all'
+                      ? isEn
+                        ? `All (${cmsPosts.length})`
+                        : `Tất cả (${cmsPosts.length})`
+                      : isEn
+                        ? `Phase ${ph}`
+                        : `Giai đoạn ${ph}`}
+                  </button>
+                ))}
+              </div>
+
               <div className="flex flex-wrap gap-1.5">
-                {cmsCategories.map((cat) => (
+                {cmsCategories.slice(0, 12).map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCmsCategory(cat)}
-                    className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                    className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
                       selectedCmsCategory === cat
                         ? 'border-[#0B192C] bg-[#0B192C] text-white'
                         : isDark
@@ -676,40 +807,73 @@ export function CoreLiveWorkspacePage({
             </div>
 
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {filteredPosts.map((post) => (
-                <article
-                  key={post.id}
-                  onClick={() => handleOpenPost(post)}
-                  className={`cursor-pointer flex flex-col overflow-hidden rounded-2xl border transition-all hover:-translate-y-0.5 hover:shadow-lg ${cardSurface}`}
-                >
-                  <div
-                    className={`h-36 bg-gradient-to-br ${post.coverTone || 'from-[#0B192C] to-[#1E3A5F]'} p-5 flex flex-col justify-between text-white`}
+              {filteredPosts.map((post) => {
+                const cleanTitle = cleanCmsPreviewText(post.title);
+                const cleanExcerpt = cleanCmsPreviewText(post.excerpt);
+                return (
+                  <article
+                    key={post.id}
+                    onClick={() => handleOpenPost(post)}
+                    className={`group cursor-pointer flex flex-col overflow-hidden rounded-2xl border transition-all hover:-translate-y-0.5 hover:shadow-lg ${cardSurface}`}
                   >
-                    <div className="flex items-center justify-between text-[11px] text-white/80">
-                      <span className="font-semibold">{post.category}</span>
-                      <span className="inline-flex items-center gap-1 tabular-nums">
-                        <Clock className="h-3 w-3" />
-                        {post.readMinutes} {isEn ? 'min read' : 'phút đọc'}
-                      </span>
+                    {post.coverMediaKey ? (
+                      <div className="relative aspect-[1200/630] w-full overflow-hidden bg-slate-100">
+                        <img
+                          src={`/api/files/${post.coverMediaKey}`}
+                          alt={cleanTitle}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                        />
+                        {post.seriesOrder ? (
+                          <span className="absolute left-2.5 top-2.5 rounded-md bg-[#0B192C]/85 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                            Bài {String(post.seriesOrder).padStart(2, '0')}/60 · GĐ{post.phase || 1}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div
+                        className={`h-36 bg-gradient-to-br ${post.coverTone || 'from-[#0B192C] to-[#1E3A5F]'} p-5 flex flex-col justify-between text-white`}
+                      >
+                        <div className="flex items-center justify-between text-[11px] text-white/80">
+                          <span className="font-semibold">{post.category}</span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Clock className="h-3 w-3" />
+                            {post.readingMinutes || post.readMinutes} {isEn ? 'min read' : 'phút đọc'}
+                          </span>
+                        </div>
+                        <h2 className="font-display text-base font-bold leading-snug line-clamp-2">
+                          {cleanTitle}
+                        </h2>
+                      </div>
+                    )}
+                    <div className="flex flex-1 flex-col justify-between p-5 space-y-3">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span className="font-semibold text-[#C8102E] truncate">{post.category}</span>
+                          <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                            <Clock className="h-3 w-3" />
+                            {post.readingMinutes || post.readMinutes || 5}{' '}
+                            {isEn ? 'min' : 'phút'}
+                          </span>
+                        </div>
+                        <h2 className="font-display text-base font-bold leading-snug line-clamp-2 group-hover:text-[#C8102E]">
+                          {cleanTitle}
+                        </h2>
+                        <p className={`text-xs leading-relaxed line-clamp-3 ${mutedText}`}>
+                          {cleanExcerpt}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-slate-100/80 pt-3 text-xs">
+                        <span className="text-slate-400">{post.authorName}</span>
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#C8102E]">
+                          <span>{isEn ? 'Read article' : 'Đọc chi tiết'}</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
                     </div>
-                    <h2 className="font-display text-base font-bold leading-snug line-clamp-2">
-                      {post.title}
-                    </h2>
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
-                    <p className={`text-xs leading-relaxed line-clamp-3 ${mutedText}`}>
-                      {post.excerpt}
-                    </p>
-                    <div className="flex items-center justify-between border-t border-slate-100/80 pt-3 text-xs">
-                      <span className="text-slate-400">{post.authorName}</span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#C8102E]">
-                        <span>{isEn ? 'Read article' : 'Đọc chi tiết'}</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           </div>
         )}
@@ -1345,8 +1509,8 @@ export function CoreLiveWorkspacePage({
         </div>
       )}
 
-      {/* CMS ARTICLE READER DRAWER WITH SCROLL READING PROGRESS BAR (z-50) */}
-      {readingPost && (
+      {/* CMS ARTICLE READER DRAWER WITH FULL RICH CONTENT, R2 IMAGES, BLOCKS & FAQ (z-50) */}
+      {readingPost && resolvedReadingPost && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-[#0B192C]/60 backdrop-blur-xs"
           role="dialog"
@@ -1354,7 +1518,7 @@ export function CoreLiveWorkspacePage({
           onClick={() => setReadingPost(null)}
         >
           <div
-            className="flex h-full w-full max-w-2xl flex-col bg-white text-[#0B192C] shadow-2xl"
+            className="flex h-full w-full max-w-3xl flex-col bg-white text-[#0B192C] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Top Progress Bar */}
@@ -1368,36 +1532,197 @@ export function CoreLiveWorkspacePage({
             <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C8102E]">
-                  {readingPost.category} · {readingPost.readMinutes}{' '}
+                  {readingPost.seriesOrder ? `Bài ${String(readingPost.seriesOrder).padStart(2, '0')}/60 · ` : ''}
+                  {readingPost.category} · {readingPost.readingMinutes || readingPost.readMinutes}{' '}
                   {isEn ? 'min read' : 'phút đọc'}
                 </p>
-                <p className="text-xs text-slate-500 truncate">
-                  {readingPost.authorName} · {readingProgress}%
+                <p className="text-xs text-slate-500 truncate flex items-center gap-2">
+                  <span>
+                    {readingPost.authorName} · {readingProgress}%
+                  </span>
+                  {loadingReadingPost && <Loader2 className="h-3 w-3 animate-spin text-[#C8102E]" />}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setReadingPost(null)}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
-                aria-label="Close reader"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {onOpenArticleSlug && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetSlug = readingPost.slug;
+                      setReadingPost(null);
+                      onOpenArticleSlug(targetSlug);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-[#0B192C] hover:border-[#0B192C]"
+                  >
+                    <span>{isEn ? 'Full Page' : 'Mở trang đầy đủ'}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReadingPost(null)}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+                  aria-label="Close reader"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             <div
               onScroll={handleReaderScroll}
-              className="flex-1 overflow-y-auto px-6 py-6 space-y-5"
+              className="flex-1 overflow-y-auto px-5 sm:px-7 py-6 space-y-5"
             >
-              <h1 className="font-display text-2xl font-extrabold leading-tight text-[#0B192C]">
-                {readingPost.title}
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight text-[#0B192C]">
+                {resolvedReadingPost.resolvedTitle}
               </h1>
-              <p className="rounded-xl bg-[#F8FAFC] p-4 text-sm font-medium text-slate-700 leading-relaxed">
-                {readingPost.excerpt}
+              <p className="rounded-xl bg-[#F8FAFC] p-4 text-sm font-medium text-slate-700 leading-relaxed border border-slate-200/70">
+                {resolvedReadingPost.resolvedExcerpt}
               </p>
-              <div className="space-y-4 text-sm leading-7 text-slate-700 whitespace-pre-line">
-                {readingPost.content}
+
+              {/* Cover Media (1200x630 R2 / DemoWeb0đ Watermark) */}
+              {resolvedReadingPost.coverMedia && (
+                <CmsR2Figure
+                  src={`/api/files/${resolvedReadingPost.coverMedia.r2Key}?v=${resolvedReadingPost.coverMedia.versionTs}`}
+                  alt={resolvedReadingPost.coverMedia.altText}
+                  caption={resolvedReadingPost.coverMedia.caption}
+                  width={resolvedReadingPost.coverMedia.width}
+                  height={resolvedReadingPost.coverMedia.height}
+                  isCover
+                />
+              )}
+
+              {/* Full Rich Markdown + All Inline [img:r2] Figures + Interactive Blocks */}
+              <div className="pt-1">
+                <CmsMarkdownBody
+                  resolvedContent={resolvedReadingPost.resolvedContent}
+                  resolvedBlocks={resolvedReadingPost.resolvedBlocks}
+                  articleSlug={readingPost.slug}
+                  onNavigateHomeWithPreset={(preset, refSlug) => {
+                    setReadingPost(null);
+                    if (onNavigateHomeWithPreset) {
+                      onNavigateHomeWithPreset(preset, refSlug);
+                    } else {
+                      onExitToIntake();
+                    }
+                  }}
+                />
               </div>
+
+              {!resolvedReadingPost.resolvedBlocks.some((b) => b.type === 'cta-form') && (
+                <DynamicEmbedBlockView
+                  block={{
+                    id: 'drawer-auto-cta',
+                    type: 'cta-form',
+                    rawTag: '[block:cta-form]',
+                    attrs: { preset: readingPost.ctaPreset || 'corporate' },
+                    resolvedData: {
+                      preset: readingPost.ctaPreset || 'corporate',
+                      refSlug: readingPost.slug,
+                    },
+                  }}
+                  articleSlug={readingPost.slug}
+                  onNavigateHomeWithPreset={(preset, refSlug) => {
+                    setReadingPost(null);
+                    if (onNavigateHomeWithPreset) {
+                      onNavigateHomeWithPreset(preset, refSlug);
+                    } else {
+                      onExitToIntake();
+                    }
+                  }}
+                />
+              )}
+
+              {/* FAQ Accordion */}
+              {resolvedReadingPost.resolvedFaq.length > 0 && (
+                <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+                  <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#0B192C]">
+                    <HelpCircle className="h-4 w-4 text-[#C8102E]" />
+                    {isEn ? 'Frequently Asked Questions' : 'Câu hỏi thường gặp'}
+                  </h2>
+                  <div className="mt-3 divide-y divide-slate-200">
+                    {resolvedReadingPost.resolvedFaq.map((faq, idx) => {
+                      const isOpen = openDrawerFaqIdx === idx;
+                      return (
+                        <div key={idx} className="py-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setOpenDrawerFaqIdx(isOpen ? null : idx)}
+                            className="flex w-full items-center justify-between gap-3 text-left text-xs sm:text-sm font-bold text-[#0B192C]"
+                          >
+                            <span>{faq.q}</span>
+                            <ChevronDown
+                              className={`h-4 w-4 shrink-0 text-slate-500 transition ${
+                                isOpen ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {isOpen && (
+                            <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                              {faq.a}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* Prev / Next Navigation inside Drawer */}
+              {(resolvedReadingPost.prevPost || resolvedReadingPost.nextPost) && (
+                <div className="grid gap-3 pt-4 border-t border-slate-200 sm:grid-cols-2">
+                  {resolvedReadingPost.prevPost ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = cmsPosts.find(
+                          (p) => p.slug === resolvedReadingPost.prevPost?.slug,
+                        );
+                        if (target) handleOpenPost(target);
+                        else if (onOpenArticleSlug) {
+                          setReadingPost(null);
+                          onOpenArticleSlug(resolvedReadingPost.prevPost!.slug);
+                        }
+                      }}
+                      className="flex flex-col items-start rounded-xl border border-slate-200 bg-slate-50 p-3 text-left hover:border-[#0B192C]"
+                    >
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500">
+                        <ArrowLeft className="h-3 w-3" /> Bài trước
+                      </span>
+                      <span className="mt-1 text-xs font-bold text-[#0B192C] line-clamp-2">
+                        {cleanCmsPreviewText(resolvedReadingPost.prevPost.title)}
+                      </span>
+                    </button>
+                  ) : (
+                    <div />
+                  )}
+                  {resolvedReadingPost.nextPost && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = cmsPosts.find(
+                          (p) => p.slug === resolvedReadingPost.nextPost?.slug,
+                        );
+                        if (target) handleOpenPost(target);
+                        else if (onOpenArticleSlug) {
+                          setReadingPost(null);
+                          onOpenArticleSlug(resolvedReadingPost.nextPost!.slug);
+                        }
+                      }}
+                      className="flex flex-col items-end rounded-xl border border-slate-200 bg-slate-50 p-3 text-right hover:border-[#C8102E]"
+                    >
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#C8102E]">
+                        Bài tiếp theo <ArrowRight className="h-3 w-3" />
+                      </span>
+                      <span className="mt-1 text-xs font-bold text-[#0B192C] line-clamp-2">
+                        {cleanCmsPreviewText(resolvedReadingPost.nextPost.title)}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+
               {readingPost.seoTags.length > 0 && (
                 <div className="border-t border-slate-200 pt-4 text-xs text-slate-500">
                   <span className="font-semibold text-[#0B192C]">Tags: </span>

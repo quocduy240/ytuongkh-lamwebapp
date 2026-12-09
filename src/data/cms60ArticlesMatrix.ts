@@ -25,12 +25,14 @@ const VERIFIED_POST_BY_SLUG = new Map<string, Phase1BatchPostItem>(
   ].map((p) => [p.slug, p]),
 );
 
+export const VERIFIED_190_MEDIA_MANIFEST: readonly Phase1MediaManifestItem[] = [
+  ...(PHASE1_BATCH_PACK.media_manifest || []),
+  ...(PHASE2_BATCH_PACK.media_manifest || []),
+  ...(PHASE3_BATCH_PACK.media_manifest || []),
+];
+
 const VERIFIED_MEDIA_BY_KEY = new Map<string, Phase1MediaManifestItem>(
-  [
-    ...(PHASE1_BATCH_PACK.media_manifest || []),
-    ...(PHASE2_BATCH_PACK.media_manifest || []),
-    ...(PHASE3_BATCH_PACK.media_manifest || []),
-  ].map((m) => [m.r2_key, m]),
+  VERIFIED_190_MEDIA_MANIFEST.map((m) => [m.r2_key, m]),
 );
 
 export type CmsTopicClusterId =
