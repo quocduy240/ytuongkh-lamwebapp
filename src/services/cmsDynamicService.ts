@@ -232,15 +232,22 @@ export async function deleteCmsMediaFromR2(
 }
 
 export async function batchImportCmsPosts(
-  posts: Partial<CoreCmsPost>[],
-): Promise<CmsBatchImportReport> {
+  posts: ReadonlyArray<Partial<CoreCmsPost> | Record<string, unknown>>,
+  mediaManifest?: ReadonlyArray<Record<string, unknown>>,
+): Promise<CmsBatchImportReport & { mediaManifestCount?: number }> {
   const headers = await getAdminHeaders(true);
   const res = await fetch('/api/core/cms/batch-import', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ posts }),
+    body: JSON.stringify({
+      posts,
+      ...(mediaManifest ? { media_manifest: mediaManifest } : {}),
+    }),
   });
-  const data = (await res.json().catch(() => ({}))) as CmsBatchImportReport & { error?: string };
+  const data = (await res.json().catch(() => ({}))) as CmsBatchImportReport & {
+    mediaManifestCount?: number;
+    error?: string;
+  };
   if (!res.ok) {
     throw new Error(data.error || `Import hàng loạt thất bại (${res.status})`);
   }

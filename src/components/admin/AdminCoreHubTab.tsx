@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { ChangeEvent, FormEvent, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CalendarClock,
@@ -20,6 +20,7 @@ import {
   Sliders,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
@@ -31,6 +32,7 @@ import {
   seedCms60MatrixApi,
 } from '../../services/cmsDynamicService';
 import { CMS_TOPIC_CLUSTERS, type CmsTopicClusterId } from '../../data/cms60ArticlesMatrix';
+import { PHASE1_BATCH_PACK } from '../../data/phase1ArticlesPack';
 import { sanitizeSku, sanitizeSlug } from '../../services/corePlatformService';
 import type {
   CmsIntegrityAuditReport,
@@ -103,6 +105,12 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
   const [postSlug, setPostSlug] = useState('');
   const [postCategory, setPostCategory] = useState('Kiến trúc & Hiệu năng');
   const [postAuthor, setPostAuthor] = useState('Duy Võ Studio');
+  const [batchFileSummary, setBatchFileSummary] = useState<{
+    fileName: string;
+    postsCount: number;
+    mediaCount: number;
+    phase?: number;
+  } | null>(null);
   const [postTagsText, setPostTagsText] = useState('Core CMS, Cloudflare Edge');
   const [postExcerpt, setPostExcerpt] = useState('');
   const [postContent, setPostContent] = useState('');
@@ -298,6 +306,61 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     }
   };
 
+  const handleBatchJsonFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setBatchJsonText(text);
+      const parsed = JSON.parse(text) as {
+        phase?: number;
+        posts?: unknown[];
+        media_manifest?: unknown[];
+      };
+      const postsCount = Array.isArray(parsed)
+        ? parsed.length
+        : Array.isArray(parsed?.posts)
+          ? parsed.posts.length
+          : 0;
+      const mediaCount = Array.isArray(parsed?.media_manifest) ? parsed.media_manifest.length : 0;
+      setBatchFileSummary({
+        fileName: file.name,
+        postsCount,
+        mediaCount,
+        phase: typeof parsed?.phase === 'number' ? parsed.phase : undefined,
+      });
+      onNotify(
+        `Đã đọc tệp "${file.name}" (${postsCount} bài viết${mediaCount > 0 ? `, ${mediaCount} ảnh R2` : ''}). Bấm "Xác nhận Import lên D1" để nạp ngay.`,
+      );
+    } catch {
+      setBatchFileSummary(null);
+      onNotify(`Tệp "${file.name}" không phải định dạng JSON hợp lệ.`);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleImportPhase1VerifiedPack = async () => {
+    setBatchImporting(true);
+    try {
+      const report = await batchImportCmsPosts(
+        PHASE1_BATCH_PACK.posts as unknown as Array<Record<string, unknown>>,
+        PHASE1_BATCH_PACK.media_manifest as unknown as Array<Record<string, unknown>>,
+      );
+      await refreshFromCloudflareD1();
+      setShowBatchModal(false);
+      setBatchJsonText('');
+      setBatchFileSummary(null);
+      onNotify(
+        `Đã nạp trọn bộ Giai đoạn 1 (Bài 01–20): Thêm mới ${report.imported}, Cập nhật ${report.updated}, Bỏ qua ${report.skipped} (64 ảnh R2 đã đồng bộ metadata).`,
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Lỗi nạp gói Giai đoạn 1 lên Cloudflare D1.');
+    } finally {
+      setBatchImporting(false);
+    }
+  };
+
   const handleBatchImportSubmit = async () => {
     setBatchImporting(true);
     try {
@@ -311,12 +374,16 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
         onNotify('JSON phải là mảng bài viết [...] hoặc { "posts": [...] }.');
         return;
       }
-      const report = await batchImportCmsPosts(postsArray);
+      const mediaManifest = Array.isArray(parsed?.media_manifest)
+        ? (parsed.media_manifest as Array<Record<string, unknown>>)
+        : undefined;
+      const report = await batchImportCmsPosts(postsArray, mediaManifest);
       await refreshFromCloudflareD1();
       setShowBatchModal(false);
       setBatchJsonText('');
+      setBatchFileSummary(null);
       onNotify(
-        `Import hoàn tất: Thêm mới ${report.imported}, Cập nhật ${report.updated}, Bỏ qua ${report.skipped}.`,
+        `Import hoàn tất: Thêm mới ${report.imported}, Cập nhật ${report.updated}, Bỏ qua ${report.skipped}${report.mediaManifestCount ? ` · ${report.mediaManifestCount} mục media_manifest` : ''}.`,
       );
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'JSON không hợp lệ hoặc lỗi Import.');
@@ -1050,9 +1117,9 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
             {/* Batch JSON Import Drawer */}
             {showBatchModal && (
               <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-900">
-                    Import Hàng loạt Bài viết JSON (Tối đa 60 bài / đợt — Tự động tách Token & Block)
+                    Import Hàng loạt Bài viết JSON (Chuẩn cms-batch-import-v1 &amp; camelCase — Tối đa 60 bài / đợt)
                   </span>
                   <button
                     type="button"
@@ -1062,11 +1129,57 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
+
+                {/* Quick 1-Click Upload .json or Load Verified Phase 1 Pack */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-[#0B192C] hover:bg-slate-50">
+                    <Upload className="h-3.5 w-3.5 text-[#0B192C]" />
+                    <span>Chọn file .json từ máy (GĐ1 / GĐ2 / GĐ3)</span>
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={(e) => void handleBatchJsonFileChange(e)}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={batchImporting}
+                    onClick={() => void handleImportPhase1VerifiedPack()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#162a47] disabled:opacity-50"
+                  >
+                    {batchImporting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                    )}
+                    <span>Nạp 1-Click Gói Giai đoạn 1 (Bài 01–20 chuẩn kiểm định)</span>
+                  </button>
+                </div>
+
+                {batchFileSummary && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      Đã nạp file <strong>{batchFileSummary.fileName}</strong>
+                      {batchFileSummary.phase ? ` (Giai đoạn ${batchFileSummary.phase})` : ''}:{' '}
+                      <strong>{batchFileSummary.postsCount} bài viết</strong>
+                      {batchFileSummary.mediaCount > 0
+                        ? ` · ${batchFileSummary.mediaCount} ảnh R2 manifest`
+                        : ''}
+                      .
+                    </span>
+                  </div>
+                )}
+
                 <textarea
                   rows={6}
                   value={batchJsonText}
-                  onChange={(e) => setBatchJsonText(e.target.value)}
-                  placeholder='Dán JSON dạng [{"slug":"bai-01","title":"...","phase":1,"seriesOrder":1,"status":"scheduled","scheduledAt":"2026-12-15T09:00:00Z","content":"... {{var.demo_cost}} ... [block:pricing-cards]"}]'
+                  onChange={(e) => {
+                    setBatchJsonText(e.target.value);
+                    if (!e.target.value.trim()) setBatchFileSummary(null);
+                  }}
+                  placeholder='Chọn file .json ở trên hoặc dán JSON dạng { "schema_version": "cms-batch-import-v1", "posts": [{ "slug": "tai-sao-web-tai-cham-mat-khach", "title": "...", "content_md": "...", "faq_json": [...] }] }'
                   className="w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-[11px] text-slate-900"
                 />
                 <div className="flex justify-end gap-2">

@@ -111,11 +111,11 @@ function safeHref(raw: string): string | null {
 }
 
 /**
- * Renders inline bold (**...**), inline code (`...`), and Markdown links ([text](url)) safely via React nodes.
+ * Renders inline bold (**...**), italic (*...*), inline code (`...`), and Markdown links ([text](url)) safely via React nodes.
  */
 function renderInlineMarkdown(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  const pattern = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   let keyCounter = 0;
@@ -130,6 +130,12 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
         <strong key={`b-${keyCounter++}`} className="font-bold text-[#0B192C]">
           {token.slice(2, -2)}
         </strong>,
+      );
+    } else if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
+      nodes.push(
+        <em key={`i-${keyCounter++}`} className="italic text-slate-800">
+          {token.slice(1, -1)}
+        </em>,
       );
     } else if (token.startsWith('`') && token.endsWith('`')) {
       nodes.push(
@@ -917,21 +923,90 @@ export function CmsArticleDetailPage({
   );
   const phaseNum: 1 | 2 | 3 = post.phase === 2 || post.phase === 3 ? post.phase : 1;
 
-  // Render markdown sections split by [[CMS_BLOCK:blk_N]] markers
+  // Render markdown sections split by [[CMS_BLOCK:blk_N]] markers (supports tables, <ol>, <ul>, headings, quotes)
   const markdownLines = resolvedContent.split('\n');
   const renderedBody: React.ReactNode[] = [];
   let listBuffer: string[] = [];
+  let orderedBuffer: string[] = [];
+  let tableBuffer: string[] = [];
+
+  const splitTableRow = (row: string): string[] =>
+    row
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((cell) => cell.trim());
+
+  const isTableSeparator = (row: string): boolean => {
+    const cells = splitTableRow(row);
+    return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+  };
 
   const flushList = (keyPrefix: string) => {
-    if (listBuffer.length === 0) return;
-    renderedBody.push(
-      <ul key={`ul-${keyPrefix}`} className="my-4 space-y-2 pl-5 list-disc text-[15px] text-slate-700 leading-relaxed">
-        {listBuffer.map((item, i) => (
-          <li key={i}>{renderInlineMarkdown(item)}</li>
-        ))}
-      </ul>,
-    );
-    listBuffer = [];
+    if (listBuffer.length > 0) {
+      renderedBody.push(
+        <ul
+          key={`ul-${keyPrefix}`}
+          className="my-4 space-y-2 pl-5 list-disc text-[15px] text-slate-700 leading-relaxed"
+        >
+          {listBuffer.map((item, i) => (
+            <li key={i}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ul>,
+      );
+      listBuffer = [];
+    }
+    if (orderedBuffer.length > 0) {
+      renderedBody.push(
+        <ol
+          key={`ol-${keyPrefix}`}
+          className="my-4 space-y-2 pl-5 list-decimal text-[15px] text-slate-700 leading-relaxed"
+        >
+          {orderedBuffer.map((item, i) => (
+            <li key={i}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ol>,
+      );
+      orderedBuffer = [];
+    }
+    if (tableBuffer.length > 0) {
+      const hasHeaderSep = tableBuffer.length >= 2 && isTableSeparator(tableBuffer[1]);
+      const headerCells = hasHeaderSep ? splitTableRow(tableBuffer[0]) : [];
+      const bodyRows = (hasHeaderSep ? tableBuffer.slice(2) : tableBuffer).map(splitTableRow);
+      renderedBody.push(
+        <div
+          key={`tbl-${keyPrefix}`}
+          className="my-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs"
+        >
+          <table className="w-full min-w-[480px] border-collapse text-left text-xs sm:text-sm">
+            {headerCells.length > 0 && (
+              <thead className="bg-[#0B192C] text-white">
+                <tr>
+                  {headerCells.map((cell, ci) => (
+                    <th key={ci} className="px-4 py-3 font-bold">
+                      {renderInlineMarkdown(cell)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+            )}
+            <tbody className="divide-y divide-slate-200">
+              {bodyRows.map((cells, ri) => (
+                <tr key={ri} className={ri % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
+                  {cells.map((cell, ci) => (
+                    <td key={ci} className="px-4 py-3 align-top text-slate-700 leading-relaxed">
+                      {renderInlineMarkdown(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      tableBuffer = [];
+    }
   };
 
   markdownLines.forEach((rawLine, idx) => {
@@ -955,6 +1030,15 @@ export function CmsArticleDetailPage({
           />,
         );
       }
+      return;
+    }
+
+    // Markdown table row (starts and ends with | or contains at least 2 pipes)
+    if (line.startsWith('|') && line.endsWith('|') && line.split('|').length >= 3) {
+      if (listBuffer.length > 0 || orderedBuffer.length > 0) {
+        flushList(`pre-tbl-${idx}`);
+      }
+      tableBuffer.push(line);
       return;
     }
 
@@ -1001,7 +1085,19 @@ export function CmsArticleDetailPage({
       return;
     }
 
+    const orderedMatch = line.match(/^\d+\.\s+(.+)$/);
+    if (orderedMatch) {
+      if (listBuffer.length > 0 || tableBuffer.length > 0) {
+        flushList(`pre-ol-${idx}`);
+      }
+      orderedBuffer.push(orderedMatch[1].trim());
+      return;
+    }
+
     if (line.startsWith('- ') || line.startsWith('* ')) {
+      if (orderedBuffer.length > 0 || tableBuffer.length > 0) {
+        flushList(`pre-ul-${idx}`);
+      }
       listBuffer.push(line.slice(2).trim());
       return;
     }

@@ -9,6 +9,19 @@ import type {
   CoreCmsMediaRole,
   CoreCmsPost,
 } from '../types/corePlatform.ts';
+import {
+  PHASE1_BATCH_PACK,
+  type Phase1BatchPostItem,
+  type Phase1MediaManifestItem,
+} from './phase1ArticlesPack.ts';
+
+const PHASE1_POST_BY_SLUG = new Map<string, Phase1BatchPostItem>(
+  PHASE1_BATCH_PACK.posts.map((p) => [p.slug, p]),
+);
+
+const PHASE1_MEDIA_BY_KEY = new Map<string, Phase1MediaManifestItem>(
+  (PHASE1_BATCH_PACK.media_manifest || []).map((m) => [m.r2_key, m]),
+);
 
 export type CmsTopicClusterId =
   | 'edge-speed'
@@ -1305,21 +1318,30 @@ function build210MediaBlueprints(): Cms210MediaBlueprint[] {
     const isFlagship = DAY_1_FLAGSHIP_ORDERS.has(entry.order);
     const pPrefix = `cms/p${entry.phase}/${entry.slug}`;
 
+    const p1Cover = PHASE1_MEDIA_BY_KEY.get(`${pPrefix}/cover.webp`);
+    const p1Fig1 = PHASE1_MEDIA_BY_KEY.get(`${pPrefix}/fig-01.webp`);
+    const p1Fig2 = PHASE1_MEDIA_BY_KEY.get(`${pPrefix}/fig-02.webp`);
+    const p1Fig3 = PHASE1_MEDIA_BY_KEY.get(`${pPrefix}/fig-03.webp`);
+
     // 1. Cover (1200x630)
     list.push({
       index: idx++,
       r2Key: `${pPrefix}/cover.webp`,
       postOrder: entry.order,
       postSlug: entry.slug,
-      postTitle: entry.title,
+      postTitle: PHASE1_POST_BY_SLUG.get(entry.slug)?.title || entry.title,
       phase: entry.phase,
       topicCluster: entry.topicCluster,
       role: 'cover',
-      width: 1200,
-      height: 630,
-      sceneVi: entry.coverScene,
-      altText: `Ảnh bìa Bài ${String(entry.order).padStart(2, '0')}: ${entry.coverScene} — DemoWeb0đ`,
-      caption: `Minh họa chủ đề Bài ${String(entry.order).padStart(2, '0')}: ${entry.coverScene}`,
+      width: p1Cover?.width || 1200,
+      height: p1Cover?.height || 630,
+      sceneVi: p1Cover?.caption || entry.coverScene,
+      altText:
+        p1Cover?.alt_text ||
+        `Ảnh bìa Bài ${String(entry.order).padStart(2, '0')}: ${entry.coverScene} — DemoWeb0đ`,
+      caption:
+        p1Cover?.caption ||
+        `Minh họa chủ đề Bài ${String(entry.order).padStart(2, '0')}: ${entry.coverScene}`,
       archetype: entry.archetype,
       isDay1Flagship: isFlagship,
     });
@@ -1330,15 +1352,15 @@ function build210MediaBlueprints(): Cms210MediaBlueprint[] {
       r2Key: `${pPrefix}/fig-01.webp`,
       postOrder: entry.order,
       postSlug: entry.slug,
-      postTitle: entry.title,
+      postTitle: PHASE1_POST_BY_SLUG.get(entry.slug)?.title || entry.title,
       phase: entry.phase,
       topicCluster: entry.topicCluster,
       role: 'inline_1',
-      width: 1280,
-      height: 720,
-      sceneVi: entry.fig1Scene,
-      altText: `${entry.fig1Scene} — DemoWeb0đ`,
-      caption: `Hình 1: ${entry.fig1Scene}`,
+      width: p1Fig1?.width || 1280,
+      height: p1Fig1?.height || 720,
+      sceneVi: p1Fig1?.caption || entry.fig1Scene,
+      altText: p1Fig1?.alt_text || `${entry.fig1Scene} — DemoWeb0đ`,
+      caption: p1Fig1?.caption || `Hình 1: ${entry.fig1Scene}`,
       archetype: entry.archetype,
       isDay1Flagship: isFlagship,
     });
@@ -1349,35 +1371,36 @@ function build210MediaBlueprints(): Cms210MediaBlueprint[] {
       r2Key: `${pPrefix}/fig-02.webp`,
       postOrder: entry.order,
       postSlug: entry.slug,
-      postTitle: entry.title,
+      postTitle: PHASE1_POST_BY_SLUG.get(entry.slug)?.title || entry.title,
       phase: entry.phase,
       topicCluster: entry.topicCluster,
       role: 'inline_2',
-      width: 1280,
-      height: 720,
-      sceneVi: entry.fig2Scene,
-      altText: `${entry.fig2Scene} — DemoWeb0đ`,
-      caption: `Hình 2: ${entry.fig2Scene}`,
+      width: p1Fig2?.width || 1280,
+      height: p1Fig2?.height || 720,
+      sceneVi: p1Fig2?.caption || entry.fig2Scene,
+      altText: p1Fig2?.alt_text || `${entry.fig2Scene} — DemoWeb0đ`,
+      caption: p1Fig2?.caption || `Hình 2: ${entry.fig2Scene}`,
       archetype: entry.archetype,
       isDay1Flagship: isFlagship,
     });
 
-    // 4. Optional Inline Fig-03 (30 articles → exact 210 total media slots)
-    if (entry.fig3Scene) {
+    // 4. Optional Inline Fig-03 (ensures every fig-03 in matrix or Phase 1 manifest is indexed)
+    if (entry.fig3Scene || p1Fig3) {
+      const fig3Scene = p1Fig3?.caption || entry.fig3Scene || 'Minh họa kỹ thuật bổ sung';
       list.push({
         index: idx++,
         r2Key: `${pPrefix}/fig-03.webp`,
         postOrder: entry.order,
         postSlug: entry.slug,
-        postTitle: entry.title,
+        postTitle: PHASE1_POST_BY_SLUG.get(entry.slug)?.title || entry.title,
         phase: entry.phase,
         topicCluster: entry.topicCluster,
         role: 'inline_3',
-        width: 1280,
-        height: 720,
-        sceneVi: entry.fig3Scene,
-        altText: `${entry.fig3Scene} — DemoWeb0đ`,
-        caption: `Hình 3: ${entry.fig3Scene}`,
+        width: p1Fig3?.width || 1280,
+        height: p1Fig3?.height || 720,
+        sceneVi: fig3Scene,
+        altText: p1Fig3?.alt_text || `${fig3Scene} — DemoWeb0đ`,
+        caption: p1Fig3?.caption || `Hình 3: ${fig3Scene}`,
         archetype: entry.archetype,
         isDay1Flagship: isFlagship,
       });
@@ -1583,31 +1606,53 @@ export function buildAll60CmsArticles(
   const nowIso = baseDate.toISOString();
 
   return CMS_60_ARTICLE_MATRIX.map((entry) => {
+    const p1 = PHASE1_POST_BY_SLUG.get(entry.slug);
     const prevEntry = ENTRY_BY_ORDER.get(entry.order - 1);
     const nextEntry = ENTRY_BY_ORDER.get(entry.order + 1);
-    const relatedSlugs = entry.relatedOrders
+    const defaultRelatedSlugs = entry.relatedOrders
       .map((o) => ENTRY_BY_ORDER.get(o)?.slug)
       .filter((s): s is string => Boolean(s));
 
+    const p1Related = Array.isArray(p1?.related_slugs_json)
+      ? p1.related_slugs_json.map((s) => String(s).trim()).filter(Boolean)
+      : [];
+    const relatedSlugs = p1Related.length > 0 ? p1Related : defaultRelatedSlugs;
+
+    const p1Faq: CoreCmsFaqItem[] = Array.isArray(p1?.faq_json)
+      ? p1.faq_json
+          .map((f) => ({
+            q: String(f.q ?? f.question ?? '').trim(),
+            a: String(f.a ?? f.answer ?? '').trim(),
+          }))
+          .filter((f) => f.q && f.a)
+      : [];
+
     const dripDay = getDripDayForOrder(entry.order);
-    const isPublishedNow = mode === 'publish_all_now' || dripDay === 1;
+    const isPublishedNow =
+      mode === 'publish_all_now' ||
+      (p1 ? p1.status === 'published' : dripDay === 1);
     const scheduledIso = isPublishedNow
       ? null
-      : new Date(baseUtcMidnight + (dripDay - 1) * 24 * 60 * 60 * 1000).toISOString();
+      : p1?.scheduled_at
+        ? p1.scheduled_at
+        : new Date(baseUtcMidnight + (dripDay - 1) * 24 * 60 * 60 * 1000).toISOString();
 
     const pPrefix = `cms/p${entry.phase}/${entry.slug}`;
-    const coverMediaKey = `${pPrefix}/cover.webp`;
-    const content = buildArticleMarkdown(entry);
-    const faqItems = buildArticleFaq(entry);
-    const readMins = entry.fig3Scene ? 7 : 5;
+    const coverMediaKey = p1?.cover_media_key || `${pPrefix}/cover.webp`;
+    const content = p1?.content_md || buildArticleMarkdown(entry);
+    const faqItems = p1Faq.length > 0 ? p1Faq : buildArticleFaq(entry);
+    const readMins = p1?.reading_minutes || (entry.fig3Scene ? 7 : 5);
+    const p1Tokens = Array.isArray(p1?.tokens_used_json)
+      ? p1.tokens_used_json.map((t) => String(t).replace(/\]+$/, '').trim()).filter(Boolean)
+      : [];
 
     return {
-      id: `cms-60-${String(entry.order).padStart(2, '0')}`,
+      id: p1?.id || `cms-60-${String(entry.order).padStart(2, '0')}`,
       slug: entry.slug,
-      title: entry.title,
-      excerpt: entry.keyTakeawayVi,
+      title: p1?.title || entry.title,
+      excerpt: p1?.excerpt || entry.keyTakeawayVi,
       content,
-      category: entry.category,
+      category: p1?.category || entry.category,
       coverTone: phaseCoverTone(entry.phase),
       readMinutes: readMins,
       readingMinutes: readMins,
@@ -1620,16 +1665,16 @@ export function buildAll60CmsArticles(
       phase: entry.phase,
       seriesOrder: entry.order,
       topicCluster: entry.topicCluster,
-      prevSlug: prevEntry?.slug || '',
-      nextSlug: nextEntry?.slug || '',
+      prevSlug: p1?.prev_slug !== undefined ? String(p1.prev_slug || '') : prevEntry?.slug || '',
+      nextSlug: p1?.next_slug !== undefined ? String(p1.next_slug || '') : nextEntry?.slug || '',
       relatedSlugs,
-      ctaPreset: entry.ctaPreset,
+      ctaPreset: p1?.cta_preset || entry.ctaPreset,
       coverMediaKey,
       faqItems,
-      tokensUsed: [...entry.tokens, ...entry.blocks],
+      tokensUsed: p1Tokens.length > 0 ? p1Tokens : [...entry.tokens, ...entry.blocks],
       scheduledAt: scheduledIso,
-      publishedAt: isPublishedNow ? nowIso : null,
-      lang: 'vi',
+      publishedAt: isPublishedNow ? p1?.published_at || nowIso : null,
+      lang: p1?.lang === 'en' ? 'en' : 'vi',
     };
   });
 }

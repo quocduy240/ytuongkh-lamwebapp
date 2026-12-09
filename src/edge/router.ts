@@ -101,7 +101,9 @@ import {
 } from './cmsMediaEngine.ts';
 import {
   buildAll60CmsArticles,
+  CMS_TOPIC_CLUSTERS,
   lookupCms210MediaBlueprint,
+  type CmsTopicClusterId,
 } from '../data/cms60ArticlesMatrix.ts';
 import { renderCmsBlueprintSvg } from './cmsMediaBlueprintSvg.ts';
 import {
@@ -6363,7 +6365,10 @@ export async function handleEdgeApiRequest(
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
 
-    const body = await safeReadJson<{ posts?: Partial<CoreCmsPost>[] }>(request);
+    const body = await safeReadJson<{
+      posts?: Array<Record<string, unknown>>;
+      media_manifest?: Array<Record<string, unknown>>;
+    }>(request);
     if (!Array.isArray(body?.posts) || body.posts.length === 0) {
       return jsonResponse({ error: 'Mảng posts JSON không hợp lệ hoặc đang rỗng.' }, 400, corsHeaders);
     }
@@ -6371,6 +6376,46 @@ export async function handleEdgeApiRequest(
     const existingPosts = await listCoreCmsPostsD1(db, true);
     const existingBySlug = new Map<string, CoreCmsPost>();
     for (const ep of existingPosts) existingBySlug.set(ep.slug.toLowerCase(), ep);
+
+    const parseStringArrayField = (val: unknown): string[] => {
+      if (Array.isArray(val)) {
+        return val.map((item) => String(item || '').trim()).filter(Boolean);
+      }
+      if (typeof val === 'string' && val.trim().startsWith('[')) {
+        try {
+          const parsed = JSON.parse(val);
+          if (Array.isArray(parsed)) {
+            return parsed.map((item) => String(item || '').trim()).filter(Boolean);
+          }
+        } catch {
+          return [];
+        }
+      }
+      return [];
+    };
+
+    const parseFaqArrayField = (val: unknown): Array<{ q: string; a: string }> => {
+      let arr: unknown[] = [];
+      if (Array.isArray(val)) {
+        arr = val;
+      } else if (typeof val === 'string' && val.trim().startsWith('[')) {
+        try {
+          const parsed = JSON.parse(val);
+          if (Array.isArray(parsed)) arr = parsed;
+        } catch {
+          arr = [];
+        }
+      }
+      return arr
+        .map((item) => {
+          if (!item || typeof item !== 'object') return null;
+          const obj = item as Record<string, unknown>;
+          const q = String(obj.q ?? obj.question ?? '').trim();
+          const a = String(obj.a ?? obj.answer ?? '').trim();
+          return q && a ? { q, a } : null;
+        })
+        .filter((x): x is { q: string; a: string } => Boolean(x));
+    };
 
     const report: CmsBatchImportReport = {
       ok: true,
@@ -6384,12 +6429,14 @@ export async function handleEdgeApiRequest(
 
     for (let i = 0; i < Math.min(body.posts.length, 60); i += 1) {
       const raw = body.posts[i];
-      if (!raw || typeof raw.title !== 'string' || raw.title.trim().length < 3) {
+      const rawTitle = typeof raw?.title === 'string' ? raw.title.trim() : '';
+      const rawSlugInput = typeof raw?.slug === 'string' ? raw.slug : typeof raw?.id === 'string' ? raw.id : '';
+      if (!raw || rawTitle.length < 3) {
         report.skipped += 1;
-        report.errors.push({ index: i, slug: raw?.slug, error: 'Thiếu tiêu đề hợp lệ (>= 3 ký tự).' });
+        report.errors.push({ index: i, slug: rawSlugInput || undefined, error: 'Thiếu tiêu đề hợp lệ (>= 3 ký tự).' });
         continue;
       }
-      const slug = String(raw.slug || raw.id || '')
+      const slug = rawSlugInput
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9-]/g, '-')
@@ -6398,38 +6445,91 @@ export async function handleEdgeApiRequest(
         .slice(0, 120);
       if (!slug || slug.length < 3) {
         report.skipped += 1;
-        report.errors.push({ index: i, slug: raw.slug, error: 'Slug không hợp lệ.' });
+        report.errors.push({ index: i, slug: rawSlugInput || undefined, error: 'Slug không hợp lệ.' });
         continue;
       }
 
       const prev = existingBySlug.get(slug);
+      const rawContent = String(raw.content ?? raw.content_md ?? '').trim();
+      const rawTopicCluster = String(raw.topicCluster ?? raw.topic_cluster ?? prev?.topicCluster ?? '').trim();
+      const clusterMeta =
+        rawTopicCluster && rawTopicCluster in CMS_TOPIC_CLUSTERS
+          ? CMS_TOPIC_CLUSTERS[rawTopicCluster as CmsTopicClusterId]
+          : undefined;
+      const resolvedCategory =
+        String(raw.category || '').trim() ||
+        prev?.category ||
+        clusterMeta?.labelVi ||
+        'Kiến thức Web Fullstack';
+
+      const rawReadMins = Number(raw.readingMinutes ?? raw.reading_minutes ?? raw.readMinutes ?? raw.read_minutes);
+      const readMinutes = Math.max(2, Number.isFinite(rawReadMins) && rawReadMins > 0 ? Math.round(rawReadMins) : prev?.readingMinutes || 5);
+      const rawPhase = Number(raw.phase);
+      const phase: 1 | 2 | 3 = rawPhase === 2 ? 2 : rawPhase === 3 ? 3 : prev?.phase || 1;
+      const rawSeriesOrder = Number(raw.seriesOrder ?? raw.series_order);
+      const seriesOrder =
+        Number.isFinite(rawSeriesOrder) && rawSeriesOrder > 0
+          ? Math.round(rawSeriesOrder)
+          : prev?.seriesOrder || 0;
+
+      const parsedRelated = parseStringArrayField(raw.relatedSlugs ?? raw.related_slugs_json);
+      const parsedFaq = parseFaqArrayField(raw.faqItems ?? raw.faq_json);
+      const parsedTags = parseStringArrayField(raw.seoTags ?? raw.seo_tags_json);
+
+      const rawStatus = raw.status;
+      const normalizedStatus =
+        rawStatus === 'published' || rawStatus === 'scheduled' ? rawStatus : 'draft';
+      const rawScheduled = raw.scheduledAt ?? raw.scheduled_at;
+      const rawPublished = raw.publishedAt ?? raw.published_at;
+
       const postObj: CoreCmsPost = {
-        id: prev?.id || raw.id || `post-${slug.slice(0, 64)}`,
+        id: prev?.id || (typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `post-${slug.slice(0, 64)}`),
         slug,
-        title: raw.title.trim(),
-        excerpt: String(raw.excerpt || '').trim() || String(raw.content || '').trim().slice(0, 180),
-        content: String(raw.content || '').trim(),
-        category: String(raw.category || 'Kiến thức Web Fullstack').trim(),
-        coverTone: raw.coverTone || prev?.coverTone || 'from-[#0B192C] to-[#1E3A5F]',
-        readMinutes: Math.max(2, Number(raw.readingMinutes || raw.readMinutes) || 5),
-        readingMinutes: Math.max(2, Number(raw.readingMinutes || raw.readMinutes) || 5),
-        status:
-          raw.status === 'published' || raw.status === 'scheduled' ? raw.status : 'draft',
-        seoTags: Array.isArray(raw.seoTags) ? raw.seoTags : [],
-        authorName: raw.authorName || 'Duy Võ Studio',
-        createdAt: prev?.createdAt || raw.createdAt || nowIso,
+        title: rawTitle,
+        excerpt:
+          String(raw.excerpt ?? raw.seo_description ?? '').trim() ||
+          rawContent.slice(0, 180),
+        content: rawContent,
+        category: resolvedCategory,
+        coverTone:
+          typeof raw.coverTone === 'string' && raw.coverTone.trim()
+            ? raw.coverTone.trim()
+            : prev?.coverTone || 'from-[#0B192C] to-[#1E3A5F]',
+        readMinutes,
+        readingMinutes: readMinutes,
+        status: normalizedStatus,
+        seoTags: parsedTags.length > 0 ? parsedTags : prev?.seoTags || [],
+        authorName:
+          typeof raw.authorName === 'string' && raw.authorName.trim()
+            ? raw.authorName.trim()
+            : prev?.authorName || 'Duy Võ Studio',
+        createdAt:
+          prev?.createdAt ||
+          (typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : nowIso),
         updatedAt: nowIso,
-        phase: raw.phase === 2 || raw.phase === 3 ? raw.phase : 1,
-        seriesOrder: Number(raw.seriesOrder || 0),
-        topicCluster: String(raw.topicCluster || ''),
-        prevSlug: String(raw.prevSlug || ''),
-        nextSlug: String(raw.nextSlug || ''),
-        relatedSlugs: Array.isArray(raw.relatedSlugs) ? raw.relatedSlugs : [],
-        ctaPreset: String(raw.ctaPreset || ''),
-        coverMediaKey: String(raw.coverMediaKey || prev?.coverMediaKey || ''),
-        faqItems: Array.isArray(raw.faqItems) ? raw.faqItems : [],
-        scheduledAt: raw.scheduledAt ?? null,
-        publishedAt: raw.publishedAt ?? prev?.publishedAt ?? null,
+        phase,
+        seriesOrder,
+        topicCluster: rawTopicCluster,
+        prevSlug: String(raw.prevSlug ?? raw.prev_slug ?? prev?.prevSlug ?? '').trim(),
+        nextSlug: String(raw.nextSlug ?? raw.next_slug ?? prev?.nextSlug ?? '').trim(),
+        relatedSlugs: parsedRelated.length > 0 ? parsedRelated : prev?.relatedSlugs || [],
+        ctaPreset: String(raw.ctaPreset ?? raw.cta_preset ?? prev?.ctaPreset ?? clusterMeta?.defaultPreset ?? '').trim(),
+        coverMediaKey: String(raw.coverMediaKey ?? raw.cover_media_key ?? prev?.coverMediaKey ?? '').trim(),
+        faqItems: parsedFaq.length > 0 ? parsedFaq : prev?.faqItems || [],
+        scheduledAt:
+          rawScheduled === null
+            ? null
+            : typeof rawScheduled === 'string' && rawScheduled.trim()
+              ? rawScheduled.trim()
+              : prev?.scheduledAt ?? null,
+        publishedAt:
+          rawPublished === null
+            ? null
+            : typeof rawPublished === 'string' && rawPublished.trim()
+              ? rawPublished.trim()
+              : normalizedStatus === 'published'
+                ? prev?.publishedAt || nowIso
+                : prev?.publishedAt ?? null,
         lang: raw.lang === 'en' ? 'en' : 'vi',
       };
       postObj.tokensUsed = extractTokensAndBlocks(postObj);
@@ -6441,7 +6541,16 @@ export async function handleEdgeApiRequest(
     }
 
     const { kvPersisted } = await invalidateCoreCaches(db, env);
-    return jsonResponse({ ...report, dbMode: mode, kvPersisted }, 200, corsHeaders);
+    return jsonResponse(
+      {
+        ...report,
+        mediaManifestCount: Array.isArray(body.media_manifest) ? body.media_manifest.length : 0,
+        dbMode: mode,
+        kvPersisted,
+      },
+      200,
+      corsHeaders,
+    );
   }
 
   // ROUTE 72: POST /api/core/cms/audit-integrity — Pure Deterministic Integrity Audit across all 60 posts

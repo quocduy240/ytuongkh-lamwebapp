@@ -393,6 +393,10 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
     if (Number(countRow?.cnt || 0) === 0) {
       const seedPosts = buildAll60CmsArticles({ baseDateIso: nowIso, mode: 'drip_25_days' });
       for (const p of seedPosts) {
+        const seedAuthor =
+          p.seriesOrder && p.seriesOrder >= 1 && p.seriesOrder <= 20
+            ? 'system-phase1-v1'
+            : 'system-matrix-60';
         await db
           .prepare(
             `INSERT OR IGNORE INTO core_cms_posts
@@ -412,7 +416,7 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
             p.status,
             JSON.stringify(p.seoTags || []),
             p.authorName,
-            'system-matrix-60',
+            seedAuthor,
             p.createdAt,
             p.updatedAt,
             p.phase || 1,
@@ -431,6 +435,53 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
             p.lang || 'vi'
           )
           .run();
+      }
+    } else {
+      // Idempotent non-destructive upgrade: replace template-seeded Phase 1 rows ('system-matrix-60')
+      // with verified Phase 1 editorial content ('system-phase1-v1') while never touching Admin-edited rows.
+      const stalePhase1 = await db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM core_cms_posts WHERE series_order BETWEEN 1 AND 20 AND updated_by = ?`
+        )
+        .bind('system-matrix-60')
+        .first<{ cnt?: number }>();
+      if (Number(stalePhase1?.cnt || 0) > 0) {
+        const phase1Posts = buildAll60CmsArticles({ baseDateIso: nowIso, mode: 'drip_25_days' }).filter(
+          (p) => p.seriesOrder && p.seriesOrder >= 1 && p.seriesOrder <= 20
+        );
+        for (const p of phase1Posts) {
+          await db
+            .prepare(
+              `UPDATE core_cms_posts
+               SET title = ?, excerpt = ?, content = ?, read_minutes = ?, reading_minutes = ?,
+                   status = ?, prev_slug = ?, next_slug = ?, related_slugs_json = ?,
+                   cta_preset = ?, cover_media_key = ?, faq_json = ?, tokens_used_json = ?,
+                   scheduled_at = ?, published_at = ?, updated_at = ?, updated_by = ?
+               WHERE slug = ? AND updated_by = ?`
+            )
+            .bind(
+              p.title,
+              p.excerpt,
+              p.content,
+              p.readMinutes,
+              p.readingMinutes || p.readMinutes,
+              p.status,
+              p.prevSlug || '',
+              p.nextSlug || '',
+              JSON.stringify(p.relatedSlugs || []),
+              p.ctaPreset || '',
+              p.coverMediaKey || '',
+              JSON.stringify(p.faqItems || []),
+              JSON.stringify(p.tokensUsed || []),
+              p.scheduledAt ?? null,
+              p.publishedAt ?? null,
+              nowIso,
+              'system-phase1-v1',
+              p.slug,
+              'system-matrix-60'
+            )
+            .run();
+        }
       }
     }
   } catch {
