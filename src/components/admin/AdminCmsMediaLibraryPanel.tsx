@@ -25,6 +25,7 @@ import {
   processCmsImageWithWatermark,
   type WatermarkedImageResult,
 } from '../../utils/watermarkProcessor';
+import { AdminCms210MediaFactory } from './AdminCms210MediaFactory';
 
 interface AdminCmsMediaLibraryPanelProps {
   posts: CoreCmsPost[];
@@ -64,6 +65,9 @@ export function AdminCmsMediaLibraryPanel({
   const [mediaList, setMediaList] = useState<CoreCmsMediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Sub-view mode: 210 Blueprint Factory vs Uploaded R2 Library
+  const [mediaViewMode, setMediaViewMode] = useState<'factory210' | 'library'>('factory210');
 
   // Filters
   const [phaseFilter, setPhaseFilter] = useState<'all' | '0' | '1' | '2' | '3'>('all');
@@ -366,11 +370,31 @@ export function AdminCmsMediaLibraryPanel({
               độ sáng nền thông minh và chống trùng lặp SHA-256 (0 ảnh lặp trên 60 bài).
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              R2 Bucket: ytuongkh-lamwebap-r2
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setMediaViewMode('factory210')}
+                className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                  mediaViewMode === 'factory210'
+                    ? 'bg-[#C8102E] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Kịch bản 210 Ảnh ({mediaList.length}/210)
+              </button>
+              <button
+                type="button"
+                onClick={() => setMediaViewMode('library')}
+                className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                  mediaViewMode === 'library'
+                    ? 'bg-[#0B192C] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Tải thủ công & Thư viện R2 ({mediaList.length})
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => void loadMedia()}
@@ -381,6 +405,29 @@ export function AdminCmsMediaLibraryPanel({
             </button>
           </div>
         </div>
+
+        {mediaViewMode === 'factory210' && (
+          <div className="mt-4">
+            <AdminCms210MediaFactory
+              uploadedMedia={mediaList}
+              watermarkLabel={watermarkLabel}
+              includeCenterGhost={includeCenterGhost}
+              onMediaUploaded={(item) => {
+                setMediaList((prev) => {
+                  const exists = prev.some((m) => m.r2Key === item.r2Key);
+                  return exists
+                    ? prev.map((m) => (m.r2Key === item.r2Key ? item : m))
+                    : [item, ...prev];
+                });
+              }}
+              onNotify={onNotify}
+              onSelectShortcodeForEditor={onSelectShortcodeForEditor}
+            />
+          </div>
+        )}
+
+        {mediaViewMode === 'library' && (
+          <>
 
         {/* Upload Config Row */}
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -628,8 +675,12 @@ export function AdminCmsMediaLibraryPanel({
             </div>
           </div>
         )}
+          </>
+        )}
       </div>
 
+      {mediaViewMode === 'library' && (
+        <>
       {/* Delete In-Use Warning Banner */}
       {deleteWarning && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
@@ -897,6 +948,8 @@ export function AdminCmsMediaLibraryPanel({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

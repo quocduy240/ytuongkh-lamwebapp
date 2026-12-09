@@ -23,6 +23,7 @@ import type {
   CoreProduct,
   MemberWorkspace,
 } from '../types/corePlatform.ts';
+import { buildAll60CmsArticles } from '../data/cms60ArticlesMatrix.ts';
 
 export type CloudflareDbEngineMode =
   | 'cloudflare-d1-binding'
@@ -382,6 +383,58 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
       )
       .bind(v.varKey, v.category, v.label, v.valueVi, v.valueEn, v.description, nowIso, 'system')
       .run();
+  }
+
+  // Idempotent one-time seed for the 60-article 3-phase Drip Publishing matrix (12 published + 48 scheduled)
+  try {
+    const countRow = await db
+      .prepare(`SELECT COUNT(*) AS cnt FROM core_cms_posts WHERE series_order > 0`)
+      .first<{ cnt?: number }>();
+    if (Number(countRow?.cnt || 0) === 0) {
+      const seedPosts = buildAll60CmsArticles({ baseDateIso: nowIso, mode: 'drip_25_days' });
+      for (const p of seedPosts) {
+        await db
+          .prepare(
+            `INSERT OR IGNORE INTO core_cms_posts
+              (id, slug, title, excerpt, content, category, cover_tone, read_minutes, status, seo_tags_json, author_name, updated_by, created_at, updated_at,
+               phase, series_order, topic_cluster, prev_slug, next_slug, related_slugs_json, cta_preset, cover_media_key, faq_json, tokens_used_json, scheduled_at, published_at, reading_minutes, lang)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            p.id,
+            p.slug,
+            p.title,
+            p.excerpt,
+            p.content,
+            p.category,
+            p.coverTone,
+            p.readMinutes,
+            p.status,
+            JSON.stringify(p.seoTags || []),
+            p.authorName,
+            'system-matrix-60',
+            p.createdAt,
+            p.updatedAt,
+            p.phase || 1,
+            p.seriesOrder || 0,
+            p.topicCluster || '',
+            p.prevSlug || '',
+            p.nextSlug || '',
+            JSON.stringify(p.relatedSlugs || []),
+            p.ctaPreset || '',
+            p.coverMediaKey || '',
+            JSON.stringify(p.faqItems || []),
+            JSON.stringify(p.tokensUsed || []),
+            p.scheduledAt ?? null,
+            p.publishedAt ?? null,
+            p.readingMinutes || p.readMinutes,
+            p.lang || 'vi'
+          )
+          .run();
+      }
+    }
+  } catch {
+    // Non-fatal: Admin can still trigger POST /api/core/cms/seed-60-matrix explicitly
   }
 
   INITIALIZED_DBS.add(db);

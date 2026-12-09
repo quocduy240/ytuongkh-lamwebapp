@@ -25,6 +25,10 @@ import {
   toPortfolioSnapshotItems,
   type PortfolioSnapshotItem,
 } from '../../edge/cmsTokenResolver';
+import {
+  CMS_TOPIC_CLUSTERS,
+  type CmsTopicClusterId,
+} from '../../data/cms60ArticlesMatrix';
 import { DEFAULT_COMPLETED_PROJECTS } from '../../edge/portfolioScraperEngine';
 import { fetchResolvedCmsPostBySlug } from '../../services/cmsDynamicService';
 import type {
@@ -549,6 +553,7 @@ export function CmsArticleDetailPage({
 
   // Hub index filters
   const [phaseFilter, setPhaseFilter] = useState<'all' | 1 | 2 | 3>('all');
+  const [clusterFilter, setClusterFilter] = useState<'all' | CmsTopicClusterId>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
   // Detail state
@@ -643,9 +648,30 @@ export function CmsArticleDetailPage({
   // VIEW 1: KNOWLEDGE HUB INDEX (/bai-viet)
   // =========================================================================
   if (!slug) {
+    const cleanCardText = (raw: string): string =>
+      raw
+        .replace(/\{\{var\.brand_name\}\}/g, 'DemoWeb0đ')
+        .replace(/\{\{var\.demo_cost\}\}/g, '0đ')
+        .replace(/\{\{var\.demo_time\}\}/g, '24–48 giờ')
+        .replace(/\{\{var\.lcp_old\}\}/g, '5.4s')
+        .replace(/\{\{var\.lcp_new\}\}/g, '0.7s LCP')
+        .replace(/\{\{var\.mobile_score\}\}/g, '98/100 Mobile')
+        .replace(/\{\{var\.uptime_sla\}\}/g, '99.9%')
+        .replace(/\{\{var\.starter_price\}\}/g, '7.5 – 13.5 triệu VNĐ')
+        .replace(/\{\{var\.process_stages\}\}/g, '6 giai đoạn')
+        .replace(/\{\{var\.promo_current\}\}/g, 'Miễn phí 100% bản Demo chạy thật 24–48h')
+        .replace(/\{\{project\.langthangboston\.name\}\}/g, 'Lang Thang Boston')
+        .replace(/\{\{project\.langthangboston\.url\}\}/g, 'langthangboston.com')
+        .replace(/\{\{project\.daythemnhantri\.name\}\}/g, 'Trung tâm Dạy thêm Nhân Trí')
+        .replace(/\{\{project\.daythemnhantri\.url\}\}/g, 'daythemnhantri.com')
+        .replace(/\{\{project\.toankhaisang\.name\}\}/g, 'Toán Học Khai Sáng')
+        .replace(/\{\{project\.toankhaisang\.url\}\}/g, 'toankhaisang.app')
+        .replace(/\{\{project\.count\}\}/g, '3+ sản phẩm thực tế');
+
     const q = searchTerm.trim().toLowerCase();
     const visiblePosts = publishedPosts.filter((p) => {
       if (phaseFilter !== 'all' && (p.phase || 1) !== phaseFilter) return false;
+      if (clusterFilter !== 'all' && (p.topicCluster || '') !== clusterFilter) return false;
       if (q) {
         const hay = `${p.title} ${p.excerpt} ${p.category} ${p.topicCluster || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -675,16 +701,22 @@ export function CmsArticleDetailPage({
         </div>
 
         <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-[#0B192C] to-[#13294B] p-7 text-white shadow-lg">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-amber-300">
-            <BookOpen className="h-3.5 w-3.5" />
-            Cẩm nang Tri thức Web Fullstack · 3 Giai đoạn
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-amber-300">
+              <BookOpen className="h-3.5 w-3.5" />
+              Cẩm nang Tri thức Web Fullstack · 3 Giai đoạn × 20 Bài
+            </span>
+            <span className="inline-flex items-center rounded-full bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-300">
+              Đang mở {publishedPosts.length}/60 bài · Tự động ra mắt 2 bài/ngày
+            </span>
           </div>
           <h1 className="mt-3 font-display text-2xl font-extrabold sm:text-4xl">
             Kiến thức Thiết kế Web Thật, Demo 0đ & Hạ tầng Cloudflare
           </h1>
           <p className="mt-2 max-w-3xl text-sm text-slate-200 leading-relaxed">
-            Chuỗi bài viết phân tầng theo hành trình ra quyết định — toàn bộ bảng giá, chỉ số cam kết
-            và dự án minh họa đều đồng bộ trực tiếp theo dữ liệu thật trên hệ thống.
+            Chuỗi 60 bài viết phân tầng theo 6 cụm chủ đề và hành trình ra quyết định — toàn bộ bảng
+            giá, chỉ số cam kết và dự án minh họa đều đồng bộ trực tiếp theo dữ liệu thật trên hệ
+            thống.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-2.5">
@@ -710,6 +742,35 @@ export function CmsArticleDetailPage({
                 }`}
               >
                 {ph === 'all' ? `Tất cả (${publishedPosts.length})` : `Giai đoạn ${ph}`}
+              </button>
+            ))}
+          </div>
+
+          {/* 6 Topic Cluster Filter Chips */}
+          <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setClusterFilter('all')}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                clusterFilter === 'all'
+                  ? 'bg-white text-[#0B192C]'
+                  : 'bg-white/10 text-slate-200 hover:bg-white/20'
+              }`}
+            >
+              Mọi cụm chủ đề
+            </button>
+            {(Object.keys(CMS_TOPIC_CLUSTERS) as CmsTopicClusterId[]).map((cid) => (
+              <button
+                key={cid}
+                type="button"
+                onClick={() => setClusterFilter(cid)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                  clusterFilter === cid
+                    ? 'bg-amber-400 text-[#0B192C]'
+                    : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                }`}
+              >
+                {CMS_TOPIC_CLUSTERS[cid].labelVi}
               </button>
             ))}
           </div>
@@ -749,13 +810,18 @@ export function CmsArticleDetailPage({
                     >
                       <div>
                         {post.coverMediaKey ? (
-                          <div className="aspect-[1200/630] bg-slate-100 overflow-hidden">
+                          <div className="relative aspect-[1200/630] bg-slate-100 overflow-hidden">
                             <img
                               src={`/api/files/${post.coverMediaKey}`}
-                              alt={post.title}
+                              alt={cleanCardText(post.title)}
                               loading="lazy"
                               className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                             />
+                            {post.seriesOrder ? (
+                              <span className="absolute left-2.5 top-2.5 rounded-md bg-[#0B192C]/85 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                                Bài {String(post.seriesOrder).padStart(2, '0')}/60
+                              </span>
+                            ) : null}
                           </div>
                         ) : (
                           <div
@@ -777,10 +843,10 @@ export function CmsArticleDetailPage({
                             </span>
                           </div>
                           <h3 className="mt-1.5 text-sm font-bold text-[#0B192C] line-clamp-2 group-hover:text-[#C8102E]">
-                            {post.title}
+                            {cleanCardText(post.title)}
                           </h3>
                           <p className="mt-1.5 text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                            {post.excerpt}
+                            {cleanCardText(post.excerpt)}
                           </p>
                         </div>
                       </div>

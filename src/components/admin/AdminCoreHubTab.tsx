@@ -28,7 +28,9 @@ import {
   batchImportCmsPosts,
   fetchResolvedCmsPostBySlug,
   runCmsIntegrityAuditApi,
+  seedCms60MatrixApi,
 } from '../../services/cmsDynamicService';
+import { CMS_TOPIC_CLUSTERS, type CmsTopicClusterId } from '../../data/cms60ArticlesMatrix';
 import { sanitizeSku, sanitizeSlug } from '../../services/corePlatformService';
 import type {
   CmsIntegrityAuditReport,
@@ -83,8 +85,10 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
 
   // CMS 60-post series filters & tools
   const [cmsPhaseFilter, setCmsPhaseFilter] = useState<'all' | '1' | '2' | '3'>('all');
+  const [cmsClusterFilter, setCmsClusterFilter] = useState<'all' | CmsTopicClusterId>('all');
   const [cmsStatusFilter, setCmsStatusFilter] = useState<'all' | CoreCmsStatus>('all');
   const [cmsSearch, setCmsSearch] = useState('');
+  const [seeding60, setSeeding60] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [batchJsonText, setBatchJsonText] = useState('');
   const [batchImporting, setBatchImporting] = useState(false);
@@ -162,6 +166,7 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     return [...cmsPosts]
       .filter((p) => {
         if (cmsPhaseFilter !== 'all' && String(p.phase || 1) !== cmsPhaseFilter) return false;
+        if (cmsClusterFilter !== 'all' && (p.topicCluster || '') !== cmsClusterFilter) return false;
         if (cmsStatusFilter !== 'all' && p.status !== cmsStatusFilter) return false;
         if (q) {
           const hay = `${p.title} ${p.slug} ${p.category} ${p.topicCluster || ''}`.toLowerCase();
@@ -175,7 +180,35 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
         if (pa !== pb) return pa - pb;
         return (a.seriesOrder || 999) - (b.seriesOrder || 999);
       });
-  }, [cmsPosts, cmsPhaseFilter, cmsStatusFilter, cmsSearch]);
+  }, [cmsPosts, cmsPhaseFilter, cmsClusterFilter, cmsStatusFilter, cmsSearch]);
+
+  const seriesStats = useMemo(() => {
+    const series = cmsPosts.filter((p) => (p.seriesOrder || 0) > 0);
+    return {
+      totalSeries: series.length,
+      published: series.filter((p) => p.status === 'published').length,
+      scheduled: series.filter((p) => p.status === 'scheduled').length,
+      draft: series.filter((p) => p.status === 'draft').length,
+    };
+  }, [cmsPosts]);
+
+  const handleSeed60Matrix = async (
+    mode: 'drip_25_days' | 'publish_all_now',
+    overwriteExisting: boolean,
+  ) => {
+    setSeeding60(true);
+    try {
+      const res = await seedCms60MatrixApi({ mode, overwriteExisting });
+      await refreshFromCloudflareD1();
+      onNotify(
+        `Ma trận 60 bài viết đã đồng bộ lên Cloudflare D1: Thêm mới ${res.imported}, Cập nhật ${res.updated}, Giữ nguyên ${res.skipped} (${res.publishedCount} Xuất bản ngay · ${res.scheduledCount} Hẹn lịch Cron 25 ngày).`,
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Không thể nạp Ma trận 60 bài viết.');
+    } finally {
+      setSeeding60(false);
+    }
+  };
 
   const resetPostForm = () => {
     setEditingPostId(null);
@@ -899,7 +932,50 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
       {/* SUBTAB 3: DYNAMIC 60-ARTICLE CMS SERIES */}
       {subTab === 'cms' && (
         <div className="space-y-5">
-          {/* Top Series Toolbar: Phase Filter + Status Filter + Batch Import + Integrity Audit */}
+          {/* Drip Publishing 60-Article Matrix Status & Seeder Banner */}
+          <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-[#0B192C] via-[#13294B] to-[#1D3557] p-4 text-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                  <Sparkles className="h-4 w-4 text-amber-300" />
+                  <span>Ma trận 60 Bài viết (3 Giai đoạn × 20 Bài) & Lịch Nhỏ giọt 25 Ngày</span>
+                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[11px]">
+                    {seriesStats.totalSeries}/60 bài trên D1
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-200">
+                  Hiện có <strong className="text-emerald-300">{seriesStats.published} đã xuất bản</strong>,{' '}
+                  <strong className="text-amber-300">{seriesStats.scheduled} hẹn lịch tự mở (2 bài/ngày qua Cron 01:00 UTC)</strong>,{' '}
+                  <strong className="text-slate-300">{seriesStats.draft} bản nháp</strong>.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={seeding60}
+                  onClick={() => void handleSeed60Matrix('drip_25_days', false)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8102E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#a60c24] disabled:opacity-60"
+                >
+                  {seeding60 ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CalendarClock className="h-3.5 w-3.5" />
+                  )}
+                  Nạp Ma trận 60 Bài (12 Mở ngay + 48 Hẹn 25 ngày)
+                </button>
+                <button
+                  type="button"
+                  disabled={seeding60}
+                  onClick={() => void handleSeed60Matrix('publish_all_now', true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 disabled:opacity-60"
+                >
+                  Xuất bản ngay 60/60 bài
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Top Series Toolbar: Phase Filter + Cluster Filter + Status Filter + Batch Import + Integrity Audit */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -908,7 +984,7 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                   value={cmsSearch}
                   onChange={(e) => setCmsSearch(e.target.value)}
                   placeholder="Tìm bài viết theo tiêu đề, slug, cụm chủ đề..."
-                  className="w-56 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-900"
+                  className="w-52 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-900"
                 />
                 <select
                   value={cmsPhaseFilter}
@@ -917,8 +993,22 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                 >
                   <option value="all">Tất cả 3 Giai đoạn</option>
                   <option value="1">Giai đoạn 1 (Nhận thức 1–20)</option>
-                  <option value="2">Giai đoạn 2 (Đánh giá 21–40)</option>
+                  <option value="2">Giai đoạn 2 (Thực chiến 21–40)</option>
                   <option value="3">Giai đoạn 3 (Chuyển đổi 41–60)</option>
+                </select>
+                <select
+                  value={cmsClusterFilter}
+                  onChange={(e) =>
+                    setCmsClusterFilter(e.target.value as 'all' | CmsTopicClusterId)
+                  }
+                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                >
+                  <option value="all">Tất cả 6 Cụm chủ đề</option>
+                  {(Object.keys(CMS_TOPIC_CLUSTERS) as CmsTopicClusterId[]).map((cid) => (
+                    <option key={cid} value={cid}>
+                      {CMS_TOPIC_CLUSTERS[cid].labelVi}
+                    </option>
+                  ))}
                 </select>
                 <select
                   value={cmsStatusFilter}
@@ -939,7 +1029,7 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                 >
                   <FileJson className="h-3.5 w-3.5 text-red-600" />
-                  Import JSON (Đợt 20 bài)
+                  Import JSON
                 </button>
                 <button
                   type="button"

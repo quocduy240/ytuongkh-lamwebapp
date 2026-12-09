@@ -277,11 +277,47 @@ export async function fetchResolvedCmsPostBySlug(
     `/api/core/cms/by-slug/${encodeURIComponent(slug)}?${params.toString()}`,
     { method: 'GET', headers },
   );
-  const data = (await res.json().catch(() => ({}))) as CmsResolvedPostResponse & {
+  const raw = (await res.json().catch(() => ({}))) as {
+    data?: CmsResolvedPostResponse;
+    post?: CoreCmsPost;
     error?: string;
   };
-  if (!res.ok || !data.post) {
-    throw new Error(data.error || `Không tìm thấy bài viết "${slug}" (${res.status})`);
+  const resolvedPayload = raw.data || (raw.post ? (raw as unknown as CmsResolvedPostResponse) : null);
+  if (!res.ok || !resolvedPayload?.post) {
+    throw new Error(raw.error || `Không tìm thấy bài viết "${slug}" (${res.status})`);
+  }
+  return resolvedPayload;
+}
+
+export interface SeedCms60MatrixResult {
+  ok: boolean;
+  seedMode: 'drip_25_days' | 'publish_all_now';
+  total: number;
+  imported: number;
+  updated: number;
+  skipped: number;
+  publishedCount: number;
+  scheduledCount: number;
+  kvPersisted?: boolean;
+}
+
+export async function seedCms60MatrixApi(options?: {
+  mode?: 'drip_25_days' | 'publish_all_now';
+  overwriteExisting?: boolean;
+}): Promise<SeedCms60MatrixResult> {
+  const headers = await getAdminHeaders(true);
+  const res = await fetch('/api/core/cms/seed-60-matrix', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      mode: options?.mode || 'drip_25_days',
+      overwriteExisting: Boolean(options?.overwriteExisting),
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as SeedCms60MatrixResult & { error?: string };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || `Nạp ma trận 60 bài thất bại (${res.status})`);
   }
   return data;
 }
+

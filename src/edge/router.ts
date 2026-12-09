@@ -100,6 +100,11 @@ import {
   SAFE_CMS_R2_KEY_REGEX,
 } from './cmsMediaEngine.ts';
 import {
+  buildAll60CmsArticles,
+  lookupCms210MediaBlueprint,
+} from '../data/cms60ArticlesMatrix.ts';
+import { renderCmsBlueprintSvg } from './cmsMediaBlueprintSvg.ts';
+import {
   deleteAppRecordD1,
   deleteSubmissionD1,
   getAppRecordByIdD1,
@@ -5025,6 +5030,22 @@ export async function handleEdgeApiRequest(
     }
 
     if (!fileBytes) {
+      const bp = lookupCms210MediaBlueprint(rawKey);
+      if (bp) {
+        const svgMarkup = renderCmsBlueprintSvg(bp);
+        const svgHeaders: Record<string, string> = {
+          'Content-Type': 'image/svg+xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=300',
+          'X-Content-Type-Options': 'nosniff',
+          'X-CMS-Media-Source': 'blueprint-svg',
+          ETag: `"bp-${bp.index}-v1"`,
+          ...corsHeaders,
+        };
+        if (method === 'HEAD') {
+          return new Response(null, { status: 200, headers: svgHeaders });
+        }
+        return new Response(svgMarkup, { status: 200, headers: svgHeaders });
+      }
       return jsonResponse({ error: 'File not found.' }, 404, corsHeaders);
     }
 
@@ -6487,10 +6508,37 @@ export async function handleEdgeApiRequest(
             .filter((p) => p.slug !== post.slug && p.status === 'published')
             .slice(0, 3);
 
-    const coverMedia =
+    const uploadedCover =
       (post.coverMediaKey ? ctx.mediaByKey[post.coverMediaKey] : null) ||
       ctx.mediaList.find((m) => m.postSlug === post.slug && m.role === 'cover') ||
       null;
+    const coverBlueprint =
+      !uploadedCover && post.coverMediaKey
+        ? lookupCms210MediaBlueprint(post.coverMediaKey)
+        : null;
+    const coverMedia: CoreCmsMediaItem | null =
+      uploadedCover ||
+      (coverBlueprint
+        ? {
+            id: `bp-${coverBlueprint.index}`,
+            r2Key: coverBlueprint.r2Key,
+            postSlug: coverBlueprint.postSlug,
+            phase: coverBlueprint.phase,
+            role: 'cover',
+            sha256Hash: '',
+            mimeType: 'image/svg+xml',
+            width: coverBlueprint.width,
+            height: coverBlueprint.height,
+            sizeBytes: 0,
+            altText: coverBlueprint.altText,
+            caption: coverBlueprint.caption,
+            watermarked: true,
+            watermarkLabel: 'DemoWeb0đ',
+            versionTs: 1,
+            createdAt: post.createdAt,
+            updatedAt: post.updatedAt,
+          }
+        : null);
 
     const payload: CmsResolvedPostResponse = {
       post,
@@ -6530,6 +6578,85 @@ export async function handleEdgeApiRequest(
     };
 
     return jsonResponse({ ok: true, dbMode: mode, data: payload }, 200, corsHeaders);
+  }
+
+  // ROUTE 74: POST /api/core/cms/seed-60-matrix — Seed / Sync the complete 60-article 3-phase Drip Publishing matrix into D1
+  if (pathname === '/api/core/cms/seed-60-matrix' && method === 'POST') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const body = await safeReadJson<{
+      mode?: 'drip_25_days' | 'publish_all_now';
+      overwriteExisting?: boolean;
+      baseDateIso?: string;
+    }>(request);
+
+    const seedMode: 'drip_25_days' | 'publish_all_now' =
+      body?.mode === 'publish_all_now' ? 'publish_all_now' : 'drip_25_days';
+    const overwriteExisting = Boolean(body?.overwriteExisting);
+    const actor = adminAuth.admin.email || adminAuth.admin.uid || 'admin-seed-60';
+
+    const existingPosts = await listCoreCmsPostsD1(db, true);
+    const existingBySlug = new Map(existingPosts.map((p) => [p.slug.toLowerCase(), p]));
+    const matrixPosts = buildAll60CmsArticles({
+      baseDateIso: body?.baseDateIso,
+      mode: seedMode,
+    });
+
+    let imported = 0;
+    let updated = 0;
+    let skipped = 0;
+    let publishedCount = 0;
+    let scheduledCount = 0;
+
+    for (const item of matrixPosts) {
+      const prev = existingBySlug.get(item.slug.toLowerCase());
+      if (prev && !overwriteExisting) {
+        skipped += 1;
+        if (prev.status === 'published') publishedCount += 1;
+        else if (prev.status === 'scheduled') scheduledCount += 1;
+        continue;
+      }
+
+      const target: CoreCmsPost = {
+        ...item,
+        id: prev?.id || item.id,
+        createdAt: prev?.createdAt || item.createdAt,
+        tokensUsed: extractTokensAndBlocks(item),
+      };
+      await upsertCoreCmsPostD1(db, target, actor);
+      if (prev) updated += 1;
+      else imported += 1;
+      if (target.status === 'published') publishedCount += 1;
+      else if (target.status === 'scheduled') scheduledCount += 1;
+    }
+
+    const { kvPersisted } = await invalidateCoreCaches(db, env);
+    return jsonResponse(
+      {
+        ok: true,
+        dbMode: mode,
+        kvPersisted,
+        seedMode,
+        total: matrixPosts.length,
+        imported,
+        updated,
+        skipped,
+        publishedCount,
+        scheduledCount,
+      },
+      200,
+      corsHeaders
+    );
   }
 
   return jsonResponse({ error: 'API route not found.' }, 404, corsHeaders);
@@ -6668,17 +6795,23 @@ export async function resolveArticleFirstByteSeo(
 
     const ctx = await buildResolverContextFromD1(db, env, lang, false);
     const resolved = resolveCmsPostDynamic(post, ctx);
-    const coverMedia =
+    const uploadedCover =
       (post.coverMediaKey ? ctx.mediaByKey[post.coverMediaKey] : null) ||
       ctx.mediaList.find((m) => m.postSlug === post.slug && m.role === 'cover') ||
       null;
+    const coverBlueprint =
+      !uploadedCover && post.coverMediaKey
+        ? lookupCms210MediaBlueprint(post.coverMediaKey)
+        : null;
 
     const cleanOrigin = origin.replace(/\/+$/, '');
     const canonicalUrl = `${cleanOrigin}/bai-viet/${encodeURIComponent(post.slug)}`;
-    const ogImage = coverMedia
-      ? `${cleanOrigin}/api/files/${coverMedia.r2Key}?v=${coverMedia.versionTs}`
-      : `${cleanOrigin}/og-preview.jpg`;
-    const ogImageAlt = coverMedia?.altText || resolved.resolvedTitle;
+    const ogImage = uploadedCover
+      ? `${cleanOrigin}/api/files/${uploadedCover.r2Key}?v=${uploadedCover.versionTs}`
+      : coverBlueprint
+        ? `${cleanOrigin}/api/files/${coverBlueprint.r2Key}`
+        : `${cleanOrigin}/og-preview.jpg`;
+    const ogImageAlt = uploadedCover?.altText || coverBlueprint?.altText || resolved.resolvedTitle;
 
     const graphNodes: Record<string, unknown>[] = [
       {

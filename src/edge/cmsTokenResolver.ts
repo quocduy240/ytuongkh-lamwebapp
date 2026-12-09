@@ -27,6 +27,7 @@ import type {
   CoreProduct,
 } from '../types/corePlatform.ts';
 import type { CompletedWebProject } from '../types/ideaForm.ts';
+import { lookupCms210MediaBlueprint } from '../data/cms60ArticlesMatrix.ts';
 
 export interface PortfolioSnapshotItem {
   id: string;
@@ -322,7 +323,31 @@ export function resolveCmsPostDynamic(
     if (rawKind === 'img:r2') {
       const r2Key = (attrs.key || '').trim();
       tokensUsed.add(`img:r2:${r2Key}`);
-      const media = r2Key ? ctx.mediaByKey[r2Key] || null : null;
+      const uploadedMedia = r2Key ? ctx.mediaByKey[r2Key] || null : null;
+      const blueprint = !uploadedMedia && r2Key ? lookupCms210MediaBlueprint(r2Key) : null;
+      const media: CoreCmsMediaItem | null =
+        uploadedMedia ||
+        (blueprint
+          ? {
+              id: `bp-${blueprint.index}`,
+              r2Key: blueprint.r2Key,
+              postSlug: blueprint.postSlug,
+              phase: blueprint.phase,
+              role: blueprint.role,
+              sha256Hash: '',
+              mimeType: 'image/svg+xml',
+              width: blueprint.width,
+              height: blueprint.height,
+              sizeBytes: 0,
+              altText: attrs.alt || blueprint.altText,
+              caption: attrs.caption || blueprint.caption,
+              watermarked: true,
+              watermarkLabel: 'DemoWeb0đ',
+              versionTs: 1,
+              createdAt: '',
+              updatedAt: '',
+            }
+          : null);
       const missingReason = !r2Key
         ? 'Thiếu thuộc tính key="..." trên thẻ [img:r2]'
         : !media
