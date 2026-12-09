@@ -34,6 +34,7 @@ import {
 import { CMS_TOPIC_CLUSTERS, type CmsTopicClusterId } from '../../data/cms60ArticlesMatrix';
 import { PHASE1_BATCH_PACK } from '../../data/phase1ArticlesPack';
 import { PHASE2_BATCH_PACK } from '../../data/phase2ArticlesPack';
+import { PHASE3_BATCH_PACK } from '../../data/phase3ArticlesPack';
 import { sanitizeSku, sanitizeSlug } from '../../services/corePlatformService';
 import type {
   CmsIntegrityAuditReport,
@@ -341,9 +342,10 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     }
   };
 
-  const handleImportVerifiedPhasePack = async (phase: 1 | 2) => {
-    const pack = phase === 1 ? PHASE1_BATCH_PACK : PHASE2_BATCH_PACK;
-    const rangeLabel = phase === 1 ? 'Bài 01–20' : 'Bài 21–40';
+  const handleImportVerifiedPhasePack = async (phase: 1 | 2 | 3) => {
+    const pack =
+      phase === 1 ? PHASE1_BATCH_PACK : phase === 2 ? PHASE2_BATCH_PACK : PHASE3_BATCH_PACK;
+    const rangeLabel = phase === 1 ? 'Bài 01–20' : phase === 2 ? 'Bài 21–40' : 'Bài 41–60';
     const mediaCount = pack.media_manifest?.length || 0;
     setBatchImporting(true);
     try {
@@ -1175,6 +1177,19 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                       <Sparkles className="h-3.5 w-3.5 text-sky-300" />
                     )}
                     <span>Nạp 1-Click GĐ2 (Bài 21–40)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={batchImporting}
+                    onClick={() => void handleImportVerifiedPhasePack(3)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#a60c24] disabled:opacity-50"
+                  >
+                    {batchImporting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-amber-200" />
+                    )}
+                    <span>Nạp 1-Click GĐ3 (Bài 41–60)</span>
                   </button>
                 </div>
 

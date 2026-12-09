@@ -379,12 +379,70 @@ export function resolveCmsPostDynamic(
     if (blockName === 'pricing-cards') {
       const cat = (attrs.category || 'all').toLowerCase();
       const pkgs = (ctx.packages || []).filter((p) => p.enabled !== false);
-      const prods = ctx.products.filter((p) => p.status === 'active');
-      resolvedData = { category: cat, packages: pkgs, products: prods };
-      if (pkgs.length === 0 && prods.length === 0) {
-        missingReason = 'Chưa có gói dịch vụ hoặc sản phẩm đang bật.';
-        missingTokens.add(trimmed);
-      }
+      const activeProds = ctx.products.filter((p) => p.status === 'active');
+      const fallbackProds: CoreProduct[] = [
+        {
+          id: 'pkg-starter-edge',
+          sku: 'WEB-STARTER-EDGE',
+          name: 'Website Doanh nghiệp & Landing Page Edge',
+          category: 'service',
+          priceVnd: 7500000,
+          compareAtVnd: 9500000,
+          stock: 99,
+          variants: ['Tiêu chuẩn', 'Song ngữ VI/EN'],
+          accentTone: '#0B192C',
+          shortDesc: 'Tốc độ 0.7s LCP, SEO First-Byte HTMLRewriter, bảo mật AES-256 & CMS quản trị động. Demo 0đ trong 24–48h.',
+          status: 'active',
+          featured: false,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'pkg-pro-commerce',
+          sku: 'WEB-PRO-COMMERCE',
+          name: 'Website Bán hàng / Đặt lịch + VietQR Tự động',
+          category: 'ecommerce',
+          priceVnd: 11500000,
+          compareAtVnd: 14500000,
+          stock: 99,
+          variants: ['Shop Online', 'Spa / Booking', 'POS + Kho SKU'],
+          accentTone: '#C8102E',
+          shortDesc: 'Giỏ hàng 3 chạm / Đặt lịch 20 giây, VietQR HMAC-SHA256 + Stripe USD, đồng bộ Google Sheets & Calendar.',
+          status: 'active',
+          featured: true,
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'pkg-edtech-webapp',
+          sku: 'WEBAPP-EDTECH-CUSTOM',
+          name: 'Webapp EdTech / Hệ thống Nghiệp vụ Riêng',
+          category: 'edtech',
+          priceVnd: 13500000,
+          compareAtVnd: 18000000,
+          stock: 99,
+          variants: ['Cổng Học vụ CMS', 'Webapp Tương tác', 'AI-Coding Đồng hành'],
+          accentTone: '#1D4ED8',
+          shortDesc: 'Kiến trúc Clean Architecture trên Cloudflare Workers + D1 + R2, phân quyền RBAC & nâng cấp theo Vòng lặp Kaizen.',
+          status: 'active',
+          featured: false,
+          createdAt: '',
+          updatedAt: '',
+        },
+      ];
+      const baseProds = activeProds.length > 0 ? activeProds : fallbackProds;
+      const catFiltered =
+        cat === 'all'
+          ? baseProds
+          : baseProds.filter((p) => {
+              const hay = `${p.category} ${p.name} ${p.shortDesc}`.toLowerCase();
+              if (cat === 'ecommerce') return hay.includes('ecommerce') || hay.includes('bán hàng') || hay.includes('shop') || hay.includes('pos') || hay.includes('vietqr');
+              if (cat === 'service') return hay.includes('service') || hay.includes('đặt lịch') || hay.includes('spa') || hay.includes('doanh nghiệp');
+              if (cat === 'edtech') return hay.includes('edtech') || hay.includes('giáo dục') || hay.includes('học') || hay.includes('webapp');
+              return true;
+            });
+      const finalProds = catFiltered.length > 0 ? catFiltered : baseProds;
+      resolvedData = { category: cat, packages: pkgs, products: finalProds };
     } else if (blockName === 'portfolio-showcase') {
       const targetId = (attrs.id || 'all').trim().toLowerCase();
       const matched =

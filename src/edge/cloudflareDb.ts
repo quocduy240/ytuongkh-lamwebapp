@@ -398,7 +398,9 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
             ? 'system-phase1-v1'
             : p.seriesOrder && p.seriesOrder >= 21 && p.seriesOrder <= 40
               ? 'system-phase2-v1'
-              : 'system-matrix-60';
+              : p.seriesOrder && p.seriesOrder >= 41 && p.seriesOrder <= 60
+                ? 'system-phase3-v1'
+                : 'system-matrix-60';
         await db
           .prepare(
             `INSERT OR IGNORE INTO core_cms_posts
@@ -439,20 +441,25 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
           .run();
       }
     } else {
-      // Idempotent non-destructive upgrade: replace template-seeded Phase 1 & Phase 2 rows ('system-matrix-60')
-      // with verified editorial content ('system-phase1-v1' / 'system-phase2-v1') while never touching Admin-edited rows.
+      // Idempotent non-destructive upgrade: replace template-seeded Phase 1–3 rows ('system-matrix-60')
+      // with verified editorial content ('system-phase1-v1' / 'system-phase2-v1' / 'system-phase3-v1') while never touching Admin-edited rows.
       const staleVerified = await db
         .prepare(
-          `SELECT COUNT(*) AS cnt FROM core_cms_posts WHERE series_order BETWEEN 1 AND 40 AND updated_by = ?`
+          `SELECT COUNT(*) AS cnt FROM core_cms_posts WHERE series_order BETWEEN 1 AND 60 AND updated_by = ?`
         )
         .bind('system-matrix-60')
         .first<{ cnt?: number }>();
       if (Number(staleVerified?.cnt || 0) > 0) {
         const verifiedPosts = buildAll60CmsArticles({ baseDateIso: nowIso, mode: 'drip_25_days' }).filter(
-          (p) => p.seriesOrder && p.seriesOrder >= 1 && p.seriesOrder <= 40
+          (p) => p.seriesOrder && p.seriesOrder >= 1 && p.seriesOrder <= 60
         );
         for (const p of verifiedPosts) {
-          const nextTag = p.seriesOrder && p.seriesOrder <= 20 ? 'system-phase1-v1' : 'system-phase2-v1';
+          const nextTag =
+            p.seriesOrder && p.seriesOrder <= 20
+              ? 'system-phase1-v1'
+              : p.seriesOrder && p.seriesOrder <= 40
+                ? 'system-phase2-v1'
+                : 'system-phase3-v1';
           await db
             .prepare(
               `UPDATE core_cms_posts

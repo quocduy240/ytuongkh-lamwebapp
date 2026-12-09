@@ -11,6 +11,10 @@
     "cf:dev": "wrangler dev",
     "cf:check": "wrangler deploy --dry-run",
     "cf:deploy": "wrangler deploy",
+    "media:generate-190": "python3 scripts/r2_media_pipeline_demoweb0d.py --manifests public/assets/aistudio/phase1-20-bai-viet-cms-d1-import_742f885e.json public/assets/aistudio/phase2-20-bai-viet-cms-d1-import_47c9db11.json public/assets/aistudio/phase3-20-bai-viet-cms-d1-import_059aa38d.json --mode generate-branded --output-dir ./r2_ready_webp",
+    "media:process-190": "python3 scripts/r2_media_pipeline_demoweb0d.py --manifests public/assets/aistudio/phase1-20-bai-viet-cms-d1-import_742f885e.json public/assets/aistudio/phase2-20-bai-viet-cms-d1-import_47c9db11.json public/assets/aistudio/phase3-20-bai-viet-cms-d1-import_059aa38d.json --mode process --input-dir ./raw_images --output-dir ./r2_ready_webp",
+    "media:upload-r2": "bash ./r2_ready_webp/upload_190_r2.sh",
+    "media:seed-d1": "npx wrangler d1 execute ytuongkh-lamwebap-db --remote --file ./r2_ready_webp/seed_core_cms_media.sql",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },

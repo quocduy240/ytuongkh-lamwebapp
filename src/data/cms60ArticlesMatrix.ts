@@ -15,15 +15,21 @@ import {
   type Phase1MediaManifestItem,
 } from './phase1ArticlesPack.ts';
 import { PHASE2_BATCH_PACK } from './phase2ArticlesPack.ts';
+import { PHASE3_BATCH_PACK } from './phase3ArticlesPack.ts';
 
 const VERIFIED_POST_BY_SLUG = new Map<string, Phase1BatchPostItem>(
-  [...PHASE1_BATCH_PACK.posts, ...PHASE2_BATCH_PACK.posts].map((p) => [p.slug, p]),
+  [
+    ...PHASE1_BATCH_PACK.posts,
+    ...PHASE2_BATCH_PACK.posts,
+    ...PHASE3_BATCH_PACK.posts,
+  ].map((p) => [p.slug, p]),
 );
 
 const VERIFIED_MEDIA_BY_KEY = new Map<string, Phase1MediaManifestItem>(
   [
     ...(PHASE1_BATCH_PACK.media_manifest || []),
     ...(PHASE2_BATCH_PACK.media_manifest || []),
+    ...(PHASE3_BATCH_PACK.media_manifest || []),
   ].map((m) => [m.r2_key, m]),
 );
 

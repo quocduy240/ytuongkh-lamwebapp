@@ -9,3 +9,6 @@ coverage/
 .wrangler/
 .dev.vars
 .data/
+r2_ready_webp/
+raw_images/
+
