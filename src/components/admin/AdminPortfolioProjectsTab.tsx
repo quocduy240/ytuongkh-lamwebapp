@@ -31,6 +31,7 @@ import {
   scrapeCompletedProjectByUrl,
 } from '../../services/edgeApiService';
 import { savePublicConfigDoc } from '../../services/firestoreService';
+import { syncPortfolioSnapshotToEdge } from '../../services/cmsDynamicService';
 import type {
   CompletedWebProject,
   Language,
@@ -306,6 +307,8 @@ export function AdminPortfolioProjectsTab({ onNotify }: AdminPortfolioProjectsTa
       );
       setDraftList(cleaned);
       setDirty(false);
+      // Sync published portfolio snapshot to Cloudflare KV for <5ms dynamic CMS token/block resolution
+      void syncPortfolioSnapshotToEdge(cleaned).catch(() => {});
       onNotify(
         isEn
           ? `Saved ${cleaned.length} completed web project(s) to live Frontend.`

@@ -375,10 +375,12 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
     copyrightNoteEn: 'Fullstack Web Architecture & DevOps Operations for Businesses.',
     links: [
       { id: 'fl-form', labelVi: 'Gửi ý tưởng', labelEn: 'Submit Brief', href: '#bieu-mau' },
-      { id: 'fl-exp', labelVi: 'Giải pháp', labelEn: 'Standards', href: '#giai-phap' },
+      { id: 'fl-proj', labelVi: 'Dự án đã làm', labelEn: 'Live Projects', href: '#du-an-da-lam' },
+      { id: 'fl-exp', labelVi: '3 Giải pháp', labelEn: '3 Solutions', href: '#giai-phap' },
+      { id: 'fl-blog', labelVi: 'Kiến thức (60 bài)', labelEn: 'Knowledge (60)', href: '/bai-viet' },
       { id: 'fl-demo', labelVi: 'Mẫu Demo', labelEn: 'Live Demos', href: '#mau-demo' },
       { id: 'fl-proc', labelVi: 'Quy trình', labelEn: 'Process', href: '#quy-trinh' },
-      { id: 'fl-faq', labelVi: 'Hỏi đáp', labelEn: 'FAQ', href: '#ho-tro' },
+      { id: 'fl-faq', labelVi: 'Giải đáp', labelEn: 'FAQ', href: '#ho-tro' },
     ],
   },
 };

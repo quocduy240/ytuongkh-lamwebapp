@@ -12,6 +12,7 @@ import {
   type EdgeEnv,
   handleEdgeApiRequest,
   handleScheduledCron,
+  resolveArticleFirstByteSeo,
   serveDynamicRobotsTxt,
   serveDynamicSitemapXml,
 } from '../edge/router.ts';
@@ -130,7 +131,35 @@ export default {
           loadSeoConfigAtEdge(kvBinding),
         ]);
         const resolvedSeason = resolveActiveSeason(seasonConfig, Date.now());
-        const resolvedSeo = resolveSeoForUrl(url, seoConfig);
+        let resolvedSeo = resolveSeoForUrl(url, seoConfig);
+        let ogType: 'website' | 'article' = 'website';
+
+        // First-Byte Dynamic Article SEO for `/bai-viet/:slug` (resolved from Cloudflare D1/KV)
+        const articleMatch = url.pathname.match(/^\/bai-viet\/([a-zA-Z0-9_-]{2,140})\/?$/);
+        if (articleMatch) {
+          const articleSeo = await resolveArticleFirstByteSeo(
+            decodeURIComponent(articleMatch[1]),
+            seoConfig.canonicalOrigin || env.APP_URL || url.origin,
+            workerEnv,
+            url.searchParams.get('lang') === 'en' ? 'en' : 'vi'
+          );
+          if (articleSeo) {
+            ogType = 'article';
+            resolvedSeo = {
+              ...resolvedSeo,
+              title: articleSeo.title,
+              description: articleSeo.description,
+              canonicalUrl: articleSeo.canonicalUrl,
+              ogTitle: articleSeo.title,
+              ogDescription: articleSeo.description,
+              ogUrl: articleSeo.canonicalUrl,
+              ogImage: articleSeo.ogImage,
+              ogImageAlt: articleSeo.ogImageAlt,
+              jsonLdGraph: articleSeo.jsonLdGraph,
+              isPrivateRoute: false,
+            };
+          }
+        }
         const durMs = Math.max(0, Date.now() - edgeStartMs);
 
         // Always emit X-Robots-Tag header for search crawlers (especially noindex on private/admin routes)
@@ -218,7 +247,7 @@ export default {
                     );
                   }
                   tags.push(
-                    `<meta property="og:type" content="website" />`,
+                    `<meta property="og:type" content="${ogType}" />`,
                     `<meta property="og:site_name" content="${escapeHtmlAttr(resolvedSeo.ogSiteName)}" />`,
                     `<meta property="og:locale" content="${escapeHtmlAttr(resolvedSeo.ogLocale)}" />`,
                     `<meta property="og:title" content="${escapeHtmlAttr(resolvedSeo.ogTitle)}" />`,

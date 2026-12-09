@@ -64,6 +64,11 @@ const CoreLiveWorkspacePage = lazy(() =>
     default: m.CoreLiveWorkspacePage,
   }))
 );
+const CmsArticleDetailPage = lazy(() =>
+  import('./components/core/CmsArticleDetailPage').then((m) => ({
+    default: m.CmsArticleDetailPage,
+  }))
+);
 import { PublicCaseStudiesStrip } from './components/PublicCaseStudiesStrip';
 import type { CoreWorkspaceTab } from './components/core/CoreLiveWorkspacePage';
 import {
@@ -243,7 +248,8 @@ function detectInitialReferralCode(): string {
   try {
     const params = new URLSearchParams(window.location.search);
     const ref = params.get('ref')?.trim();
-    if (ref && /^[a-z0-9_-]{3,40}$/i.test(ref)) {
+    // Skip article slug refs (those are handled by preset/article attribution)
+    if (ref && !params.get('preset') && /^[a-z0-9_-]{3,40}$/i.test(ref)) {
       return ref.toUpperCase();
     }
   } catch {
@@ -251,6 +257,37 @@ function detectInitialReferralCode(): string {
   }
   return '';
 }
+
+function detectArticleRouteFromPathname(pathname: string): { active: boolean; slug: string | null } {
+  try {
+    const clean = pathname.replace(/\/+$/, '');
+    if (clean === '/bai-viet') {
+      return { active: true, slug: null };
+    }
+    const m = clean.match(/^\/bai-viet\/([a-z0-9_-]{2,140})$/i);
+    if (m && m[1]) {
+      return { active: true, slug: m[1].toLowerCase() };
+    }
+  } catch {
+    // Ignore
+  }
+  return { active: false, slug: null };
+}
+
+const CTA_PRESET_WEBSITE_TYPE_MAP: Record<string, { websiteType: string; labelVi: string; labelEn: string }> = {
+  spa: { websiteType: 'nail_spa', labelVi: 'Website Spa / Làm đẹp', labelEn: 'Spa & Beauty Website' },
+  nail_spa: { websiteType: 'nail_spa', labelVi: 'Website Nail & Spa', labelEn: 'Nail & Spa Website' },
+  ecommerce: { websiteType: 'ecommerce', labelVi: 'Website Bán hàng / TMĐT', labelEn: 'E-commerce Store' },
+  edtech: { websiteType: 'custom_webapp', labelVi: 'Webapp Giáo dục / LMS', labelEn: 'EdTech / LMS Webapp' },
+  travel: { websiteType: 'booking_service', labelVi: 'Website Du lịch & Đặt lịch', labelEn: 'Travel & Booking' },
+  booking_service: { websiteType: 'booking_service', labelVi: 'Website Đặt lịch dịch vụ', labelEn: 'Service Booking' },
+  corporate: { websiteType: 'company_profile', labelVi: 'Website Giới thiệu Doanh nghiệp', labelEn: 'Corporate Profile' },
+  company_profile: { websiteType: 'company_profile', labelVi: 'Website Giới thiệu Doanh nghiệp', labelEn: 'Corporate Profile' },
+  upgrade: { websiteType: 'company_profile', labelVi: 'Nâng cấp Website hiện có', labelEn: 'Website Upgrade' },
+  landing: { websiteType: 'landing_page', labelVi: 'Landing Page chuyển đổi', labelEn: 'Landing Page' },
+  landing_page: { websiteType: 'landing_page', labelVi: 'Landing Page chuyển đổi', labelEn: 'Landing Page' },
+  custom_webapp: { websiteType: 'custom_webapp', labelVi: 'Webapp quản lý riêng', labelEn: 'Custom Webapp' },
+};
 
 export default function App() {
   const {
@@ -297,6 +334,9 @@ export default function App() {
   );
   const [activeDealRoomToken, setActiveDealRoomToken] = useState<string | null>(() =>
     detectInitialDealRoomToken()
+  );
+  const [articleRoute, setArticleRoute] = useState<{ active: boolean; slug: string | null }>(() =>
+    detectArticleRouteFromPathname(window.location.pathname)
   );
   const [modalDemoStyle, setModalDemoStyle] = useState<DemoStyleId | null>(null);
   const [isPlaybookOpen, setIsPlaybookOpen] = useState(false);
@@ -382,6 +422,57 @@ export default function App() {
     }, intervalMs);
     return () => window.clearInterval(timer);
   }, [isAdmin, cooldownRemainingMs]);
+
+  // Sync browser Back/Forward for /bai-viet and /bai-viet/:slug
+  useEffect(() => {
+    const onPopState = () => {
+      setArticleRoute(detectArticleRouteFromPathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Context-aware CTA pre-fill on initial mount when arriving via /?preset=<type>&ref=<slug>#bieu-mau
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const presetKey = (params.get('preset') || '').trim().toLowerCase();
+      const refSlug = (params.get('ref') || '').trim();
+      const hash = window.location.hash.toLowerCase();
+      if (!presetKey) {
+        if (hash === '#bieu-mau' || hash === '#intake-form') {
+          window.setTimeout(() => {
+            formCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 140);
+        }
+        return;
+      }
+      const mapped = CTA_PRESET_WEBSITE_TYPE_MAP[presetKey];
+      if (!mapped) return;
+      const sourceNote = refSlug ? `[Nguồn bài viết: /bai-viet/${refSlug}]` : '';
+      setFormData((prev) => {
+        const notes = (prev.freeformNotes || '').trim();
+        const nextNotes =
+          sourceNote && !notes.includes(sourceNote)
+            ? notes
+              ? `${notes}\n${sourceNote}`
+              : sourceNote
+            : notes;
+        return {
+          ...prev,
+          websiteType: mapped.websiteType,
+          ...(presetKey === 'upgrade' ? { domainStatus: 'have_domain' as const } : {}),
+          freeformNotes: nextNotes,
+        };
+      });
+      setCurrentStep(1);
+      window.setTimeout(() => {
+        formCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 180);
+    } catch {
+      // Ignore URL parse errors
+    }
+  }, []);
 
   // Discreet owner shortcut: Ctrl+Shift+A / Cmd+Shift+A opens Admin Portal without exposing Admin UI to visitors
   useEffect(() => {
@@ -1187,6 +1278,68 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenArticleRoute = (slug: string | null) => {
+    setIsAdminView(false);
+    setStandaloneDemoStyle(null);
+    setActiveCoreTab(null);
+    setActiveCustomDemoId(null);
+    setArticleRoute({ active: true, slug });
+    const nextPath = slug ? `/bai-viet/${encodeURIComponent(slug)}` : '/bai-viet';
+    try {
+      window.history.pushState({}, '', nextPath);
+    } catch {
+      // ignore
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateHomeWithPreset = (preset?: string, refSlug?: string) => {
+    setArticleRoute({ active: false, slug: null });
+    const presetKey = (preset || '').trim().toLowerCase();
+    const mapped = presetKey ? CTA_PRESET_WEBSITE_TYPE_MAP[presetKey] : undefined;
+    if (mapped) {
+      const sourceNote = refSlug ? `[Nguồn bài viết: /bai-viet/${refSlug}]` : '';
+      setFormData((prev) => {
+        const notes = (prev.freeformNotes || '').trim();
+        const nextNotes =
+          sourceNote && !notes.includes(sourceNote)
+            ? notes
+              ? `${notes}\n${sourceNote}`
+              : sourceNote
+            : notes;
+        return {
+          ...prev,
+          websiteType: mapped.websiteType,
+          ...(presetKey === 'upgrade' ? { domainStatus: 'have_domain' as const } : {}),
+          freeformNotes: nextNotes,
+        };
+      });
+      setSubmittedRecord(null);
+      setCurrentStep(1);
+      showToast(
+        lang === 'en'
+          ? `Pre-selected "${mapped.labelEn}" from article — ready to request your 0đ Demo!`
+          : `Đã chọn sẵn "${mapped.labelVi}" từ bài viết — điền nhanh để nhận Demo 0đ!`
+      );
+      try {
+        const qs = new URLSearchParams();
+        qs.set('preset', presetKey);
+        if (refSlug) qs.set('ref', refSlug);
+        window.history.pushState({}, '', `/?${qs.toString()}#bieu-mau`);
+      } catch {
+        // ignore
+      }
+      window.setTimeout(scrollToFormTop, 160);
+    } else {
+      try {
+        window.history.pushState({}, '', '/');
+      } catch {
+        // ignore
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleQuickTestMockData = () => {
     setFormData(getMockIdeaFormData(lang));
     setErrors({});
@@ -1422,6 +1575,41 @@ export default function App() {
     );
   }
 
+  // ROUTE 2B: Dynamic Knowledge Hub & Article Detail (/bai-viet & /bai-viet/:slug)
+  if (articleRoute.active) {
+    return (
+      <SeasonThemeProvider rawConfig={siteSettings.seasonalTheme} activeOnPage={false}>
+        <div className="min-h-screen flex flex-col bg-[#FAFBFD] text-[#0B192C]">
+          <Header
+            onStartForm={() => handleNavigateHomeWithPreset('corporate', articleRoute.slug || undefined)}
+            onOpenKnowledgeHub={() => handleOpenArticleRoute(null)}
+            onNavigateHome={() => handleNavigateHomeWithPreset()}
+          />
+          <main className="flex-1">
+            <Suspense
+              fallback={
+                <div className="flex min-h-[50vh] items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#C8102E]" />
+                </div>
+              }
+            >
+              <CmsArticleDetailPage
+                slug={articleRoute.slug}
+                onNavigateSlug={(nextSlug) => handleOpenArticleRoute(nextSlug)}
+                onNavigateHomeWithPreset={handleNavigateHomeWithPreset}
+              />
+            </Suspense>
+          </main>
+          <Footer
+            isAdminView={isAdminView}
+            onToggleAdminView={handleOpenAdminView}
+            onOpenKnowledgeHub={() => handleOpenArticleRoute(null)}
+          />
+        </div>
+      </SeasonThemeProvider>
+    );
+  }
+
   // ROUTE 3: Client Frontend Portal
   const activePlaybookKey: FrontendPlaybookKey = submittedRecord
     ? 'frontend_thankyou'
@@ -1441,7 +1629,10 @@ export default function App() {
         }`}
       >
         <SeasonalAtmosphereCanvas />
-        <Header onStartForm={scrollToFormTop} />
+        <Header
+          onStartForm={scrollToFormTop}
+          onOpenKnowledgeHub={() => handleOpenArticleRoute(null)}
+        />
 
         <main className="relative z-10 flex-1">
           {siteSettings.frontendCms?.sectionVisibility?.showHero !== false && (
@@ -1861,7 +2052,11 @@ export default function App() {
         <FrontendCustomBlocks placement="before_footer" onFallbackAction={scrollToFormTop} />
       </main>
 
-      <Footer isAdminView={isAdminView} onToggleAdminView={handleOpenAdminView} />
+      <Footer
+        isAdminView={isAdminView}
+        onToggleAdminView={handleOpenAdminView}
+        onOpenKnowledgeHub={() => handleOpenArticleRoute(null)}
+      />
 
       {/* Quick-Preview Interactive Demo Modal (Lazy Loaded on demand) */}
       {modalDemoStyle && (

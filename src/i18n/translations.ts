@@ -25,7 +25,7 @@ export const UI_COPY = {
       validationBanner:
         'Vui lòng hoàn thiện các thông tin được đánh dấu đỏ bên dưới trước khi sang bước tiếp theo.',
       steps: [
-        { title: 'Bước 1 · Cơ bản', subtitle: 'Liên hệ & mục tiêu' },
+        { title: 'Bước 1 · Cơ bản', subtitle: 'Loại hình & mục tiêu' },
         { title: 'Bước 2 · Mở rộng', subtitle: 'Tính năng, giao diện & ngân sách' },
         { title: 'Bước 3 · Xác nhận', subtitle: 'Ghi chú & gửi yêu cầu' },
       ],
@@ -105,12 +105,12 @@ export const UI_COPY = {
       maintBudgetLabel: 'Ngân sách duy trì hằng năm (Hosting / Domain / Bảo trì)',
     },
     step3: {
-      sec1Title: '01. Ghi chú tự do & Yêu cầu đặc biệt',
+      sec1Title: 'Ghi chú tự do & Yêu cầu đặc biệt',
       notesDesc:
         'Bạn có thể viết thêm các ý tưởng riêng, vấn đề đang gặp phải với website cũ hoặc điều mong muốn ưu tiên nhất khi làm bản Demo:',
       notesPh:
         'Ví dụ: Website cũ đang mở chậm trên điện thoại khi gửi qua Zalo. Mình muốn bản mới có giao diện thật sáng rõ, nút gọi điện và đặt lịch nằm ngay đầu trang...',
-      sec2Title: '02. Xem lại nhanh thông tin yêu cầu',
+      sec2Title: 'Xem lại nhanh thông tin yêu cầu',
       summaryBlock1: 'Thông tin cơ bản & Mục tiêu',
       summaryBlock2: 'Tính năng, Phong cách & Ngân sách',
       editBtn: 'Chỉnh sửa',
@@ -325,7 +325,7 @@ export const UI_COPY = {
       validationBanner:
         'Please complete the highlighted required fields below before continuing to the next step.',
       steps: [
-        { title: 'Step 1 · Core', subtitle: 'Contact & goals' },
+        { title: 'Step 1 · Core', subtitle: 'Type & Goals' },
         { title: 'Step 2 · Details', subtitle: 'Features, style & budget' },
         { title: 'Step 3 · Review', subtitle: 'Notes & submit' },
       ],
@@ -404,12 +404,12 @@ export const UI_COPY = {
       maintBudgetLabel: 'Annual maintenance budget (Hosting / Domain / Support)',
     },
     step3: {
-      sec1Title: '01. Freeform Notes & Special Requests',
+      sec1Title: 'Freeform Notes & Special Requests',
       notesDesc:
         'Share extra ideas, pain points with your existing website, or top priorities you want to see in the Demo:',
       notesPh:
         'e.g., Our current site loads slowly on mobile chat links. We want a fast homepage with clear pricing and instant booking...',
-      sec2Title: '02. Quick Review of Your Brief',
+      sec2Title: 'Quick Review of Your Brief',
       summaryBlock1: 'Core Details & Objectives',
       summaryBlock2: 'Features, Visual Style & Budget',
       editBtn: 'Edit',

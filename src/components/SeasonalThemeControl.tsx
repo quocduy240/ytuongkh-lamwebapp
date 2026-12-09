@@ -49,10 +49,25 @@ export function SeasonalThemeControl({
   } = useSeasonTheme();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [footerVisible, setFooterVisible] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number>(() =>
     Math.max(0, Math.ceil((nextTransitionAtMs - Date.now()) / 1000))
   );
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  // Fix #1: Observe site footer so floating seasonal widget gently lifts clear of copyright text
+  useEffect(() => {
+    const footerEl = document.getElementById('site-footer') || document.querySelector('footer');
+    if (!footerEl || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setFooterVisible(Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(footerEl);
+    return () => observer.disconnect();
+  }, []);
 
   // Isolated 1s countdown strictly inside this compact control (zero form re-renders)
   useEffect(() => {
@@ -111,8 +126,14 @@ export function SeasonalThemeControl({
   return (
     <div
       ref={containerRef}
-      className={`no-print fixed left-3 sm:left-5 z-30 transition-all ${
-        hasMobileBottomBar ? 'bottom-[74px] md:bottom-5' : 'bottom-4 md:bottom-5'
+      className={`no-print fixed left-3 sm:left-5 z-30 transition-all duration-300 ${
+        footerVisible
+          ? hasMobileBottomBar
+            ? 'bottom-[82px] md:bottom-24 opacity-90'
+            : 'bottom-20 md:bottom-24 opacity-90'
+          : hasMobileBottomBar
+            ? 'bottom-[74px] md:bottom-5'
+            : 'bottom-4 md:bottom-5'
       }`}
     >
       {/* Compact Glass Popover for Direct 4-Season Pick & Auto-Cycle Control */}
@@ -120,7 +141,7 @@ export function SeasonalThemeControl({
         <div
           role="dialog"
           aria-label={isEn ? '4-Season Theme Selector' : 'Chọn chủ đề 4 mùa'}
-          className="mb-2 w-[236px] rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-[0_18px_40px_-16px_rgba(11,25,44,0.22)] backdrop-blur-md"
+          className="mb-2 w-[264px] rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-[0_18px_40px_-16px_rgba(11,25,44,0.22)] backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div>
@@ -170,11 +191,11 @@ export function SeasonalThemeControl({
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-xs font-bold leading-tight truncate">
+                    <span className="block text-xs font-bold leading-tight">
                       {meta.name[lang]}
                     </span>
                     <span
-                      className={`block text-[9.5px] truncate ${
+                      className={`block text-[10px] leading-snug whitespace-normal ${
                         isActive ? 'text-slate-300' : 'text-slate-500'
                       }`}
                     >

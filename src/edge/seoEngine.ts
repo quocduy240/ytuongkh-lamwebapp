@@ -769,14 +769,15 @@ export function buildSitemapXml(
 
     // 3. Published Core CMS pages/articles (when D1 posts are available)
     if (config.includeCoreCmsInSitemap && Array.isArray(options?.cmsPosts)) {
+      addEntry('/bai-viet', todayIso, 'daily', 0.85);
       for (const post of options.cmsPosts.slice(0, 200)) {
         const cleanSlug = String(post.slug || '').replace(/[^a-z0-9_-]/gi, '');
         if (!cleanSlug) continue;
         addEntry(
-          `/core/cms?post=${encodeURIComponent(cleanSlug)}`,
+          `/bai-viet/${encodeURIComponent(cleanSlug)}`,
           post.updatedAt?.slice(0, 10) || todayIso,
           'weekly',
-          0.7
+          0.75
         );
       }
     }

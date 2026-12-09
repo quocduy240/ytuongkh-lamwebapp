@@ -507,7 +507,7 @@ export function Step2ExtendedInfo({
           <InfoTooltip guideKey="visualStyle" />
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
           {visibleStyles.map((style) => {
             const isSelected = data.visualStyle === style.id;
             return (
@@ -523,7 +523,7 @@ export function Step2ExtendedInfo({
                     onChange('visualStyle', style.id);
                   }
                 }}
-                className={`flex cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition-all active:scale-[0.99] ${
+                className={`flex w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.6rem)] cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition-all active:scale-[0.99] ${
                   isSelected
                     ? 'border-[#0B192C] bg-[#0B192C]/[0.04] ring-1 ring-[#0B192C]'
                     : 'border-slate-200 bg-white hover:border-slate-400'
@@ -613,7 +613,7 @@ export function Step2ExtendedInfo({
                     className="h-5 w-5 shrink-0 rounded border border-black/10"
                     style={{ backgroundColor: color.hex }}
                   />
-                  <span className="truncate">{color.name[lang]}</span>
+                  <span className="leading-tight whitespace-normal">{color.name[lang]}</span>
                 </button>
               );
             })}

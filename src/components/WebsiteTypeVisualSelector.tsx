@@ -623,7 +623,10 @@ export function WebsiteTypeVisualSelector({
                           <h3 className="font-display text-xs sm:text-sm font-bold text-[#0B192C] leading-tight">
                             {branch.code}. {branch.title[lang]}
                           </h3>
-                          <p className="text-[11px] text-slate-500 truncate">
+                          <p
+                            title={branch.subtitle[lang]}
+                            className="text-[11px] leading-snug text-slate-500 whitespace-normal"
+                          >
                             {branch.subtitle[lang]}
                           </p>
                         </div>
@@ -659,10 +662,10 @@ export function WebsiteTypeVisualSelector({
                                 : 'border-slate-200 bg-white hover:border-slate-400'
                             }`}
                           >
-                            {/* Top Row: Thumbnail + Title + Check */}
+                            {/* Top Row: Compact Thumbnail + Title + Check */}
                             <div className="flex items-start gap-2.5 sm:gap-3">
-                              {/* Small Real-World Thumbnail with Fallback */}
-                              <div className="relative h-14 w-[76px] sm:h-[60px] sm:w-[88px] shrink-0 overflow-hidden rounded-lg border border-slate-200/80 bg-[#F8FAFC]">
+                              {/* Compact Square Real-World Thumbnail with Fallback */}
+                              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200/80 bg-[#F8FAFC]">
                                 {!imgBroken ? (
                                   <img
                                     src={visual.image}
@@ -681,7 +684,10 @@ export function WebsiteTypeVisualSelector({
 
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-start justify-between gap-2">
-                                  <span className="font-display text-xs sm:text-sm font-bold leading-snug text-[#0B192C]">
+                                  <span
+                                    title={type.label[lang]}
+                                    className="font-display text-xs sm:text-sm font-bold leading-snug text-[#0B192C]"
+                                  >
                                     {type.label[lang]}
                                   </span>
                                   <span
@@ -694,7 +700,10 @@ export function WebsiteTypeVisualSelector({
                                     {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
                                   </span>
                                 </div>
-                                <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-600">
+                                <p
+                                  title={type.desc ? type.desc[lang] : visual.bestFor[lang]}
+                                  className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-600"
+                                >
                                   {type.desc ? type.desc[lang] : visual.bestFor[lang]}
                                 </p>
                               </div>
@@ -747,9 +756,9 @@ export function WebsiteTypeVisualSelector({
         </div>
       )}
 
-      {/* VIEW MODE 2: VISUAL CARDS WITH STUDIO THUMBNAILS + AUTOGRAPHIC BLUEPRINTS */}
+      {/* VIEW MODE 2: VISUAL CARDS WITH CENTERED BALANCED ROWS (NO ORPHAN 7TH CARD) */}
       {viewMode === 'cards' && (
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-wrap justify-center gap-3.5">
           {types.map((type) => {
             const isSelected = selectedTypeId === type.id;
             const visual = getVisual(type.id);
@@ -768,7 +777,7 @@ export function WebsiteTypeVisualSelector({
                     onSelect(type.id);
                   }
                 }}
-                className={`group flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border text-left transition-all active:scale-[0.99] ${
+                className={`group flex w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.65rem)] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border text-left transition-all active:scale-[0.99] ${
                   isSelected
                     ? 'border-[#0B192C] bg-[#0B192C]/[0.03] ring-1 ring-[#0B192C]'
                     : 'border-slate-200 bg-white hover:border-slate-400'

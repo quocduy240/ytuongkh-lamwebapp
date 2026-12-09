@@ -117,21 +117,21 @@ export function CompletedProjectsSection({
                 />
 
                 {/* Top row inside stage */}
-                <div className="relative z-10 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-white/15 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold text-white">
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-white/15 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold leading-snug text-white">
                     {project.faviconUrl ? (
                       <img
                         src={project.faviconUrl}
                         alt=""
-                        className="h-3.5 w-3.5 rounded-xs bg-white/90 p-0.5 object-contain"
+                        className="h-3.5 w-3.5 shrink-0 rounded-xs bg-white/90 p-0.5 object-contain"
                       />
                     ) : (
-                      <Globe className="h-3.5 w-3.5" />
+                      <Globe className="h-3.5 w-3.5 shrink-0" />
                     )}
-                    <span className="truncate max-w-[180px]">{project.category[lang]}</span>
+                    <span className="whitespace-normal">{project.category[lang]}</span>
                   </span>
 
-                  <span className="font-mono text-[11px] font-semibold text-white/70 tabular-nums">
+                  <span className="shrink-0 font-mono text-[11px] font-semibold text-white/70 tabular-nums">
                     0{idx + 1}
                   </span>
                 </div>

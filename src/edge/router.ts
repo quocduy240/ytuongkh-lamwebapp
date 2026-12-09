@@ -44,7 +44,12 @@ import {
   syncEdgeAuditDirectFromUpstream,
 } from '../services/edgeAuditGmailBridge.ts';
 import type {
+  CmsBatchImportReport,
+  CmsResolvedPostResponse,
+  CoreCmsMediaItem,
+  CoreCmsMediaRole,
   CoreCmsPost,
+  CoreGlobalVariable,
   CoreOrder,
   CoreOrderStatus,
   CorePluginDescriptor,
@@ -55,21 +60,45 @@ import {
   type CloudflareDbEngineMode,
   createCloudflareD1RestAdapter,
   type D1DatabaseLike,
+  deleteCmsMediaD1,
   deleteCoreCmsPostD1,
   deleteCoreProductD1,
+  getCmsMediaByIdD1,
+  getCmsMediaByKeyD1,
+  getCmsMediaBySha256D1,
+  getCoreCmsPostBySlugD1,
   getCoreDbStatsD1,
   getCorePluginsD1,
   getMemberWorkspaceD1,
   insertCoreOrderD1,
+  listCmsMediaD1,
   listCoreCmsPostsD1,
   listCoreOrdersD1,
   listCoreProductsD1,
+  listGlobalVariablesD1,
+  publishDueScheduledPostsD1,
   saveCorePluginsD1,
   updateCoreOrderStatusD1,
+  upsertCmsMediaD1,
   upsertCoreCmsPostD1,
   upsertCoreProductD1,
+  upsertGlobalVariablesD1,
   upsertMemberWorkspaceD1,
 } from './cloudflareDb.ts';
+import {
+  extractTokensAndBlocks,
+  resolveCmsPostDynamic,
+  toPortfolioSnapshotItems,
+  type PortfolioSnapshotItem,
+} from './cmsTokenResolver.ts';
+import {
+  buildCanonicalCmsR2Key,
+  computeSha256Hex,
+  detectImageMagicBytes,
+  MAX_CMS_MEDIA_BYTES,
+  runCmsIntegrityAudit,
+  SAFE_CMS_R2_KEY_REGEX,
+} from './cmsMediaEngine.ts';
 import {
   deleteAppRecordD1,
   deleteSubmissionD1,
@@ -199,6 +228,7 @@ import {
   type SitemapCmsPost,
 } from './seoEngine.ts';
 import {
+  DEFAULT_COMPLETED_PROJECTS,
   fetchLivePreviewHtmlPureCode,
   scrapePublicWebsitePureCode,
 } from './portfolioScraperEngine.ts';
@@ -251,9 +281,13 @@ export interface EdgeEnv {
   R2?: R2BucketLike;
 }
 
-const LOCAL_R2_FILE_CACHE = new Map<string, { bytes: Uint8Array; contentType: string }>();
+const LOCAL_R2_FILE_CACHE = new Map<string, { bytes: Uint8Array; contentType: string; etag?: string }>();
 const MAX_R2_UPLOAD_BYTES = 2 * 1024 * 1024; // 2MB strict ceiling
 const SAFE_R2_FILE_KEY_REGEX = /^intake\/[a-zA-Z0-9._-]+$/;
+const CORE_GLOBAL_VARS_KV_KEY = 'core:v1:global-vars';
+const CORE_PORTFOLIO_SNAPSHOT_KV_KEY = 'core:v1:portfolio-snapshot';
+let EDGE_GLOBAL_VARS_MEM_CACHE: { items: CoreGlobalVariable[]; expiresAt: number } | null = null;
+let EDGE_PORTFOLIO_MEM_CACHE: { items: PortfolioSnapshotItem[]; expiresAt: number } | null = null;
 
 function detectValidatedImageMagicBytes(
   bytes: Uint8Array
@@ -436,6 +470,159 @@ async function rebuildAndCachePublicFeedFromD1(
     }
   }
   return { entry, kvPersisted };
+}
+
+async function loadGlobalVariablesCached(
+  db: D1DatabaseLike,
+  env: EdgeEnv
+): Promise<CoreGlobalVariable[]> {
+  if (EDGE_GLOBAL_VARS_MEM_CACHE && EDGE_GLOBAL_VARS_MEM_CACHE.expiresAt > Date.now()) {
+    return EDGE_GLOBAL_VARS_MEM_CACHE.items;
+  }
+  const kv = resolveCoreKv(env);
+  if (kv) {
+    try {
+      const raw = await kv.get(CORE_GLOBAL_VARS_KV_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as CoreGlobalVariable[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          EDGE_GLOBAL_VARS_MEM_CACHE = { items: parsed, expiresAt: Date.now() + 120_000 };
+          return parsed;
+        }
+      }
+    } catch {
+      // Fallback to D1
+    }
+  }
+  const items = await listGlobalVariablesD1(db);
+  EDGE_GLOBAL_VARS_MEM_CACHE = { items, expiresAt: Date.now() + 120_000 };
+  if (kv) {
+    try {
+      await kv.put(CORE_GLOBAL_VARS_KV_KEY, JSON.stringify(items), { expirationTtl: 600 });
+    } catch {
+      // Non-fatal
+    }
+  }
+  return items;
+}
+
+async function loadPortfolioSnapshotCached(
+  db: D1DatabaseLike,
+  env: EdgeEnv
+): Promise<PortfolioSnapshotItem[]> {
+  if (EDGE_PORTFOLIO_MEM_CACHE && EDGE_PORTFOLIO_MEM_CACHE.expiresAt > Date.now()) {
+    return EDGE_PORTFOLIO_MEM_CACHE.items;
+  }
+  const kv = resolveCoreKv(env);
+  if (kv) {
+    try {
+      const raw = await kv.get(CORE_PORTFOLIO_SNAPSHOT_KV_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as PortfolioSnapshotItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          EDGE_PORTFOLIO_MEM_CACHE = { items: parsed, expiresAt: Date.now() + 120_000 };
+          return parsed;
+        }
+      }
+    } catch {
+      // Fallback to D1 site_settings
+    }
+  }
+  try {
+    const siteCfg = await getSiteConfigD1<{ completedProjects?: unknown }>(db, 'site_settings');
+    if (Array.isArray(siteCfg?.payload?.completedProjects) && siteCfg.payload.completedProjects.length > 0) {
+      const items = toPortfolioSnapshotItems(
+        siteCfg.payload.completedProjects as Parameters<typeof toPortfolioSnapshotItems>[0]
+      );
+      EDGE_PORTFOLIO_MEM_CACHE = { items, expiresAt: Date.now() + 120_000 };
+      return items;
+    }
+  } catch {
+    // Fallback to defaults
+  }
+  const fallback = toPortfolioSnapshotItems(DEFAULT_COMPLETED_PROJECTS);
+  EDGE_PORTFOLIO_MEM_CACHE = { items: fallback, expiresAt: Date.now() + 120_000 };
+  return fallback;
+}
+
+async function invalidateCoreCaches(
+  db: D1DatabaseLike,
+  env: EdgeEnv
+): Promise<{ kvPersisted: boolean }> {
+  EDGE_GLOBAL_VARS_MEM_CACHE = null;
+  EDGE_PORTFOLIO_MEM_CACHE = null;
+  const kv = resolveCoreKv(env);
+  const { kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+  if (kv) {
+    try {
+      const vars = await listGlobalVariablesD1(db);
+      EDGE_GLOBAL_VARS_MEM_CACHE = { items: vars, expiresAt: Date.now() + 120_000 };
+      await kv.put(CORE_GLOBAL_VARS_KV_KEY, JSON.stringify(vars), { expirationTtl: 600 });
+    } catch {
+      // Non-fatal
+    }
+  }
+  return { kvPersisted };
+}
+
+async function buildResolverContextFromD1(
+  db: D1DatabaseLike,
+  env: EdgeEnv,
+  lang: 'vi' | 'en',
+  adminPreview: boolean
+) {
+  const [varsList, products, projects, mediaList, commerceCfg] = await Promise.all([
+    loadGlobalVariablesCached(db, env),
+    listCoreProductsD1(db, false),
+    loadPortfolioSnapshotCached(db, env),
+    listCmsMediaD1(db),
+    getSiteConfigD1<{
+      packages?: Array<{
+        id: string;
+        code: string;
+        name?: { vi?: string; en?: string };
+        tagline?: { vi?: string; en?: string };
+        priceVnd?: number;
+        priceUsd?: number;
+        deliveryDays?: string;
+        features?: Array<{ vi?: string; en?: string }>;
+        enabled?: boolean;
+      }>;
+    }>(db, 'agency_commerce').catch(() => null),
+  ]);
+
+  const variables: Record<string, CoreGlobalVariable> = {};
+  for (const v of varsList) variables[v.varKey] = v;
+
+  const mediaByKey: Record<string, CoreCmsMediaItem> = {};
+  for (const m of mediaList) mediaByKey[m.r2Key] = m;
+
+  const packages = (commerceCfg?.payload?.packages || []).map((p) => ({
+    id: p.id,
+    code: p.code,
+    nameVi: p.name?.vi || p.code,
+    nameEn: p.name?.en || p.name?.vi || p.code,
+    taglineVi: p.tagline?.vi || '',
+    taglineEn: p.tagline?.en || p.tagline?.vi || '',
+    priceVnd: Number(p.priceVnd || 0),
+    priceUsd: Number(p.priceUsd || 0),
+    deliveryDays: p.deliveryDays || '5–7 ngày',
+    featuresVi: (p.features || []).map((f) => f.vi || '').filter(Boolean),
+    featuresEn: (p.features || []).map((f) => f.en || f.vi || '').filter(Boolean),
+    enabled: p.enabled !== false,
+  }));
+
+  return {
+    lang,
+    adminPreview,
+    variables,
+    products,
+    packages,
+    projects,
+    mediaByKey,
+    varsList,
+    mediaList,
+  };
 }
 
 interface EdgeSandboxSessionRecord {
@@ -2793,8 +2980,13 @@ export async function handleEdgeApiRequest(
     if (!body || typeof body.title !== 'string' || body.title.trim().length < 2) {
       return jsonResponse({ error: 'Tiêu đề bài viết không hợp lệ.' }, 400, corsHeaders);
     }
-    const saved = await upsertCoreCmsPostD1(db, body, auth.admin.uid);
-    const { kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+    const tokensUsed = extractTokensAndBlocks(body);
+    const saved = await upsertCoreCmsPostD1(
+      db,
+      { ...body, tokensUsed },
+      auth.admin.uid
+    );
+    const { kvPersisted } = await invalidateCoreCaches(db, env);
     return jsonResponse({ ok: true, dbMode: mode, kvPersisted, post: saved }, 200, corsHeaders);
   }
 
@@ -4784,14 +4976,18 @@ export async function handleEdgeApiRequest(
     );
   }
 
-  // ROUTE 51: GET /api/files/* — Serve Uploaded Intake Images with Safe Key Guard & Immutable Cache
+  // ROUTE 51: GET /api/files/* — Serve Uploaded Intake & CMS Media Images with Safe Key Guard, ETag & Immutable Cache
   if (pathname.startsWith('/api/files/') && (method === 'GET' || method === 'HEAD')) {
     const rawKey = decodeURIComponent(pathname.slice('/api/files/'.length));
-    if (!SAFE_R2_FILE_KEY_REGEX.test(rawKey) || rawKey.includes('..')) {
+    const isAllowedKey =
+      (SAFE_R2_FILE_KEY_REGEX.test(rawKey) || SAFE_CMS_R2_KEY_REGEX.test(rawKey)) &&
+      !rawKey.includes('..');
+    if (!isAllowedKey) {
       return jsonResponse({ error: 'Invalid file key.' }, 400, corsHeaders);
     }
 
     let fileBytes: ArrayBuffer | Uint8Array | null = null;
+    let etagVal: string | undefined;
     let contentType = rawKey.endsWith('.png')
       ? 'image/png'
       : rawKey.endsWith('.webp')
@@ -4800,11 +4996,18 @@ export async function handleEdgeApiRequest(
 
     if (env.R2?.get) {
       try {
-        const obj = await env.R2.get(rawKey);
+        const obj = (await env.R2.get(rawKey)) as {
+          arrayBuffer?: () => Promise<ArrayBuffer>;
+          httpMetadata?: { contentType?: string };
+          httpEtag?: string;
+        } | null;
         if (obj && obj.arrayBuffer) {
           fileBytes = await obj.arrayBuffer();
           if (obj.httpMetadata?.contentType) {
             contentType = obj.httpMetadata.contentType;
+          }
+          if (obj.httpEtag) {
+            etagVal = obj.httpEtag;
           }
         }
       } catch {
@@ -4817,6 +5020,7 @@ export async function handleEdgeApiRequest(
       if (mem) {
         fileBytes = mem.bytes;
         contentType = mem.contentType;
+        etagVal = mem.etag;
       }
     }
 
@@ -4828,6 +5032,7 @@ export async function handleEdgeApiRequest(
       'Content-Type': contentType,
       'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
+      ...(etagVal ? { ETag: etagVal } : {}),
       ...corsHeaders,
     };
     if (method === 'HEAD') {
@@ -5592,6 +5797,741 @@ export async function handleEdgeApiRequest(
     return jsonResponse({ ok: true, alreadySeeded: false, seededNow: true, dbMode: mode }, 200, corsHeaders);
   }
 
+  // ============================================================================
+  // STEP 1 UPGRADE: DYNAMIC CMS SSOT VARIABLES, R2 MEDIA LIBRARY (DemoWeb0đ),
+  // BATCH IMPORT (20-POST WAVES), INTEGRITY AUDIT & DYNAMIC SLUG RESOLVER
+  // ============================================================================
+
+  // ROUTE 64: GET /api/core/variables — Public Global SSOT Variables (+ Admin usage count per article)
+  if (pathname === '/api/core/variables' && method === 'GET') {
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const vars = await loadGlobalVariablesCached(db, env);
+    const authHeader = request.headers.get('authorization');
+    const adminCheck = authHeader
+      ? await verifyFirebaseAdminBearer(authHeader, projectId, resolveCoreKv(env))
+      : { ok: false as const };
+
+    if (adminCheck.ok) {
+      const posts = await listCoreCmsPostsD1(db, true);
+      const usageCounts = new Map<string, number>();
+      for (const post of posts) {
+        const tokens =
+          post.tokensUsed && post.tokensUsed.length > 0
+            ? post.tokensUsed
+            : extractTokensAndBlocks(post);
+        const seenInPost = new Set<string>();
+        for (const tok of tokens) {
+          if (tok.startsWith('var.')) {
+            const vk = tok.slice(4).toLowerCase();
+            if (!seenInPost.has(vk)) {
+              seenInPost.add(vk);
+              usageCounts.set(vk, (usageCounts.get(vk) || 0) + 1);
+            }
+          }
+        }
+      }
+      const enriched = vars.map((v) => ({
+        ...v,
+        usageCount: usageCounts.get(v.varKey) || 0,
+      }));
+      return jsonResponse({ ok: true, dbMode: mode, variables: enriched }, 200, corsHeaders);
+    }
+
+    return jsonResponse({ ok: true, dbMode: mode, variables: vars }, 200, corsHeaders);
+  }
+
+  // ROUTE 65: PUT /api/core/variables — Admin Bulk/Single Update SSOT Variables + Invalidate KV
+  if (pathname === '/api/core/variables' && (method === 'PUT' || method === 'POST')) {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const body = await safeReadJson<{
+      variables?: Array<Partial<CoreGlobalVariable> & { varKey: string }>;
+      variable?: Partial<CoreGlobalVariable> & { varKey: string };
+    }>(request);
+    const list = Array.isArray(body?.variables)
+      ? body.variables
+      : body?.variable
+        ? [body.variable]
+        : [];
+    if (list.length === 0) {
+      return jsonResponse({ error: 'At least one variable is required.' }, 400, corsHeaders);
+    }
+
+    const updated = await upsertGlobalVariablesD1(
+      db,
+      list,
+      adminAuth.admin.email || adminAuth.admin.uid || 'admin'
+    );
+    const { kvPersisted } = await invalidateCoreCaches(db, env);
+    return jsonResponse(
+      { ok: true, dbMode: mode, kvPersisted, variables: updated },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 66: POST /api/core/portfolio-snapshot/sync — Sync Published Portfolio Projects to KV for <5ms CMS Resolution
+  if (pathname === '/api/core/portfolio-snapshot/sync' && method === 'POST') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const body = await safeReadJson<{ projects?: Parameters<typeof toPortfolioSnapshotItems>[0] }>(
+      request
+    );
+    const projectsList = Array.isArray(body?.projects) ? body.projects : DEFAULT_COMPLETED_PROJECTS;
+    const snapshot = toPortfolioSnapshotItems(projectsList);
+    EDGE_PORTFOLIO_MEM_CACHE = { items: snapshot, expiresAt: Date.now() + 600_000 };
+    let kvPersisted = false;
+    if (kv) {
+      try {
+        await kv.put(CORE_PORTFOLIO_SNAPSHOT_KV_KEY, JSON.stringify(snapshot), {
+          expirationTtl: 3600,
+        });
+        kvPersisted = true;
+      } catch {
+        kvPersisted = false;
+      }
+    }
+    const { db } = resolveCoreD1(env);
+    if (db) {
+      await invalidateCoreCaches(db, env);
+    }
+    return jsonResponse(
+      { ok: true, count: snapshot.length, kvPersisted, snapshot },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 67: GET /api/core/media — Admin List R2 Media Library with filters
+  if (pathname === '/api/core/media' && method === 'GET') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const phaseParam = url.searchParams.get('phase');
+    const media = await listCmsMediaD1(db, {
+      phase: phaseParam !== null && phaseParam !== '' ? Number(phaseParam) : undefined,
+      postSlug: url.searchParams.get('post_slug') || undefined,
+      role: url.searchParams.get('role') || undefined,
+      search: url.searchParams.get('search') || undefined,
+    });
+    return jsonResponse({ ok: true, dbMode: mode, media }, 200, corsHeaders);
+  }
+
+  // ROUTE 68: POST /api/core/media/upload — Magic-Byte + SHA-256 Deduplicated Upload to Cloudflare R2
+  if (pathname === '/api/core/media/upload' && method === 'POST') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    let fileBytes: Uint8Array | null = null;
+    let postSlug = '';
+    let phaseNum = 1;
+    let roleStr: CoreCmsMediaRole = 'inline_1';
+    let altText = '';
+    let caption = '';
+    let width = 0;
+    let height = 0;
+    let watermarked = true;
+    let watermarkLabel = 'DemoWeb0đ';
+    let clientSha256 = '';
+
+    const ct = (request.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('multipart/form-data')) {
+      const formData = await request.formData();
+      const fileEntry = formData.get('file');
+      if (fileEntry && typeof fileEntry !== 'string' && 'arrayBuffer' in fileEntry) {
+        fileBytes = new Uint8Array(await fileEntry.arrayBuffer());
+      }
+      postSlug = String(formData.get('postSlug') || formData.get('post_slug') || '');
+      phaseNum = Number(formData.get('phase') || 1);
+      roleStr = String(formData.get('role') || 'inline_1') as CoreCmsMediaRole;
+      altText = String(formData.get('altText') || formData.get('alt_text') || '');
+      caption = String(formData.get('caption') || '');
+      width = Number(formData.get('width') || 0);
+      height = Number(formData.get('height') || 0);
+      watermarked = String(formData.get('watermarked') || 'true') !== 'false';
+      watermarkLabel = String(formData.get('watermarkLabel') || 'DemoWeb0đ');
+      clientSha256 = String(formData.get('sha256Hash') || formData.get('sha256_hash') || '');
+    } else {
+      const body = await safeReadJson<{
+        dataUrl?: string;
+        postSlug?: string;
+        phase?: number;
+        role?: CoreCmsMediaRole;
+        altText?: string;
+        caption?: string;
+        width?: number;
+        height?: number;
+        watermarked?: boolean;
+        watermarkLabel?: string;
+        sha256Hash?: string;
+      }>(request);
+      if (body?.dataUrl) {
+        fileBytes = decodeBase64DataUrlToBytes(body.dataUrl);
+      }
+      postSlug = String(body?.postSlug || '');
+      phaseNum = Number(body?.phase ?? 1);
+      roleStr = (body?.role || 'inline_1') as CoreCmsMediaRole;
+      altText = String(body?.altText || '');
+      caption = String(body?.caption || '');
+      width = Number(body?.width || 0);
+      height = Number(body?.height || 0);
+      watermarked = body?.watermarked !== false;
+      watermarkLabel = String(body?.watermarkLabel || 'DemoWeb0đ');
+      clientSha256 = String(body?.sha256Hash || '');
+    }
+
+    if (!fileBytes || fileBytes.byteLength === 0) {
+      return jsonResponse({ error: 'File ảnh không hợp lệ hoặc bị rỗng.' }, 400, corsHeaders);
+    }
+    if (fileBytes.byteLength > MAX_CMS_MEDIA_BYTES) {
+      return jsonResponse(
+        { error: 'Ảnh vượt quá giới hạn tối đa 2MB. Vui lòng nén lại WebP <= 500KB.' },
+        413,
+        corsHeaders
+      );
+    }
+
+    const magic = detectImageMagicBytes(fileBytes);
+    if (!magic.valid || !magic.mimeType || !magic.ext) {
+      return jsonResponse(
+        { error: 'Định dạng ảnh không hợp lệ (chỉ chấp nhận Magic-Byte WebP, PNG, JPEG).' },
+        400,
+        corsHeaders
+      );
+    }
+
+    const serverSha256 = await computeSha256Hex(fileBytes);
+    const canonicalHash = /^[a-f0-9]{64}$/i.test(clientSha256.trim())
+      ? clientSha256.trim().toLowerCase()
+      : serverSha256;
+
+    const dupByCanonical = await getCmsMediaBySha256D1(db, canonicalHash);
+    const dupByServer =
+      !dupByCanonical && serverSha256 !== canonicalHash
+        ? await getCmsMediaBySha256D1(db, serverSha256)
+        : null;
+    const duplicate = dupByCanonical || dupByServer;
+    if (duplicate) {
+      return jsonResponse(
+        {
+          error: `Ảnh trùng lặp SHA-256! Ảnh này đã tồn tại tại "${duplicate.r2Key}" (bài: ${duplicate.postSlug || 'dùng chung'}). Vui lòng dùng ảnh độc nhất khác.`,
+          code: 'DUPLICATE_MEDIA_SHA256',
+          existing: duplicate,
+        },
+        409,
+        corsHeaders
+      );
+    }
+
+    const safePhase: 0 | 1 | 2 | 3 =
+      phaseNum === 1 || phaseNum === 2 || phaseNum === 3 ? phaseNum : 0;
+    const validRoles: CoreCmsMediaRole[] = ['cover', 'inline_1', 'inline_2', 'inline_3', 'shared'];
+    const safeRole: CoreCmsMediaRole = validRoles.includes(roleStr) ? roleStr : 'inline_1';
+    const cleanSlug = postSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 120);
+
+    let r2Key = buildCanonicalCmsR2Key({
+      phase: safePhase,
+      postSlug: cleanSlug || 'shared',
+      role: safeRole,
+      ext: magic.ext,
+    });
+    const existingSameKey = await getCmsMediaByKeyD1(db, r2Key);
+    if (existingSameKey) {
+      r2Key = buildCanonicalCmsR2Key({
+        phase: safePhase,
+        postSlug: cleanSlug || 'shared',
+        role: safeRole,
+        ext: magic.ext,
+        uniqueSuffix: Date.now().toString(36).slice(-5),
+      });
+    }
+
+    if (!SAFE_CMS_R2_KEY_REGEX.test(r2Key)) {
+      return jsonResponse({ error: 'Không thể tạo khóa R2 an toàn cho ảnh này.' }, 400, corsHeaders);
+    }
+
+    let storage: 'r2' | 'memory-cache' = 'memory-cache';
+    const etag = `"${serverSha256.slice(0, 24)}"`;
+    if (env.R2?.put) {
+      await env.R2.put(r2Key, fileBytes, {
+        httpMetadata: {
+          contentType: magic.mimeType,
+        },
+      });
+      storage = 'r2';
+    }
+    LOCAL_R2_FILE_CACHE.set(r2Key, { bytes: fileBytes, contentType: magic.mimeType, etag });
+
+    const nowTs = Math.floor(Date.now() / 1000);
+    const nowIso = new Date().toISOString();
+    const record: CoreCmsMediaItem = {
+      id: `media-${Date.now().toString(36)}-${serverSha256.slice(0, 6)}`,
+      r2Key,
+      postSlug: cleanSlug,
+      phase: safePhase,
+      role: safeRole,
+      sha256Hash: canonicalHash,
+      mimeType: magic.mimeType,
+      width: Math.max(0, Math.round(width)),
+      height: Math.max(0, Math.round(height)),
+      sizeBytes: fileBytes.byteLength,
+      altText: altText.trim() || `${cleanSlug || 'DemoWeb0đ'} ${safeRole}`,
+      caption: caption.trim(),
+      watermarked,
+      watermarkLabel: watermarkLabel.trim() || 'DemoWeb0đ',
+      versionTs: nowTs,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const saved = await upsertCmsMediaD1(db, record);
+    await invalidateCoreCaches(db, env);
+
+    return jsonResponse(
+      {
+        ok: true,
+        dbMode: mode,
+        storage,
+        media: saved,
+        url: `/api/files/${saved.r2Key}?v=${saved.versionTs}`,
+        shortcode: `[img:r2 key="${saved.r2Key}" alt="${saved.altText.replace(/"/g, "'")}" caption="${saved.caption.replace(/"/g, "'")}"]`,
+      },
+      201,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 69: PUT /api/core/media/:id/replace — In-Place Image Replace keeping exact r2_key + bumping version_ts
+  const replaceMediaMatch = pathname.match(/^\/api\/core\/media\/([a-zA-Z0-9_-]{3,96})\/replace$/);
+  if (replaceMediaMatch && (method === 'PUT' || method === 'POST')) {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const mediaId = replaceMediaMatch[1];
+    const existing = await getCmsMediaByIdD1(db, mediaId);
+    if (!existing) {
+      return jsonResponse({ error: 'Không tìm thấy bản ghi Media cần thay thế.' }, 404, corsHeaders);
+    }
+
+    let fileBytes: Uint8Array | null = null;
+    let altText = existing.altText;
+    let caption = existing.caption;
+    let width = existing.width;
+    let height = existing.height;
+    let clientSha256 = '';
+
+    const ct = (request.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('multipart/form-data')) {
+      const formData = await request.formData();
+      const fileEntry = formData.get('file');
+      if (fileEntry && typeof fileEntry !== 'string' && 'arrayBuffer' in fileEntry) {
+        fileBytes = new Uint8Array(await fileEntry.arrayBuffer());
+      }
+      if (formData.get('altText')) altText = String(formData.get('altText'));
+      if (formData.get('caption') !== null) caption = String(formData.get('caption'));
+      if (formData.get('width')) width = Number(formData.get('width'));
+      if (formData.get('height')) height = Number(formData.get('height'));
+      clientSha256 = String(formData.get('sha256Hash') || '');
+    } else {
+      const body = await safeReadJson<{
+        dataUrl?: string;
+        altText?: string;
+        caption?: string;
+        width?: number;
+        height?: number;
+        sha256Hash?: string;
+      }>(request);
+      if (body?.dataUrl) fileBytes = decodeBase64DataUrlToBytes(body.dataUrl);
+      if (typeof body?.altText === 'string' && body.altText.trim()) altText = body.altText.trim();
+      if (typeof body?.caption === 'string') caption = body.caption.trim();
+      if (typeof body?.width === 'number') width = body.width;
+      if (typeof body?.height === 'number') height = body.height;
+      clientSha256 = String(body?.sha256Hash || '');
+    }
+
+    if (!fileBytes || fileBytes.byteLength === 0) {
+      return jsonResponse({ error: 'File ảnh thay thế không hợp lệ.' }, 400, corsHeaders);
+    }
+    if (fileBytes.byteLength > MAX_CMS_MEDIA_BYTES) {
+      return jsonResponse({ error: 'Ảnh vượt quá giới hạn 2MB.' }, 413, corsHeaders);
+    }
+    const magic = detectImageMagicBytes(fileBytes);
+    if (!magic.valid || !magic.mimeType) {
+      return jsonResponse(
+        { error: 'Chỉ chấp nhận file ảnh WebP, PNG, hoặc JPEG hợp lệ.' },
+        400,
+        corsHeaders
+      );
+    }
+
+    const serverSha256 = await computeSha256Hex(fileBytes);
+    const canonicalHash = /^[a-f0-9]{64}$/i.test(clientSha256.trim())
+      ? clientSha256.trim().toLowerCase()
+      : serverSha256;
+
+    const conflict = await getCmsMediaBySha256D1(db, canonicalHash);
+    if (conflict && conflict.id !== existing.id) {
+      return jsonResponse(
+        {
+          error: `Ảnh mới trùng SHA-256 với ảnh đang dùng tại "${conflict.r2Key}".`,
+          code: 'DUPLICATE_MEDIA_SHA256',
+          existing: conflict,
+        },
+        409,
+        corsHeaders
+      );
+    }
+
+    const etag = `"${serverSha256.slice(0, 24)}"`;
+    if (env.R2?.put) {
+      await env.R2.put(existing.r2Key, fileBytes, {
+        httpMetadata: {
+          contentType: magic.mimeType,
+        },
+      });
+    }
+    LOCAL_R2_FILE_CACHE.set(existing.r2Key, {
+      bytes: fileBytes,
+      contentType: magic.mimeType,
+      etag,
+    });
+
+    const nextVersionTs = Math.max(existing.versionTs + 1, Math.floor(Date.now() / 1000));
+    const saved = await upsertCmsMediaD1(db, {
+      ...existing,
+      sha256Hash: canonicalHash,
+      mimeType: magic.mimeType,
+      width: Math.max(0, Math.round(width)),
+      height: Math.max(0, Math.round(height)),
+      sizeBytes: fileBytes.byteLength,
+      altText,
+      caption,
+      versionTs: nextVersionTs,
+      updatedAt: new Date().toISOString(),
+    });
+    await invalidateCoreCaches(db, env);
+
+    return jsonResponse(
+      {
+        ok: true,
+        dbMode: mode,
+        media: saved,
+        url: `/api/files/${saved.r2Key}?v=${saved.versionTs}`,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 70: DELETE /api/core/media/:id — Delete R2 Media with Published-Post Usage Warning
+  const deleteMediaMatch = pathname.match(/^\/api\/core\/media\/([a-zA-Z0-9_-]{3,96})$/);
+  if (deleteMediaMatch && method === 'DELETE') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const mediaId = deleteMediaMatch[1];
+    const existing = await getCmsMediaByIdD1(db, mediaId);
+    if (!existing) {
+      return jsonResponse({ error: 'Không tìm thấy ảnh cần xóa.' }, 404, corsHeaders);
+    }
+
+    const force = url.searchParams.get('force') === 'true';
+    const posts = await listCoreCmsPostsD1(db, true);
+    const referencingPublished = posts.filter(
+      (p) =>
+        p.status === 'published' &&
+        (p.coverMediaKey === existing.r2Key || p.content.includes(existing.r2Key))
+    );
+    if (referencingPublished.length > 0 && !force) {
+      return jsonResponse(
+        {
+          error: `Ảnh "${existing.r2Key}" đang được sử dụng trong ${referencingPublished.length} bài viết đã xuất bản (${referencingPublished.map((p) => p.slug).join(', ')}). Gửi ?force=true để xác nhận xóa.`,
+          code: 'MEDIA_IN_USE',
+          referencingSlugs: referencingPublished.map((p) => p.slug),
+        },
+        409,
+        corsHeaders
+      );
+    }
+
+    const r2WithDelete = env.R2 as { delete?: (k: string) => Promise<void> } | undefined;
+    if (r2WithDelete?.delete) {
+      try {
+        await r2WithDelete.delete(existing.r2Key);
+      } catch {
+        // Continue deleting metadata
+      }
+    }
+    LOCAL_R2_FILE_CACHE.delete(existing.r2Key);
+    await deleteCmsMediaD1(db, mediaId);
+    await invalidateCoreCaches(db, env);
+
+    return jsonResponse(
+      { ok: true, dbMode: mode, deletedId: mediaId, deletedKey: existing.r2Key },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 71: POST /api/core/cms/batch-import — Batch JSON Import (20-post waves) with Auto Token Extraction
+  if (pathname === '/api/core/cms/batch-import' && method === 'POST') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const body = await safeReadJson<{ posts?: Partial<CoreCmsPost>[] }>(request);
+    if (!Array.isArray(body?.posts) || body.posts.length === 0) {
+      return jsonResponse({ error: 'Mảng posts JSON không hợp lệ hoặc đang rỗng.' }, 400, corsHeaders);
+    }
+
+    const existingPosts = await listCoreCmsPostsD1(db, true);
+    const existingBySlug = new Map<string, CoreCmsPost>();
+    for (const ep of existingPosts) existingBySlug.set(ep.slug.toLowerCase(), ep);
+
+    const report: CmsBatchImportReport = {
+      ok: true,
+      imported: 0,
+      updated: 0,
+      skipped: 0,
+      errors: [],
+    };
+    const actor = adminAuth.admin.email || adminAuth.admin.uid || 'admin-batch';
+    const nowIso = new Date().toISOString();
+
+    for (let i = 0; i < Math.min(body.posts.length, 60); i += 1) {
+      const raw = body.posts[i];
+      if (!raw || typeof raw.title !== 'string' || raw.title.trim().length < 3) {
+        report.skipped += 1;
+        report.errors.push({ index: i, slug: raw?.slug, error: 'Thiếu tiêu đề hợp lệ (>= 3 ký tự).' });
+        continue;
+      }
+      const slug = String(raw.slug || raw.id || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 120);
+      if (!slug || slug.length < 3) {
+        report.skipped += 1;
+        report.errors.push({ index: i, slug: raw.slug, error: 'Slug không hợp lệ.' });
+        continue;
+      }
+
+      const prev = existingBySlug.get(slug);
+      const postObj: CoreCmsPost = {
+        id: prev?.id || raw.id || `post-${slug.slice(0, 64)}`,
+        slug,
+        title: raw.title.trim(),
+        excerpt: String(raw.excerpt || '').trim() || String(raw.content || '').trim().slice(0, 180),
+        content: String(raw.content || '').trim(),
+        category: String(raw.category || 'Kiến thức Web Fullstack').trim(),
+        coverTone: raw.coverTone || prev?.coverTone || 'from-[#0B192C] to-[#1E3A5F]',
+        readMinutes: Math.max(2, Number(raw.readingMinutes || raw.readMinutes) || 5),
+        readingMinutes: Math.max(2, Number(raw.readingMinutes || raw.readMinutes) || 5),
+        status:
+          raw.status === 'published' || raw.status === 'scheduled' ? raw.status : 'draft',
+        seoTags: Array.isArray(raw.seoTags) ? raw.seoTags : [],
+        authorName: raw.authorName || 'Duy Võ Studio',
+        createdAt: prev?.createdAt || raw.createdAt || nowIso,
+        updatedAt: nowIso,
+        phase: raw.phase === 2 || raw.phase === 3 ? raw.phase : 1,
+        seriesOrder: Number(raw.seriesOrder || 0),
+        topicCluster: String(raw.topicCluster || ''),
+        prevSlug: String(raw.prevSlug || ''),
+        nextSlug: String(raw.nextSlug || ''),
+        relatedSlugs: Array.isArray(raw.relatedSlugs) ? raw.relatedSlugs : [],
+        ctaPreset: String(raw.ctaPreset || ''),
+        coverMediaKey: String(raw.coverMediaKey || prev?.coverMediaKey || ''),
+        faqItems: Array.isArray(raw.faqItems) ? raw.faqItems : [],
+        scheduledAt: raw.scheduledAt ?? null,
+        publishedAt: raw.publishedAt ?? prev?.publishedAt ?? null,
+        lang: raw.lang === 'en' ? 'en' : 'vi',
+      };
+      postObj.tokensUsed = extractTokensAndBlocks(postObj);
+
+      await upsertCoreCmsPostD1(db, postObj, actor);
+      if (prev) report.updated += 1;
+      else report.imported += 1;
+      existingBySlug.set(slug, postObj);
+    }
+
+    const { kvPersisted } = await invalidateCoreCaches(db, env);
+    return jsonResponse({ ...report, dbMode: mode, kvPersisted }, 200, corsHeaders);
+  }
+
+  // ROUTE 72: POST /api/core/cms/audit-integrity — Pure Deterministic Integrity Audit across all 60 posts
+  if (pathname === '/api/core/cms/audit-integrity' && (method === 'POST' || method === 'GET')) {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const [posts, media, variables, products, projects] = await Promise.all([
+      listCoreCmsPostsD1(db, true),
+      listCmsMediaD1(db),
+      listGlobalVariablesD1(db),
+      listCoreProductsD1(db, true),
+      loadPortfolioSnapshotCached(db, env),
+    ]);
+
+    const audit = runCmsIntegrityAudit({ posts, media, variables, products, projects });
+    return jsonResponse({ ok: true, dbMode: mode, audit }, 200, corsHeaders);
+  }
+
+  // ROUTE 73: GET /api/core/cms/by-slug/:slug — Dynamic SSOT Article Endpoint with Resolved Tokens, Blocks, Cover & Nav
+  const cmsSlugMatch = pathname.match(/^\/api\/core\/cms\/by-slug\/([a-zA-Z0-9_-]{2,140})$/);
+  if (cmsSlugMatch && method === 'GET') {
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const slug = decodeURIComponent(cmsSlugMatch[1]).toLowerCase();
+    const authHeader = request.headers.get('authorization');
+    const adminCheck = authHeader
+      ? await verifyFirebaseAdminBearer(authHeader, projectId, resolveCoreKv(env))
+      : { ok: false as const };
+    const isAdminPreview = adminCheck.ok && url.searchParams.get('preview') === '1';
+
+    const post = await getCoreCmsPostBySlugD1(db, slug, adminCheck.ok);
+    if (!post) {
+      return jsonResponse({ error: 'Không tìm thấy bài viết.' }, 404, corsHeaders);
+    }
+
+    const reqLang = url.searchParams.get('lang') === 'en' ? 'en' : post.lang || 'vi';
+    const ctx = await buildResolverContextFromD1(db, env, reqLang, isAdminPreview);
+    const resolved = resolveCmsPostDynamic(post, ctx);
+    const allPosts = await listCoreCmsPostsD1(db, adminCheck.ok);
+    const bySlug = new Map(allPosts.map((p) => [p.slug.toLowerCase(), p]));
+
+    const prevFound = post.prevSlug ? bySlug.get(post.prevSlug.toLowerCase()) || null : null;
+    const nextFound = post.nextSlug ? bySlug.get(post.nextSlug.toLowerCase()) || null : null;
+    const relatedList = (post.relatedSlugs || [])
+      .map((s) => bySlug.get(s.toLowerCase()))
+      .filter((p): p is CoreCmsPost => Boolean(p))
+      .slice(0, 3);
+
+    const fallbackRelated =
+      relatedList.length > 0
+        ? relatedList
+        : allPosts
+            .filter((p) => p.slug !== post.slug && p.status === 'published')
+            .slice(0, 3);
+
+    const coverMedia =
+      (post.coverMediaKey ? ctx.mediaByKey[post.coverMediaKey] : null) ||
+      ctx.mediaList.find((m) => m.postSlug === post.slug && m.role === 'cover') ||
+      null;
+
+    const payload: CmsResolvedPostResponse = {
+      post,
+      resolvedTitle: resolved.resolvedTitle,
+      resolvedExcerpt: resolved.resolvedExcerpt,
+      resolvedContent: resolved.resolvedContent,
+      resolvedFaq: resolved.resolvedFaq,
+      resolvedBlocks: resolved.resolvedBlocks,
+      missingTokens: resolved.missingTokens,
+      coverMedia,
+      prevPost: prevFound
+        ? {
+            slug: prevFound.slug,
+            title: prevFound.title,
+            phase: prevFound.phase,
+            seriesOrder: prevFound.seriesOrder,
+          }
+        : null,
+      nextPost: nextFound
+        ? {
+            slug: nextFound.slug,
+            title: nextFound.title,
+            phase: nextFound.phase,
+            seriesOrder: nextFound.seriesOrder,
+          }
+        : null,
+      relatedPosts: fallbackRelated.map((r) => ({
+        slug: r.slug,
+        title: r.title,
+        excerpt: r.excerpt,
+        phase: r.phase,
+        seriesOrder: r.seriesOrder,
+        coverMediaKey: r.coverMediaKey,
+        category: r.category,
+      })),
+      globalVars: ctx.variables,
+    };
+
+    return jsonResponse({ ok: true, dbMode: mode, data: payload }, 200, corsHeaders);
+  }
+
   return jsonResponse({ error: 'API route not found.' }, 404, corsHeaders);
 }
 
@@ -5690,6 +6630,107 @@ export async function handleScheduledCron(env: EdgeEnv): Promise<void> {
     }
   } catch {
     // Keep scheduled CRM care resilient
+  }
+
+  // Task 4 (Step 1 Upgrade): Deterministic Drip Publishing Cron — Auto-publish due scheduled CMS posts & refresh KV/Sitemap
+  try {
+    const drip = await publishDueScheduledPostsD1(db, new Date().toISOString());
+    if (drip.publishedCount > 0) {
+      await invalidateCoreCaches(db, env);
+    }
+  } catch {
+    // Keep scheduled drip publishing isolated and resilient
+  }
+}
+
+/**
+ * First-Byte Edge SEO Resolver for `/bai-viet/:slug` (100% Pure Deterministic Code)
+ * Resolves dynamic title/excerpt/FAQ tokens from Cloudflare D1/KV and emits dual Article + FAQPage JSON-LD.
+ */
+export async function resolveArticleFirstByteSeo(
+  slug: string,
+  origin: string,
+  env: EdgeEnv,
+  lang: 'vi' | 'en' = 'vi'
+): Promise<{
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  ogImage: string;
+  ogImageAlt: string;
+  jsonLdGraph: Record<string, unknown>;
+} | null> {
+  try {
+    const { db } = resolveCoreD1(env);
+    if (!db) return null;
+    const post = await getCoreCmsPostBySlugD1(db, slug, false);
+    if (!post) return null;
+
+    const ctx = await buildResolverContextFromD1(db, env, lang, false);
+    const resolved = resolveCmsPostDynamic(post, ctx);
+    const coverMedia =
+      (post.coverMediaKey ? ctx.mediaByKey[post.coverMediaKey] : null) ||
+      ctx.mediaList.find((m) => m.postSlug === post.slug && m.role === 'cover') ||
+      null;
+
+    const cleanOrigin = origin.replace(/\/+$/, '');
+    const canonicalUrl = `${cleanOrigin}/bai-viet/${encodeURIComponent(post.slug)}`;
+    const ogImage = coverMedia
+      ? `${cleanOrigin}/api/files/${coverMedia.r2Key}?v=${coverMedia.versionTs}`
+      : `${cleanOrigin}/og-preview.jpg`;
+    const ogImageAlt = coverMedia?.altText || resolved.resolvedTitle;
+
+    const graphNodes: Record<string, unknown>[] = [
+      {
+        '@type': 'Article',
+        headline: resolved.resolvedTitle,
+        description: resolved.resolvedExcerpt,
+        image: [ogImage],
+        datePublished: post.publishedAt || post.createdAt,
+        dateModified: post.updatedAt,
+        author: {
+          '@type': 'Person',
+          name: post.authorName || 'Duy Võ Studio',
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: ctx.variables.brand_name?.valueVi || 'DemoWeb0đ',
+          url: cleanOrigin,
+        },
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': canonicalUrl,
+        },
+      },
+    ];
+
+    if (resolved.resolvedFaq.length > 0) {
+      graphNodes.push({
+        '@type': 'FAQPage',
+        mainEntity: resolved.resolvedFaq.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: f.a,
+          },
+        })),
+      });
+    }
+
+    return {
+      title: `${resolved.resolvedTitle} | ${ctx.variables.brand_name?.valueVi || 'DemoWeb0đ'}`,
+      description: resolved.resolvedExcerpt.slice(0, 165),
+      canonicalUrl,
+      ogImage,
+      ogImageAlt,
+      jsonLdGraph: {
+        '@context': 'https://schema.org',
+        '@graph': graphNodes,
+      },
+    };
+  } catch {
+    return null;
   }
 }
 

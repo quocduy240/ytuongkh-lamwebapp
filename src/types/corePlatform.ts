@@ -26,7 +26,12 @@ export interface CorePluginDescriptor {
   aiCapabilities: string[];
 }
 
-export type CoreCmsStatus = 'draft' | 'published';
+export type CoreCmsStatus = 'draft' | 'scheduled' | 'published';
+
+export interface CoreCmsFaqItem {
+  q: string;
+  a: string;
+}
 
 export interface CoreCmsPost {
   id: string;
@@ -43,6 +48,121 @@ export interface CoreCmsPost {
   createdAt: string;
   updatedAt: string;
   isSample?: boolean;
+  // Step 1 Dynamic CMS 60-article series fields (optional for full backward compatibility)
+  phase?: 1 | 2 | 3;
+  seriesOrder?: number;
+  topicCluster?: string;
+  prevSlug?: string;
+  nextSlug?: string;
+  relatedSlugs?: string[];
+  ctaPreset?: string;
+  coverMediaKey?: string;
+  faqItems?: CoreCmsFaqItem[];
+  tokensUsed?: string[];
+  scheduledAt?: string | null;
+  publishedAt?: string | null;
+  readingMinutes?: number;
+  lang?: 'vi' | 'en';
+}
+
+export type CoreGlobalVariableCategory = 'pricing' | 'stats' | 'promo' | 'brand' | 'contact' | 'general';
+
+export interface CoreGlobalVariable {
+  varKey: string;
+  label: string;
+  category: CoreGlobalVariableCategory;
+  valueVi: string;
+  valueEn: string;
+  description: string;
+  updatedAt: string;
+  updatedBy: string;
+  usageCount?: number;
+}
+
+export type CoreCmsMediaRole = 'cover' | 'inline_1' | 'inline_2' | 'inline_3' | 'shared';
+
+export interface CoreCmsMediaItem {
+  id: string;
+  r2Key: string;
+  postSlug: string;
+  phase: 0 | 1 | 2 | 3;
+  role: CoreCmsMediaRole;
+  sha256Hash: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  altText: string;
+  caption: string;
+  watermarked: boolean;
+  watermarkLabel: string;
+  versionTs: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CmsDynamicBlockPayload {
+  id: string;
+  type:
+    | 'pricing-cards'
+    | 'portfolio-showcase'
+    | 'live-preview'
+    | 'before-after'
+    | 'iceberg-3-7'
+    | 'roadmap-6-steps'
+    | 'cta-form'
+    | 'img-r2';
+  rawTag: string;
+  attrs: Record<string, string>;
+  missingReason?: string;
+  media?: CoreCmsMediaItem | null;
+  resolvedData?: unknown;
+}
+
+export interface CmsResolvedPostResponse {
+  post: CoreCmsPost;
+  resolvedTitle: string;
+  resolvedExcerpt: string;
+  resolvedContent: string;
+  resolvedFaq: CoreCmsFaqItem[];
+  resolvedBlocks: CmsDynamicBlockPayload[];
+  missingTokens: string[];
+  coverMedia: CoreCmsMediaItem | null;
+  prevPost: Pick<CoreCmsPost, 'slug' | 'title' | 'phase' | 'seriesOrder'> | null;
+  nextPost: Pick<CoreCmsPost, 'slug' | 'title' | 'phase' | 'seriesOrder'> | null;
+  relatedPosts: Array<Pick<CoreCmsPost, 'slug' | 'title' | 'excerpt' | 'phase' | 'seriesOrder' | 'coverMediaKey' | 'category'>>;
+  globalVars: Record<string, CoreGlobalVariable>;
+}
+
+export interface CmsIntegrityIssue {
+  postId: string;
+  postSlug: string;
+  postTitle: string;
+  phase: number;
+  severity: 'error' | 'warning';
+  code: 'missing_token' | 'missing_cover' | 'low_inline_media' | 'broken_nav_slug' | 'duplicate_slug';
+  message: string;
+}
+
+export interface CmsIntegrityAuditReport {
+  checkedAt: string;
+  totalPosts: number;
+  publishedPosts: number;
+  scheduledPosts: number;
+  draftPosts: number;
+  totalMedia: number;
+  postsMissingMedia: number;
+  postsWithBrokenTokens: number;
+  postsWithBrokenNav: number;
+  issues: CmsIntegrityIssue[];
+}
+
+export interface CmsBatchImportReport {
+  ok: boolean;
+  imported: number;
+  updated: number;
+  skipped: number;
+  errors: Array<{ index: number; slug?: string; error: string }>;
 }
 
 export type CoreProductStatus = 'active' | 'archived';

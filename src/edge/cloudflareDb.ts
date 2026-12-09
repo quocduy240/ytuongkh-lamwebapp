@@ -9,7 +9,13 @@
  */
 
 import type {
+  CoreCmsFaqItem,
+  CoreCmsMediaItem,
+  CoreCmsMediaRole,
   CoreCmsPost,
+  CoreCmsStatus,
+  CoreGlobalVariable,
+  CoreGlobalVariableCategory,
   CoreOrder,
   CoreOrderStatus,
   CorePaymentMethod,
@@ -192,6 +198,151 @@ const SCHEMA_STATEMENTS: string[] = [
     updated_by TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS core_cms_media (
+    id TEXT PRIMARY KEY NOT NULL,
+    r2_key TEXT NOT NULL UNIQUE,
+    post_slug TEXT NOT NULL DEFAULT '',
+    phase INTEGER DEFAULT 0,
+    role TEXT NOT NULL DEFAULT 'inline_1',
+    sha256_hash TEXT NOT NULL UNIQUE,
+    mime_type TEXT NOT NULL DEFAULT 'image/webp',
+    width INTEGER DEFAULT 0,
+    height INTEGER DEFAULT 0,
+    size_bytes INTEGER DEFAULT 0,
+    alt_text TEXT NOT NULL DEFAULT '',
+    caption TEXT NOT NULL DEFAULT '',
+    watermarked INTEGER NOT NULL DEFAULT 1,
+    watermark_label TEXT NOT NULL DEFAULT 'DemoWeb0đ',
+    version_ts INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_cms_media_post ON core_cms_media (post_slug, role)`,
+  `CREATE INDEX IF NOT EXISTS idx_cms_media_phase ON core_cms_media (phase)`,
+  `CREATE TABLE IF NOT EXISTS core_global_variables (
+    var_key TEXT PRIMARY KEY NOT NULL,
+    label TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    value_vi TEXT NOT NULL DEFAULT '',
+    value_en TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by TEXT NOT NULL DEFAULT 'system'
+  )`,
+];
+
+const CMS_POST_EXTRA_COLUMNS: Array<{ name: string; ddl: string }> = [
+  { name: 'phase', ddl: 'ALTER TABLE core_cms_posts ADD COLUMN phase INTEGER DEFAULT 1' },
+  { name: 'series_order', ddl: 'ALTER TABLE core_cms_posts ADD COLUMN series_order INTEGER DEFAULT 0' },
+  { name: 'topic_cluster', ddl: `ALTER TABLE core_cms_posts ADD COLUMN topic_cluster TEXT DEFAULT ''` },
+  { name: 'prev_slug', ddl: `ALTER TABLE core_cms_posts ADD COLUMN prev_slug TEXT DEFAULT ''` },
+  { name: 'next_slug', ddl: `ALTER TABLE core_cms_posts ADD COLUMN next_slug TEXT DEFAULT ''` },
+  { name: 'related_slugs_json', ddl: `ALTER TABLE core_cms_posts ADD COLUMN related_slugs_json TEXT DEFAULT '[]'` },
+  { name: 'cta_preset', ddl: `ALTER TABLE core_cms_posts ADD COLUMN cta_preset TEXT DEFAULT ''` },
+  { name: 'cover_media_key', ddl: `ALTER TABLE core_cms_posts ADD COLUMN cover_media_key TEXT DEFAULT ''` },
+  { name: 'faq_json', ddl: `ALTER TABLE core_cms_posts ADD COLUMN faq_json TEXT DEFAULT '[]'` },
+  { name: 'tokens_used_json', ddl: `ALTER TABLE core_cms_posts ADD COLUMN tokens_used_json TEXT DEFAULT '[]'` },
+  { name: 'scheduled_at', ddl: 'ALTER TABLE core_cms_posts ADD COLUMN scheduled_at TEXT DEFAULT NULL' },
+  { name: 'published_at', ddl: 'ALTER TABLE core_cms_posts ADD COLUMN published_at TEXT DEFAULT NULL' },
+  { name: 'reading_minutes', ddl: 'ALTER TABLE core_cms_posts ADD COLUMN reading_minutes INTEGER DEFAULT 5' },
+  { name: 'lang', ddl: `ALTER TABLE core_cms_posts ADD COLUMN lang TEXT DEFAULT 'vi'` },
+];
+
+const CMS_POST_EXTRA_INDEXES: string[] = [
+  `CREATE INDEX IF NOT EXISTS idx_cms_posts_phase_order ON core_cms_posts (phase, series_order)`,
+  `CREATE INDEX IF NOT EXISTS idx_cms_posts_scheduled ON core_cms_posts (status, scheduled_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_cms_posts_slug ON core_cms_posts (slug)`,
+];
+
+export const DEFAULT_GLOBAL_VARIABLES: Array<Omit<CoreGlobalVariable, 'updatedAt' | 'updatedBy'>> = [
+  {
+    varKey: 'brand_name',
+    category: 'brand',
+    label: 'Tên thương hiệu Watermark',
+    valueVi: 'DemoWeb0đ',
+    valueEn: 'DemoWeb0đ',
+    description: 'Thương hiệu hiển thị trên dấu ảnh R2 và nội dung chuỗi bài viết.',
+  },
+  {
+    varKey: 'site_domain',
+    category: 'brand',
+    label: 'Tên miền chính',
+    valueVi: 'ytuongkh.duyvo.win',
+    valueEn: 'ytuongkh.duyvo.win',
+    description: 'Tên miền gốc dùng cho canonical và watermark.',
+  },
+  {
+    varKey: 'demo_cost',
+    category: 'pricing',
+    label: 'Chi phí làm Demo ban đầu',
+    valueVi: '0đ',
+    valueEn: '$0',
+    description: 'Chi phí dựng bản Demo tương tác ban đầu cho khách xem trước.',
+  },
+  {
+    varKey: 'demo_time',
+    category: 'stats',
+    label: 'Thời gian nhận bản Demo',
+    valueVi: '24–48 giờ',
+    valueEn: '24–48 hours',
+    description: 'Thời gian cam kết gửi bản Demo chạy thật qua Zalo.',
+  },
+  {
+    varKey: 'process_stages',
+    category: 'stats',
+    label: 'Số giai đoạn quy trình',
+    valueVi: '6 giai đoạn',
+    valueEn: '6 stages',
+    description: 'Quy trình chuẩn hóa từ tiếp nhận ý tưởng đến bảo trì dài lâu.',
+  },
+  {
+    varKey: 'uptime_sla',
+    category: 'stats',
+    label: 'Cam kết ổn định hạ tầng',
+    valueVi: '99.9%',
+    valueEn: '99.9%',
+    description: 'Tỷ lệ hoạt động ổn định trên mạng biên Cloudflare Edge.',
+  },
+  {
+    varKey: 'lcp_new',
+    category: 'stats',
+    label: 'Tốc độ tải bản Fullstack mới',
+    valueVi: '0.7s LCP',
+    valueEn: '0.7s LCP',
+    description: 'Thời gian hiển thị nội dung chính trên di động bản nâng cấp.',
+  },
+  {
+    varKey: 'lcp_old',
+    category: 'stats',
+    label: 'Tốc độ trung bình web cũ',
+    valueVi: '5.4s',
+    valueEn: '5.4s',
+    description: 'Thời gian tải trung bình của website cũ trước khi tối ưu.',
+  },
+  {
+    varKey: 'mobile_score',
+    category: 'stats',
+    label: 'Điểm tối ưu Mobile',
+    valueVi: '98/100 Mobile',
+    valueEn: '98/100 Mobile',
+    description: 'Điểm hiệu năng PageSpeed trung bình trên điện thoại.',
+  },
+  {
+    varKey: 'starter_price',
+    category: 'pricing',
+    label: 'Khung giá gói phổ biến',
+    valueVi: '7.5 – 13.5 triệu VNĐ',
+    valueEn: '$300 – $550',
+    description: 'Khung đầu tư phổ biến cho giải pháp website Fullstack hoàn chỉnh.',
+  },
+  {
+    varKey: 'promo_current',
+    category: 'promo',
+    label: 'Ưu đãi đang áp dụng',
+    valueVi: 'Miễn phí 100% bản Demo chạy thật 24–48h',
+    valueEn: '100% Free Live Demo in 24–48h',
+    description: 'Thông điệp ưu đãi đồng bộ toàn bộ bài viết và banner CTA.',
+  },
 ];
 
 export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
@@ -199,6 +350,40 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
   for (const sql of SCHEMA_STATEMENTS) {
     await db.prepare(sql).run();
   }
+
+  // Idempotently add new columns to core_cms_posts if migrating from schema 0001
+  try {
+    const info = await db.prepare(`PRAGMA table_info(core_cms_posts)`).all<{ name?: string }>();
+    const existingCols = new Set((info.results || []).map((r) => String(r.name || '')));
+    for (const col of CMS_POST_EXTRA_COLUMNS) {
+      if (!existingCols.has(col.name)) {
+        try {
+          await db.prepare(col.ddl).run();
+        } catch {
+          // Ignore if another concurrent worker already added the column
+        }
+      }
+    }
+    for (const idxSql of CMS_POST_EXTRA_INDEXES) {
+      await db.prepare(idxSql).run();
+    }
+  } catch {
+    // Keep non-fatal on restricted drivers
+  }
+
+  // Idempotent seed for core_global_variables
+  const nowIso = new Date().toISOString();
+  for (const v of DEFAULT_GLOBAL_VARIABLES) {
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO core_global_variables
+          (var_key, category, label, value_vi, value_en, description, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(v.varKey, v.category, v.label, v.valueVi, v.valueEn, v.description, nowIso, 'system')
+      .run();
+  }
+
   INITIALIZED_DBS.add(db);
 }
 
@@ -211,7 +396,21 @@ function safeJsonParse<T>(raw: unknown, fallback: T): T {
   }
 }
 
+function normalizeCmsStatus(raw: unknown): CoreCmsStatus {
+  if (raw === 'published') return 'published';
+  if (raw === 'scheduled') return 'scheduled';
+  return 'draft';
+}
+
+function normalizePhase(raw: unknown): 1 | 2 | 3 {
+  const n = Number(raw);
+  if (n === 2) return 2;
+  if (n === 3) return 3;
+  return 1;
+}
+
 function mapRowToCmsPost(row: Record<string, unknown>): CoreCmsPost {
+  const readMins = Math.max(1, Number(row.reading_minutes || row.read_minutes) || 3);
   return {
     id: String(row.id || ''),
     slug: String(row.slug || row.id || ''),
@@ -220,12 +419,26 @@ function mapRowToCmsPost(row: Record<string, unknown>): CoreCmsPost {
     content: String(row.content || ''),
     category: String(row.category || 'Chung'),
     coverTone: String(row.cover_tone || 'from-[#0B192C] to-[#1E3A5F]'),
-    readMinutes: Math.max(1, Number(row.read_minutes) || 3),
-    status: row.status === 'published' ? 'published' : 'draft',
+    readMinutes: readMins,
+    readingMinutes: readMins,
+    status: normalizeCmsStatus(row.status),
     seoTags: safeJsonParse<string[]>(row.seo_tags_json, []),
     authorName: String(row.author_name || 'Duy Võ Studio'),
     createdAt: String(row.created_at || new Date().toISOString()),
     updatedAt: String(row.updated_at || new Date().toISOString()),
+    phase: normalizePhase(row.phase),
+    seriesOrder: Math.max(0, Math.round(Number(row.series_order) || 0)),
+    topicCluster: String(row.topic_cluster || ''),
+    prevSlug: String(row.prev_slug || ''),
+    nextSlug: String(row.next_slug || ''),
+    relatedSlugs: safeJsonParse<string[]>(row.related_slugs_json, []),
+    ctaPreset: String(row.cta_preset || ''),
+    coverMediaKey: String(row.cover_media_key || ''),
+    faqItems: safeJsonParse<CoreCmsFaqItem[]>(row.faq_json, []),
+    tokensUsed: safeJsonParse<string[]>(row.tokens_used_json, []),
+    scheduledAt: row.scheduled_at ? String(row.scheduled_at) : null,
+    publishedAt: row.published_at ? String(row.published_at) : null,
+    lang: row.lang === 'en' ? 'en' : 'vi',
   };
 }
 
@@ -290,15 +503,42 @@ export async function listCoreCmsPostsD1(
   await ensureCoreD1Schema(db);
   const res = includeDrafts
     ? await db
-        .prepare(`SELECT * FROM core_cms_posts ORDER BY updated_at DESC LIMIT 100`)
+        .prepare(
+          `SELECT * FROM core_cms_posts
+           ORDER BY CASE WHEN series_order > 0 THEN 0 ELSE 1 END ASC, phase ASC, series_order ASC, updated_at DESC
+           LIMIT 200`
+        )
         .all<Record<string, unknown>>()
     : await db
         .prepare(
-          `SELECT * FROM core_cms_posts WHERE status = ? ORDER BY updated_at DESC LIMIT 60`
+          `SELECT * FROM core_cms_posts
+           WHERE status = ?
+           ORDER BY CASE WHEN series_order > 0 THEN 0 ELSE 1 END ASC, phase ASC, series_order ASC, updated_at DESC
+           LIMIT 120`
         )
         .bind('published')
         .all<Record<string, unknown>>();
   return res.results.map(mapRowToCmsPost);
+}
+
+export async function getCoreCmsPostBySlugD1(
+  db: D1DatabaseLike,
+  slug: string,
+  includeDrafts: boolean
+): Promise<CoreCmsPost | null> {
+  await ensureCoreD1Schema(db);
+  const cleanSlug = slug.trim().toLowerCase().slice(0, 140);
+  if (!cleanSlug) return null;
+  const row = includeDrafts
+    ? await db
+        .prepare(`SELECT * FROM core_cms_posts WHERE slug = ? LIMIT 1`)
+        .bind(cleanSlug)
+        .first<Record<string, unknown>>()
+    : await db
+        .prepare(`SELECT * FROM core_cms_posts WHERE slug = ? AND status = ? LIMIT 1`)
+        .bind(cleanSlug, 'published')
+        .first<Record<string, unknown>>();
+  return row ? mapRowToCmsPost(row) : null;
 }
 
 export async function upsertCoreCmsPostD1(
@@ -309,30 +549,68 @@ export async function upsertCoreCmsPostD1(
   await ensureCoreD1Schema(db);
   const now = new Date().toISOString();
   const cleanId = post.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 96);
+  const status = normalizeCmsStatus(post.status);
+  const readMins = Math.max(
+    1,
+    Math.min(120, Math.round(Number(post.readingMinutes || post.readMinutes) || 5))
+  );
+  const cleanFaq: CoreCmsFaqItem[] = Array.isArray(post.faqItems)
+    ? post.faqItems
+        .filter((f) => f && typeof f.q === 'string' && typeof f.a === 'string')
+        .map((f) => ({ q: f.q.trim().slice(0, 300), a: f.a.trim().slice(0, 1200) }))
+        .filter((f) => f.q.length > 0 && f.a.length > 0)
+        .slice(0, 12)
+    : [];
+  const cleanRelated = Array.isArray(post.relatedSlugs)
+    ? post.relatedSlugs
+        .map((s) => String(s).trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 120))
+        .filter(Boolean)
+        .slice(0, 8)
+    : [];
+  const cleanTokens = Array.isArray(post.tokensUsed)
+    ? Array.from(new Set(post.tokensUsed.map((t) => String(t).trim().slice(0, 140)).filter(Boolean))).slice(0, 60)
+    : [];
+
   const cleanPost: CoreCmsPost = {
     id: cleanId || `post-${Date.now().toString(36)}`,
     slug: (post.slug || cleanId).replace(/[^a-z0-9-]/gi, '-').toLowerCase().slice(0, 120),
-    title: post.title.trim().slice(0, 200),
-    excerpt: post.excerpt.trim().slice(0, 600),
-    content: post.content.trim().slice(0, 20000),
+    title: post.title.trim().slice(0, 220),
+    excerpt: post.excerpt.trim().slice(0, 700),
+    content: post.content.trim().slice(0, 48000),
     category: (post.category.trim() || 'Chung').slice(0, 80),
     coverTone: (post.coverTone || 'from-[#0B192C] to-[#1E3A5F]').slice(0, 80),
-    readMinutes: Math.max(1, Math.min(120, Math.round(Number(post.readMinutes) || 3))),
-    status: post.status === 'published' ? 'published' : 'draft',
+    readMinutes: readMins,
+    readingMinutes: readMins,
+    status,
     seoTags: Array.isArray(post.seoTags)
-      ? post.seoTags.map((t) => String(t).trim().slice(0, 40)).filter(Boolean).slice(0, 10)
+      ? post.seoTags.map((t) => String(t).trim().slice(0, 40)).filter(Boolean).slice(0, 12)
       : [],
     authorName: (post.authorName?.trim() || 'Duy Võ Studio').slice(0, 100),
     createdAt: post.createdAt || now,
     updatedAt: now,
+    phase: normalizePhase(post.phase),
+    seriesOrder: Math.max(0, Math.min(999, Math.round(Number(post.seriesOrder) || 0))),
+    topicCluster: String(post.topicCluster || '').trim().slice(0, 80),
+    prevSlug: String(post.prevSlug || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 120),
+    nextSlug: String(post.nextSlug || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 120),
+    relatedSlugs: cleanRelated,
+    ctaPreset: String(post.ctaPreset || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40),
+    coverMediaKey: String(post.coverMediaKey || '').trim().slice(0, 240),
+    faqItems: cleanFaq,
+    tokensUsed: cleanTokens,
+    scheduledAt: post.scheduledAt ? String(post.scheduledAt).trim().slice(0, 40) : null,
+    publishedAt: status === 'published' ? (post.publishedAt || now) : (post.publishedAt || null),
+    lang: post.lang === 'en' ? 'en' : 'vi',
   };
 
   await db
     .prepare(
       `INSERT INTO core_cms_posts (
-        id, slug, title, excerpt, content, category, cover_tone, read_minutes,
-        status, seo_tags_json, author_name, updated_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, slug, title, excerpt, content, category, cover_tone, read_minutes, reading_minutes,
+        status, seo_tags_json, author_name, updated_by, created_at, updated_at,
+        phase, series_order, topic_cluster, prev_slug, next_slug, related_slugs_json,
+        cta_preset, cover_media_key, faq_json, tokens_used_json, scheduled_at, published_at, lang
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         slug = excluded.slug,
         title = excluded.title,
@@ -341,11 +619,25 @@ export async function upsertCoreCmsPostD1(
         category = excluded.category,
         cover_tone = excluded.cover_tone,
         read_minutes = excluded.read_minutes,
+        reading_minutes = excluded.reading_minutes,
         status = excluded.status,
         seo_tags_json = excluded.seo_tags_json,
         author_name = excluded.author_name,
         updated_by = excluded.updated_by,
-        updated_at = excluded.updated_at`
+        updated_at = excluded.updated_at,
+        phase = excluded.phase,
+        series_order = excluded.series_order,
+        topic_cluster = excluded.topic_cluster,
+        prev_slug = excluded.prev_slug,
+        next_slug = excluded.next_slug,
+        related_slugs_json = excluded.related_slugs_json,
+        cta_preset = excluded.cta_preset,
+        cover_media_key = excluded.cover_media_key,
+        faq_json = excluded.faq_json,
+        tokens_used_json = excluded.tokens_used_json,
+        scheduled_at = excluded.scheduled_at,
+        published_at = COALESCE(core_cms_posts.published_at, excluded.published_at),
+        lang = excluded.lang`
     )
     .bind(
       cleanPost.id,
@@ -356,16 +648,66 @@ export async function upsertCoreCmsPostD1(
       cleanPost.category,
       cleanPost.coverTone,
       cleanPost.readMinutes,
+      cleanPost.readingMinutes,
       cleanPost.status,
       JSON.stringify(cleanPost.seoTags),
       cleanPost.authorName,
       updatedBy.slice(0, 128),
       cleanPost.createdAt,
-      cleanPost.updatedAt
+      cleanPost.updatedAt,
+      cleanPost.phase ?? 1,
+      cleanPost.seriesOrder ?? 0,
+      cleanPost.topicCluster ?? '',
+      cleanPost.prevSlug ?? '',
+      cleanPost.nextSlug ?? '',
+      JSON.stringify(cleanPost.relatedSlugs ?? []),
+      cleanPost.ctaPreset ?? '',
+      cleanPost.coverMediaKey ?? '',
+      JSON.stringify(cleanPost.faqItems ?? []),
+      JSON.stringify(cleanPost.tokensUsed ?? []),
+      cleanPost.scheduledAt ?? null,
+      cleanPost.publishedAt ?? null,
+      cleanPost.lang ?? 'vi'
     )
     .run();
 
   return cleanPost;
+}
+
+export async function publishDueScheduledPostsD1(
+  db: D1DatabaseLike,
+  nowIso = new Date().toISOString()
+): Promise<{ publishedCount: number; publishedSlugs: string[] }> {
+  await ensureCoreD1Schema(db);
+  const due = await db
+    .prepare(
+      `SELECT id, slug FROM core_cms_posts
+       WHERE status = ? AND scheduled_at IS NOT NULL AND scheduled_at != '' AND scheduled_at <= ?
+       LIMIT 60`
+    )
+    .bind('scheduled', nowIso)
+    .all<{ id?: string; slug?: string }>();
+
+  const rows = due.results || [];
+  if (rows.length === 0) {
+    return { publishedCount: 0, publishedSlugs: [] };
+  }
+
+  const publishedSlugs: string[] = [];
+  for (const row of rows) {
+    const id = String(row.id || '');
+    if (!id) continue;
+    await db
+      .prepare(
+        `UPDATE core_cms_posts
+         SET status = ?, published_at = COALESCE(published_at, ?), updated_at = ?, updated_by = ?
+         WHERE id = ?`
+      )
+      .bind('published', nowIso, nowIso, 'cron:drip-publisher', id)
+      .run();
+    if (row.slug) publishedSlugs.push(String(row.slug));
+  }
+  return { publishedCount: publishedSlugs.length, publishedSlugs };
 }
 
 export async function deleteCoreCmsPostD1(db: D1DatabaseLike, postId: string): Promise<void> {
@@ -764,3 +1106,247 @@ export async function getCoreDbStatsD1(db: D1DatabaseLike): Promise<{
     workspacesCount: Number(ws?.cnt || 0),
   };
 }
+
+// ============================================================================
+// GLOBAL VARIABLES (SSOT)
+// ============================================================================
+
+const VALID_VAR_CATEGORIES = new Set<CoreGlobalVariableCategory>([
+  'pricing',
+  'stats',
+  'promo',
+  'brand',
+  'contact',
+  'general',
+]);
+
+function mapRowToGlobalVariable(row: Record<string, unknown>): CoreGlobalVariable {
+  const cat = String(row.category || 'general') as CoreGlobalVariableCategory;
+  return {
+    varKey: String(row.var_key || ''),
+    label: String(row.label || ''),
+    category: VALID_VAR_CATEGORIES.has(cat) ? cat : 'general',
+    valueVi: String(row.value_vi || ''),
+    valueEn: String(row.value_en || ''),
+    description: String(row.description || ''),
+    updatedAt: String(row.updated_at || new Date().toISOString()),
+    updatedBy: String(row.updated_by || 'system'),
+  };
+}
+
+export async function listGlobalVariablesD1(db: D1DatabaseLike): Promise<CoreGlobalVariable[]> {
+  await ensureCoreD1Schema(db);
+  const res = await db
+    .prepare(`SELECT * FROM core_global_variables ORDER BY category ASC, var_key ASC LIMIT 200`)
+    .all<Record<string, unknown>>();
+  return (res.results || []).map(mapRowToGlobalVariable);
+}
+
+export async function upsertGlobalVariablesD1(
+  db: D1DatabaseLike,
+  items: Array<Partial<CoreGlobalVariable> & { varKey: string }>,
+  updatedBy: string
+): Promise<CoreGlobalVariable[]> {
+  await ensureCoreD1Schema(db);
+  const now = new Date().toISOString();
+  for (const raw of items.slice(0, 100)) {
+    const cleanKey = String(raw.varKey || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .slice(0, 64);
+    if (!cleanKey) continue;
+    const cat = String(raw.category || 'general') as CoreGlobalVariableCategory;
+    const safeCat: CoreGlobalVariableCategory = VALID_VAR_CATEGORIES.has(cat) ? cat : 'general';
+    const label = String(raw.label || cleanKey).trim().slice(0, 120);
+    const valueVi = String(raw.valueVi ?? '').trim().slice(0, 600);
+    const valueEn = String(raw.valueEn ?? valueVi).trim().slice(0, 600);
+    const description = String(raw.description ?? '').trim().slice(0, 400);
+
+    await db
+      .prepare(
+        `INSERT INTO core_global_variables
+          (var_key, label, category, value_vi, value_en, description, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(var_key) DO UPDATE SET
+           label = excluded.label,
+           category = excluded.category,
+           value_vi = excluded.value_vi,
+           value_en = excluded.value_en,
+           description = excluded.description,
+           updated_at = excluded.updated_at,
+           updated_by = excluded.updated_by`
+      )
+      .bind(cleanKey, label, safeCat, valueVi, valueEn, description, now, updatedBy.slice(0, 128))
+      .run();
+  }
+  return listGlobalVariablesD1(db);
+}
+
+// ============================================================================
+// CMS R2 MEDIA LIBRARY (DEDUPLICATED VIA SHA-256)
+// ============================================================================
+
+const VALID_MEDIA_ROLES = new Set<CoreCmsMediaRole>([
+  'cover',
+  'inline_1',
+  'inline_2',
+  'inline_3',
+  'shared',
+]);
+
+function mapRowToCmsMedia(row: Record<string, unknown>): CoreCmsMediaItem {
+  const roleStr = String(row.role || 'inline_1') as CoreCmsMediaRole;
+  const p = Number(row.phase);
+  const phase: 0 | 1 | 2 | 3 = p === 1 || p === 2 || p === 3 ? p : 0;
+  return {
+    id: String(row.id || ''),
+    r2Key: String(row.r2_key || ''),
+    postSlug: String(row.post_slug || ''),
+    phase,
+    role: VALID_MEDIA_ROLES.has(roleStr) ? roleStr : 'inline_1',
+    sha256Hash: String(row.sha256_hash || ''),
+    mimeType: String(row.mime_type || 'image/webp'),
+    width: Math.max(0, Math.round(Number(row.width) || 0)),
+    height: Math.max(0, Math.round(Number(row.height) || 0)),
+    sizeBytes: Math.max(0, Math.round(Number(row.size_bytes) || 0)),
+    altText: String(row.alt_text || ''),
+    caption: String(row.caption || ''),
+    watermarked: Number(row.watermarked) === 1 || row.watermarked === true,
+    watermarkLabel: String(row.watermark_label || 'DemoWeb0đ'),
+    versionTs: Math.max(0, Math.round(Number(row.version_ts) || 0)),
+    createdAt: String(row.created_at || new Date().toISOString()),
+    updatedAt: String(row.updated_at || new Date().toISOString()),
+  };
+}
+
+export async function listCmsMediaD1(
+  db: D1DatabaseLike,
+  filters?: { phase?: number; postSlug?: string; role?: string; search?: string }
+): Promise<CoreCmsMediaItem[]> {
+  await ensureCoreD1Schema(db);
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+
+  if (filters?.phase && [0, 1, 2, 3].includes(filters.phase)) {
+    clauses.push('phase = ?');
+    params.push(filters.phase);
+  }
+  if (filters?.postSlug?.trim()) {
+    clauses.push('post_slug = ?');
+    params.push(filters.postSlug.trim().toLowerCase().slice(0, 140));
+  }
+  if (filters?.role?.trim() && VALID_MEDIA_ROLES.has(filters.role as CoreCmsMediaRole)) {
+    clauses.push('role = ?');
+    params.push(filters.role.trim());
+  }
+  if (filters?.search?.trim()) {
+    const q = `%${filters.search.trim().slice(0, 100)}%`;
+    clauses.push('(alt_text LIKE ? OR caption LIKE ? OR r2_key LIKE ? OR post_slug LIKE ?)');
+    params.push(q, q, q, q);
+  }
+
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const sql = `SELECT * FROM core_cms_media ${where} ORDER BY created_at DESC LIMIT 400`;
+  const stmt = db.prepare(sql);
+  const res =
+    params.length > 0
+      ? await stmt.bind(...params).all<Record<string, unknown>>()
+      : await stmt.all<Record<string, unknown>>();
+  return (res.results || []).map(mapRowToCmsMedia);
+}
+
+export async function getCmsMediaByIdD1(
+  db: D1DatabaseLike,
+  id: string
+): Promise<CoreCmsMediaItem | null> {
+  await ensureCoreD1Schema(db);
+  const row = await db
+    .prepare(`SELECT * FROM core_cms_media WHERE id = ? LIMIT 1`)
+    .bind(id.slice(0, 96))
+    .first<Record<string, unknown>>();
+  return row ? mapRowToCmsMedia(row) : null;
+}
+
+export async function getCmsMediaByKeyD1(
+  db: D1DatabaseLike,
+  r2Key: string
+): Promise<CoreCmsMediaItem | null> {
+  await ensureCoreD1Schema(db);
+  const row = await db
+    .prepare(`SELECT * FROM core_cms_media WHERE r2_key = ? LIMIT 1`)
+    .bind(r2Key.slice(0, 240))
+    .first<Record<string, unknown>>();
+  return row ? mapRowToCmsMedia(row) : null;
+}
+
+export async function getCmsMediaBySha256D1(
+  db: D1DatabaseLike,
+  sha256Hash: string
+): Promise<CoreCmsMediaItem | null> {
+  await ensureCoreD1Schema(db);
+  const row = await db
+    .prepare(`SELECT * FROM core_cms_media WHERE sha256_hash = ? LIMIT 1`)
+    .bind(sha256Hash.trim().toLowerCase().slice(0, 80))
+    .first<Record<string, unknown>>();
+  return row ? mapRowToCmsMedia(row) : null;
+}
+
+export async function upsertCmsMediaD1(
+  db: D1DatabaseLike,
+  item: CoreCmsMediaItem
+): Promise<CoreCmsMediaItem> {
+  await ensureCoreD1Schema(db);
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO core_cms_media (
+        id, r2_key, post_slug, phase, role, sha256_hash, mime_type,
+        width, height, size_bytes, alt_text, caption, watermarked,
+        watermark_label, version_ts, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        r2_key = excluded.r2_key,
+        post_slug = excluded.post_slug,
+        phase = excluded.phase,
+        role = excluded.role,
+        sha256_hash = excluded.sha256_hash,
+        mime_type = excluded.mime_type,
+        width = excluded.width,
+        height = excluded.height,
+        size_bytes = excluded.size_bytes,
+        alt_text = excluded.alt_text,
+        caption = excluded.caption,
+        watermarked = excluded.watermarked,
+        watermark_label = excluded.watermark_label,
+        version_ts = excluded.version_ts,
+        updated_at = excluded.updated_at`
+    )
+    .bind(
+      item.id.slice(0, 96),
+      item.r2Key.slice(0, 240),
+      item.postSlug.slice(0, 140),
+      item.phase,
+      item.role,
+      item.sha256Hash.toLowerCase().slice(0, 80),
+      item.mimeType.slice(0, 48),
+      item.width,
+      item.height,
+      item.sizeBytes,
+      item.altText.slice(0, 300),
+      item.caption.slice(0, 500),
+      item.watermarked ? 1 : 0,
+      item.watermarkLabel.slice(0, 64),
+      item.versionTs,
+      item.createdAt || now,
+      now
+    )
+    .run();
+  return { ...item, updatedAt: now };
+}
+
+export async function deleteCmsMediaD1(db: D1DatabaseLike, id: string): Promise<void> {
+  await ensureCoreD1Schema(db);
+  await db.prepare(`DELETE FROM core_cms_media WHERE id = ?`).bind(id.slice(0, 96)).run();
+}
+

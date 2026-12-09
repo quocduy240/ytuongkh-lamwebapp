@@ -1,27 +1,46 @@
 import { FormEvent, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  CalendarClock,
   CheckCircle2,
   Cloud,
   Database,
+  Eye,
+  FileJson,
   FileText,
+  Image as ImageIcon,
   Layers,
   Loader2,
   Package,
   Pencil,
   Plus,
   RefreshCw,
+  ShieldCheck,
   ShoppingCart,
+  Sliders,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { useCorePlatform } from '../../context/CorePlatformContext';
+import {
+  batchImportCmsPosts,
+  fetchResolvedCmsPostBySlug,
+  runCmsIntegrityAuditApi,
+} from '../../services/cmsDynamicService';
 import { sanitizeSku, sanitizeSlug } from '../../services/corePlatformService';
 import type {
+  CmsIntegrityAuditReport,
+  CmsResolvedPostResponse,
+  CoreCmsFaqItem,
   CoreCmsPost,
+  CoreCmsStatus,
   CoreOrderStatus,
   CoreProduct,
 } from '../../types/corePlatform';
+import { AdminCmsMediaLibraryPanel } from './AdminCmsMediaLibraryPanel';
+import { AdminGlobalVariablesPanel } from './AdminGlobalVariablesPanel';
 
 interface AdminCoreHubTabProps {
   onOpenCoreWorkspace?: (tab?: 'commerce' | 'cms' | 'orders' | 'modules') => void;
@@ -53,11 +72,26 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     togglePluginEnabled,
     syncEdgeCacheNow,
     loadSampleCorePack,
+    refreshFromCloudflareD1,
   } = useCorePlatform();
 
-  const [subTab, setSubTab] = useState<'cms' | 'products' | 'orders' | 'plugins'>('orders');
+  const [subTab, setSubTab] = useState<
+    'cms' | 'variables' | 'media' | 'products' | 'orders' | 'plugins'
+  >('orders');
   const [syncingCache, setSyncingCache] = useState(false);
   const [savingItem, setSavingItem] = useState(false);
+
+  // CMS 60-post series filters & tools
+  const [cmsPhaseFilter, setCmsPhaseFilter] = useState<'all' | '1' | '2' | '3'>('all');
+  const [cmsStatusFilter, setCmsStatusFilter] = useState<'all' | CoreCmsStatus>('all');
+  const [cmsSearch, setCmsSearch] = useState('');
+  const [showBatchModal, setShowBatchModal] = useState(false);
+  const [batchJsonText, setBatchJsonText] = useState('');
+  const [batchImporting, setBatchImporting] = useState(false);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditReport, setAuditReport] = useState<CmsIntegrityAuditReport | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [resolvedPreview, setResolvedPreview] = useState<CmsResolvedPostResponse | null>(null);
 
   // CMS composer / editor state
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -68,7 +102,17 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
   const [postTagsText, setPostTagsText] = useState('Core CMS, Cloudflare Edge');
   const [postExcerpt, setPostExcerpt] = useState('');
   const [postContent, setPostContent] = useState('');
-  const [postStatus, setPostStatus] = useState<'published' | 'draft'>('published');
+  const [postStatus, setPostStatus] = useState<CoreCmsStatus>('published');
+  const [postPhase, setPostPhase] = useState<1 | 2 | 3>(1);
+  const [postSeriesOrder, setPostSeriesOrder] = useState('1');
+  const [postTopicCluster, setPostTopicCluster] = useState('');
+  const [postPrevSlug, setPostPrevSlug] = useState('');
+  const [postNextSlug, setPostNextSlug] = useState('');
+  const [postRelatedSlugsText, setPostRelatedSlugsText] = useState('');
+  const [postCtaPreset, setPostCtaPreset] = useState('');
+  const [postCoverMediaKey, setPostCoverMediaKey] = useState('');
+  const [postScheduledAt, setPostScheduledAt] = useState('');
+  const [postFaqItems, setPostFaqItems] = useState<CoreCmsFaqItem[]>([]);
 
   // Product composer / editor state
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -113,6 +157,26 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     }
   };
 
+  const filteredCmsPosts = useMemo(() => {
+    const q = cmsSearch.trim().toLowerCase();
+    return [...cmsPosts]
+      .filter((p) => {
+        if (cmsPhaseFilter !== 'all' && String(p.phase || 1) !== cmsPhaseFilter) return false;
+        if (cmsStatusFilter !== 'all' && p.status !== cmsStatusFilter) return false;
+        if (q) {
+          const hay = `${p.title} ${p.slug} ${p.category} ${p.topicCluster || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const pa = a.phase || 1;
+        const pb = b.phase || 1;
+        if (pa !== pb) return pa - pb;
+        return (a.seriesOrder || 999) - (b.seriesOrder || 999);
+      });
+  }, [cmsPosts, cmsPhaseFilter, cmsStatusFilter, cmsSearch]);
+
   const resetPostForm = () => {
     setEditingPostId(null);
     setPostTitle('');
@@ -123,6 +187,17 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     setPostExcerpt('');
     setPostContent('');
     setPostStatus('published');
+    setPostPhase(1);
+    setPostSeriesOrder(String(cmsPosts.length + 1));
+    setPostTopicCluster('');
+    setPostPrevSlug('');
+    setPostNextSlug('');
+    setPostRelatedSlugsText('');
+    setPostCtaPreset('');
+    setPostCoverMediaKey('');
+    setPostScheduledAt('');
+    setPostFaqItems([]);
+    setResolvedPreview(null);
   };
 
   const startEditPost = (post: CoreCmsPost) => {
@@ -134,7 +209,87 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     setPostTagsText((post.seoTags || []).join(', '));
     setPostExcerpt(post.excerpt);
     setPostContent(post.content);
-    setPostStatus(post.status === 'draft' ? 'draft' : 'published');
+    setPostStatus(post.status);
+    setPostPhase(post.phase === 2 || post.phase === 3 ? post.phase : 1);
+    setPostSeriesOrder(String(post.seriesOrder || 0));
+    setPostTopicCluster(post.topicCluster || '');
+    setPostPrevSlug(post.prevSlug || '');
+    setPostNextSlug(post.nextSlug || '');
+    setPostRelatedSlugsText((post.relatedSlugs || []).join(', '));
+    setPostCtaPreset(post.ctaPreset || '');
+    setPostCoverMediaKey(post.coverMediaKey || '');
+    setPostScheduledAt(post.scheduledAt ? post.scheduledAt.slice(0, 16) : '');
+    setPostFaqItems(Array.isArray(post.faqItems) ? post.faqItems : []);
+    setResolvedPreview(null);
+  };
+
+  const appendToPostContent = (snippet: string) => {
+    setPostContent((prev) => (prev ? `${prev}\n\n${snippet}` : snippet));
+  };
+
+  const handleLoadLivePreview = async (slugToPreview?: string) => {
+    const targetSlug = (slugToPreview || postSlug).trim();
+    if (!targetSlug) {
+      onNotify('Vui lòng lưu bài viết hoặc chọn một bài đã có slug để xem trước dữ liệu động.');
+      return;
+    }
+    setPreviewLoading(true);
+    try {
+      const resolved = await fetchResolvedCmsPostBySlug(targetSlug, { lang, preview: true });
+      setResolvedPreview(resolved);
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Không thể xem trước bài viết. Hãy lưu bài viết lên D1 trước.',
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleRunIntegrityAudit = async () => {
+    setAuditLoading(true);
+    try {
+      const report = await runCmsIntegrityAuditApi();
+      setAuditReport(report);
+      const errCount = report.issues.filter((i) => i.severity === 'error').length;
+      const warnCount = report.issues.filter((i) => i.severity === 'warning').length;
+      onNotify(
+        `Đã kiểm định ${report.totalPosts} bài viết: ${errCount} lỗi, ${warnCount} cảnh báo.`,
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Kiểm định thất bại.');
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  const handleBatchImportSubmit = async () => {
+    setBatchImporting(true);
+    try {
+      const parsed = JSON.parse(batchJsonText);
+      const postsArray = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.posts)
+          ? parsed.posts
+          : null;
+      if (!postsArray || postsArray.length === 0) {
+        onNotify('JSON phải là mảng bài viết [...] hoặc { "posts": [...] }.');
+        return;
+      }
+      const report = await batchImportCmsPosts(postsArray);
+      await refreshFromCloudflareD1();
+      setShowBatchModal(false);
+      setBatchJsonText('');
+      onNotify(
+        `Import hoàn tất: Thêm mới ${report.imported}, Cập nhật ${report.updated}, Bỏ qua ${report.skipped}.`,
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'JSON không hợp lệ hoặc lỗi Import.');
+    } finally {
+      setBatchImporting(false);
+    }
   };
 
   const handleSavePostForm = async (e: FormEvent) => {
@@ -147,6 +302,18 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    const parsedRelated = postRelatedSlugsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const cleanFaq = postFaqItems
+      .map((f) => ({ q: f.q.trim(), a: f.a.trim() }))
+      .filter((f) => f.q && f.a);
+    const readMins = Math.max(2, Math.ceil((postContent.length || 400) / 800));
+    const scheduledIso =
+      postStatus === 'scheduled' && postScheduledAt.trim()
+        ? new Date(postScheduledAt).toISOString()
+        : null;
     const payload: CoreCmsPost = {
       id: existing?.id || `post-${Date.now().toString(36)}`,
       slug: sanitizeSlug(postSlug.trim() || postTitle),
@@ -155,12 +322,26 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
       content: postContent.trim() || postExcerpt.trim(),
       category: postCategory.trim() || 'Chung',
       coverTone: existing?.coverTone || 'from-[#0B192C] to-[#1E3A5F]',
-      readMinutes: Math.max(2, Math.ceil((postContent.length || 400) / 800)),
+      readMinutes: readMins,
+      readingMinutes: readMins,
       status: postStatus,
       seoTags: parsedTags.length > 0 ? parsedTags : [postCategory.trim() || 'Core CMS'],
       authorName: postAuthor.trim() || 'Duy Võ Studio',
       createdAt: existing?.createdAt || nowIso,
       updatedAt: nowIso,
+      phase: postPhase,
+      seriesOrder: Math.max(0, Math.round(Number(postSeriesOrder) || 0)),
+      topicCluster: postTopicCluster.trim(),
+      prevSlug: postPrevSlug.trim(),
+      nextSlug: postNextSlug.trim(),
+      relatedSlugs: parsedRelated,
+      ctaPreset: postCtaPreset.trim(),
+      coverMediaKey: postCoverMediaKey.trim(),
+      faqItems: cleanFaq,
+      scheduledAt: scheduledIso,
+      publishedAt:
+        postStatus === 'published' ? existing?.publishedAt || nowIso : existing?.publishedAt || null,
+      lang: existing?.lang || 'vi',
     };
     try {
       await saveCmsPost(payload);
@@ -169,10 +350,10 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
         existing
           ? isEn
             ? 'Updated CMS article in Cloudflare D1.'
-            : 'Đã cập nhật bài viết CMS lên Cloudflare D1.'
+            : 'Đã cập nhật bài viết CMS lên Cloudflare D1 & đồng bộ KV.'
           : isEn
             ? 'CMS post saved & Edge Cache updated.'
-            : 'Đã thêm bài viết CMS mới lên Cloudflare D1.'
+            : 'Đã lưu bài viết CMS mới lên Cloudflare D1 & đồng bộ KV.'
       );
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to save CMS post.');
@@ -342,9 +523,11 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {(
           [
-            { id: 'orders', label: isEn ? 'Orders' : 'Quản lý Đơn hàng', icon: ShoppingCart, count: orders.length },
+            { id: 'orders', label: isEn ? 'Orders' : 'Đơn hàng Core', icon: ShoppingCart, count: orders.length },
+            { id: 'cms', label: isEn ? '60-Article CMS' : 'Chuỗi 60 Bài viết', icon: FileText, count: cmsPosts.length },
+            { id: 'variables', label: isEn ? 'Global Variables' : 'Biến Toàn cục (SSOT)', icon: Sliders, count: null },
+            { id: 'media', label: isEn ? 'R2 Media (DemoWeb0đ)' : 'Thư viện Media R2', icon: ImageIcon, count: null },
             { id: 'products', label: isEn ? 'Products' : 'Sản phẩm & Kho', icon: Package, count: products.length },
-            { id: 'cms', label: isEn ? 'CMS Posts' : 'Bài viết CMS', icon: FileText, count: cmsPosts.length },
             { id: 'plugins', label: isEn ? 'Plugin Registry' : 'Mô-đun & Mở rộng', icon: Layers, count: plugins.length },
           ] as const
         ).map((item) => {
@@ -363,7 +546,9 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
             >
               <Icon className="h-3.5 w-3.5" />
               <span>{item.label}</span>
-              <span className="font-mono text-[11px] opacity-80 tabular-nums">({item.count})</span>
+              {item.count !== null && (
+                <span className="font-mono text-[11px] opacity-80 tabular-nums">({item.count})</span>
+              )}
             </button>
           );
         })}
@@ -687,194 +872,670 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
         </div>
       )}
 
-      {/* SUBTAB 3: CMS POSTS CRUD */}
+      {/* SUBTAB: GLOBAL SSOT VARIABLES */}
+      {subTab === 'variables' && <AdminGlobalVariablesPanel onNotify={onNotify} />}
+
+      {/* SUBTAB: CLOUDFLARE R2 MEDIA LIBRARY (DemoWeb0đ) */}
+      {subTab === 'media' && (
+        <AdminCmsMediaLibraryPanel
+          posts={cmsPosts}
+          onNotify={onNotify}
+          onSelectShortcodeForEditor={(shortcode, media) => {
+            if (editingPostId) {
+              if (media.role === 'cover') {
+                setPostCoverMediaKey(media.r2Key);
+                onNotify(`Đã sao chép & gán Cover R2 "${media.r2Key}" cho bài đang sửa.`);
+              } else {
+                appendToPostContent(shortcode);
+                onNotify(`Đã sao chép & chèn ảnh "${media.r2Key}" vào bài đang sửa.`);
+              }
+            } else {
+              onNotify(`Đã sao chép shortcode: ${shortcode}`);
+            }
+          }}
+        />
+      )}
+
+      {/* SUBTAB 3: DYNAMIC 60-ARTICLE CMS SERIES */}
       {subTab === 'cms' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <form
-            onSubmit={handleSavePostForm}
-            className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5 h-fit"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
-                {editingPostId ? (
-                  <Pencil className="h-4 w-4 text-[#C8102E]" />
-                ) : (
-                  <Plus className="h-4 w-4 text-[#C8102E]" />
-                )}
-                <span>
-                  {editingPostId
-                    ? isEn
-                      ? 'Edit CMS Article'
-                      : 'Chỉnh sửa Bài viết CMS'
-                    : isEn
-                      ? 'Publish CMS Article'
-                      : 'Soạn thảo Bài viết CMS'}
-                </span>
-              </h3>
-              {editingPostId && (
+        <div className="space-y-5">
+          {/* Top Series Toolbar: Phase Filter + Status Filter + Batch Import + Integrity Audit */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={cmsSearch}
+                  onChange={(e) => setCmsSearch(e.target.value)}
+                  placeholder="Tìm bài viết theo tiêu đề, slug, cụm chủ đề..."
+                  className="w-56 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-900"
+                />
+                <select
+                  value={cmsPhaseFilter}
+                  onChange={(e) => setCmsPhaseFilter(e.target.value as 'all' | '1' | '2' | '3')}
+                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                >
+                  <option value="all">Tất cả 3 Giai đoạn</option>
+                  <option value="1">Giai đoạn 1 (Nhận thức 1–20)</option>
+                  <option value="2">Giai đoạn 2 (Đánh giá 21–40)</option>
+                  <option value="3">Giai đoạn 3 (Chuyển đổi 41–60)</option>
+                </select>
+                <select
+                  value={cmsStatusFilter}
+                  onChange={(e) => setCmsStatusFilter(e.target.value as 'all' | CoreCmsStatus)}
+                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                >
+                  <option value="all">Mọi trạng thái</option>
+                  <option value="published">Đã xuất bản</option>
+                  <option value="scheduled">Hẹn lịch (Drip)</option>
+                  <option value="draft">Bản nháp</option>
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={resetPostForm}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-[#0B192C]"
+                  onClick={() => setShowBatchModal((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                 >
-                  <X className="h-3 w-3" />
-                  <span>{isEn ? 'Cancel' : 'Hủy sửa'}</span>
+                  <FileJson className="h-3.5 w-3.5 text-red-600" />
+                  Import JSON (Đợt 20 bài)
                 </button>
-              )}
+                <button
+                  type="button"
+                  disabled={auditLoading}
+                  onClick={() => void handleRunIntegrityAudit()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {auditLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                  )}
+                  Kiểm định toàn bộ bài viết
+                </button>
+              </div>
             </div>
-            <input
-              type="text"
-              required
-              value={postTitle}
-              onChange={(e) => setPostTitle(e.target.value)}
-              placeholder={isEn ? 'Article title' : 'Tiêu đề bài viết'}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
-            />
-            <div className="grid grid-cols-2 gap-2.5">
-              <input
-                type="text"
-                value={postSlug}
-                onChange={(e) => setPostSlug(e.target.value)}
-                placeholder="Slug URL (tự tạo nếu để trống)"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs text-[#0B192C]"
-              />
-              <input
-                type="text"
-                value={postAuthor}
-                onChange={(e) => setPostAuthor(e.target.value)}
-                placeholder={isEn ? 'Author' : 'Tác giả'}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <input
-                type="text"
-                value={postCategory}
-                onChange={(e) => setPostCategory(e.target.value)}
-                placeholder={isEn ? 'Category' : 'Chuyên mục'}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
-              />
-              <select
-                value={postStatus}
-                onChange={(e) => setPostStatus(e.target.value as 'published' | 'draft')}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
-              >
-                <option value="published">{isEn ? 'Published' : 'Xuất bản ngay'}</option>
-                <option value="draft">{isEn ? 'Draft' : 'Lưu nháp'}</option>
-              </select>
-            </div>
-            <input
-              type="text"
-              value={postTagsText}
-              onChange={(e) => setPostTagsText(e.target.value)}
-              placeholder="Thẻ SEO ngăn cách bởi dấu phẩy (vd: Cloudflare Edge, SEO)"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
-            />
-            <input
-              type="text"
-              value={postExcerpt}
-              onChange={(e) => setPostExcerpt(e.target.value)}
-              placeholder={isEn ? 'Short excerpt (SEO description)' : 'Mô tả tóm tắt (SEO)...'}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
-            />
-            <textarea
-              rows={5}
-              value={postContent}
-              onChange={(e) => setPostContent(e.target.value)}
-              placeholder={isEn ? 'Full article content...' : 'Nội dung bài viết...'}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
-            />
-            <button
-              type="submit"
-              disabled={savingItem}
-              className="w-full rounded-xl bg-[#0B192C] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162a47] disabled:opacity-50"
-            >
-              {savingItem
-                ? isEn
-                  ? 'Saving...'
-                  : 'Đang lưu...'
-                : editingPostId
-                  ? isEn
-                    ? 'Update Article in Cloudflare D1'
-                    : 'Cập nhật Bài viết vào Cloudflare D1'
-                  : isEn
-                    ? 'Save CMS Article'
-                    : 'Lưu bài viết & Đẩy Edge Cache'}
-            </button>
-          </form>
 
-          <div className="lg:col-span-7 space-y-2.5">
-            {cmsPosts.map((post) => (
-              <div
-                key={post.id}
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-4 ${
-                  editingPostId === post.id ? 'border-[#C8102E] ring-1 ring-[#C8102E]/20' : 'border-slate-200'
-                }`}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <span
-                      className={`font-semibold ${
-                        post.status === 'published' ? 'text-emerald-700' : 'text-amber-700'
-                      }`}
-                    >
-                      {post.status === 'published'
-                        ? isEn
-                          ? 'Published'
-                          : 'Đã xuất bản'
-                        : isEn
-                          ? 'Draft'
-                          : 'Bản nháp'}
-                    </span>
-                    <span className="text-slate-400">· {post.category}</span>
-                    <span className="text-slate-400">· {post.readMinutes}m</span>
-                  </div>
-                  <p className="mt-0.5 text-sm font-bold text-[#0B192C] truncate">{post.title}</p>
-                  <p className="text-xs text-slate-500 truncate">{post.excerpt}</p>
+            {/* Batch JSON Import Drawer */}
+            {showBatchModal && (
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900">
+                    Import Hàng loạt Bài viết JSON (Tối đa 60 bài / đợt — Tự động tách Token & Block)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowBatchModal(false)}
+                    className="rounded p-1 text-slate-500 hover:bg-slate-200"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <textarea
+                  rows={6}
+                  value={batchJsonText}
+                  onChange={(e) => setBatchJsonText(e.target.value)}
+                  placeholder='Dán JSON dạng [{"slug":"bai-01","title":"...","phase":1,"seriesOrder":1,"status":"scheduled","scheduledAt":"2026-12-15T09:00:00Z","content":"... {{var.demo_cost}} ... [block:pricing-cards]"}]'
+                  className="w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-[11px] text-slate-900"
+                />
+                <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => startEditPost(post)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                    onClick={() => setShowBatchModal(false)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
                   >
-                    <Pencil className="h-3 w-3" />
-                    <span>{isEn ? 'Edit' : 'Sửa'}</span>
+                    Hủy
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      void saveCmsPost({
-                        ...post,
-                        status: post.status === 'published' ? 'draft' : 'published',
-                        updatedAt: new Date().toISOString(),
-                      })
-                    }
-                    className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                    disabled={batchImporting || !batchJsonText.trim()}
+                    onClick={() => void handleBatchImportSubmit()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
                   >
-                    {post.status === 'published'
-                      ? isEn
-                        ? 'Unpublish'
-                        : 'Về nháp'
-                      : isEn
-                        ? 'Publish'
-                        : 'Xuất bản'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (editingPostId === post.id) resetPostForm();
-                      void deleteCmsPost(post.id);
-                      onNotify(isEn ? 'Post deleted from Cloudflare D1.' : 'Đã xóa bài viết khỏi Cloudflare D1.');
-                    }}
-                    className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
-                    aria-label="Delete post"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    {batchImporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Xác nhận Import lên D1
                   </button>
                 </div>
               </div>
-            ))}
+            )}
+
+            {/* Integrity Audit Report Panel */}
+            {auditReport && (
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-bold text-slate-900">
+                      Kết quả Kiểm định ({auditReport.totalPosts} bài):
+                    </span>
+                    <span className="rounded-full bg-red-100 px-2.5 py-0.5 font-bold text-red-700">
+                      {auditReport.issues.filter((i) => i.severity === 'error').length} Lỗi
+                    </span>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-bold text-amber-800">
+                      {auditReport.issues.filter((i) => i.severity === 'warning').length} Cảnh báo
+                    </span>
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-700">
+                      {Math.max(
+                        0,
+                        auditReport.totalPosts -
+                          new Set(auditReport.issues.map((i) => i.postSlug)).size,
+                      )}{' '}
+                      Bài đạt chuẩn
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAuditReport(null)}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+                  >
+                    Đóng báo cáo
+                  </button>
+                </div>
+                {auditReport.issues.length > 0 && (
+                  <div className="mt-3 max-h-52 space-y-1.5 overflow-y-auto pr-1">
+                    {auditReport.issues.map((issue, idx) => (
+                      <div
+                        key={`${issue.postSlug}-${issue.code}-${idx}`}
+                        className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] ${
+                          issue.severity === 'error'
+                            ? 'border-red-200 bg-red-50 text-red-800'
+                            : 'border-amber-200 bg-amber-50 text-amber-900'
+                        }`}
+                      >
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <div>
+                          <span className="font-mono font-bold">[{issue.postSlug}]</span>{' '}
+                          <span>{issue.message}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Left Column: Dynamic Article Composer */}
+            <form
+              onSubmit={handleSavePostForm}
+              className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5 h-fit"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
+                  {editingPostId ? (
+                    <Pencil className="h-4 w-4 text-[#C8102E]" />
+                  ) : (
+                    <Plus className="h-4 w-4 text-[#C8102E]" />
+                  )}
+                  <span>
+                    {editingPostId
+                      ? isEn
+                        ? 'Edit Dynamic CMS Article'
+                        : 'Chỉnh sửa Bài viết Động'
+                      : isEn
+                        ? 'Create Dynamic CMS Article'
+                        : 'Soạn thảo Bài viết Động (Hỗ trợ Token & Block)'}
+                  </span>
+                </h3>
+                <div className="flex items-center gap-1.5">
+                  {postSlug && (
+                    <button
+                      type="button"
+                      disabled={previewLoading}
+                      onClick={() => void handleLoadLivePreview()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      {previewLoading ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Eye className="h-3 w-3" />
+                      )}
+                      Xem trước động
+                    </button>
+                  )}
+                  {editingPostId && (
+                    <button
+                      type="button"
+                      onClick={resetPostForm}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-[#0B192C]"
+                    >
+                      <X className="h-3 w-3" />
+                      <span>{isEn ? 'Cancel' : 'Hủy sửa'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <input
+                type="text"
+                required
+                value={postTitle}
+                onChange={(e) => setPostTitle(e.target.value)}
+                placeholder={isEn ? 'Article title' : 'Tiêu đề bài viết (hỗ trợ {{var.*}})'}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-[#0B192C]"
+              />
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={postSlug}
+                  onChange={(e) => setPostSlug(e.target.value)}
+                  placeholder="Slug URL (vd: tai-sao-nen-xem-demo-0d)"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs text-[#0B192C]"
+                />
+                <input
+                  type="text"
+                  value={postTopicCluster}
+                  onChange={(e) => setPostTopicCluster(e.target.value)}
+                  placeholder="Cụm chủ đề (vd: demo-0d, kien-truc)"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <select
+                  value={postPhase}
+                  onChange={(e) => setPostPhase(Number(e.target.value) as 1 | 2 | 3)}
+                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold text-[#0B192C]"
+                >
+                  <option value={1}>Giai đoạn 1</option>
+                  <option value={2}>Giai đoạn 2</option>
+                  <option value={3}>Giai đoạn 3</option>
+                </select>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={postSeriesOrder}
+                  onChange={(e) => setPostSeriesOrder(e.target.value)}
+                  placeholder="STT (1..60)"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs tabular-nums text-[#0B192C]"
+                />
+                <select
+                  value={postStatus}
+                  onChange={(e) => setPostStatus(e.target.value as CoreCmsStatus)}
+                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold text-[#0B192C]"
+                >
+                  <option value="published">Xuất bản ngay</option>
+                  <option value="scheduled">Hẹn lịch (Drip)</option>
+                  <option value="draft">Lưu nháp</option>
+                </select>
+              </div>
+
+              {postStatus === 'scheduled' && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5">
+                  <label className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-amber-900">
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Thời điểm tự động xuất bản (Cloudflare Cron Drip Publishing):
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={postScheduledAt}
+                    onChange={(e) => setPostScheduledAt(e.target.value)}
+                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-900"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={postCategory}
+                  onChange={(e) => setPostCategory(e.target.value)}
+                  placeholder="Chuyên mục"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
+                />
+                <select
+                  value={postCtaPreset}
+                  onChange={(e) => setPostCtaPreset(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs text-[#0B192C]"
+                >
+                  <option value="">CTA Preset mặc định (Form chung)</option>
+                  <option value="spa">spa — Spa / Làm đẹp</option>
+                  <option value="ecommerce">ecommerce — Bán hàng</option>
+                  <option value="edtech">edtech — Giáo dục / LMS</option>
+                  <option value="travel">travel — Du lịch / Đặt lịch</option>
+                  <option value="corporate">corporate — Doanh nghiệp</option>
+                  <option value="upgrade">upgrade — Nâng cấp Web cũ</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={postCoverMediaKey}
+                  onChange={(e) => setPostCoverMediaKey(e.target.value)}
+                  placeholder="Khóa R2 ảnh bìa (vd: cms/p1/bai-01-cover.webp)"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-[11px] text-[#0B192C]"
+                />
+                <input
+                  type="text"
+                  value={postAuthor}
+                  onChange={(e) => setPostAuthor(e.target.value)}
+                  placeholder="Tác giả"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={postPrevSlug}
+                  onChange={(e) => setPostPrevSlug(e.target.value)}
+                  placeholder="Prev Slug (bài trước)"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-[11px] text-[#0B192C]"
+                />
+                <input
+                  type="text"
+                  value={postNextSlug}
+                  onChange={(e) => setPostNextSlug(e.target.value)}
+                  placeholder="Next Slug (bài tiếp theo)"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-[11px] text-[#0B192C]"
+                />
+              </div>
+
+              <input
+                type="text"
+                value={postRelatedSlugsText}
+                onChange={(e) => setPostRelatedSlugsText(e.target.value)}
+                placeholder="Bài liên quan (slug cách nhau bằng dấu phẩy, tối đa 3 bài)"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-[11px] text-[#0B192C]"
+              />
+
+              <input
+                type="text"
+                value={postTagsText}
+                onChange={(e) => setPostTagsText(e.target.value)}
+                placeholder="Thẻ SEO cách nhau bằng dấu phẩy"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
+              />
+
+              <input
+                type="text"
+                value={postExcerpt}
+                onChange={(e) => setPostExcerpt(e.target.value)}
+                placeholder="Mô tả tóm tắt SEO (hỗ trợ {{var.*}})"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
+              />
+
+              {/* Quick Insert Bar: Tokens & Dynamic Embed Blocks */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1 text-[11px] font-bold text-slate-700">
+                    <Sparkles className="h-3 w-3 text-red-600" />
+                    Chèn nhanh Biến SSOT & Khối Nhúng Động:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSubTab('media')}
+                    className="text-[11px] font-bold text-red-600 hover:underline"
+                  >
+                    + Mở Thư viện Ảnh R2
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    '{{var.demo_cost}}',
+                    '{{var.demo_time}}',
+                    '{{var.starter_price}}',
+                    '{{var.pro_price}}',
+                    '{{project.count}}',
+                  ].map((tok) => (
+                    <button
+                      key={tok}
+                      type="button"
+                      onClick={() => appendToPostContent(tok)}
+                      className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-slate-800 hover:border-red-400 hover:text-red-700"
+                    >
+                      {tok}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    '[block:pricing-cards]',
+                    '[block:portfolio-showcase limit="3"]',
+                    '[block:live-preview project="toankhaisang"]',
+                    '[block:before-after]',
+                    '[block:iceberg-3-7]',
+                    '[block:roadmap-6-steps]',
+                    `[block:cta-form preset="${postCtaPreset || 'corporate'}"]`,
+                  ].map((blk) => (
+                    <button
+                      key={blk}
+                      type="button"
+                      onClick={() => appendToPostContent(blk)}
+                      className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-800 hover:bg-indigo-100"
+                    >
+                      {blk}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <textarea
+                rows={8}
+                value={postContent}
+                onChange={(e) => setPostContent(e.target.value)}
+                placeholder="Nội dung Markdown (dùng ## H2, ### H3 để tự sinh Mục lục, chèn {{var.*}}, [block:*], [img:r2 ...])..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs text-[#0B192C]"
+              />
+
+              {/* FAQ JSON-LD Editor */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-700">
+                    FAQ Hỏi & Đáp (Tự sinh Schema FAQPage JSON-LD): {postFaqItems.length} câu
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPostFaqItems((prev) => [...prev, { q: '', a: '' }])}
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-800 hover:bg-slate-100"
+                  >
+                    + Thêm câu FAQ
+                  </button>
+                </div>
+                {postFaqItems.map((faq, idx) => (
+                  <div key={idx} className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-2">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={faq.q}
+                        onChange={(e) =>
+                          setPostFaqItems((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, q: e.target.value } : item)),
+                          )
+                        }
+                        placeholder={`Câu hỏi #${idx + 1}`}
+                        className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPostFaqItems((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="rounded p-1 text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={faq.a}
+                      onChange={(e) =>
+                        setPostFaqItems((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, a: e.target.value } : item)),
+                        )
+                      }
+                      placeholder="Câu trả lời ngắn gọn (hỗ trợ {{var.*}})"
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingItem}
+                className="w-full rounded-xl bg-[#0B192C] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162a47] disabled:opacity-50"
+              >
+                {savingItem
+                  ? isEn
+                    ? 'Saving...'
+                    : 'Đang lưu...'
+                  : editingPostId
+                    ? isEn
+                      ? 'Update Article in Cloudflare D1'
+                      : 'Cập nhật Bài viết vào Cloudflare D1'
+                    : isEn
+                      ? 'Save CMS Article'
+                      : 'Lưu bài viết & Đẩy Edge Cache'}
+              </button>
+
+              {/* Live Resolved Preview Output */}
+              {resolvedPreview && (
+                <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-indigo-900">
+                      Xem trước Dữ liệu Động (Đã thay Token & Block):
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setResolvedPreview(null)}
+                      className="text-[11px] font-semibold text-indigo-700 hover:underline"
+                    >
+                      Đóng
+                    </button>
+                  </div>
+                  {resolvedPreview.missingTokens.length > 0 && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900">
+                      Cảnh báo Token chưa có giá trị:{' '}
+                      {resolvedPreview.missingTokens.join(', ')}
+                    </div>
+                  )}
+                  <div className="text-xs font-bold text-slate-900">
+                    {resolvedPreview.resolvedTitle}
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    {resolvedPreview.resolvedExcerpt}
+                  </div>
+                  <div className="text-[11px] font-semibold text-emerald-700">
+                    Khối nhúng hợp lệ: {resolvedPreview.resolvedBlocks.length} khối (
+                    {resolvedPreview.resolvedBlocks.map((b) => b.type).join(', ') || 'không có'})
+                  </div>
+                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-2.5 font-sans text-[11px] text-slate-800">
+                    {resolvedPreview.resolvedContent}
+                  </pre>
+                </div>
+              )}
+            </form>
+
+            {/* Right Column: Article Series List */}
+            <div className="lg:col-span-6 space-y-2.5">
+              {filteredCmsPosts.map((post) => (
+                <div
+                  key={post.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-4 ${
+                    editingPostId === post.id
+                      ? 'border-[#C8102E] ring-1 ring-[#C8102E]/20'
+                      : 'border-slate-200'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                        GĐ{post.phase || 1} #{post.seriesOrder || 0}
+                      </span>
+                      <span
+                        className={`font-semibold ${
+                          post.status === 'published'
+                            ? 'text-emerald-700'
+                            : post.status === 'scheduled'
+                              ? 'text-indigo-700'
+                              : 'text-amber-700'
+                        }`}
+                      >
+                        {post.status === 'published'
+                          ? 'Đã xuất bản'
+                          : post.status === 'scheduled'
+                            ? `Hẹn lịch (${post.scheduledAt ? post.scheduledAt.slice(0, 10) : 'Drip'})`
+                            : 'Bản nháp'}
+                      </span>
+                      <span className="text-slate-400">· {post.category}</span>
+                      {post.coverMediaKey && (
+                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          Có Cover R2
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-sm font-bold text-[#0B192C] truncate">{post.title}</p>
+                    <p className="font-mono text-[11px] text-slate-400 truncate">
+                      /bai-viet/{post.slug}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <a
+                      href={`/bai-viet/${post.slug}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400"
+                      title="Mở trang bài viết công khai"
+                    >
+                      <Eye className="h-3 w-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => startEditPost(post)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      <span>{isEn ? 'Edit' : 'Sửa'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void saveCmsPost({
+                          ...post,
+                          status: post.status === 'published' ? 'draft' : 'published',
+                          updatedAt: new Date().toISOString(),
+                        })
+                      }
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                    >
+                      {post.status === 'published'
+                        ? isEn
+                          ? 'Unpublish'
+                          : 'Về nháp'
+                        : isEn
+                          ? 'Publish'
+                          : 'Xuất bản'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (editingPostId === post.id) resetPostForm();
+                        void deleteCmsPost(post.id);
+                        onNotify(
+                          isEn
+                            ? 'Post deleted from Cloudflare D1.'
+                            : 'Đã xóa bài viết khỏi Cloudflare D1.',
+                        );
+                      }}
+                      className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                      aria-label="Delete post"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {filteredCmsPosts.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
+                  Không có bài viết nào khớp bộ lọc Giai đoạn / Trạng thái hiện tại.
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

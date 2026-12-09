@@ -249,7 +249,7 @@ export function IcebergArchitectureSection({ onStartForm }: IcebergArchitectureS
               </svg>
             </div>
 
-            {/* Compact Layer Switcher Buttons (Easy Tap on Mobile) */}
+            {/* Compact Layer Switcher Buttons (Easy Tap on Mobile, Zero Text Clipping) */}
             <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {layers.map((layer) => {
                 const Icon = layer.icon;
@@ -259,7 +259,7 @@ export function IcebergArchitectureSection({ onStartForm }: IcebergArchitectureS
                     key={layer.id}
                     type="button"
                     onClick={() => setActiveId(layer.id)}
-                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition-all ${
+                    className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold leading-snug transition-all ${
                       isSelected
                         ? layer.zone === 'above'
                           ? 'border-[#0B192C] bg-[#0B192C] text-white'
@@ -267,8 +267,10 @@ export function IcebergArchitectureSection({ onStartForm }: IcebergArchitectureS
                         : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300 hover:bg-white'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{isEn ? layer.shortEn : layer.shortVi}</span>
+                    <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="whitespace-normal leading-snug">
+                      {isEn ? layer.shortEn : layer.shortVi}
+                    </span>
                   </button>
                 );
               })}
