@@ -2,31 +2,37 @@
  * Local & Preview Full-Stack Entrypoint (Port 3000)
  * Bridges Express requests to the exact same Web Standard Edge Core used by Cloudflare Workers,
  * mounting Vite middleware in development and serving dist/ in production.
+ *
+ * Fast-boot architecture: binds port 3000 immediately (< 250ms) and lazily warms up Vite + Edge
+ * modules in parallel so cold container restarts never hit dev-server startup timeouts.
  */
 
 import 'dotenv/config';
-import express, { type Request as ExpressRequest, type Response as ExpressResponse } from 'express';
+import express, {
+  type NextFunction,
+  type Request as ExpressRequest,
+  type Response as ExpressResponse,
+} from 'express';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
-import { createCloudflareD1RestAdapter } from './src/edge/cloudflareDb.ts';
-import {
-  type EdgeEnv,
-  handleEdgeApiRequest,
-  serveDynamicRobotsTxt,
-  serveDynamicSitemapXml,
-} from './src/edge/router.ts';
-import { buildSecurityHeaders } from './src/edge/security.ts';
-import { getLocalD1SqliteAdapter } from './src/server/localD1Sqlite.ts';
 
+import type { EdgeEnv } from './src/edge/router.ts';
 import type { R2BucketLike } from './src/services/agent/agentClient.ts';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 const LOCAL_R2_READY_DIR = path.resolve(process.cwd(), 'r2_ready_webp');
 const LOCAL_R2_UPLOAD_DIR = path.resolve(process.cwd(), '.data', 'r2');
+
+const FALLBACK_SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+};
 
 function resolveContainedPath(rootDir: string, key: string): string | null {
   const cleanKey = key.replace(/^\/+/, '');
@@ -93,15 +99,54 @@ function createLocalR2DiskAdapter(): R2BucketLike {
 
 const LOCAL_R2_ADAPTER = createLocalR2DiskAdapter();
 
-function getRuntimeEnv(): EdgeEnv {
+interface LoadedEdgeModules {
+  createCloudflareD1RestAdapter: typeof import('./src/edge/cloudflareDb.ts').createCloudflareD1RestAdapter;
+  handleEdgeApiRequest: typeof import('./src/edge/router.ts').handleEdgeApiRequest;
+  serveDynamicRobotsTxt: typeof import('./src/edge/router.ts').serveDynamicRobotsTxt;
+  serveDynamicSitemapXml: typeof import('./src/edge/router.ts').serveDynamicSitemapXml;
+  buildSecurityHeaders: typeof import('./src/edge/security.ts').buildSecurityHeaders;
+  getLocalD1SqliteAdapter: typeof import('./src/server/localD1Sqlite.ts').getLocalD1SqliteAdapter;
+}
+
+let edgeModulesPromise: Promise<LoadedEdgeModules> | null = null;
+let cachedBuildSecurityHeaders: LoadedEdgeModules['buildSecurityHeaders'] | null = null;
+
+function loadEdgeModules(): Promise<LoadedEdgeModules> {
+  if (!edgeModulesPromise) {
+    edgeModulesPromise = Promise.all([
+      import('./src/edge/cloudflareDb.ts'),
+      import('./src/edge/router.ts'),
+      import('./src/edge/security.ts'),
+      import('./src/server/localD1Sqlite.ts'),
+    ])
+      .then(([dbMod, routerMod, secMod, sqliteMod]) => {
+        cachedBuildSecurityHeaders = secMod.buildSecurityHeaders;
+        return {
+          createCloudflareD1RestAdapter: dbMod.createCloudflareD1RestAdapter,
+          handleEdgeApiRequest: routerMod.handleEdgeApiRequest,
+          serveDynamicRobotsTxt: routerMod.serveDynamicRobotsTxt,
+          serveDynamicSitemapXml: routerMod.serveDynamicSitemapXml,
+          buildSecurityHeaders: secMod.buildSecurityHeaders,
+          getLocalD1SqliteAdapter: sqliteMod.getLocalD1SqliteAdapter,
+        };
+      })
+      .catch((err) => {
+        edgeModulesPromise = null;
+        throw err;
+      });
+  }
+  return edgeModulesPromise;
+}
+
+function getRuntimeEnv(mods: LoadedEdgeModules): EdgeEnv {
   const cfAccountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
   const cfApiToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
   const cfD1Id = (process.env.CLOUDFLARE_D1_DATABASE_ID || '').trim();
 
   const useRemoteD1 = Boolean(cfAccountId && cfApiToken && cfD1Id);
   const coreDb = useRemoteD1
-    ? createCloudflareD1RestAdapter(cfAccountId, cfApiToken, cfD1Id)
-    : getLocalD1SqliteAdapter();
+    ? mods.createCloudflareD1RestAdapter(cfAccountId, cfApiToken, cfD1Id)
+    : mods.getLocalD1SqliteAdapter();
 
   return {
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
@@ -194,11 +239,19 @@ async function sendWebResponse(webResponse: Response, res: ExpressResponse): Pro
 }
 
 async function bridgeExpressToEdge(req: ExpressRequest, res: ExpressResponse): Promise<void> {
-  const webResponse = await handleEdgeApiRequest(toWebRequest(req), getRuntimeEnv());
-  await sendWebResponse(webResponse, res);
+  try {
+    const mods = await loadEdgeModules();
+    const webResponse = await mods.handleEdgeApiRequest(toWebRequest(req), getRuntimeEnv(mods));
+    await sendWebResponse(webResponse, res);
+  } catch (error) {
+    console.error('[server] Edge API bridge error:', error);
+    if (!res.headersSent) {
+      res.status(500).json({ ok: false, error: 'Internal edge gateway error' });
+    }
+  }
 }
 
-async function startServer() {
+function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
   app.disable('x-powered-by');
@@ -206,14 +259,23 @@ async function startServer() {
 
   // Mount dynamic SEO /robots.txt and /sitemap.xml identical to Cloudflare Workers Edge
   app.get('/robots.txt', (req, res) => {
-    void serveDynamicRobotsTxt(toWebRequest(req), getRuntimeEnv()).then((r) =>
-      sendWebResponse(r, res)
-    );
+    void loadEdgeModules()
+      .then((mods) => mods.serveDynamicRobotsTxt(toWebRequest(req), getRuntimeEnv(mods)))
+      .then((r) => sendWebResponse(r, res))
+      .catch((error) => {
+        console.error('[server] robots.txt error:', error);
+        if (!res.headersSent) res.status(500).type('text/plain').send('User-agent: *\nAllow: /\n');
+      });
   });
+
   app.get('/sitemap.xml', (req, res) => {
-    void serveDynamicSitemapXml(toWebRequest(req), getRuntimeEnv()).then((r) =>
-      sendWebResponse(r, res)
-    );
+    void loadEdgeModules()
+      .then((mods) => mods.serveDynamicSitemapXml(toWebRequest(req), getRuntimeEnv(mods)))
+      .then((r) => sendWebResponse(r, res))
+      .catch((error) => {
+        console.error('[server] sitemap.xml error:', error);
+        if (!res.headersSent) res.status(500).type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>');
+      });
   });
 
   // Mount unified /api/* Edge Gateway routes
@@ -223,7 +285,9 @@ async function startServer() {
 
   // Apply non-API security headers (keeping iframe preview compatible)
   app.use((_req, res, next) => {
-    const headers = buildSecurityHeaders(false);
+    const headers = cachedBuildSecurityHeaders
+      ? cachedBuildSecurityHeaders(false)
+      : FALLBACK_SECURITY_HEADERS;
     for (const [k, v] of Object.entries(headers)) {
       if (k !== 'Content-Security-Policy' || IS_PROD) {
         res.setHeader(k, v);
@@ -280,15 +344,31 @@ export class ErrorOverlay {}
       });
     }
 
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: hmrDisabled ? false : { server: httpServer },
-        watch: hmrDisabled ? null : {},
-      },
-      appType: 'spa',
+    // Lazily initialize Vite in middlewareMode so port 3000 opens immediately on cold boot.
+    // Any incoming frontend request seamlessly awaits vitePromise before delegating.
+    const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: hmrDisabled ? false : { server: httpServer },
+          watch: hmrDisabled ? null : {},
+        },
+        appType: 'spa',
+      })
+    );
+
+    app.use((req: ExpressRequest, res: ExpressResponse, next: NextFunction) => {
+      vitePromise
+        .then((vite) => {
+          vite.middlewares(req, res, next);
+        })
+        .catch((err) => {
+          console.error('[server] Vite middleware initialization error:', err);
+          if (!res.headersSent) {
+            res.status(500).send('Development bundler failed to initialize.');
+          }
+        });
     });
-    app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
@@ -304,7 +384,16 @@ export class ErrorOverlay {}
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);
+    // Pre-warm Edge modules in the background immediately after port 3000 is open
+    void loadEdgeModules().catch((err) => {
+      console.error('[server] Background edge module warmup failed:', err);
+    });
   });
 }
 
-void startServer();
+try {
+  startServer();
+} catch (error) {
+  console.error('[server] Fatal startup error:', error);
+  process.exit(1);
+}
