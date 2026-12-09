@@ -14,13 +14,17 @@ import {
   type Phase1BatchPostItem,
   type Phase1MediaManifestItem,
 } from './phase1ArticlesPack.ts';
+import { PHASE2_BATCH_PACK } from './phase2ArticlesPack.ts';
 
-const PHASE1_POST_BY_SLUG = new Map<string, Phase1BatchPostItem>(
-  PHASE1_BATCH_PACK.posts.map((p) => [p.slug, p]),
+const VERIFIED_POST_BY_SLUG = new Map<string, Phase1BatchPostItem>(
+  [...PHASE1_BATCH_PACK.posts, ...PHASE2_BATCH_PACK.posts].map((p) => [p.slug, p]),
 );
 
-const PHASE1_MEDIA_BY_KEY = new Map<string, Phase1MediaManifestItem>(
-  (PHASE1_BATCH_PACK.media_manifest || []).map((m) => [m.r2_key, m]),
+const VERIFIED_MEDIA_BY_KEY = new Map<string, Phase1MediaManifestItem>(
+  [
+    ...(PHASE1_BATCH_PACK.media_manifest || []),
+    ...(PHASE2_BATCH_PACK.media_manifest || []),
+  ].map((m) => [m.r2_key, m]),
 );
 
 export type CmsTopicClusterId =
@@ -1318,10 +1322,11 @@ function build210MediaBlueprints(): Cms210MediaBlueprint[] {
     const isFlagship = DAY_1_FLAGSHIP_ORDERS.has(entry.order);
     const pPrefix = `cms/p${entry.phase}/${entry.slug}`;
 
-    const p1Cover = PHASE1_MEDIA_BY_KEY.get(`${pPrefix}/cover.webp`);
-    const p1Fig1 = PHASE1_MEDIA_BY_KEY.get(`${pPrefix}/fig-01.webp`);
-    const p1Fig2 = PHASE1_MEDIA_BY_KEY.get(`${pPrefix}/fig-02.webp`);
-    const p1Fig3 = PHASE1_MEDIA_BY_KEY.get(`${pPrefix}/fig-03.webp`);
+    const p1Cover = VERIFIED_MEDIA_BY_KEY.get(`${pPrefix}/cover.webp`);
+    const p1Fig1 = VERIFIED_MEDIA_BY_KEY.get(`${pPrefix}/fig-01.webp`);
+    const p1Fig2 = VERIFIED_MEDIA_BY_KEY.get(`${pPrefix}/fig-02.webp`);
+    const p1Fig3 = VERIFIED_MEDIA_BY_KEY.get(`${pPrefix}/fig-03.webp`);
+    const verifiedTitle = VERIFIED_POST_BY_SLUG.get(entry.slug)?.title || entry.title;
 
     // 1. Cover (1200x630)
     list.push({
@@ -1329,7 +1334,7 @@ function build210MediaBlueprints(): Cms210MediaBlueprint[] {
       r2Key: `${pPrefix}/cover.webp`,
       postOrder: entry.order,
       postSlug: entry.slug,
-      postTitle: PHASE1_POST_BY_SLUG.get(entry.slug)?.title || entry.title,
+      postTitle: verifiedTitle,
       phase: entry.phase,
       topicCluster: entry.topicCluster,
       role: 'cover',
@@ -1352,7 +1357,7 @@ function build210MediaBlueprints(): Cms210MediaBlueprint[] {
       r2Key: `${pPrefix}/fig-01.webp`,
       postOrder: entry.order,
       postSlug: entry.slug,
-      postTitle: PHASE1_POST_BY_SLUG.get(entry.slug)?.title || entry.title,
+      postTitle: verifiedTitle,
       phase: entry.phase,
       topicCluster: entry.topicCluster,
       role: 'inline_1',
@@ -1371,7 +1376,7 @@ function build210MediaBlueprints(): Cms210MediaBlueprint[] {
       r2Key: `${pPrefix}/fig-02.webp`,
       postOrder: entry.order,
       postSlug: entry.slug,
-      postTitle: PHASE1_POST_BY_SLUG.get(entry.slug)?.title || entry.title,
+      postTitle: verifiedTitle,
       phase: entry.phase,
       topicCluster: entry.topicCluster,
       role: 'inline_2',
@@ -1384,7 +1389,7 @@ function build210MediaBlueprints(): Cms210MediaBlueprint[] {
       isDay1Flagship: isFlagship,
     });
 
-    // 4. Optional Inline Fig-03 (ensures every fig-03 in matrix or Phase 1 manifest is indexed)
+    // 4. Optional Inline Fig-03 (ensures every fig-03 in matrix or verified phase manifests is indexed)
     if (entry.fig3Scene || p1Fig3) {
       const fig3Scene = p1Fig3?.caption || entry.fig3Scene || 'Minh họa kỹ thuật bổ sung';
       list.push({
@@ -1392,7 +1397,7 @@ function build210MediaBlueprints(): Cms210MediaBlueprint[] {
         r2Key: `${pPrefix}/fig-03.webp`,
         postOrder: entry.order,
         postSlug: entry.slug,
-        postTitle: PHASE1_POST_BY_SLUG.get(entry.slug)?.title || entry.title,
+        postTitle: verifiedTitle,
         phase: entry.phase,
         topicCluster: entry.topicCluster,
         role: 'inline_3',
@@ -1606,7 +1611,7 @@ export function buildAll60CmsArticles(
   const nowIso = baseDate.toISOString();
 
   return CMS_60_ARTICLE_MATRIX.map((entry) => {
-    const p1 = PHASE1_POST_BY_SLUG.get(entry.slug);
+    const p1 = VERIFIED_POST_BY_SLUG.get(entry.slug);
     const prevEntry = ENTRY_BY_ORDER.get(entry.order - 1);
     const nextEntry = ENTRY_BY_ORDER.get(entry.order + 1);
     const defaultRelatedSlugs = entry.relatedOrders

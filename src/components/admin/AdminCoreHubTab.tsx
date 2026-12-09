@@ -33,6 +33,7 @@ import {
 } from '../../services/cmsDynamicService';
 import { CMS_TOPIC_CLUSTERS, type CmsTopicClusterId } from '../../data/cms60ArticlesMatrix';
 import { PHASE1_BATCH_PACK } from '../../data/phase1ArticlesPack';
+import { PHASE2_BATCH_PACK } from '../../data/phase2ArticlesPack';
 import { sanitizeSku, sanitizeSlug } from '../../services/corePlatformService';
 import type {
   CmsIntegrityAuditReport,
@@ -340,22 +341,29 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     }
   };
 
-  const handleImportPhase1VerifiedPack = async () => {
+  const handleImportVerifiedPhasePack = async (phase: 1 | 2) => {
+    const pack = phase === 1 ? PHASE1_BATCH_PACK : PHASE2_BATCH_PACK;
+    const rangeLabel = phase === 1 ? 'Bài 01–20' : 'Bài 21–40';
+    const mediaCount = pack.media_manifest?.length || 0;
     setBatchImporting(true);
     try {
       const report = await batchImportCmsPosts(
-        PHASE1_BATCH_PACK.posts as unknown as Array<Record<string, unknown>>,
-        PHASE1_BATCH_PACK.media_manifest as unknown as Array<Record<string, unknown>>,
+        pack.posts as unknown as Array<Record<string, unknown>>,
+        pack.media_manifest as unknown as Array<Record<string, unknown>>,
       );
       await refreshFromCloudflareD1();
       setShowBatchModal(false);
       setBatchJsonText('');
       setBatchFileSummary(null);
       onNotify(
-        `Đã nạp trọn bộ Giai đoạn 1 (Bài 01–20): Thêm mới ${report.imported}, Cập nhật ${report.updated}, Bỏ qua ${report.skipped} (64 ảnh R2 đã đồng bộ metadata).`,
+        `Đã nạp trọn bộ Giai đoạn ${phase} (${rangeLabel}): Thêm mới ${report.imported}, Cập nhật ${report.updated}, Bỏ qua ${report.skipped} (${mediaCount} ảnh R2 đã đồng bộ metadata).`,
       );
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Lỗi nạp gói Giai đoạn 1 lên Cloudflare D1.');
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : `Lỗi nạp gói Giai đoạn ${phase} lên Cloudflare D1.`,
+      );
     } finally {
       setBatchImporting(false);
     }
@@ -1145,7 +1153,7 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                   <button
                     type="button"
                     disabled={batchImporting}
-                    onClick={() => void handleImportPhase1VerifiedPack()}
+                    onClick={() => void handleImportVerifiedPhasePack(1)}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#162a47] disabled:opacity-50"
                   >
                     {batchImporting ? (
@@ -1153,7 +1161,20 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                     ) : (
                       <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                     )}
-                    <span>Nạp 1-Click Gói Giai đoạn 1 (Bài 01–20 chuẩn kiểm định)</span>
+                    <span>Nạp 1-Click GĐ1 (Bài 01–20)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={batchImporting}
+                    onClick={() => void handleImportVerifiedPhasePack(2)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
+                  >
+                    {batchImporting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-sky-300" />
+                    )}
+                    <span>Nạp 1-Click GĐ2 (Bài 21–40)</span>
                   </button>
                 </div>
 
