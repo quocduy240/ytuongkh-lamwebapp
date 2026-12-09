@@ -45,7 +45,7 @@ export function PlaybookDrawer({
       onClick={onClose}
     >
       <aside
-        className="flex h-[88dvh] sm:h-full w-full sm:max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-slate-200 bg-white shadow-2xl"
+        className={`flex h-[88dvh] sm:h-full w-full ${mode === 'backend' ? 'sm:max-w-lg' : 'sm:max-w-md'} flex-col overflow-hidden rounded-t-3xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-slate-200 bg-white shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
@@ -86,7 +86,7 @@ export function PlaybookDrawer({
             >
               <h3 className="font-display text-sm font-bold text-[#0B192C]">
                 <span className="mr-1.5 font-mono text-xs text-[#C8102E] tabular-nums">
-                  0{idx + 1}.
+                  {String(idx + 1).padStart(2, '0')}.
                 </span>
                 {entry.title[lang]}
               </h3>

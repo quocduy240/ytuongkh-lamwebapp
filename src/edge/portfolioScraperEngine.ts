@@ -912,3 +912,118 @@ export function sanitizeCompletedProjectsList(
     ? cleaned.sort((a, b) => a.displayOrder - b.displayOrder)
     : DEFAULT_COMPLETED_PROJECTS;
 }
+
+/**
+ * 100% Pure-Code, SSRF-Guarded Live Preview HTML Proxy Helper.
+ * Used as an isolated fallback when a showcase website sends `X-Frame-Options: DENY/SAMEORIGIN`
+ * or restrictive `CSP frame-ancestors` so Admin/Visitors can still inspect the real site
+ * inside Desktop / Tablet / Mobile device mockups safely (served with opaque-origin CSP sandbox).
+ */
+export async function fetchLivePreviewHtmlPureCode(
+  rawUrl: string
+): Promise<
+  | { ok: true; html: string; finalUrl: string }
+  | { ok: false; error: string; status?: number }
+> {
+  const validated = normalizeAndValidatePublicUrl(rawUrl);
+  if (!validated.ok) {
+    return { ok: false, error: validated.error, status: 400 };
+  }
+
+  let currentUrl = validated.url;
+  let finalResponse: Response | null = null;
+
+  for (let hop = 0; hop <= 3; hop++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    try {
+      const resp = await fetch(currentUrl.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7',
+          'User-Agent':
+            'Mozilla/5.0 (compatible; DuyVoStudioPreview/1.0; +https://ytuongkh.duyvo.win)',
+        },
+      });
+      clearTimeout(timeoutId);
+
+      if (resp.status >= 300 && resp.status < 400) {
+        const loc = resp.headers.get('location');
+        if (!loc || hop === 3) {
+          return { ok: false, error: 'Trang đích chuyển hướng quá nhiều lần.', status: 502 };
+        }
+        const nextUrl = new URL(loc, currentUrl);
+        const hopCheck = normalizeAndValidatePublicUrl(nextUrl.toString());
+        if (!hopCheck.ok) {
+          return {
+            ok: false,
+            error: 'Chặn chuyển hướng sang địa chỉ không công khai (SSRF Guard).',
+            status: 403,
+          };
+        }
+        currentUrl = hopCheck.url;
+        continue;
+      }
+
+      finalResponse = resp;
+      break;
+    } catch {
+      clearTimeout(timeoutId);
+      return {
+        ok: false,
+        error: 'Không thể kết nối tới website đích (hết thời gian chờ hoặc lỗi mạng).',
+        status: 504,
+      };
+    }
+  }
+
+  if (!finalResponse) {
+    return { ok: false, error: 'Không nhận được phản hồi từ website đích.', status: 502 };
+  }
+
+  const contentType = (finalResponse.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('text/html') && !contentType.includes('application/xhtml+xml')) {
+    return {
+      ok: false,
+      error: 'URL đích không trả về tài liệu HTML hợp lệ để mô phỏng.',
+      status: 415,
+    };
+  }
+
+  let html = '';
+  try {
+    html = (await finalResponse.text()).slice(0, 520_000);
+  } catch {
+    return { ok: false, error: 'Lỗi đọc nội dung HTML từ website đích.', status: 502 };
+  }
+
+  // Strip restrictive meta CSP / X-Frame-Options tags inside HTML head
+  html = html
+    .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, '')
+    .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?x-frame-options["']?[^>]*>/gi, '');
+
+  // Compute canonical directory base URL so relative assets (CSS, JS, images, fonts) resolve cleanly
+  const dirPath = currentUrl.pathname.endsWith('/')
+    ? currentUrl.pathname
+    : currentUrl.pathname.replace(/[^/]*$/, '');
+  const baseHref = `${currentUrl.origin}${dirPath}`.replace(/"/g, '&quot;');
+  const baseTag = `<base href="${baseHref}" target="_blank">`;
+
+  if (!/<base\b/i.test(html)) {
+    if (/<head\b[^>]*>/i.test(html)) {
+      html = html.replace(/<head\b[^>]*>/i, (match) => `${match}\n${baseTag}`);
+    } else {
+      html = `${baseTag}\n${html}`;
+    }
+  }
+
+  return {
+    ok: true,
+    html,
+    finalUrl: currentUrl.toString(),
+  };
+}
+

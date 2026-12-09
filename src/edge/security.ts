@@ -158,7 +158,7 @@ export function buildSecurityHeaders(isApiRoute: boolean): Record<string, string
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
       "connect-src 'self' https://phantichwebsite.duyvo.win https://*.googleapis.com https://*.googleusercontent.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://apis.google.com https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://script.google.com https://script.googleusercontent.com https://challenges.cloudflare.com",
-      "frame-src 'self' https://phantichwebsite.duyvo.win https://challenges.cloudflare.com https://*.firebaseapp.com https://accounts.google.com",
+      "frame-src 'self' https:",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",

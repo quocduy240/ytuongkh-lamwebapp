@@ -181,7 +181,10 @@ import {
   saveSeoConfigAtEdge,
   type SitemapCmsPost,
 } from './seoEngine.ts';
-import { scrapePublicWebsitePureCode } from './portfolioScraperEngine.ts';
+import {
+  fetchLivePreviewHtmlPureCode,
+  scrapePublicWebsitePureCode,
+} from './portfolioScraperEngine.ts';
 import {
   createEdgeAgentSseStream,
   type EdgeExecutionContextLike,
@@ -793,6 +796,52 @@ export async function handleEdgeApiRequest(
         'Cache-Control': 'no-store',
       }
     );
+  }
+
+  // Route 1G1: GET /api/edge/portfolio-live-preview?url=... — 100% Pure-Code Sandboxed Live Preview Proxy
+  // Allows Device Frame preview even for external sites enforcing X-Frame-Options/CSP frame-ancestors,
+  // strictly isolated via opaque-origin CSP sandbox (cannot access our origin's cookies/storage/APIs).
+  if (pathname === '/api/edge/portfolio-live-preview' && method === 'GET') {
+    const rl = checkSlidingWindowRateLimit(`preview_proxy:${clientIp}`, 40);
+    if (!rl.allowed) {
+      return new Response('Quá nhiều yêu cầu tải khung xem trước. Vui lòng thử lại sau ít giây.', {
+        status: 429,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Retry-After': String(rl.retryAfterSeconds),
+        },
+      });
+    }
+
+    const rawTarget = url.searchParams.get('url') || '';
+    const previewRes = await fetchLivePreviewHtmlPureCode(rawTarget);
+    if (!previewRes.ok) {
+      const safeErr = previewRes.error.replace(/[<>&"]/g, '');
+      return new Response(
+        `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0b192c;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center}.card{max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px}h2{margin:0 0 8px;font-size:16px}p{margin:0;font-size:13px;color:#475569;line-height:1.5}</style></head><body><div class="card"><h2>Không thể tải bản xem trước qua Proxy</h2><p>${safeErr}</p></div></body></html>`,
+        {
+          status: previewRes.status || 422,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'X-Robots-Tag': 'noindex, nofollow, noarchive',
+            'Cache-Control': 'no-store',
+          },
+        }
+      );
+    }
+
+    return new Response(previewRes.html, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'X-Robots-Tag': 'noindex, nofollow, noarchive',
+        'Cache-Control': 'private, max-age=60',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        // Opaque-origin sandbox guarantees third-party scripts CANNOT access Admin cookies/localStorage
+        'Content-Security-Policy':
+          'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation',
+      },
+    });
   }
 
   // Route 1G2: POST /api/edge/cf-provision-demo — Admin-only 1-Click Cloudflare D1 + KV + R2 Provisioner

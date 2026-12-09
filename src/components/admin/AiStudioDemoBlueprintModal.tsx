@@ -48,20 +48,25 @@ import {
 import {
   buildContextualDemoCredentials,
   buildDemoBlueprintFilename,
+  buildProgressiveUpgradeFilename,
   buildRefinementBlueprintFilename,
   CloudflareAddonServiceId,
   CloudflareInfraConfig,
+  DEFAULT_GEMINI_UPGRADE_TASK_URL,
   DemoLoginContextMode,
   generateAiStudioCloudflareDemoMd,
+  generateAiStudioProgressiveUpgradeMd,
   generateAiStudioQaAuditPrompts,
   generateAiStudioRefinementMd,
   generateCloudflareDeployCommands,
   generateCloudflareInfraInjectionPrompt,
   generateClientZaloDemoMessage,
   generateClientZaloRefinementUpdateMessage,
+  generateGeminiDemoAnalysisPrompt,
   generateGithubActionsCloudflareWorkflow,
   INIT_CF_PROJECT_BASH_SCRIPT,
   parseInitCfProjectOutput,
+  ProgressiveUpgradeRoundRecord,
   resolveAdaptiveCloudflareStack,
   resolveDemoVsProductionUrls,
   sanitizeCloudflareProjectSlug,
@@ -71,7 +76,13 @@ import {
 import { normalizeZaloDirectUrl } from '../../utils/packageEstimator';
 import { downloadTextFile } from '../../utils/promptGenerator';
 
-export type AiStudioWorkbenchTab = 'blueprint' | 'cloudflare' | 'qa' | 'zalo' | 'refine';
+export type AiStudioWorkbenchTab =
+  | 'blueprint'
+  | 'cloudflare'
+  | 'qa'
+  | 'zalo'
+  | 'refine'
+  | 'upgrade';
 
 interface AiStudioDemoBlueprintModalProps {
   isOpen: boolean;
@@ -93,6 +104,7 @@ interface AiStudioDemoBlueprintModalProps {
 }
 
 const LOCAL_INFRA_CACHE_PREFIX = 'ytuongkh_cf_demo_infra_v1_';
+export const UPGRADE_LOOP_STORAGE_PREFIX = 'ytuongkh_upgrade_loop_v1_';
 
 interface SavedLocalInfraState {
   projectSlug?: string;
@@ -103,6 +115,14 @@ interface SavedLocalInfraState {
   demoLiveUrl?: string;
   loginMode?: DemoLoginContextMode;
   customPassword?: string;
+}
+
+export interface SavedUpgradeLoopState {
+  currentRound: number;
+  geminiTaskUrl: string;
+  focusGoal: string;
+  geminiProposalMd: string;
+  history: ProgressiveUpgradeRoundRecord[];
 }
 
 export function AiStudioDemoBlueprintModal({
@@ -179,11 +199,74 @@ export function AiStudioDemoBlueprintModal({
   const [markingBatchDone, setMarkingBatchDone] = useState(false);
   const [customAddonIds, setCustomAddonIds] = useState<CloudflareAddonServiceId[] | null>(null);
 
+  // Progressive Upgrade Loop (Gemini Audit -> .md -> AI Studio -> Deploy -> Round N+1)
+  const upgradeLoopStorageKey = `${UPGRADE_LOOP_STORAGE_PREFIX}${record.requestCode}`;
+  const [upgradeRound, setUpgradeRound] = useState<number>(1);
+  const [geminiTaskUrl, setGeminiTaskUrl] = useState<string>(DEFAULT_GEMINI_UPGRADE_TASK_URL);
+  const [upgradeFocusGoal, setUpgradeFocusGoal] = useState<string>('');
+  const [geminiProposalMd, setGeminiProposalMd] = useState<string>('');
+  const [upgradeHistory, setUpgradeHistory] = useState<ProgressiveUpgradeRoundRecord[]>([]);
+  const [showGeminiPromptPreview, setShowGeminiPromptPreview] = useState<boolean>(false);
+
   // Reset manual Cloudflare addon overrides & provision result when switching to another client brief
   useEffect(() => {
     setCustomAddonIds(null);
     setCfProvisionResult(null);
   }, [record.requestCode]);
+
+  // Hydrate per-project Progressive Upgrade Loop state
+  useEffect(() => {
+    if (!isOpen) return;
+    try {
+      const raw = localStorage.getItem(upgradeLoopStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<SavedUpgradeLoopState>;
+        setUpgradeRound(
+          typeof parsed.currentRound === 'number' && parsed.currentRound >= 1
+            ? Math.floor(parsed.currentRound)
+            : 1
+        );
+        setGeminiTaskUrl(parsed.geminiTaskUrl?.trim() || DEFAULT_GEMINI_UPGRADE_TASK_URL);
+        setUpgradeFocusGoal(parsed.focusGoal || '');
+        setGeminiProposalMd(parsed.geminiProposalMd || '');
+        setUpgradeHistory(Array.isArray(parsed.history) ? parsed.history : []);
+        return;
+      }
+    } catch {
+      // Ignore parse errors
+    }
+    setUpgradeRound(1);
+    setGeminiTaskUrl(DEFAULT_GEMINI_UPGRADE_TASK_URL);
+    setUpgradeFocusGoal('');
+    setGeminiProposalMd('');
+    setUpgradeHistory([]);
+  }, [isOpen, upgradeLoopStorageKey]);
+
+  // Persist per-project Progressive Upgrade Loop state
+  useEffect(() => {
+    if (!isOpen) return;
+    try {
+      const payload: SavedUpgradeLoopState = {
+        currentRound: upgradeRound,
+        geminiTaskUrl: geminiTaskUrl.trim() || DEFAULT_GEMINI_UPGRADE_TASK_URL,
+        focusGoal: upgradeFocusGoal,
+        geminiProposalMd,
+        history: upgradeHistory,
+      };
+      localStorage.setItem(upgradeLoopStorageKey, JSON.stringify(payload));
+      window.dispatchEvent(new Event('ytuongkh:upgrade-loop-updated'));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    isOpen,
+    upgradeLoopStorageKey,
+    upgradeRound,
+    geminiTaskUrl,
+    upgradeFocusGoal,
+    geminiProposalMd,
+    upgradeHistory,
+  ]);
 
   // Sync active tab when opened directly from a specific Handbook step
   useEffect(() => {
@@ -577,7 +660,113 @@ export function AiStudioDemoBlueprintModal({
     [record, displayFormData, infraConfig, credentials, adminSettings.demoFactory.demoTtlDays]
   );
 
+  const upgradeFilename = useMemo(
+    () => buildProgressiveUpgradeFilename(cleanSlug, upgradeRound),
+    [cleanSlug, upgradeRound]
+  );
+
+  const geminiAnalysisPrompt = useMemo(
+    () =>
+      generateGeminiDemoAnalysisPrompt({
+        record,
+        formData: displayFormData,
+        projectSlug: cleanSlug,
+        demoLiveUrl: urlMap.demoUrl,
+        productionUrl: urlMap.productionUrl,
+        roundNumber: upgradeRound,
+        stackSummaryLine: adaptiveStack.stackSummaryLine,
+        focusGoal: upgradeFocusGoal,
+        previousRounds: upgradeHistory,
+      }),
+    [
+      record,
+      displayFormData,
+      cleanSlug,
+      urlMap.demoUrl,
+      urlMap.productionUrl,
+      upgradeRound,
+      adaptiveStack.stackSummaryLine,
+      upgradeFocusGoal,
+      upgradeHistory,
+    ]
+  );
+
+  const progressiveUpgradeMarkdown = useMemo(
+    () =>
+      generateAiStudioProgressiveUpgradeMd({
+        record,
+        formData: displayFormData,
+        projectSlug: cleanSlug,
+        demoLiveUrl: urlMap.demoUrl,
+        productionUrl: urlMap.productionUrl,
+        roundNumber: upgradeRound,
+        geminiProposalMd,
+        focusGoal: upgradeFocusGoal,
+        previousRounds: upgradeHistory,
+      }),
+    [
+      record,
+      displayFormData,
+      cleanSlug,
+      urlMap.demoUrl,
+      urlMap.productionUrl,
+      upgradeRound,
+      geminiProposalMd,
+      upgradeFocusGoal,
+      upgradeHistory,
+    ]
+  );
+
   if (!isOpen) return null;
+
+  const handlePasteGeminiProposal = async () => {
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (!clip.trim()) {
+        onNotify('Bộ nhớ tạm đang trống — hãy copy đề xuất .md từ Gemini trước.');
+        return;
+      }
+      setGeminiProposalMd(clip);
+      onNotify(`Đã dán đề xuất nâng cấp Vòng #${upgradeRound} từ Gemini (${clip.split('\n').length} dòng)!`);
+    } catch {
+      onNotify('Trình duyệt chặn đọc Clipboard tự động — vui lòng bấm vào ô văn bản và nhấn Ctrl/Cmd + V.');
+    }
+  };
+
+  const handleCompleteUpgradeRoundAndAdvance = () => {
+    const firstMeaningfulLine =
+      geminiProposalMd
+        .split('\n')
+        .map((l) => l.replace(/^[#>*\-\s]+/, '').trim())
+        .find((l) => l.length >= 12) ||
+      upgradeFocusGoal.trim() ||
+      `Hoàn tất nâng cấp Vòng #${upgradeRound} theo phân tích Gemini`;
+
+    const summary =
+      firstMeaningfulLine.length > 140
+        ? `${firstMeaningfulLine.slice(0, 137)}...`
+        : firstMeaningfulLine;
+
+    const completedRecord: ProgressiveUpgradeRoundRecord = {
+      roundNumber: upgradeRound,
+      demoUrl: urlMap.demoUrl,
+      focusGoal: upgradeFocusGoal.trim() || undefined,
+      proposalSummary: summary,
+      completedAt: new Date().toISOString(),
+    };
+
+    const nextRound = upgradeRound + 1;
+    setUpgradeHistory((prev) => [
+      ...prev.filter((r) => r.roundNumber !== upgradeRound),
+      completedRecord,
+    ]);
+    setUpgradeRound(nextRound);
+    setGeminiProposalMd('');
+    setUpgradeFocusGoal('');
+    onNotify(
+      `Đã chốt Deploy Nâng cấp #${upgradeRound}! Hệ thống sẵn sàng cho Vòng Nâng cấp #${nextRound}.`
+    );
+  };
 
   const handleProvisionCloudflareDirect = async () => {
     setProvisioningCfInfra(true);
@@ -977,7 +1166,7 @@ export function AiStudioDemoBlueprintModal({
           </div>
 
           <nav
-            className="grid grid-cols-2 gap-1.5 sm:grid-cols-5"
+            className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6"
             aria-label="Quy trình Build Demo AI Studio"
           >
             {(
@@ -1011,6 +1200,12 @@ export function AiStudioDemoBlueprintModal({
                   num: '05',
                   label: isEn ? 'Feedback → .md' : 'Góp ý → .md Sửa',
                   sub: `${unifiedFeedbackItems.length} góp ý`,
+                },
+                {
+                  id: 'upgrade',
+                  num: '06',
+                  label: isEn ? 'Upgrade Loop' : 'Vòng Nâng cấp',
+                  sub: `Nâng cấp #${upgradeRound}`,
                 },
               ] as Array<{ id: AiStudioWorkbenchTab; num: string; label: string; sub: string }>
             ).map((tab) => {
@@ -2165,6 +2360,322 @@ export function AiStudioDemoBlueprintModal({
                           <span>Đánh dấu đã cập nhật xong</span>
                         </button>
                       )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: PROGRESSIVE UPGRADE LOOP (GEMINI AUDIT -> .MD -> AI STUDIO -> DEPLOY -> REPEAT) */}
+          {activeTab === 'upgrade' && (
+            <div className="space-y-4">
+              {/* Top Loop Banner + Round Counter */}
+              <div className="rounded-xl border border-slate-200 bg-[#0B192C] p-4 text-white space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-[#FCA5A5] shrink-0" />
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#FCA5A5]">
+                        VÒNG LẶP NÂNG CẤP DẦN · KAIZEN LOOP
+                      </span>
+                    </div>
+                    <h3 className="font-display text-sm sm:text-base font-extrabold">
+                      Nâng cấp #{upgradeRound} — Phân tích Gemini → Xuất .md → AI Studio → Deploy → Lặp lại
+                    </h3>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Tiếp bước ngay sau khi bản Demo chạy live: chép Link Demo cho Task Gemini phân tích, dán đề xuất <code>.md</code> vào đây để đóng gói chuẩn Anti-Regression + Cloudflare cho AI Studio nâng cấp, deploy xong chuyển ngay sang <strong>Nâng cấp #{upgradeRound + 1}</strong> để trang web hoàn thiện dần.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white">
+                      <span>Vòng nâng cấp #</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        value={upgradeRound}
+                        onChange={(e) =>
+                          setUpgradeRound(Math.max(1, Number(e.target.value) || 1))
+                        }
+                        className="w-12 rounded bg-white px-1.5 py-0.5 text-center font-mono text-xs font-bold text-[#0B192C]"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {/* 4-Step Visual Loop Flow */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/15 pt-2.5 text-[11px] font-semibold text-slate-200">
+                  <span className="text-emerald-300">A. Copy Link Demo → Gemini</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                  <span>B. Dán Đề xuất .md</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                  <span>C. Copy .md → AI Studio</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                  <span>D. Push GitHub / Deploy → Sang Nâng cấp #{upgradeRound + 1}</span>
+                </div>
+              </div>
+
+              {/* Completed Rounds History Timeline (when >= 1 round done) */}
+              {upgradeHistory.length > 0 && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-2">
+                  <p className="font-display text-xs font-bold text-emerald-900">
+                    Lịch sử tiến hóa đã deploy ({upgradeHistory.length} vòng hoàn tất — tự động gắn ngữ cảnh để Vòng #{upgradeRound} không lặp lại)
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {upgradeHistory.map((item) => (
+                      <div
+                        key={item.roundNumber}
+                        className="rounded-lg border border-emerald-200/80 bg-white px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-emerald-700">
+                            Nâng cấp #{item.roundNumber} ✓
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                            {new Date(item.completedAt).toLocaleDateString('vi-VN')}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-slate-700 leading-relaxed line-clamp-2">
+                          {item.proposalSummary}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* STEP A: Copy Live Demo URL + Prompt & Open Gemini Analysis Task */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h4 className="font-display text-xs sm:text-sm font-bold text-[#0B192C]">
+                      Bước A · Chép Link Demo Live &amp; Gửi Task Gemini Phân tích (Vòng #{upgradeRound})
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Bấm nút đỏ để tự copy sẵn Link Demo + Prompt phân tích Vòng #{upgradeRound} (kèm lịch sử các vòng trước) và mở thẳng Task Gemini.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyText(
+                          'upgrade-demo-url-only',
+                          urlMap.demoUrl,
+                          `Đã chép Link Demo: ${urlMap.demoUrl}`
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap"
+                    >
+                      {copiedKey === 'upgrade-demo-url-only' ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 text-slate-500" />
+                      )}
+                      <span>Chỉ Copy Link Demo</span>
+                    </button>
+                    <a
+                      href={geminiTaskUrl.trim() || DEFAULT_GEMINI_UPGRADE_TASK_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() =>
+                        void copyText(
+                          'upgrade-gemini-prompt',
+                          geminiAnalysisPrompt,
+                          `Đã chép Link Demo + Prompt phân tích Nâng cấp #${upgradeRound} & mở Task Gemini — chỉ cần dán (Ctrl/Cmd+V)!`
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#A50D26] whitespace-nowrap"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Copy Link + Prompt &amp; Mở Gemini</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600">
+                      Link Demo đang chạy (Live URL gửi Gemini phân tích)
+                    </label>
+                    <input
+                      type="url"
+                      value={demoLiveUrl}
+                      onChange={(e) => setDemoLiveUrl(e.target.value)}
+                      placeholder={`https://demo-${cleanSlug}.${baseDomain}`}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs text-[#0B192C]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600">
+                      Link Task Gemini Phân tích
+                    </label>
+                    <input
+                      type="url"
+                      value={geminiTaskUrl}
+                      onChange={(e) => setGeminiTaskUrl(e.target.value)}
+                      placeholder={DEFAULT_GEMINI_UPGRADE_TASK_URL}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs text-[#0B192C]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600">
+                    Mục tiêu trọng tâm riêng cho Vòng Nâng cấp #{upgradeRound} (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={upgradeFocusGoal}
+                    onChange={(e) => setUpgradeFocusGoal(e.target.value)}
+                    placeholder={
+                      upgradeRound === 1
+                        ? 'VD: Làm sắc nét Hero 5 giây đầu, tối ưu UX đặt lịch Mobile 375px và độ mượt Backend...'
+                        : 'VD: Đẩy sâu 7/10 vận hành, tối ưu tốc độ cache KV, SEO OpenGraph và độ tin cậy chốt đơn...'
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-[#0B192C]"
+                  />
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowGeminiPromptPreview((prev) => !prev)}
+                    className="text-xs font-semibold text-[#0B192C] underline-offset-2 hover:underline"
+                  >
+                    {showGeminiPromptPreview
+                      ? 'Ẩn nội dung Prompt gửi Gemini'
+                      : 'Xem trước nội dung Prompt gửi Task Gemini'}
+                  </button>
+                  {showGeminiPromptPreview && (
+                    <pre className="mt-2 max-h-52 overflow-auto rounded-lg border border-slate-200 bg-[#FAFBFD] p-3 font-mono text-[11px] leading-relaxed text-[#0B192C] whitespace-pre-wrap">
+                      {geminiAnalysisPrompt}
+                    </pre>
+                  )}
+                </div>
+              </div>
+
+              {/* STEP B + STEP C: Paste Gemini .md Proposal -> Hardened AI Studio Upgrade .md */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                {/* Step B */}
+                <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-display text-xs sm:text-sm font-bold text-[#0B192C]">
+                      Bước B · Dán Đề xuất Nâng cấp .md từ Gemini
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => void handlePasteGeminiProposal()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-[#FAFBFD] px-2.5 py-1 text-[11px] font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                    >
+                      <ClipboardPaste className="h-3.5 w-3.5 text-[#C8102E]" />
+                      <span>Dán từ Clipboard</span>
+                    </button>
+                  </div>
+
+                  <textarea
+                    rows={12}
+                    value={geminiProposalMd}
+                    onChange={(e) => setGeminiProposalMd(e.target.value)}
+                    placeholder={`Dán toàn bộ file .md đề xuất nâng cấp Vòng #${upgradeRound} do Gemini xuất ra vào đây...\n\nHệ thống sẽ tự bọc thêm Luật Anti-Regression, 100% Code Thuần (0-LLM), Clean Architecture và giữ nguyên hạ tầng Cloudflare D1/KV/R2 trước khi gửi AI Studio.`}
+                    className="w-full rounded-lg border border-slate-300 bg-[#FAFBFD] p-3 font-mono text-xs leading-relaxed text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
+                  />
+
+                  <p className="text-[11px] text-slate-500">
+                    {geminiProposalMd.trim()
+                      ? `Đã nạp ${geminiProposalMd.trim().split('\n').length} dòng đề xuất từ Gemini — file .md bên phải đã tự cập nhật sẵn sàng gửi AI Studio.`
+                      : 'Mẹo: Sau khi Gemini trả lời xong, bấm nút Copy trên Gemini rồi bấm "Dán từ Clipboard" ở trên.'}
+                  </p>
+                </div>
+
+                {/* Step C + Step D */}
+                <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-display text-xs sm:text-sm font-bold text-[#0B192C] truncate">
+                        Bước C · File .md cho AI Studio:{' '}
+                        <code className="font-mono text-[#C8102E]">{upgradeFilename}</code>
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        Đã khóa Anti-Regression + giữ nguyên D1/KV/R2, CI/CD &amp; /gop-y — copy dán 1 phát vào AI Studio.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadTextFile(
+                            progressiveUpgradeMarkdown,
+                            upgradeFilename,
+                            'text/markdown;charset=utf-8'
+                          );
+                          onNotify(`Đã tải file ${upgradeFilename}!`);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Tải .md</span>
+                      </button>
+                      <a
+                        href={aiStudioWorkspaceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          void copyText(
+                            'upgrade-aistudio-md',
+                            progressiveUpgradeMarkdown,
+                            `Đã chép ${upgradeFilename} & mở AI Studio — dán (Ctrl/Cmd+V) để AI Studio nâng cấp Vòng #${upgradeRound}!`
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#A50D26]"
+                      >
+                        {copiedKey === 'upgrade-aistudio-md' ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>Copy .md Vòng #{upgradeRound} &amp; Mở AI Studio</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <pre className="max-h-60 overflow-auto rounded-lg border border-slate-200 bg-[#FAFBFD] p-3 font-mono text-[11px] leading-relaxed text-[#0B192C] whitespace-pre-wrap">
+                    {progressiveUpgradeMarkdown}
+                  </pre>
+
+                  {/* Step D: Deploy & Advance to Next Upgrade Round */}
+                  <div className="rounded-lg border border-slate-200 bg-[#FAFBFD] p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-display text-xs font-bold text-[#0B192C]">
+                          Bước D · Deploy bản Nâng cấp #{upgradeRound} &amp; Mở tiếp Vòng #{upgradeRound + 1}
+                        </p>
+                        <p className="text-[11px] text-slate-600">
+                          Sau khi AI Studio sửa xong → <strong>Push GitHub</strong> (tự deploy Cloudflare) hoặc chạy <code>npm run build &amp;&amp; npx wrangler deploy</code>, bấm chốt vòng bên dưới để lặp tiếp <strong>Nâng cấp #{upgradeRound + 1}</strong>.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCompleteUpgradeRoundAndAdvance}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#132845] whitespace-nowrap"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
+                        <span>
+                          Hoàn tất Deploy Nâng cấp #{upgradeRound} → Sang Vòng #{upgradeRound + 1}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('zalo')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap"
+                      >
+                        <Globe className="h-3.5 w-3.5 text-slate-500" />
+                        <span>Quét lại Demo Live vào Thư viện</span>
+                      </button>
                     </div>
                   </div>
                 </div>

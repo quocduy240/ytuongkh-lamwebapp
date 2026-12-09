@@ -987,69 +987,145 @@ export const DEFAULT_ADMIN_SETTINGS: AdminIntegrationsSettings = {
   backendPlaybook: {
     submissions: {
       pageTitle: {
-        vi: 'Cẩm nang Tab Hồ sơ Khách hàng',
-        en: 'Submissions Tab Playbook',
+        vi: 'Cẩm nang Quy trình 7 Giai đoạn: Hồ sơ → Demo Cloudflare → Vòng Nâng cấp Gemini → Chốt đơn',
+        en: '7-Stage Operational Playbook: Brief → Cloudflare Demo → Gemini Upgrade Loop → Go Live',
       },
       intro: {
-        vi: 'Quản lý toàn bộ yêu cầu khách gửi từ Frontend, cập nhật tiến độ xử lý và xuất file PRD .md để dựng bản Demo nhanh.',
-        en: 'Track incoming client briefs from Firestore, update pipeline status, and export Markdown PRDs in VI, EN, or Bilingual.',
+        vi: 'Hướng dẫn chi tiết từng thao tác theo đúng luồng mới nhất: Giải trình Brief → 1-Click tạo D1/KV/R2 & Xuất .md 1-Shot (Clean Architecture + GitHub Actions + /gop-y) → AI Studio → Push GitHub → Cloudflare Auto-Deploy → Quét Demo vào Thư viện → Tinh chỉnh khách & Vòng lặp Nâng cấp dần qua Gemini (Nâng cấp 1 → 2 → 3...).',
+        en: 'End-to-end operational guide for the latest workflow: Visual Brief Rationale → 1-Click Cloudflare Provisioning & 1-Shot .md (Clean Architecture + GitHub Actions + /gop-y) → AI Studio → GitHub → Cloudflare Auto-Deploy → Portfolio Auto-Scan → Client Refinement & Progressive Gemini Upgrade Loop.',
       },
       entries: [
         {
           id: 'adm-sub-1',
           title: {
-            vi: 'Luồng Tốc Hành 4 Chạm: Copy .md → AI Studio → GitHub → Cloudflare → Demo Live',
-            en: '4-Hop Express Flow: Copy .md → AI Studio → GitHub → Cloudflare → Live Demo',
+            vi: 'Giai đoạn 01 — Giải trình Brief, Giải mã PII & Quy ước cặp Link demo → Trang thật',
+            en: 'Stage 01 — Visual Brief Rationale, PII Unlock & Leading "demo" URL Rule',
           },
           quickSummary: {
-            vi: 'Hệ thống tự đọc hồ sơ khách để cấu hình sẵn Workers + D1 + KV + R2 cùng các dịch vụ Cloudflare phù hợp dự án (Turnstile, Rate Limit, Cron, Images CDN, Queues, Durable Objects, Stream...) ngay trong file .md 1-shot kèm Clean Architecture 3 lớp & Widget Góp ý /gop-y.',
-            en: 'Auto-configures Workers + D1 + KV + R2 plus project-specific Cloudflare services (Turnstile, Rate Limit, Cron, Images CDN, Queues, DO, Stream) inside a 1-shot Clean Architecture .md ready for GitHub → Cloudflare Workers Builds.',
+            vi: 'Mở hồ sơ khách, bấm "Giải mã Brief ngay" (nếu đang khóa AES-256-GCM) để hệ thống lấy đúng SĐT/Email tạo tài khoản Backend Demo & link Zalo. Kiểm tra 4 thẻ tóm tắt, phân tách 3/10 Phần nổi – 7/10 Phần chìm và danh sách rủi ro thiếu dữ liệu.',
+            en: 'Open the client brief and unlock AES-256-GCM PII if sealed so contextual Demo Backend login & Zalo links populate accurately. Review the 4 executive cards, 3/10 vs 7/10 architecture split, and missing-data risk checks.',
           },
           example: {
-            vi: 'Bấm "Copy .md & Mở AI Studio" → dán 1 lần → bấm Push to GitHub → nối Cloudflare Workers Builds (npm run build / npx wrangler deploy) → Worker tự bootstrap D1 là Demo WebApp chạy LIVE ngay!',
-            en: 'Click "Copy .md & Open AI Studio" → paste once → Push to GitHub → connect Cloudflare Workers Builds → auto-bootstrap D1 → Demo WebApp is live immediately.',
+            vi: 'Link Demo và Link Trang thật luôn chỉ khác đúng chữ "demo" ở đầu: https://demo.tenmienkhach.com ↔ https://tenmienkhach.com (hoặc https://demo-thuonghieu.duyvo.win ↔ https://thuonghieu.duyvo.win).',
+            en: 'Demo and Production URLs differ only by the leading "demo": https://demo.clientdomain.com ↔ https://clientdomain.com (or demo-<slug>.duyvo.win ↔ <slug>.duyvo.win).',
           },
           tip: {
-            vi: 'Có thể bật/tắt tùy chọn các dịch vụ Cloudflare bổ sung trực tiếp ở Bước 01 trong Modal — wrangler.jsonc và src/worker/env.ts trong file .md cập nhật tức thì.',
-            en: 'Toggle any optional Cloudflare add-on in Step 01 of the Modal to instantly regenerate wrangler.jsonc and Worker Env contracts.',
+            vi: 'Nếu khách để trống domain riêng, hệ thống tự sinh slug chuẩn không dấu từ tên thương hiệu và đồng bộ sang CRM 360° chỉ với 1 nút bấm.',
+            en: 'If no custom domain is provided, a clean slug is auto-generated from the brand name and synced to CRM 360° in one click.',
           },
         },
         {
           id: 'adm-sub-2',
           title: {
-            vi: 'Tùy chọn CLI song song (init-cf-project.sh) & Kiểm định QA 6 Trụ Cột',
-            en: 'Optional Parallel CLI (init-cf-project.sh) & 6-Pillar QA Audit',
+            vi: 'Giai đoạn 02 — 1-Click Tạo D1 + KV + R2 (Thay init-cf-project.sh) & Chọn Dịch vụ CF Tự động',
+            en: 'Stage 02 — 1-Click Cloudflare Provisioning (D1+KV+R2) & Adaptive CF Services',
           },
           quickSummary: {
-            vi: 'Nếu muốn điền sẵn D1_ID + KV_ID thật trước khi Push GitHub, chạy lệnh init-cf-project.sh demo-<slug> → dán log vào Bước 02 để Regex tự điền vào wrangler.jsonc; trước khi bàn giao có thể chạy nhanh QA 6 Trụ Cột (Temp 0.1–0.2).',
-            en: 'Optionally run init-cf-project.sh demo-<slug> and paste terminal logs in Step 02 to inject real D1/KV/R2 IDs before deploying, then run 6-Pillar QA.',
+            vi: 'Vào Modal Tab 01 → bấm "Tạo ngay D1 + KV + R2 (Thay init-cf-project.sh)" để Edge API (/api/edge/cf-provision-demo) tự tạo hoặc tái sử dụng idempotent D1, KV, R2 (và Queue nếu bật) trên tài khoản Cloudflare, đồng thời tự sinh ADMIN_TOKEN ngẫu nhiên cục bộ. Rà soát/bật-tắt thêm dịch vụ CF tự gợi ý theo ngành (Turnstile, Rate Limit, Images CDN, Cron, Queues, Email, Durable Objects, Stream, Web Analytics).',
+            en: 'In Modal Tab 01, click "Provision D1 + KV + R2 (Replaces init-cf-project.sh)" to idempotently create/reuse Cloudflare resources via server-side API and generate a local ADMIN_TOKEN. Toggle any auto-recommended Cloudflare add-ons (Turnstile, Rate Limit, Images CDN, Cron, Queues, Email, Durable Objects, Stream).',
           },
           example: {
-            vi: 'Mọi dịch vụ nâng cao (Queues, Email Routing, Turnstile, Stream) đều có Adapter dự phòng an toàn (Zero-Crash Fallback) nên không bao giờ lỗi 500 trên gói Cloudflare Free.',
-            en: 'All add-on services use graceful Clean Architecture adapters so deployments never crash on Cloudflare Free plans.',
+            vi: 'Ví dụ quán ăn/đặt lịch sẽ tự bật D1 + KV + R2 + Turnstile + Rate Limit + Images CDN + Cron/Email; mọi dịch vụ nâng cao đều dùng Adapter dự phòng Zero-Crash nên chạy mượt ngay cả trên gói Cloudflare Free.',
+            en: 'E.g. booking/F&B briefs auto-select D1 + KV + R2 + Turnstile + Rate Limit + Images CDN + Cron/Email, all guarded by Zero-Crash Clean Architecture adapters.',
           },
           tip: {
-            vi: 'ADMIN_TOKEN luôn chỉ lưu cục bộ trình duyệt Dev và nạp bằng Cloudflare Secrets — tuyệt đối không ghi lên Firestore hay Git.',
-            en: 'ADMIN_TOKEN stays strictly in local dev storage and Cloudflare Secrets — never exposed to public databases.',
+            vi: 'Dự phòng Terminal: nếu server chưa cấu hình CLOUDFLARE_API_TOKEN, bạn vẫn chạy được lệnh "init-cf-project.sh demo-<slug>" rồi dán log vào Tab 02 để Regex tự bóc tách D1_ID & KV_ID.',
+            en: 'CLI fallback: if CLOUDFLARE_API_TOKEN is not yet configured on the server, run "init-cf-project.sh demo-<slug>" locally and paste the output in Tab 02 for automatic Regex extraction.',
           },
         },
         {
           id: 'adm-sub-3',
           title: {
-            vi: 'Bước 05–06: Tự Quét Demo Live → Thư viện Dự án & Xuất .md Tinh chỉnh theo Góp ý Khách',
-            en: 'Steps 05–06: Auto-Scan Demo → Portfolio Library & Client Feedback → Refinement .md',
+            vi: 'Giai đoạn 03 — Kích hoạt Token Góp ý & Xuất file .md 1-Shot (Clean Arch + GitHub Actions)',
+            en: 'Stage 03 — Activate Feedback Token & Export 1-Shot .md (Clean Arch + GitHub Actions)',
           },
           quickSummary: {
-            vi: 'Bấm "Quét Demo Live & Lưu Thư viện" (code thuần 100%) để gắn tự động thông tin khách + gửi Zalo. Khi khách comment góp ý trên Demo, mở Bước 05 để xuất ngay file refine-demo-...-v2-aistudio.md copy dán AI Studio cập nhật tức thì trước chốt đơn.',
-            en: 'Click "Scan Demo Live & Save Library" (100% pure code) + send Zalo. When client comments arrive, open Step 05 to generate refine-demo-...-v2-aistudio.md for instant AI Studio updates.',
+            vi: 'Bấm "Kích hoạt Token nhận góp ý trực tiếp" để nhúng cứng nút Ghim Comment + trang /gop-y vào bản Demo (lưu cả D1 cục bộ lẫn đẩy thẳng về Backend này). Giữ bật checkbox "GitHub Actions CI/CD" để file .md đính kèm sẵn .github/workflows/deploy-cloudflare.yml rồi bấm "Copy .md & Mở AI Studio".',
+            en: 'Click "Activate Live Feedback Token" to embed the Floating Comment Pin + /gop-y page directly into the Demo. Keep "GitHub Actions CI/CD" enabled so .github/workflows/deploy-cloudflare.yml is generated automatically, then click "Copy .md & Open AI Studio".',
           },
           example: {
-            vi: 'Mọi góp ý từ Comment ghim điểm, trang /gop-y và ghi chú Zalo được gom theo mức ưu tiên P0/P1/P2 kèm chỉ thị Anti-Regression để AI Studio sửa chính xác không làm hỏng code cũ.',
-            en: 'Aggregates pinned comments, /gop-y entries, and Zalo notes by priority (P0/P1/P2) with strict anti-regression guardrails.',
+            vi: 'File .md 1-shot đã điền sẵn D1_ID/KV_ID/R2 thật, kiến trúc 3 lớp (src/core/ thuần 0-LLM, src/worker/, src/client/), migrations/0001_init.sql và ensureD1Schema(env.DB) tự tạo bảng ngay lần truy cập đầu tiên.',
+            en: 'The 1-shot .md pre-fills real D1/KV/R2 IDs, 3-layer Clean Architecture (pure src/core/, src/worker/, src/client/), migrations/0001_init.sql, and lazy idempotent ensureD1Schema(env.DB).',
           },
           tip: {
-            vi: 'Sau khi deploy lại đợt tinh chỉnh v2/v3, bấm "Copy tin Zalo báo đã sửa" ngay dưới khung .md để báo khách duyệt và chốt chuyển sang tên miền chính thức.',
-            en: 'After re-deploying each refinement round, use the 1-click Zalo update message to get final sign-off and switch to the production domain.',
+            vi: 'Tuyệt đối không dán ADMIN_TOKEN hay CLOUDFLARE_API_TOKEN vào mã nguồn Git hoặc Firestore — file workflow dùng 100% GitHub Secrets (${{ secrets.* }}).',
+            en: 'Never commit ADMIN_TOKEN or CLOUDFLARE_API_TOKEN to Git or Firestore — the workflow reads strictly from ${{ secrets.* }}.',
+          },
+        },
+        {
+          id: 'adm-sub-4',
+          title: {
+            vi: 'Giai đoạn 04 — AI Studio → Push GitHub → Cloudflare Auto-Deploy & QA 6 Trụ Cột',
+            en: 'Stage 04 — AI Studio → Push GitHub → Cloudflare Auto-Deploy & 6-Pillar QA',
+          },
+          quickSummary: {
+            vi: 'Dán file .md 1 lần vào AI Studio → đợi sinh xong mã nguồn → bấm Push to GitHub. Chọn 1 trong 2 cách Auto-Deploy: (A) Nối repo vào Cloudflare Workers Builds (Build: npm run build · Deploy: npx wrangler deploy) hoặc (B) Thêm 2 GitHub Secrets (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID + tùy chọn ADMIN_TOKEN) để GitHub Actions tự build, chạy migrations/0001_init.sql và deploy mỗi lần push.',
+            en: 'Paste the .md once into AI Studio → click Push to GitHub. Auto-deploy via either (A) Cloudflare Workers Builds (Build: npm run build · Deploy: npx wrangler deploy) or (B) GitHub Actions by adding CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID (+ optional ADMIN_TOKEN) in GitHub Secrets.',
+          },
+          example: {
+            vi: 'Trước khi gửi khách, mở Tab 03 (Prompt QA 6 Trụ Cột — đặt Temperature 0.1–0.2) để AI Studio tự rà soát Luồng chính, Edge Cases, OWASP/0-LLM, Hiệu năng KV, Mobile 375px và Clean Architecture; sau đó test nhanh đăng nhập Backend Demo & gửi thử 1 góp ý tại /gop-y.',
+            en: 'Before handoff, run the Tab 03 6-Pillar QA Audit (Temp 0.1–0.2) covering Core Flows, Edge Cases, OWASP/Zero-LLM, KV Perf, Mobile 375px, and Clean Architecture, then test Demo Backend login and /gop-y.',
+          },
+          tip: {
+            vi: 'Khi chạy GitHub Actions lần đầu, Worker tự chạy migration D1 remote và đồng bộ Secret ADMIN_TOKEN — không cần mở Terminal máy cá nhân.',
+            en: 'On first GitHub Actions run, D1 remote migrations and ADMIN_TOKEN secret sync execute automatically with zero local CLI steps.',
+          },
+        },
+        {
+          id: 'adm-sub-5',
+          title: {
+            vi: 'Giai đoạn 05 — Tự Quét Link Demo Live vào Thư viện Dự án & Bàn giao Zalo Khách',
+            en: 'Stage 05 — Auto-Scan Live Demo into Portfolio Library & Send Zalo Handoff',
+          },
+          quickSummary: {
+            vi: 'Mở Tab 04 trong Modal → dán URL Demo vừa live → bấm "Quét Demo Live & Lưu Thư viện" (/api/edge/portfolio-scrape, 100% code thuần). Hệ thống tự bóc tách tiêu đề, mô tả, ảnh đại diện, màu sắc, tính năng và lưu vào Thư viện Dự án kèm Mã khách (clientRequestCode) + Link Trang thật tương ứng (productionUrl).',
+            en: 'Open Modal Tab 04 → enter the live Demo URL → click "Scan Demo Live & Save Library" (100% pure code) to extract metadata, cover image, and features into Portfolio Projects linked with clientRequestCode and productionUrl.',
+          },
+          example: {
+            vi: 'Mặc định bản Demo mới lưu ở trạng thái nháp ẩn ("hidden") để không lộ ra trang chủ trước khi khách đồng ý; ngay bên dưới bấm "Copy tin Zalo bàn giao" để gửi Link Demo + Tài khoản Backend (Email/SĐT khách) + hướng dẫn góp ý tại /gop-y.',
+            en: 'New demos save as hidden drafts by default until client approval; right below, copy the pre-filled Zalo handoff message with Demo URL, contextual Backend login, and /gop-y instructions.',
+          },
+          tip: {
+            vi: 'Bấm "Mở Zalo khách" sẽ mở thẳng hội thoại zalo.me/<SĐT> để dán tin bàn giao trong 3 giây.',
+            en: 'Click "Open Client Zalo" to launch zalo.me/<phone> directly and paste the handoff message in seconds.',
+          },
+        },
+        {
+          id: 'adm-sub-6',
+          title: {
+            vi: 'Giai đoạn 06 — Vòng lặp Tinh chỉnh theo Góp ý Khách (Comment → .md v2/v3 → Chốt đơn)',
+            en: 'Stage 06 — Client Feedback Refinement Loop (Comments → .md v2/v3 → Go Live)',
+          },
+          quickSummary: {
+            vi: 'Khi khách góp ý bằng nút Ghim điểm, trang /gop-y hoặc nhắn Zalo, mở Tab 05 trong Modal. Toàn bộ góp ý (D1 + Firestore + ghi chú Admin) tự gom theo mức ưu tiên P0/P1/P2 để bấm xuất tức thì file "refine-demo-<slug>-v<N>-aistudio.md" kèm chỉ thị Anti-Regression chống phá vỡ code đang chạy.',
+            en: 'When clients leave pinned comments, /gop-y submissions, or Zalo notes, open Modal Tab 05. All signals aggregate by P0/P1/P2 priority to export "refine-demo-<slug>-v<N>-aistudio.md" with strict anti-regression guardrails.',
+          },
+          example: {
+            vi: 'Dán file refine v2 vào AI Studio → Push GitHub → GitHub Actions/Cloudflare tự deploy bản mới trong ~1 phút → bấm "Copy tin Zalo báo đã sửa v2" và đánh dấu đợt góp ý "Đã xử lý (resolved)".',
+            en: 'Paste refine v2 into AI Studio → Push GitHub → auto-redeploy in ~1 min → copy the Zalo v2 update notice and mark the batch resolved.',
+          },
+          tip: {
+            vi: 'Khi khách chốt đơn, chỉ cần trỏ tên miền thật (bỏ chữ "demo" đầu) vào cùng Cloudflare Worker & chuyển trạng thái dự án trong Thư viện sang "published" nếu khách cho phép trưng bày.',
+            en: 'Upon deal sign-off, attach the production custom domain (removing leading "demo") to the same Cloudflare Worker and optionally publish the project in Portfolio.',
+          },
+        },
+        {
+          id: 'adm-sub-7',
+          title: {
+            vi: 'Giai đoạn 07 — Vòng lặp Nâng cấp Dần (Gemini Phân tích → .md → AI Studio → Deploy → Nâng cấp 1, 2, 3...)',
+            en: 'Stage 07 — Progressive Kaizen Upgrade Loop (Gemini Audit → .md → AI Studio → Deploy → Round 1, 2, 3...)',
+          },
+          quickSummary: {
+            vi: 'Tiếp bước ngay sau bản Demo live: mở Tab 06 (Vòng Nâng cấp) trong Modal hoặc bấm trực tiếp "Copy Link Demo & Mở Gemini" tại Bước 07. Hệ thống tự chép Link Demo đang chạy + Prompt phân tích Vòng #N gửi vào Task Gemini (https://gemini.google.com/app/f3481b8ea9661b4f?hl=vi) → dán đề xuất .md Gemini trả về vào Bước B → copy file upgrade-demo-<slug>-nangcap-<N>-aistudio.md (đã bọc Anti-Regression + giữ nguyên Cloudflare D1/KV/R2) dán vào AI Studio → Deploy.',
+            en: 'Right after the Demo goes live, open Modal Tab 06 (Upgrade Loop) or click "Copy Demo Link & Open Gemini" in Step 07. Send the live Demo URL + round-aware audit prompt to your Gemini analysis task → paste Gemini’s .md proposal → copy the anti-regression upgrade .md into AI Studio → Deploy → advance to Round #N+1.',
+          },
+          example: {
+            vi: 'Nâng cấp #1 làm sắc nét Hero/CTA, Mobile 375px & luồng chính → Deploy → bấm "Hoàn tất Deploy Nâng cấp #1 → Sang Vòng #2". Nâng cấp #2 tự đính kèm tóm tắt Vòng #1 để Gemini không lặp lại và nâng tiếp chiều sâu 7/10 vận hành, SEO & tốc độ.',
+            en: 'Upgrade #1 sharpens Hero/CTA, Mobile 375px & core flows → Deploy → advance to Upgrade #2, which automatically injects Round #1 history so Gemini builds progressively instead of repeating itself.',
+          },
+          tip: {
+            vi: 'Sau mỗi vòng nâng cấp quan trọng, bấm "Quét lại Demo Live vào Thư viện" ngay tại Bước D để cập nhật ảnh bìa và thông số mới nhất.',
+            en: 'After each major upgrade deploy, click "Re-scan Live Demo to Library" in Step D to keep the showcase snapshot fresh.',
           },
         },
       ],
@@ -1136,6 +1212,25 @@ export const DEFAULT_ADMIN_SETTINGS: AdminIntegrationsSettings = {
             en: 'Clicking Save immediately updates the live Frontend help drawer for all visitors.',
           },
         },
+        {
+          id: 'adm-pb-2',
+          title: {
+            vi: 'Đồng bộ Cẩm nang Vận hành Backend theo Workflow mới nhất',
+            en: 'Sync Backend Playbooks to the Latest Workflow',
+          },
+          quickSummary: {
+            vi: 'Khi hệ thống nâng cấp quy trình tạo Demo (1-Click Cloudflare D1/KV/R2, GitHub Actions CI/CD, Quét Demo Live, Tinh chỉnh .md v2), chuyển sang mục "Cẩm nang Vận hành (Backend)" và bấm "Đồng bộ Workflow mới nhất & Lưu" để cập nhật tức thì dữ liệu trên Firestore.',
+            en: 'Whenever the Demo workflow upgrades (1-Click Cloudflare provisioning, GitHub Actions CI/CD, Auto-Scan, Refinement loop), switch to "Backend Tab Playbooks" and click "Sync Latest Workflow & Save" to update Firestore immediately.',
+          },
+          example: {
+            vi: 'Bạn cũng có thể chỉnh sửa trực tiếp từng bước (Entry #1..#6) cho từng tab Backend hoặc nạp lại bản mới nhất riêng cho 1 tab mà không ghi đè các ghi chú nội bộ ở tab khác.',
+            en: 'You can edit individual entries per Backend tab or sync just the active tab without overwriting custom notes in other tabs.',
+          },
+          tip: {
+            vi: 'Mọi thay đổi sau khi lưu sẽ hiển thị ngay lập tức khi bấm nút "Cẩm nang tab này" ở góc trên thanh công cụ Admin.',
+            en: 'Saved changes immediately appear in the "Tab Playbook" drawer on the Admin top bar.',
+          },
+        },
       ],
     },
     ai_agents: {
@@ -1190,6 +1285,25 @@ export const DEFAULT_ADMIN_SETTINGS: AdminIntegrationsSettings = {
           tip: {
             vi: 'Bật đồng thời Honeypot + Time-Trap (4 giây) + Anti-AI-Scraper để chặn 95% bot tự động mà khách hàng thật không phải bấm captcha rườm rà.',
             en: 'Enable Honeypot + 4s Time-Trap + Anti-Scraper together to block automated bots invisibly without annoying real prospects.',
+          },
+        },
+        {
+          id: 'adm-sec-2',
+          title: {
+            vi: 'Cấu hình Secret cho 1-Click Tạo Hạ tầng Cloudflare (D1 + KV + R2) & CI/CD',
+            en: 'Server Secrets for 1-Click Cloudflare Provisioning (D1+KV+R2) & CI/CD',
+          },
+          quickSummary: {
+            vi: 'Để nút "Tạo ngay D1 + KV + R2" trong Modal Tạo Demo chạy hoàn toàn tự động qua Cloudflare REST API v4 (thay init-cf-project.sh), cần nạp 2 biến bí mật ở phía Worker/Server: CLOUDFLARE_ACCOUNT_ID và CLOUDFLARE_API_TOKEN (quyền Account: D1 Edit, Workers KV Storage Edit, Workers R2 Storage Edit, Workers Scripts Edit).',
+            en: 'To enable 1-Click D1/KV/R2 provisioning via Cloudflare REST API v4 (replacing init-cf-project.sh), configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (Account D1/KV/R2/Workers Scripts Edit) as server/Worker secrets.',
+          },
+          example: {
+            vi: 'Lệnh nạp nhanh bằng Wrangler: wrangler secret put CLOUDFLARE_ACCOUNT_ID và wrangler secret put CLOUDFLARE_API_TOKEN. Trạng thái kết nối hiển thị ngay tại bảng kiểm tra Edge Runtime.',
+            en: 'Set via Wrangler: wrangler secret put CLOUDFLARE_ACCOUNT_ID and wrangler secret put CLOUDFLARE_API_TOKEN. Live status shows in the Edge Runtime panel.',
+          },
+          tip: {
+            vi: 'ADMIN_TOKEN của từng dự án Demo chỉ sinh bằng Web Crypto trên trình duyệt Admin và nạp qua Cloudflare/GitHub Secrets — tuyệt đối không lưu vào Firestore hay repo Git.',
+            en: 'Each Demo ADMIN_TOKEN is generated via Web Crypto locally and stored only in Cloudflare/GitHub Secrets — never in Firestore or Git.',
           },
         },
       ],
@@ -1254,6 +1368,25 @@ export const DEFAULT_ADMIN_SETTINGS: AdminIntegrationsSettings = {
             en: 'The plugin automatically inspects X-Frame-Options and CSP frame-ancestors to configure the live preview frame cleanly.',
           },
         },
+        {
+          id: 'adm-port-2',
+          title: {
+            vi: 'Đồng bộ tự động từ Bước 05 Tạo Demo (Gắn Mã Khách & Link Trang Thật)',
+            en: 'Auto-Synced Live Demos (Client Code & Production URL Mapping)',
+          },
+          quickSummary: {
+            vi: 'Khi Admin bấm "Quét Demo Live & Lưu Thư viện" ở Tab 04 của Modal Tạo Demo, dự án sẽ tự động xuất hiện tại đây kèm nhãn DEMO, Mã hồ sơ khách (clientRequestCode) và Link Trang thật dự kiến (productionUrl — bỏ chữ "demo" đầu).',
+            en: 'When Admin clicks "Scan Demo Live & Save Library" in Demo Modal Tab 04, the project appears here tagged with DEMO, clientRequestCode, and planned productionUrl.',
+          },
+          example: {
+            vi: 'Mặc định Demo mới được lưu dạng ẩn ("hidden") để quản lý nội bộ; sau khi khách chốt đơn và lên domain thật, chỉ cần đổi URL chính sang productionUrl và chuyển trạng thái sang "published".',
+            en: 'New demos default to "hidden" for internal review; once the client signs off and launches on the production domain, switch the live URL to productionUrl and publish.',
+          },
+          tip: {
+            vi: 'Bấm "Quét lại URL" bất cứ lúc nào sau khi khách duyệt bản tinh chỉnh v2/v3 để cập nhật ảnh bìa và tiêu đề mới nhất.',
+            en: 'Re-scrape the URL after v2/v3 refinement deploys to refresh cover image and metadata in one click.',
+          },
+        },
       ],
     },
     refinement_hub: {
@@ -1283,6 +1416,25 @@ export const DEFAULT_ADMIN_SETTINGS: AdminIntegrationsSettings = {
           tip: {
             vi: 'Cho phép Pop-up 1 lần duy nhất cho domain quản trị trên trình duyệt để mở mượt đồng loạt cả 3 tab làm việc.',
             en: 'Allow pop-ups once for your Admin domain so all 3 workspace tabs open together without interruption.',
+          },
+        },
+        {
+          id: 'adm-refinement-2',
+          title: {
+            vi: 'Kết nối trực tiếp với Modal Tạo Demo (Kích hoạt Token ở Tab 01 → Xuất .md Sửa ở Tab 05)',
+            en: 'Direct Sync with Demo Modal (Tab 01 Token Activation → Tab 05 Instant Refine .md)',
+          },
+          quickSummary: {
+            vi: 'Không cần copy dán script thủ công nữa: chỉ cần bấm "Kích hoạt Token nhận góp ý trực tiếp" ở Bước 01 của Modal Tạo Demo, toàn bộ Widget Ghim Comment + trang /gop-y sẽ được nhúng cứng vào bản Demo đầu tiên và đổ thẳng dữ liệu về cả tab này lẫn Bước 05 của hồ sơ khách.',
+            en: 'No manual script pasting needed: click "Activate Live Feedback Token" in Demo Modal Tab 01 to hard-embed the Comment Pin Widget + /gop-y page straight into the first Demo build, streaming feedback here and into Modal Tab 05.',
+          },
+          example: {
+            vi: 'Xuất file refine-demo-<slug>-v2-aistudio.md → dán AI Studio → Push GitHub (GitHub Actions tự deploy lại Cloudflare) → quay lại bấm đánh dấu đợt góp ý "Đã xử lý (resolved)" & gửi tin Zalo báo khách.',
+            en: 'Export refine-demo-<slug>-v2-aistudio.md → paste into AI Studio → Push GitHub (auto-redeploys Cloudflare) → mark the batch resolved and notify the client on Zalo.',
+          },
+          tip: {
+            vi: 'Nên ghi thêm nhận xét trao đổi trực tiếp qua Zalo vào ô "Ghi chú nhanh của Admin" ở Bước 05 để AI Studio xử lý gộp 1 lần sạch sẽ.',
+            en: 'Log quick client Zalo remarks in Modal Tab 05 so AI Studio applies both pinned comments and Zalo requests in one clean pass.',
           },
         },
       ],

@@ -1940,6 +1940,213 @@ export function generateClientZaloRefinementUpdateMessage(params: {
 }
 
 /**
+ * Default Gemini Web Analysis Task URL for iterative Demo Upgrade Loops
+ * (Copy live Demo URL -> Gemini audit -> export upgrade .md -> AI Studio -> Deploy -> Repeat).
+ */
+export const DEFAULT_GEMINI_UPGRADE_TASK_URL =
+  'https://gemini.google.com/app/f3481b8ea9661b4f?hl=vi';
+
+export interface ProgressiveUpgradeRoundRecord {
+  roundNumber: number;
+  demoUrl: string;
+  focusGoal?: string;
+  proposalSummary: string;
+  completedAt: string;
+}
+
+export function buildProgressiveUpgradeFilename(
+  projectSlug: string,
+  roundNumber: number
+): string {
+  const clean = sanitizeCloudflareProjectSlug(projectSlug);
+  const safeRound = Math.max(1, Math.floor(roundNumber || 1));
+  return `upgrade-demo-${clean}-nangcap-${safeRound}-aistudio.md`;
+}
+
+/**
+ * STAGE 6 (PROGRESSIVE UPGRADE LOOP — STEP A):
+ * Pure-code prompt builder sent to the external Gemini Analysis Task
+ * (`https://gemini.google.com/app/f3481b8ea9661b4f?hl=vi`) with the live Demo URL,
+ * project context, and previous upgrade rounds so each round progressively levels up
+ * the website without repeating earlier recommendations.
+ */
+export function generateGeminiDemoAnalysisPrompt(params: {
+  record: SubmittedRecord;
+  formData: IdeaFormData;
+  projectSlug: string;
+  demoLiveUrl: string;
+  productionUrl: string;
+  roundNumber: number;
+  stackSummaryLine?: string;
+  focusGoal?: string;
+  previousRounds?: ProgressiveUpgradeRoundRecord[];
+}): string {
+  const {
+    record,
+    formData,
+    projectSlug,
+    demoLiveUrl,
+    productionUrl,
+    roundNumber,
+    stackSummaryLine = 'Cloudflare Workers + Assets + D1 + KV + R2',
+    focusGoal = '',
+    previousRounds = [],
+  } = params;
+
+  const slug = sanitizeCloudflareProjectSlug(projectSlug);
+  const brand = (formData.brandName || formData.fullName || slug).trim();
+  const safeRound = Math.max(1, Math.floor(roundNumber || 1));
+
+  const roundStrategyVi =
+    safeRound === 1
+      ? 'Tập trung các điểm nâng cấp tạo khác biệt lớn nhất ngay sau bản Demo đầu tiên: Ấn tượng 5 giây đầu (Hero/CTA), độ mạch lạc bố cục Desktop & Mobile 375px, luồng chuyển đổi cốt lõi (đặt lịch/mua hàng/liên hệ) và hoàn thiện luồng Backend quản trị thật.'
+      : safeRound === 2
+        ? 'Đẩy chất lượng từ mức "Demo tốt" lên mức "Sẵn sàng chốt đơn Production": tối ưu chiều sâu nghiệp vụ 7/10 (tự động hóa, bảo mật, lọc/tìm kiếm, tốc độ phản hồi KV/D1), micro-copy tăng tin cậy, bằng chứng xã hội, và tối ưu SEO/OpenGraph.'
+        : `Đào sâu các chi tiết hoàn thiện tinh xảo ở Vòng Nâng cấp #${safeRound}: gỡ bỏ các điểm ma sát còn sót lại, nâng cấp độ mượt thao tác, hiệu năng tải trang, và hoàn thiện chuẩn bàn giao chính thức sang ${productionUrl}.`;
+
+  const lines: string[] = [
+    `# PHÂN TÍCH DEMO LIVE & ĐỀ XUẤT NÂNG CẤP VÒNG #${safeRound} — ${brand.toUpperCase()}`,
+    '',
+    `- **Link Demo đang chạy (Live URL):** ${demoLiveUrl}`,
+    `- **Link Trang thật sau chốt đơn:** ${productionUrl}`,
+    `- **Mã hồ sơ / Slug:** \`${record.requestCode}\` · \`${slug}\``,
+    `- **Thương hiệu / Lĩnh vực:** ${brand}${formData.industry ? ` (${formData.industry})` : ''}`,
+    `- **Hạ tầng Cloudflare hiện tại:** ${stackSummaryLine}`,
+    ...(formData.businessSummary
+      ? [`- **Mô tả bài toán khách hàng:** ${formData.businessSummary.trim()}`]
+      : []),
+    '',
+    `## MỤC TIÊU TRỌNG TÂM CỦA VÒNG NÂNG CẤP #${safeRound}`,
+    roundStrategyVi,
+    ...(focusGoal.trim() ? ['', `**Ưu tiên riêng của Admin cho vòng này:** ${focusGoal.trim()}`] : []),
+  ];
+
+  if (previousRounds.length > 0) {
+    lines.push(
+      '',
+      '## CÁC VÒNG NÂNG CẤP TRƯỚC ĐÃ TRIỂN KHAI (KHÔNG LẶP LẠI — HÃY PHÁT TRIỂN TIẾP)',
+      ...previousRounds.map(
+        (r) =>
+          `- **Nâng cấp #${r.roundNumber}** (${r.completedAt.slice(0, 10)}): ${r.proposalSummary}`
+      )
+    );
+  }
+
+  lines.push(
+    '',
+    '## YÊU CẦU ĐẦU RA BẮT BUỘC (XUẤT THÀNH 1 FILE MARKDOWN `.md` ĐỂ COPY THẲNG CHO AI STUDIO)',
+    'Hãy truy cập/phân tích kỹ đường link Demo đang chạy ở trên và xuất cho tôi **đúng 1 khối Markdown `.md` hoàn chỉnh** để tôi copy dán thẳng sang Google AI Studio nâng cấp:',
+    '1. **Chẩn đoán ngắn gọn (5 điểm mạnh & 5 điểm cần nâng cấp nhất ở hiện trạng Vòng #' +
+      safeRound +
+      ')** trên cả Giao diện 3/10 (Frontend Desktop/Mobile 375px) và Vận hành 7/10 (Backend, D1/KV/R2, chuyển đổi, bảo mật).',
+    '2. **Danh sách hạng mục nâng cấp theo thứ tự ưu tiên `[P0 - Bắt buộc]`, `[P1 - Rất nên làm]`, `[P2 - Tối ưu thêm]`**: mỗi mục ghi rõ **Trang/Component ảnh hưởng**, **Vấn đề hiện tại**, **Thay đổi cụ thể cần code**, và **Tiêu chí kiểm chứng (Done Criteria)**.',
+    '3. **Ràng buộc kỹ thuật bắt buộc (phải giữ nguyên trong đề xuất):**',
+    '   - 100% Code Thuần (ZERO LLM SDK, không dùng Node.js built-ins như `fs`, `path`, `os`).',
+    '   - Giữ nguyên kiến trúc Clean Architecture 3 lớp (`src/core/`, `src/worker/`, `src/client/`) và toàn bộ binding Cloudflare trong `wrangler.jsonc` (`D1`, `KV`, `R2`, `ADMIN_TOKEN`).',
+    '   - Không phá vỡ các tính năng đang chạy ổn định, tài khoản đăng nhập Backend Demo và Widget Góp ý `/gop-y`.',
+    '4. Kết thúc bằng **Tóm tắt 3 dòng giá trị nâng cấp của Vòng #' +
+      safeRound +
+      '** để tôi lưu lịch sử tiến hóa cho Vòng #' +
+      (safeRound + 1) +
+      '.'
+  );
+
+  return lines.join('\n');
+}
+
+/**
+ * STAGE 6 (PROGRESSIVE UPGRADE LOOP — STEP C):
+ * Pure-code compiler wrapping Gemini's Markdown upgrade proposal into a hardened,
+ * anti-regression AI Studio execution blueprint (`upgrade-demo-<slug>-nangcap-<N>-aistudio.md`).
+ */
+export function generateAiStudioProgressiveUpgradeMd(params: {
+  record: SubmittedRecord;
+  formData: IdeaFormData;
+  projectSlug: string;
+  demoLiveUrl: string;
+  productionUrl: string;
+  roundNumber: number;
+  geminiProposalMd: string;
+  focusGoal?: string;
+  previousRounds?: ProgressiveUpgradeRoundRecord[];
+}): string {
+  const {
+    record,
+    formData,
+    projectSlug,
+    demoLiveUrl,
+    productionUrl,
+    roundNumber,
+    geminiProposalMd,
+    focusGoal = '',
+    previousRounds = [],
+  } = params;
+
+  const slug = sanitizeCloudflareProjectSlug(projectSlug);
+  const brand = (formData.brandName || formData.fullName || slug).trim();
+  const safeRound = Math.max(1, Math.floor(roundNumber || 1));
+  const trimmedProposal = geminiProposalMd.trim();
+
+  const lines: string[] = [
+    `# KẾ HOẠCH NÂNG CẤP TIẾN BỘ — VÒNG #${safeRound} — ${brand.toUpperCase()} (\`${slug}\`)`,
+    '',
+    `> **Mã hồ sơ:** \`${record.requestCode}\` · **Thương hiệu:** ${brand}`,
+    `> **Link Demo hiện tại:** ${demoLiveUrl}`,
+    `> **Link Trang thật mục tiêu:** ${productionUrl}`,
+    `> **Vòng lặp phát triển:** Nâng cấp #${safeRound} (Tiến bộ dần sau bản Demo đang chạy)`,
+    ...(focusGoal.trim() ? [`> **Trọng tâm vòng #${safeRound}:** ${focusGoal.trim()}`] : []),
+    '',
+    '---',
+    '',
+    '## 1. CHỈ THỊ CHỐNG PHÁ VỠ HỆ THỐNG (ANTI-REGRESSION — BẮT BUỘC)',
+    '1. **Thực thi chính xác các hạng mục nâng cấp của Vòng #' +
+      safeRound +
+      ' bên dưới**, KHÔNG tự ý xóa tính năng hoặc tái cấu trúc ngoài phạm vi các phần đang vận hành ổn định.',
+    '2. **Bảo toàn 100% hạ tầng Cloudflare:** giữ nguyên `wrangler.jsonc` (`D1`, `KV`, `R2`, các Add-ons đã cấu hình), `.github/workflows/deploy-cloudflare.yml`, `ADMIN_TOKEN` và tài khoản đăng nhập Backend Demo.',
+    '3. **Bảo toàn Widget Góp ý & Trang `/gop-y`** cùng bảng `demo_feedbacks` để khách hàng và Admin tiếp tục nghiệm thu.',
+    '4. **Tuyệt đối 100% Code Thuần (ZERO LLM):** Không import `@google/genai`, `openai` hay thư viện Node.js thuần (`fs`, `path`, `os`, `crypto` của Node).',
+    '5. **Clean Architecture & DB an toàn:** Logic thuần đặt trong `src/core/`; mọi bổ sung bảng/cột D1 đều dùng `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE` mở rộng an toàn (không `DROP TABLE`).',
+    '6. **Kiểm chứng trước khi hoàn tất:** Chạy `tsc --noEmit` và `npm run build` đạt 0 lỗi, kiểm tra Responsive Mobile 375px và Desktop.',
+  ];
+
+  if (previousRounds.length > 0) {
+    lines.push(
+      '',
+      '---',
+      '',
+      '## 2. LỊCH SỬ CÁC VÒNG NÂNG CẤP ĐÃ HOÀN TẤT (GIỮ NGUYÊN THÀNH QUẢ)',
+      ...previousRounds.map(
+        (r) =>
+          `- **Vòng #${r.roundNumber}** (${r.completedAt.slice(0, 10)}): ${r.proposalSummary}`
+      )
+    );
+  }
+
+  lines.push(
+    '',
+    '---',
+    '',
+    `## ${previousRounds.length > 0 ? '3' : '2'}. ĐỀ XUẤT NÂNG CẤP CHI TIẾT TỪ GEMINI (VÒNG #${safeRound})`,
+    '',
+    trimmedProposal
+      ? trimmedProposal
+      : '_[Chưa dán nội dung đề xuất `.md` từ Gemini — hãy dán phần phân tích nâng cấp từ Gemini vào ô Bước B rồi copy lại file này cho AI Studio.]_',
+    '',
+    '---',
+    '',
+    `## ${previousRounds.length > 0 ? '4' : '3'}. QUY TRÌNH DEPLOY & HOÀN TẤT VÒNG NÂNG CẤP #${safeRound}`,
+    '1. Sau khi AI Studio cập nhật xong mã nguồn và build xanh (0 lỗi TypeScript/Vite), bấm **Push to GitHub** để **GitHub Actions / Cloudflare Workers Builds** tự động deploy bản mới.',
+    '2. Hoặc chạy nhanh trên Terminal (nếu deploy thủ công):',
+    '```bash',
+    'npm run build && npx wrangler deploy',
+    '```',
+    `3. Xác nhận bản live mới tại ${demoLiveUrl}, sau đó quay lại Admin bấm **"Hoàn tất Deploy Nâng cấp #${safeRound} → Mở Vòng #${safeRound + 1}"** để tiếp tục vòng nâng cấp tiếp theo nếu cần.`
+  );
+
+  return lines.join('\n');
+}
+
+/**
  * Provides the exact `init-cf-project.sh` bash script (from user's standard automation tool)
  * so devs can copy or download it directly from the Admin Workbench if setting up a new machine.
  */

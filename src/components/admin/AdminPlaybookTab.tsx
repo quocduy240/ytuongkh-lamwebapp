@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, RotateCcw, Save } from 'lucide-react';
+import { Loader2, RefreshCw, RotateCcw, Save } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { DEFAULT_ADMIN_SETTINGS, DEFAULT_PUBLIC_PLAYBOOK } from '../../data/defaultConfig';
 import { saveAdminSettingsDoc, savePublicConfigDoc } from '../../services/firestoreService';
@@ -63,10 +63,52 @@ export function AdminPlaybookTab({ onNotify }: AdminPlaybookTabProps) {
     }
   };
 
+  const handleSyncLatestBackendPlaybookAndSave = async () => {
+    if (!user) return;
+    setSaving(true);
+    try {
+      const nextAdmin: AdminIntegrationsSettings = {
+        ...draftAdmin,
+        backendPlaybook: DEFAULT_ADMIN_SETTINGS.backendPlaybook,
+      };
+      setDraftAdmin(nextAdmin);
+      await saveAdminSettingsDoc(nextAdmin, user.uid);
+      onNotify(
+        isEn
+          ? 'Synced and saved the latest 6-Stage Backend Workflow Playbook to Firestore.'
+          : 'Đã đồng bộ và lưu Cẩm nang Quy trình 6 Giai đoạn mới nhất lên Firestore.'
+      );
+    } catch {
+      onNotify(isEn ? 'Failed to sync latest playbook.' : 'Lỗi khi đồng bộ cẩm nang mới nhất.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSyncSingleBackendTab = () => {
+    const latestGuide = DEFAULT_ADMIN_SETTINGS.backendPlaybook[selectedBePage];
+    if (!latestGuide) return;
+    setDraftAdmin((prev) => ({
+      ...prev,
+      backendPlaybook: {
+        ...prev.backendPlaybook,
+        [selectedBePage]: latestGuide,
+      },
+    }));
+    onNotify(
+      isEn
+        ? `Loaded latest workflow template for "${t.admin.tabs[selectedBePage]}". Click Save to publish.`
+        : `Đã nạp bản Cẩm nang mới nhất cho tab "${t.admin.tabs[selectedBePage]}". Bấm Lưu để áp dụng.`
+    );
+  };
+
   const activeFeGuide = draftPublic.pages[selectedFePage];
   const activeBeGuide =
     draftAdmin.backendPlaybook[selectedBePage] ??
     DEFAULT_ADMIN_SETTINGS.backendPlaybook[selectedBePage];
+  const latestBeGuide = DEFAULT_ADMIN_SETTINGS.backendPlaybook[selectedBePage];
+  const hasNewerBackendTemplate =
+    JSON.stringify(activeBeGuide) !== JSON.stringify(latestBeGuide);
 
   return (
     <div className="space-y-6">
@@ -95,7 +137,26 @@ export function AdminPlaybookTab({ onNotify }: AdminPlaybookTabProps) {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {scope === 'backend_pages' && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSyncLatestBackendPlaybookAndSave()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#132845] disabled:opacity-60 whitespace-nowrap"
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5 text-emerald-300" />
+              )}
+              <span>
+                {isEn
+                  ? 'Sync Latest Workflow & Save'
+                  : 'Đồng bộ Workflow mới nhất & Lưu'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleReset}
@@ -406,6 +467,8 @@ export function AdminPlaybookTab({ onNotify }: AdminPlaybookTabProps) {
               [
                 'submissions',
                 'project_crm',
+                'refinement_hub',
+                'architect_studio',
                 'demo_sandbox',
                 'portfolio_projects',
                 'core_hub',
@@ -436,7 +499,25 @@ export function AdminPlaybookTab({ onNotify }: AdminPlaybookTabProps) {
             ))}
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-5">
+            {hasNewerBackendTemplate && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950">
+                <span>
+                  {isEn
+                    ? `This tab's saved Firestore playbook differs from the latest built-in workflow template (${latestBeGuide.entries.length} entries).`
+                    : `Cẩm nang đang lưu trên Firestore cho tab này khác bản Workflow mới nhất (${latestBeGuide.entries.length} mục hướng dẫn chi tiết).`}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSyncSingleBackendTab}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap shrink-0"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>{isEn ? 'Load Latest for This Tab' : 'Nạp bản mới nhất cho tab này'}</span>
+                </button>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-[#0B192C]">
@@ -522,6 +603,189 @@ export function AdminPlaybookTab({ onNotify }: AdminPlaybookTabProps) {
                   className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-700"
                 />
               </div>
+            </div>
+
+            {/* Detailed Operational Entries Editor */}
+            <div className="space-y-4 border-t border-slate-200 pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                  {isEn
+                    ? `Step-by-step Entries (${activeBeGuide.entries.length})`
+                    : `Chi tiết các mục hướng dẫn (${activeBeGuide.entries.length} mục)`}
+                </p>
+              </div>
+              {activeBeGuide.entries.map((entry, idx) => (
+                <div
+                  key={entry.id}
+                  className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-4 space-y-3"
+                >
+                  <p className="font-mono text-xs font-semibold text-slate-500">
+                    {String(idx + 1).padStart(2, '0')} · {entry.id}
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      value={entry.title.vi}
+                      onChange={(e) => {
+                        const nextEntries = activeBeGuide.entries.map((item) =>
+                          item.id === entry.id
+                            ? { ...item, title: { ...item.title, vi: e.target.value } }
+                            : item
+                        );
+                        setDraftAdmin((prev) => ({
+                          ...prev,
+                          backendPlaybook: {
+                            ...prev.backendPlaybook,
+                            [selectedBePage]: { ...activeBeGuide, entries: nextEntries },
+                          },
+                        }));
+                      }}
+                      placeholder="Tiêu đề mục (VI)"
+                      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C]"
+                    />
+                    <input
+                      type="text"
+                      value={entry.title.en}
+                      onChange={(e) => {
+                        const nextEntries = activeBeGuide.entries.map((item) =>
+                          item.id === entry.id
+                            ? { ...item, title: { ...item.title, en: e.target.value } }
+                            : item
+                        );
+                        setDraftAdmin((prev) => ({
+                          ...prev,
+                          backendPlaybook: {
+                            ...prev.backendPlaybook,
+                            [selectedBePage]: { ...activeBeGuide, entries: nextEntries },
+                          },
+                        }));
+                      }}
+                      placeholder="Entry title (EN)"
+                      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C]"
+                    />
+                    <textarea
+                      rows={3}
+                      value={entry.quickSummary.vi}
+                      onChange={(e) => {
+                        const nextEntries = activeBeGuide.entries.map((item) =>
+                          item.id === entry.id
+                            ? { ...item, quickSummary: { ...item.quickSummary, vi: e.target.value } }
+                            : item
+                        );
+                        setDraftAdmin((prev) => ({
+                          ...prev,
+                          backendPlaybook: {
+                            ...prev.backendPlaybook,
+                            [selectedBePage]: { ...activeBeGuide, entries: nextEntries },
+                          },
+                        }));
+                      }}
+                      placeholder="Hướng dẫn thao tác (VI)"
+                      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                    />
+                    <textarea
+                      rows={3}
+                      value={entry.quickSummary.en}
+                      onChange={(e) => {
+                        const nextEntries = activeBeGuide.entries.map((item) =>
+                          item.id === entry.id
+                            ? { ...item, quickSummary: { ...item.quickSummary, en: e.target.value } }
+                            : item
+                        );
+                        setDraftAdmin((prev) => ({
+                          ...prev,
+                          backendPlaybook: {
+                            ...prev.backendPlaybook,
+                            [selectedBePage]: { ...activeBeGuide, entries: nextEntries },
+                          },
+                        }));
+                      }}
+                      placeholder="Step summary (EN)"
+                      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                    />
+                    <textarea
+                      rows={2}
+                      value={entry.example.vi}
+                      onChange={(e) => {
+                        const nextEntries = activeBeGuide.entries.map((item) =>
+                          item.id === entry.id
+                            ? { ...item, example: { ...item.example, vi: e.target.value } }
+                            : item
+                        );
+                        setDraftAdmin((prev) => ({
+                          ...prev,
+                          backendPlaybook: {
+                            ...prev.backendPlaybook,
+                            [selectedBePage]: { ...activeBeGuide, entries: nextEntries },
+                          },
+                        }));
+                      }}
+                      placeholder="Ví dụ thực tế / Lệnh (VI)"
+                      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                    />
+                    <textarea
+                      rows={2}
+                      value={entry.example.en}
+                      onChange={(e) => {
+                        const nextEntries = activeBeGuide.entries.map((item) =>
+                          item.id === entry.id
+                            ? { ...item, example: { ...item.example, en: e.target.value } }
+                            : item
+                        );
+                        setDraftAdmin((prev) => ({
+                          ...prev,
+                          backendPlaybook: {
+                            ...prev.backendPlaybook,
+                            [selectedBePage]: { ...activeBeGuide, entries: nextEntries },
+                          },
+                        }));
+                      }}
+                      placeholder="Real example / command (EN)"
+                      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                    />
+                    <textarea
+                      rows={2}
+                      value={entry.tip.vi}
+                      onChange={(e) => {
+                        const nextEntries = activeBeGuide.entries.map((item) =>
+                          item.id === entry.id
+                            ? { ...item, tip: { ...item.tip, vi: e.target.value } }
+                            : item
+                        );
+                        setDraftAdmin((prev) => ({
+                          ...prev,
+                          backendPlaybook: {
+                            ...prev.backendPlaybook,
+                            [selectedBePage]: { ...activeBeGuide, entries: nextEntries },
+                          },
+                        }));
+                      }}
+                      placeholder="Mẹo / Lưu ý an toàn (VI)"
+                      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                    />
+                    <textarea
+                      rows={2}
+                      value={entry.tip.en}
+                      onChange={(e) => {
+                        const nextEntries = activeBeGuide.entries.map((item) =>
+                          item.id === entry.id
+                            ? { ...item, tip: { ...item.tip, en: e.target.value } }
+                            : item
+                        );
+                        setDraftAdmin((prev) => ({
+                          ...prev,
+                          backendPlaybook: {
+                            ...prev.backendPlaybook,
+                            [selectedBePage]: { ...activeBeGuide, entries: nextEntries },
+                          },
+                        }));
+                      }}
+                      placeholder="Tip / Safety note (EN)"
+                      className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700"
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

@@ -22,6 +22,7 @@ import {
   MessageSquarePlus,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Terminal,
 } from 'lucide-react';
 import {
@@ -39,12 +40,18 @@ import {
   buildAdminVisualBriefRationale,
   buildContextualDemoCredentials,
   buildDemoBlueprintFilename,
+  DEFAULT_GEMINI_UPGRADE_TASK_URL,
   generateAiStudioCloudflareDemoMd,
+  generateGeminiDemoAnalysisPrompt,
   suggestCloudflareProjectSlug,
 } from '../../utils/aiStudioDemoBlueprint';
 import { normalizeZaloDirectUrl } from '../../utils/packageEstimator';
 import { downloadTextFile } from '../../utils/promptGenerator';
-import type { AiStudioWorkbenchTab } from './AiStudioDemoBlueprintModal';
+import {
+  AiStudioWorkbenchTab,
+  SavedUpgradeLoopState,
+  UPGRADE_LOOP_STORAGE_PREFIX,
+} from './AiStudioDemoBlueprintModal';
 
 interface DemoDeploymentPlaybookPanelProps {
   record: SubmittedRecord;
@@ -72,7 +79,8 @@ type SopStepId =
   | 'step3_infra'
   | 'step4_qa_deploy'
   | 'step5_scan_zalo'
-  | 'step6_refine';
+  | 'step6_refine'
+  | 'step7_upgrade_loop';
 
 const SOP_STEP_IDS: SopStepId[] = [
   'step1_rationale',
@@ -81,6 +89,7 @@ const SOP_STEP_IDS: SopStepId[] = [
   'step4_qa_deploy',
   'step5_scan_zalo',
   'step6_refine',
+  'step7_upgrade_loop',
 ];
 
 const SOP_STORAGE_PREFIX = 'ytuongkh_demo_sop_v2_';
@@ -175,6 +184,51 @@ export function DemoDeploymentPlaybookPanel({
   const [showRationaleCard, setShowRationaleCard] = useState<boolean>(true);
   const [completedMap, setCompletedMap] = useState<Partial<Record<SopStepId, boolean>>>({});
   const [copiedCli, setCopiedCli] = useState(false);
+  const [upgradeLoopState, setUpgradeLoopState] = useState<SavedUpgradeLoopState>({
+    currentRound: 1,
+    geminiTaskUrl: DEFAULT_GEMINI_UPGRADE_TASK_URL,
+    focusGoal: '',
+    geminiProposalMd: '',
+    history: [],
+  });
+
+  // Sync Progressive Upgrade Loop round/history from localStorage
+  useEffect(() => {
+    const readUpgradeState = () => {
+      try {
+        const raw = localStorage.getItem(`${UPGRADE_LOOP_STORAGE_PREFIX}${record.requestCode}`);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<SavedUpgradeLoopState>;
+          setUpgradeLoopState({
+            currentRound:
+              typeof parsed.currentRound === 'number' && parsed.currentRound >= 1
+                ? Math.floor(parsed.currentRound)
+                : 1,
+            geminiTaskUrl: parsed.geminiTaskUrl?.trim() || DEFAULT_GEMINI_UPGRADE_TASK_URL,
+            focusGoal: parsed.focusGoal || '',
+            geminiProposalMd: parsed.geminiProposalMd || '',
+            history: Array.isArray(parsed.history) ? parsed.history : [],
+          });
+          return;
+        }
+      } catch {
+        // Ignore parse errors
+      }
+      setUpgradeLoopState({
+        currentRound: 1,
+        geminiTaskUrl: DEFAULT_GEMINI_UPGRADE_TASK_URL,
+        focusGoal: '',
+        geminiProposalMd: '',
+        history: [],
+      });
+    };
+
+    readUpgradeState();
+    window.addEventListener('ytuongkh:upgrade-loop-updated', readUpgradeState);
+    return () => {
+      window.removeEventListener('ytuongkh:upgrade-loop-updated', readUpgradeState);
+    };
+  }, [record.requestCode]);
 
   // Hydrate per-submission checklist progress from localStorage
   useEffect(() => {
@@ -344,25 +398,54 @@ export function DemoDeploymentPlaybookPanel({
     }
   };
 
+  const handleQuickCopyGeminiAuditAndOpen = async () => {
+    const promptText = generateGeminiDemoAnalysisPrompt({
+      record,
+      formData: displayFormData,
+      projectSlug: demoSlug,
+      demoLiveUrl: rationale.urlMap.demoUrl,
+      productionUrl: rationale.urlMap.productionUrl,
+      roundNumber: upgradeLoopState.currentRound,
+      stackSummaryLine: rationale.adaptiveStack.stackSummaryLine,
+      focusGoal: upgradeLoopState.focusGoal,
+      previousRounds: upgradeLoopState.history,
+    });
+    try {
+      await navigator.clipboard.writeText(promptText);
+      onNotify(
+        isEn
+          ? `Copied Live Demo URL + Upgrade #${upgradeLoopState.currentRound} audit prompt — paste into Gemini!`
+          : `Đã chép Link Demo (${rationale.urlMap.demoUrl}) + Prompt phân tích Nâng cấp #${upgradeLoopState.currentRound} & mở Task Gemini!`
+      );
+    } catch {
+      onNotify(isEn ? 'Could not access clipboard.' : 'Không thể truy cập bộ nhớ tạm.');
+    }
+  };
+
   const completedCount = SOP_STEP_IDS.filter((id) => Boolean(completedMap[id])).length;
   const progressPercent = Math.round((completedCount / SOP_STEP_IDS.length) * 100);
   const currentNextStepId = SOP_STEP_IDS.find((id) => !completedMap[id]) || null;
 
   const compactLabels: Record<SopStepId, { num: string; vi: string; en: string }> = {
     step1_rationale: { num: '01', vi: 'Giải trình Brief', en: 'Brief Rationale' },
-    step2_blueprint: { num: '02', vi: 'Xuất .md + Góp ý', en: 'Export .md' },
-    step3_infra: { num: '03', vi: 'CF D1+KV+R2', en: 'CF Infra' },
-    step4_qa_deploy: { num: '04', vi: 'QA & Deploy', en: 'QA & Deploy' },
+    step2_blueprint: { num: '02', vi: '1-Click CF & .md', en: '1-Click CF & .md' },
+    step3_infra: { num: '03', vi: 'GitHub → CF Live', en: 'GitHub → CF Live' },
+    step4_qa_deploy: { num: '04', vi: 'QA 6 Trụ cột', en: '6-Pillar QA' },
     step5_scan_zalo: { num: '05', vi: 'Quét Live & Zalo', en: 'Scan & Zalo' },
     step6_refine: { num: '06', vi: 'Góp ý → .md Sửa', en: 'Refine .md' },
+    step7_upgrade_loop: {
+      num: '07',
+      vi: `Nâng cấp #${upgradeLoopState.currentRound}`,
+      en: `Upgrade #${upgradeLoopState.currentRound}`,
+    },
   };
 
   return (
     <section
       aria-label={
         isEn
-          ? 'Visual 6-Step Demo Production & Client Refinement Pipeline'
-          : 'Quy trình 6 Bước Tạo Demo AI Studio + Cloudflare & Tinh chỉnh theo Góp ý Khách'
+          ? 'Visual 7-Step Demo Production, Gemini Upgrade Loop & Client Refinement Pipeline'
+          : 'Quy trình 7 Bước Tạo Demo AI Studio + Cloudflare, Vòng Nâng cấp Gemini & Tinh chỉnh Khách'
       }
       className="rounded-xl border border-slate-200 bg-white overflow-hidden"
     >
@@ -373,8 +456,8 @@ export function DemoDeploymentPlaybookPanel({
             <BookOpen className="h-4 w-4 text-[#C8102E] shrink-0" aria-hidden="true" />
             <h3 className="font-display text-sm font-extrabold tracking-tight text-[#0B192C]">
               {isEn
-                ? '6-Step Demo Pipeline — AI Studio ↔ Cloudflare ↔ Client Feedback Loop'
-                : 'Quy trình 6 Bước Tạo Demo & Tinh chỉnh — Đồng bộ AI Studio ↔ Cloudflare'}
+                ? '7-Step Demo Pipeline — AI Studio ↔ Cloudflare ↔ Gemini Upgrade Loop'
+                : 'Quy trình 7 Bước Tạo Demo, Vòng Nâng cấp Gemini & Tinh chỉnh'}
             </h3>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
@@ -444,7 +527,7 @@ export function DemoDeploymentPlaybookPanel({
             onClick={handleToggleExpanded}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
           >
-            <span>{expanded ? (isEn ? 'Collapse' : 'Thu gọn') : isEn ? 'Open 6 Steps' : 'Mở 6 Bước'}</span>
+            <span>{expanded ? (isEn ? 'Collapse' : 'Thu gọn') : isEn ? 'Open 7 Steps' : 'Mở 7 Bước'}</span>
             {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </button>
         </div>
@@ -605,8 +688,8 @@ export function DemoDeploymentPlaybookPanel({
         </div>
       )}
 
-      {/* Compact 6-Step Progress Strip (Always visible) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 border-b border-slate-200/80 bg-white">
+      {/* Compact 7-Step Progress Strip (Always visible) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 border-b border-slate-200/80 bg-white">
         {SOP_STEP_IDS.map((stepId) => {
           const done = Boolean(completedMap[stepId]);
           const isNext = currentNextStepId === stepId;
@@ -623,6 +706,7 @@ export function DemoDeploymentPlaybookPanel({
                 else if (stepId === 'step4_qa_deploy') onOpenBlueprintWorkbench('qa');
                 else if (stepId === 'step5_scan_zalo') onOpenBlueprintWorkbench('zalo');
                 else if (stepId === 'step6_refine') onOpenBlueprintWorkbench('refine');
+                else if (stepId === 'step7_upgrade_loop') onOpenBlueprintWorkbench('upgrade');
               }}
               className={`flex items-center justify-between gap-1.5 px-3 py-2.5 text-left transition-colors ${
                 done
@@ -772,13 +856,12 @@ export function DemoDeploymentPlaybookPanel({
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-mono text-xs font-bold text-[#C8102E] tabular-nums">02.</span>
                     <h4 className="font-display text-sm font-bold text-[#0B192C]">
-                      Copy/Tải file .md 1-Shot (Đủ CF Workers+D1+KV+R2 + Dịch vụ Tự động + /gop-y)
+                      1-Click Tạo CF (D1+KV+R2) → Bật Dịch vụ &amp; Token Góp ý → Xuất .md 1-Shot
                     </h4>
-                    <span className="text-xs text-slate-500">· Dán AI Studio → Push GitHub</span>
+                    <span className="text-xs text-slate-500">· Thay init-cf-project.sh</span>
                   </div>
                   <p className="text-xs leading-relaxed text-slate-600">
-                    Đóng gói trọn bộ Brief + Clean Architecture 3 lớp + <code>wrangler.jsonc</code> tự cấu hình ({rationale.adaptiveStack.stackSummaryLine}) + tự khởi tạo D1 lần đầu +{' '}
-                    <strong>Comment ghim điểm &amp; Trang /gop-y</strong> ({blueprintFilename}).
+                    Bấm tạo ngay <strong>D1 + KV + R2</strong> qua Cloudflare API (hoặc tải nhanh .md), bật Token góp ý trực tiếp (<strong>Comment ghim điểm &amp; /gop-y</strong>) và xuất file <code>{blueprintFilename}</code> đầy đủ Clean Architecture 3 lớp ({rationale.adaptiveStack.stackSummaryLine}) + <code>.github/workflows/deploy-cloudflare.yml</code>.
                   </p>
                 </div>
               </div>
@@ -786,22 +869,22 @@ export function DemoDeploymentPlaybookPanel({
               <div className="flex flex-wrap items-center gap-2 pl-9 lg:pl-0 shrink-0">
                 <button
                   type="button"
-                  onClick={handleQuickDownloadMd}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#A50D26] whitespace-nowrap shrink-0"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Tải nhanh .md</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => {
                     markStepDone('step2_blueprint');
                     onOpenBlueprintWorkbench('blueprint');
                   }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#A50D26] whitespace-nowrap shrink-0"
+                >
+                  <FileCode2 className="h-3.5 w-3.5" />
+                  <span>Tạo CF 1-Click &amp; Xuất .md</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleQuickDownloadMd}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
                 >
-                  <FileCode2 className="h-3.5 w-3.5 text-slate-500" />
-                  <span>Chọn dịch vụ CF &amp; Token</span>
+                  <Download className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Tải nhanh .md</span>
                 </button>
                 <a
                   href={aiStudioAppsUrl}
@@ -843,12 +926,12 @@ export function DemoDeploymentPlaybookPanel({
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-mono text-xs font-bold text-[#C8102E] tabular-nums">03.</span>
                     <h4 className="font-display text-sm font-bold text-[#0B192C]">
-                      Push GitHub → Nối Cloudflare Workers Builds (D1 + KV + R2 + Add-ons)
+                      AI Studio → Push GitHub → Cloudflare Auto-Deploy (GitHub Actions / Workers Builds)
                     </h4>
-                    <span className="text-xs text-slate-500">· Auto-Deploy từ GitHub</span>
+                    <span className="text-xs text-slate-500">· Không cần mở Terminal</span>
                   </div>
                   <p className="text-xs leading-relaxed text-slate-600">
-                    Từ AI Studio bấm <strong>Push to GitHub</strong> → vào Cloudflare Workers nhập repo (<code>npm run build</code> · <code>npx wrangler deploy</code>) và gắn D1/KV/R2. Hoặc chạy nhanh 1 dòng CLI bên dưới để tạo sẵn ID thật:
+                    Dán file <code>.md</code> 1 lần vào AI Studio → bấm <strong>Push to GitHub</strong> → nối <strong>Cloudflare Workers Builds</strong> (<code>npm run build</code> · <code>npx wrangler deploy</code>) hoặc thêm 2 GitHub Secrets (<code>CLOUDFLARE_API_TOKEN</code>, <code>CLOUDFLARE_ACCOUNT_ID</code>) để tự chạy migration &amp; deploy. <em>Dự phòng CLI nếu chưa nạp Token API:</em>
                   </p>
                   <div className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-[#0B192C] px-3 py-1.5 font-mono text-xs text-slate-100">
                     <Terminal className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
@@ -860,22 +943,22 @@ export function DemoDeploymentPlaybookPanel({
               <div className="flex flex-wrap items-center gap-2 pl-9 lg:pl-0 shrink-0">
                 <button
                   type="button"
-                  onClick={() => void handleCopyCli()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#132845] whitespace-nowrap shrink-0"
-                >
-                  {copiedCli ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{copiedCli ? 'Đã chép lệnh' : 'Copy lệnh CLI'}</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => {
                     markStepDone('step3_infra');
                     onOpenBlueprintWorkbench('cloudflare');
                   }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#132845] whitespace-nowrap shrink-0"
+                >
+                  <Cloud className="h-3.5 w-3.5 text-emerald-300" />
+                  <span>CI/CD &amp; Dự phòng CLI</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyCli()}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
                 >
-                  <Cloud className="h-3.5 w-3.5 text-slate-500" />
-                  <span>Dán log & Lấy Prompt #2</span>
+                  {copiedCli ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 text-slate-500" />}
+                  <span>{copiedCli ? 'Đã chép lệnh' : 'Copy CLI dự phòng'}</span>
                 </button>
               </div>
             </div>
@@ -907,12 +990,12 @@ export function DemoDeploymentPlaybookPanel({
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-mono text-xs font-bold text-[#C8102E] tabular-nums">04.</span>
                     <h4 className="font-display text-sm font-bold text-[#0B192C]">
-                      Kiểm định QA 6 Trụ Cột (Temp 0.1–0.2) & Deploy Live Cloudflare
+                      Kiểm định QA 6 Trụ Cột (Temp 0.1–0.2) &amp; Kiểm tra Bản Live
                     </h4>
                     <span className="text-xs text-slate-500">· ~3 phút</span>
                   </div>
                   <p className="text-xs leading-relaxed text-slate-600">
-                    Soát sạch lỗi bảo mật, mobile 375px và tính năng góp ý <code>/gop-y</code>. Sau đó chạy nạp <code>schema.sql</code>, <code>wrangler deploy</code> và nạp secret <code>ADMIN_TOKEN</code> lên Cloudflare.
+                    Chạy QA 6 Trụ cột rà soát OWASP, Zero-LLM, Mobile 375px và Clean Architecture. Xác nhận <code>migrations/0001_init.sql</code> (hoặc <code>ensureD1Schema()</code>) đã chạy, secret <code>ADMIN_TOKEN</code> đã đồng bộ, đăng nhập Backend Demo &amp; gửi thử góp ý <code>/gop-y</code> thành công.
                   </p>
                 </div>
               </div>
@@ -938,7 +1021,7 @@ export function DemoDeploymentPlaybookPanel({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] whitespace-nowrap shrink-0"
                 >
                   <Terminal className="h-3.5 w-3.5 text-slate-500" />
-                  <span>Lệnh Deploy Live</span>
+                  <span>Xem Lệnh &amp; Secrets</span>
                 </button>
               </div>
             </div>
@@ -1053,7 +1136,7 @@ export function DemoDeploymentPlaybookPanel({
                     </span>
                   </div>
                   <p className="text-xs leading-relaxed text-slate-600">
-                    Tự gom comment ghim điểm trên Demo, góp ý từ trang <code>/gop-y</code> và ghi chú Zalo của khách thành file <code>refine-demo-...-v2-aistudio.md</code> để copy dán AI Studio cập nhật ngay trước khi chốt đơn & chuyển sang link thật.
+                    Tự gom comment ghim điểm trên Demo, góp ý từ trang <code>/gop-y</code> và ghi chú Zalo của khách thành file <code>refine-demo-...-v2-aistudio.md</code> → dán AI Studio → Push GitHub (tự deploy lại Cloudflare) → gửi tin Zalo v2 → chốt đơn chuyển sang link thật (<code>{rationale.urlMap.productionUrl}</code>).
                   </p>
                 </div>
               </div>
@@ -1074,6 +1157,70 @@ export function DemoDeploymentPlaybookPanel({
                       ? `Mở ${totalFeedbackSignals} Góp ý & Xuất .md Sửa`
                       : 'Góp ý & Xuất .md Tinh chỉnh'}
                   </span>
+                </button>
+              </div>
+            </div>
+          </li>
+
+          {/* STEP 07: Progressive Upgrade Loop (Gemini Audit -> .md -> AI Studio -> Deploy -> Round 1, 2, 3...) */}
+          <li
+            className={`px-4 py-3.5 sm:px-5 transition-colors ${
+              completedMap.step7_upgrade_loop
+                ? 'bg-emerald-50/20'
+                : currentNextStepId === 'step7_upgrade_loop'
+                  ? 'bg-[#FAFBFD]/80'
+                  : 'bg-white'
+            }`}
+          >
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div className="flex items-start gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => toggleStep('step7_upgrade_loop')}
+                  aria-label="Đánh dấu xong Bước 07"
+                  className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white hover:border-[#0B192C]"
+                >
+                  {completedMap.step7_upgrade_loop && (
+                    <Check className="h-4 w-4 text-emerald-600" strokeWidth={2.5} />
+                  )}
+                </button>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-mono text-xs font-bold text-[#C8102E] tabular-nums">07.</span>
+                    <h4 className="font-display text-sm font-bold text-[#0B192C]">
+                      Vòng lặp Nâng cấp dần (Nâng cấp #{upgradeLoopState.currentRound}: Gemini Phân tích → .md → AI Studio → Deploy)
+                    </h4>
+                    <span className="text-xs text-slate-500">
+                      ·{' '}
+                      {upgradeLoopState.history.length > 0
+                        ? `Đã hoàn tất ${upgradeLoopState.history.length} vòng · Tiến bộ liên tục`
+                        : 'Lặp lại Nâng cấp 1 → 2 → 3...'}
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-600">
+                    Chép link Demo đang chạy (<code>{rationale.urlMap.demoUrl}</code>) gửi Task Gemini phân tích → xuất file <code>.md</code> đề xuất nâng cấp → dán vào Tab 06 để đóng gói chuẩn Anti-Regression cho AI Studio nâng cấp &amp; Deploy → lặp tiếp <strong>Nâng cấp #{upgradeLoopState.currentRound + 1}</strong> hoàn thiện dần.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pl-9 lg:pl-0 shrink-0">
+                <a
+                  href={upgradeLoopState.geminiTaskUrl || DEFAULT_GEMINI_UPGRADE_TASK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => void handleQuickCopyGeminiAuditAndOpen()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#A50D26] whitespace-nowrap shrink-0"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Copy Link Demo &amp; Mở Gemini</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => onOpenBlueprintWorkbench('upgrade')}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#132845] whitespace-nowrap shrink-0"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+                  <span>Mở Vòng Nâng cấp #{upgradeLoopState.currentRound}</span>
                 </button>
               </div>
             </div>
