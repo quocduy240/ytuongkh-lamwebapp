@@ -45,8 +45,8 @@ export function AdminPackagesPromoTab({ onNotify }: AdminPackagesPromoTabProps) 
       await saveAgencyCommerce(draft);
       onNotify(
         isEn
-          ? 'Saved retail packages, promotions & payment rails to Firestore.'
-          : 'Đã lưu bảng giá gói dịch vụ, khuyến mãi & cổng thanh toán lên Firestore.'
+          ? 'Saved packages, add-ons, promotions & payment rails to Cloudflare D1 + KV.'
+          : 'Đã lưu bảng giá gói dịch vụ, add-on, khuyến mãi & cổng thanh toán lên Cloudflare D1 + KV.'
       );
     } finally {
       setSaving(false);
@@ -147,9 +147,60 @@ export function AdminPackagesPromoTab({ onNotify }: AdminPackagesPromoTabProps) 
         </div>
       </div>
 
-      {/* SUBTAB 1: 3 Core Tiers & Modular Add-ons */}
+      {/* SUBTAB 1: Core Tiers & Modular Add-ons (Full CRUD) */}
       {subTab === 'packages' && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-bold text-[#0B192C]">
+              {isEn
+                ? `Service Packages (${draft.packages.length})`
+                : `Danh sách Gói Dịch vụ (${draft.packages.length})`}
+            </h3>
+            <button
+              type="button"
+              onClick={() =>
+                setDraft((prev) => ({
+                  ...prev,
+                  packages: [
+                    ...prev.packages,
+                    {
+                      id: `pkg_${Date.now().toString(36)}`,
+                      code: 'personal_pro',
+                      name: { vi: 'Gói Dịch vụ mới', en: 'New Service Tier' },
+                      tagline: {
+                        vi: 'Giải pháp Fullstack tối ưu tốc độ & chuyển đổi',
+                        en: 'High-conversion Fullstack Edge package',
+                      },
+                      audience: {
+                        vi: 'Doanh nghiệp & cửa hàng muốn tăng trưởng bền vững',
+                        en: 'Growing businesses & online brands',
+                      },
+                      priceVnd: 9900000,
+                      priceUsd: 390,
+                      deliveryDays: '5–7 ngày',
+                      recommended: false,
+                      includesSourceHandover: true,
+                      includesLifetimeCoreWarranty: true,
+                      wholesaleInfraCostNote: {
+                        vi: 'Hạ tầng Cloudflare Workers/D1/KV/R2 chi phí gốc siêu tối ưu.',
+                        en: 'Edge-native Cloudflare Workers/D1/KV/R2 ultra-lean infra cost.',
+                      },
+                      features: [
+                        { vi: 'Giao diện thiết kế riêng chuẩn Mobile-First', en: 'Bespoke Mobile-First UI' },
+                        { vi: 'Quản trị nội dung & dữ liệu thật trên Cloudflare D1', en: 'Live Cloudflare D1 Admin CMS' },
+                      ],
+                      enabled: true,
+                    },
+                  ],
+                }))
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#162C46]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{isEn ? 'Add Package' : 'Thêm gói mới'}</span>
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {draft.packages.map((pkg, idx) => (
               <div
@@ -160,18 +211,34 @@ export function AdminPackagesPromoTab({ onNotify }: AdminPackagesPromoTabProps) 
                   <span className="font-mono text-[11px] font-semibold text-slate-500">
                     {pkg.code.toUpperCase()}
                   </span>
-                  <label className="inline-flex items-center gap-1.5 font-semibold text-[#0B192C]">
-                    <input
-                      type="checkbox"
-                      checked={pkg.enabled}
-                      onChange={(e) => {
-                        const next = [...draft.packages];
-                        next[idx] = { ...pkg, enabled: e.target.checked };
-                        setDraft({ ...draft, packages: next });
-                      }}
-                    />
-                    <span>{isEn ? 'Active' : 'Đang bán'}</span>
-                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 font-semibold text-[#0B192C]">
+                      <input
+                        type="checkbox"
+                        checked={pkg.enabled}
+                        onChange={(e) => {
+                          const next = [...draft.packages];
+                          next[idx] = { ...pkg, enabled: e.target.checked };
+                          setDraft({ ...draft, packages: next });
+                        }}
+                      />
+                      <span>{isEn ? 'Active' : 'Đang bán'}</span>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={draft.packages.length <= 1}
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          packages: draft.packages.filter((p) => p.id !== pkg.id),
+                        })
+                      }
+                      className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50 disabled:opacity-40"
+                      aria-label="Delete package"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -187,6 +254,20 @@ export function AdminPackagesPromoTab({ onNotify }: AdminPackagesPromoTabProps) 
                       setDraft({ ...draft, packages: next });
                     }}
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-semibold text-[#0B192C]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-1">Package Name (EN)</label>
+                  <input
+                    type="text"
+                    value={pkg.name.en}
+                    onChange={(e) => {
+                      const next = [...draft.packages];
+                      next[idx] = { ...pkg, name: { ...pkg.name, en: e.target.value } };
+                      setDraft({ ...draft, packages: next });
+                    }}
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-[#0B192C]"
                   />
                 </div>
 
@@ -243,27 +324,102 @@ export function AdminPackagesPromoTab({ onNotify }: AdminPackagesPromoTabProps) 
                   {pkg.wholesaleInfraCostNote[lang]}
                 </p>
 
-                <ul className="space-y-1 text-[11px] text-slate-600 pt-1">
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {isEn ? 'Included Features' : 'Hạng mục trong gói'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = [...draft.packages];
+                        next[idx] = {
+                          ...pkg,
+                          features: [...pkg.features, { vi: 'Tính năng mới', en: 'New feature' }],
+                        };
+                        setDraft({ ...draft, packages: next });
+                      }}
+                      className="text-[11px] font-semibold text-[#C8102E] hover:underline"
+                    >
+                      + {isEn ? 'Add line' : 'Thêm dòng'}
+                    </button>
+                  </div>
                   {pkg.features.map((f, fIdx) => (
-                    <li key={fIdx}>• {f[lang]}</li>
+                    <div key={fIdx} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={f[lang]}
+                        onChange={(e) => {
+                          const next = [...draft.packages];
+                          const nextFeats = [...pkg.features];
+                          nextFeats[fIdx] = { ...f, [lang]: e.target.value };
+                          next[idx] = { ...pkg, features: nextFeats };
+                          setDraft({ ...draft, packages: next });
+                        }}
+                        className="flex-1 rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-700"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = [...draft.packages];
+                          next[idx] = {
+                            ...pkg,
+                            features: pkg.features.filter((_, i) => i !== fIdx),
+                          };
+                          setDraft({ ...draft, packages: next });
+                        }}
+                        className="text-slate-400 hover:text-red-600"
+                        aria-label="Remove feature line"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </div>
             ))}
           </div>
 
           {/* Modular Add-ons */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 text-xs">
-            <h3 className="font-display text-sm font-bold text-[#0B192C]">
-              {isEn ? 'Modular Add-ons (Adjustable Pricing)' : 'Tính năng Mở rộng (Add-ons linh hoạt)'}
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-sm font-bold text-[#0B192C]">
+                {isEn ? 'Modular Add-ons (Adjustable Pricing)' : 'Tính năng Mở rộng (Add-ons linh hoạt)'}
+              </h3>
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    addons: [
+                      ...prev.addons,
+                      {
+                        id: `addon_${Date.now().toString(36)}`,
+                        name: { vi: 'Tính năng mở rộng mới', en: 'New Modular Add-on' },
+                        description: {
+                          vi: 'Mô-đun mở rộng lắp ghép theo nhu cầu thực tế của dự án.',
+                          en: 'Modular feature add-on tailored to your project roadmap.',
+                        },
+                        priceVnd: 1500000,
+                        priceUsd: 60,
+                        enabled: true,
+                      },
+                    ],
+                  }))
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 font-semibold text-white hover:bg-[#162C46]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{isEn ? 'Add Add-on' : 'Thêm Add-on'}</span>
+              </button>
+            </div>
             <div className="divide-y divide-slate-200">
               {draft.addons.map((addon, idx) => (
                 <div
                   key={addon.id}
                   className="grid grid-cols-1 gap-3 py-3 sm:grid-cols-12 items-center"
                 >
-                  <div className="sm:col-span-6">
+                  <div className="sm:col-span-5">
                     <input
                       type="text"
                       value={addon.name[lang]}
@@ -304,7 +460,7 @@ export function AdminPackagesPromoTab({ onNotify }: AdminPackagesPromoTabProps) 
                       className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono tabular-nums"
                     />
                   </div>
-                  <div className="sm:col-span-2 text-right">
+                  <div className="sm:col-span-3 flex items-center justify-end gap-3">
                     <label className="inline-flex items-center gap-1.5 font-semibold">
                       <input
                         type="checkbox"
@@ -317,6 +473,19 @@ export function AdminPackagesPromoTab({ onNotify }: AdminPackagesPromoTabProps) 
                       />
                       <span>{isEn ? 'Active' : 'Bật'}</span>
                     </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          addons: draft.addons.filter((a) => a.id !== addon.id),
+                        })
+                      }
+                      className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50"
+                      aria-label="Delete add-on"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -325,35 +494,107 @@ export function AdminPackagesPromoTab({ onNotify }: AdminPackagesPromoTabProps) 
         </div>
       )}
 
-      {/* SUBTAB 2: 4 Recurring Care Plans & Lifetime Core Warranty */}
+      {/* SUBTAB 2: Recurring Care Plans & Lifetime Core Warranty (Full CRUD) */}
       {subTab === 'care' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 text-xs">
+        <div className="space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-bold text-[#0B192C]">
+              {isEn
+                ? `Post-Sale Care & Warranty Plans (${draft.carePlans.length})`
+                : `Gói Sau Bán, Bảo trì & Bảo hành (${draft.carePlans.length})`}
+            </h3>
+            <button
+              type="button"
+              onClick={() =>
+                setDraft((prev) => ({
+                  ...prev,
+                  carePlans: [
+                    ...prev.carePlans,
+                    {
+                      id: `care_${Date.now().toString(36)}`,
+                      code: 'annual_maintenance',
+                      name: { vi: 'Gói Chăm sóc & Bảo trì mới', en: 'New Care Plan' },
+                      billingCycle: 'yearly',
+                      priceVnd: 2400000,
+                      priceUsd: 95,
+                      summary: {
+                        vi: 'Giám sát hạ tầng Cloudflare, sao lưu định kỳ và hỗ trợ kỹ thuật ưu tiên.',
+                        en: 'Cloudflare uptime monitoring, scheduled backups, and priority engineering care.',
+                      },
+                      highlights: [
+                        { vi: 'Hỗ trợ kỹ thuật trực tiếp 1:1', en: 'Direct 1:1 engineering support' },
+                      ],
+                      enabled: true,
+                    },
+                  ],
+                }))
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 font-semibold text-white hover:bg-[#162C46]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{isEn ? 'Add Care Plan' : 'Thêm gói sau bán'}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {draft.carePlans.map((plan, idx) => (
             <div key={plan.id} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="flex-1 min-w-0">
                   <p className="font-mono text-[11px] text-slate-500">
                     {plan.code.toUpperCase()} · {plan.billingCycle}
                   </p>
-                  <h3 className="mt-0.5 font-display text-sm font-bold text-[#0B192C]">
-                    {plan.name[lang]}
-                  </h3>
-                </div>
-                <label className="inline-flex items-center gap-1.5 font-semibold">
                   <input
-                    type="checkbox"
-                    checked={plan.enabled}
+                    type="text"
+                    value={plan.name[lang]}
                     onChange={(e) => {
                       const next = [...draft.carePlans];
-                      next[idx] = { ...plan, enabled: e.target.checked };
+                      next[idx] = { ...plan, name: { ...plan.name, [lang]: e.target.value } };
                       setDraft({ ...draft, carePlans: next });
                     }}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-display text-sm font-bold text-[#0B192C]"
                   />
-                  <span>{isEn ? 'Active' : 'Bật'}</span>
-                </label>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <label className="inline-flex items-center gap-1.5 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={plan.enabled}
+                      onChange={(e) => {
+                        const next = [...draft.carePlans];
+                        next[idx] = { ...plan, enabled: e.target.checked };
+                        setDraft({ ...draft, carePlans: next });
+                      }}
+                    />
+                    <span>{isEn ? 'Active' : 'Bật'}</span>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={draft.carePlans.length <= 1}
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        carePlans: draft.carePlans.filter((p) => p.id !== plan.id),
+                      })
+                    }
+                    className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50 disabled:opacity-40"
+                    aria-label="Delete care plan"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              <p className="text-slate-600 leading-relaxed">{plan.summary[lang]}</p>
+              <textarea
+                rows={2}
+                value={plan.summary[lang]}
+                onChange={(e) => {
+                  const next = [...draft.carePlans];
+                  next[idx] = { ...plan, summary: { ...plan.summary, [lang]: e.target.value } };
+                  setDraft({ ...draft, carePlans: next });
+                }}
+                className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-600 leading-relaxed"
+              />
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -438,6 +679,7 @@ export function AdminPackagesPromoTab({ onNotify }: AdminPackagesPromoTabProps) 
               </ul>
             </div>
           ))}
+          </div>
         </div>
       )}
 

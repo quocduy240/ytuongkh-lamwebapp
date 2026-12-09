@@ -19,6 +19,13 @@ import {
 } from '../data/agencyDefaults';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  deleteCfRecord,
+  fetchCfPublicClientPortal,
+  patchCfPublicClientPortal,
+  saveCfConfig,
+  upsertCfRecord,
+} from './cloudflareDataService';
+import {
   AgencyClientRecord,
   AgencyCommerceConfig,
   AgencyContractRecord,
@@ -72,6 +79,13 @@ export async function saveAgencyCommerceConfigDoc(
   adminUid: string
 ): Promise<void> {
   const path = 'agency_config/commerce';
+  let cfSaved = false;
+  try {
+    await saveCfConfig('agency_commerce', config);
+    cfSaved = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 agency_commerce save fallback:', err);
+  }
   try {
     await setDoc(doc(db, 'agency_config', 'commerce'), {
       schemaVersion: AGENCY_SCHEMA_VERSION,
@@ -80,7 +94,9 @@ export async function saveAgencyCommerceConfigDoc(
       updatedBy: clampString(adminUid, 128),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (!cfSaved) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
   }
 }
 
@@ -127,6 +143,13 @@ export async function saveAgencyClientToFirestore(
   const safeId = client.id.replace(/[^a-zA-Z0-9_-]/g, '') || `cli_${Date.now()}`;
   const path = `agency_clients/${safeId}`;
   const payloadCopy = { ...client, id: safeId, source: 'firestore' as const };
+  let cfSaved = false;
+  try {
+    await upsertCfRecord('agency_clients', safeId, payloadCopy as unknown as Record<string, unknown>, client.portalToken);
+    cfSaved = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 agency_clients save fallback:', err);
+  }
   try {
     const existing = await getDoc(doc(db, 'agency_clients', safeId));
     if (existing.exists()) {
@@ -156,16 +179,27 @@ export async function saveAgencyClientToFirestore(
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (!cfSaved) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
   }
 }
 
 export async function deleteAgencyClientFromFirestore(clientId: string): Promise<void> {
   const path = `agency_clients/${clientId}`;
+  let cfDeleted = false;
+  try {
+    await deleteCfRecord('agency_clients', clientId);
+    cfDeleted = true;
+  } catch {
+    // Fallback
+  }
   try {
     await deleteDoc(doc(db, 'agency_clients', clientId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    if (!cfDeleted) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }
 
@@ -212,6 +246,13 @@ export async function saveAgencyContractToFirestore(
   const safeId = contract.id.replace(/[^a-zA-Z0-9_-]/g, '') || `ctr_${Date.now()}`;
   const path = `agency_contracts/${safeId}`;
   const payloadCopy = { ...contract, id: safeId, source: 'firestore' as const };
+  let cfSaved = false;
+  try {
+    await upsertCfRecord('agency_contracts', safeId, payloadCopy);
+    cfSaved = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 contract write fallback:', err);
+  }
   try {
     const existing = await getDoc(doc(db, 'agency_contracts', safeId));
     if (existing.exists()) {
@@ -235,16 +276,27 @@ export async function saveAgencyContractToFirestore(
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (!cfSaved) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
   }
 }
 
 export async function deleteAgencyContractFromFirestore(contractId: string): Promise<void> {
   const path = `agency_contracts/${contractId}`;
+  let cfDeleted = false;
+  try {
+    await deleteCfRecord('agency_contracts', contractId);
+    cfDeleted = true;
+  } catch {
+    // Fallback
+  }
   try {
     await deleteDoc(doc(db, 'agency_contracts', contractId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    if (!cfDeleted) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }
 
@@ -293,6 +345,13 @@ export async function saveAgencyInvoiceToFirestore(
   const safeId = invoice.id.replace(/[^a-zA-Z0-9_-]/g, '') || `inv_${Date.now()}`;
   const path = `agency_invoices/${safeId}`;
   const payloadCopy = { ...invoice, id: safeId, source: 'firestore' as const };
+  let cfSaved = false;
+  try {
+    await upsertCfRecord('agency_invoices', safeId, payloadCopy);
+    cfSaved = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 invoice write fallback:', err);
+  }
   try {
     const existing = await getDoc(doc(db, 'agency_invoices', safeId));
     if (existing.exists()) {
@@ -318,16 +377,27 @@ export async function saveAgencyInvoiceToFirestore(
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (!cfSaved) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
   }
 }
 
 export async function deleteAgencyInvoiceFromFirestore(invoiceId: string): Promise<void> {
   const path = `agency_invoices/${invoiceId}`;
+  let cfDeleted = false;
+  try {
+    await deleteCfRecord('agency_invoices', invoiceId);
+    cfDeleted = true;
+  } catch {
+    // Fallback
+  }
   try {
     await deleteDoc(doc(db, 'agency_invoices', invoiceId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    if (!cfDeleted) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }
 
@@ -373,6 +443,13 @@ export async function saveAgencyReferralToFirestore(
   const safeId = referral.id.replace(/[^a-zA-Z0-9_-]/g, '') || `ref_${Date.now()}`;
   const path = `agency_referrals/${safeId}`;
   const payloadCopy = { ...referral, id: safeId, source: 'firestore' as const };
+  let cfSaved = false;
+  try {
+    await upsertCfRecord('agency_referrals', safeId, payloadCopy);
+    cfSaved = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 referral write fallback:', err);
+  }
   try {
     const existing = await getDoc(doc(db, 'agency_referrals', safeId));
     if (existing.exists()) {
@@ -396,16 +473,27 @@ export async function saveAgencyReferralToFirestore(
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (!cfSaved) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
   }
 }
 
 export async function deleteAgencyReferralFromFirestore(referralId: string): Promise<void> {
   const path = `agency_referrals/${referralId}`;
+  let cfDeleted = false;
+  try {
+    await deleteCfRecord('agency_referrals', referralId);
+    cfDeleted = true;
+  } catch {
+    // Fallback
+  }
   try {
     await deleteDoc(doc(db, 'agency_referrals', referralId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    if (!cfDeleted) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }
 
@@ -419,7 +507,27 @@ export async function syncClientPortalSnapshotToFirestore(
 ): Promise<void> {
   const safeToken = snapshot.portalToken.replace(/[^a-zA-Z0-9_-]/g, '');
   if (safeToken.length < 24) return;
-  const path = `client_portals/${safeToken}`;
+  try {
+    await upsertCfRecord(
+      'client_portals',
+      safeToken,
+      {
+        id: safeToken,
+        portalToken: safeToken,
+        clientId: clampString(snapshot.clientId, 128),
+        brandName: clampString(snapshot.brandName, 160),
+        snapshot,
+        clientAcceptedContract: Boolean(snapshot.clientAcceptedContract),
+        clientAcceptedAt: clampString(snapshot.clientAcceptedAt || '', 64),
+        clientAcceptedName: clampString(snapshot.clientAcceptedName || '', 120),
+        clientUpgradeRequestNote: clampString(snapshot.clientUpgradeRequestNote || '', 1500),
+        clientUpgradeRequestedAt: clampString(snapshot.clientUpgradeRequestedAt || '', 64),
+      },
+      safeToken
+    );
+  } catch (err) {
+    console.warn('Cloudflare D1 client portal sync fallback:', err);
+  }
   try {
     const existingSnap = await getDoc(doc(db, 'client_portals', safeToken));
     const prevData = existingSnap.exists() ? existingSnap.data() : null;
@@ -460,6 +568,28 @@ export async function getClientPortalFromFirestore(
   const safeToken = portalToken.trim().replace(/[^a-zA-Z0-9_-]/g, '');
   if (safeToken.length < 24) return null;
   try {
+    const cfRec = await fetchCfPublicClientPortal(safeToken);
+    if (cfRec) {
+      const base = (cfRec.snapshot || {}) as ClientPortalSnapshot;
+      return {
+        ...base,
+        portalToken: safeToken,
+        clientAcceptedContract: Boolean(cfRec.clientAcceptedContract || base.clientAcceptedContract),
+        clientAcceptedAt: String(cfRec.clientAcceptedAt || base.clientAcceptedAt || ''),
+        clientAcceptedName: String(cfRec.clientAcceptedName || base.clientAcceptedName || ''),
+        clientUpgradeRequestNote: String(
+          cfRec.clientUpgradeRequestNote || base.clientUpgradeRequestNote || ''
+        ),
+        clientUpgradeRequestedAt: String(
+          cfRec.clientUpgradeRequestedAt || base.clientUpgradeRequestedAt || ''
+        ),
+        updatedAt: String(cfRec.updatedAt || new Date().toISOString()),
+      };
+    }
+  } catch {
+    // Fallback to Firestore
+  }
+  try {
     const snap = await getDoc(doc(db, 'client_portals', safeToken));
     if (!snap.exists()) return null;
     const d = snap.data();
@@ -490,6 +620,10 @@ export async function submitClientPortalAcceptance(
 ): Promise<boolean> {
   const safeToken = portalToken.trim().replace(/[^a-zA-Z0-9_-]/g, '');
   if (safeToken.length < 24) return false;
+  const cfOk = await patchCfPublicClientPortal(safeToken, {
+    action: 'accept_contract',
+    signerName: clampString(signerName, 120),
+  });
   try {
     await updateDoc(doc(db, 'client_portals', safeToken), {
       clientAcceptedContract: true,
@@ -500,7 +634,7 @@ export async function submitClientPortalAcceptance(
     return true;
   } catch (err) {
     console.warn('Client portal contract acceptance fallback:', err);
-    return false;
+    return cfOk;
   }
 }
 
@@ -510,6 +644,10 @@ export async function submitClientPortalUpgradeRequest(
 ): Promise<boolean> {
   const safeToken = portalToken.trim().replace(/[^a-zA-Z0-9_-]/g, '');
   if (safeToken.length < 24) return false;
+  const cfOk = await patchCfPublicClientPortal(safeToken, {
+    action: 'upgrade_note',
+    note: clampString(note, 1500),
+  });
   try {
     await updateDoc(doc(db, 'client_portals', safeToken), {
       clientUpgradeRequestNote: clampString(note, 1500),
@@ -519,6 +657,6 @@ export async function submitClientPortalUpgradeRequest(
     return true;
   } catch (err) {
     console.warn('Client portal upgrade note fallback:', err);
-    return false;
+    return cfOk;
   }
 }

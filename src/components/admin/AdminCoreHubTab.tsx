@@ -7,10 +7,12 @@ import {
   Layers,
   Loader2,
   Package,
+  Pencil,
   Plus,
   RefreshCw,
   ShoppingCart,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { useCorePlatform } from '../../context/CorePlatformContext';
@@ -57,19 +59,27 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
   const [syncingCache, setSyncingCache] = useState(false);
   const [savingItem, setSavingItem] = useState(false);
 
-  // CMS quick composer state
+  // CMS composer / editor state
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [postTitle, setPostTitle] = useState('');
+  const [postSlug, setPostSlug] = useState('');
   const [postCategory, setPostCategory] = useState('Kiến trúc & Hiệu năng');
+  const [postAuthor, setPostAuthor] = useState('Duy Võ Studio');
+  const [postTagsText, setPostTagsText] = useState('Core CMS, Cloudflare Edge');
   const [postExcerpt, setPostExcerpt] = useState('');
   const [postContent, setPostContent] = useState('');
   const [postStatus, setPostStatus] = useState<'published' | 'draft'>('published');
 
-  // Product quick composer state
+  // Product composer / editor state
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [prodName, setProdName] = useState('');
   const [prodSku, setProdSku] = useState('');
   const [prodCategory, setProdCategory] = useState('Nền tảng Web Core');
   const [prodPrice, setProdPrice] = useState('9500000');
+  const [prodComparePrice, setProdComparePrice] = useState('');
   const [prodStock, setProdStock] = useState('20');
+  const [prodVariantsText, setProdVariantsText] = useState('Tiêu chuẩn, Nâng cao (+ Hỗ trợ triển khai)');
+  const [prodFeatured, setProdFeatured] = useState(true);
   const [prodDesc, setProdDesc] = useState('');
 
   // Order filter
@@ -103,32 +113,67 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     }
   };
 
-  const handleCreatePost = async (e: FormEvent) => {
+  const resetPostForm = () => {
+    setEditingPostId(null);
+    setPostTitle('');
+    setPostSlug('');
+    setPostCategory('Kiến trúc & Hiệu năng');
+    setPostAuthor('Duy Võ Studio');
+    setPostTagsText('Core CMS, Cloudflare Edge');
+    setPostExcerpt('');
+    setPostContent('');
+    setPostStatus('published');
+  };
+
+  const startEditPost = (post: CoreCmsPost) => {
+    setEditingPostId(post.id);
+    setPostTitle(post.title);
+    setPostSlug(post.slug);
+    setPostCategory(post.category);
+    setPostAuthor(post.authorName || 'Duy Võ Studio');
+    setPostTagsText((post.seoTags || []).join(', '));
+    setPostExcerpt(post.excerpt);
+    setPostContent(post.content);
+    setPostStatus(post.status === 'draft' ? 'draft' : 'published');
+  };
+
+  const handleSavePostForm = async (e: FormEvent) => {
     e.preventDefault();
     if (postTitle.trim().length < 3) return;
     setSavingItem(true);
     const nowIso = new Date().toISOString();
-    const newPost: CoreCmsPost = {
-      id: `post-${Date.now().toString(36)}`,
-      slug: sanitizeSlug(postTitle),
+    const existing = editingPostId ? cmsPosts.find((p) => p.id === editingPostId) : undefined;
+    const parsedTags = postTagsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const payload: CoreCmsPost = {
+      id: existing?.id || `post-${Date.now().toString(36)}`,
+      slug: sanitizeSlug(postSlug.trim() || postTitle),
       title: postTitle.trim(),
       excerpt: postExcerpt.trim() || postContent.trim().slice(0, 140),
       content: postContent.trim() || postExcerpt.trim(),
       category: postCategory.trim() || 'Chung',
-      coverTone: 'from-[#0B192C] to-[#1E3A5F]',
+      coverTone: existing?.coverTone || 'from-[#0B192C] to-[#1E3A5F]',
       readMinutes: Math.max(2, Math.ceil((postContent.length || 400) / 800)),
       status: postStatus,
-      seoTags: [postCategory.trim() || 'Core CMS', 'Cloudflare Edge'],
-      authorName: 'Duy Võ Studio',
-      createdAt: nowIso,
+      seoTags: parsedTags.length > 0 ? parsedTags : [postCategory.trim() || 'Core CMS'],
+      authorName: postAuthor.trim() || 'Duy Võ Studio',
+      createdAt: existing?.createdAt || nowIso,
       updatedAt: nowIso,
     };
     try {
-      await saveCmsPost(newPost);
-      setPostTitle('');
-      setPostExcerpt('');
-      setPostContent('');
-      onNotify(isEn ? 'CMS post saved & Edge Cache updated.' : 'Đã lưu bài viết CMS và làm mới Edge Cache.');
+      await saveCmsPost(payload);
+      resetPostForm();
+      onNotify(
+        existing
+          ? isEn
+            ? 'Updated CMS article in Cloudflare D1.'
+            : 'Đã cập nhật bài viết CMS lên Cloudflare D1.'
+          : isEn
+            ? 'CMS post saved & Edge Cache updated.'
+            : 'Đã thêm bài viết CMS mới lên Cloudflare D1.'
+      );
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to save CMS post.');
     } finally {
@@ -136,34 +181,74 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
     }
   };
 
-  const handleCreateProduct = async (e: FormEvent) => {
+  const resetProductForm = () => {
+    setEditingProductId(null);
+    setProdName('');
+    setProdSku('');
+    setProdCategory('Nền tảng Web Core');
+    setProdPrice('9500000');
+    setProdComparePrice('');
+    setProdStock('20');
+    setProdVariantsText('Tiêu chuẩn, Nâng cao (+ Hỗ trợ triển khai)');
+    setProdFeatured(true);
+    setProdDesc('');
+  };
+
+  const startEditProduct = (prod: CoreProduct) => {
+    setEditingProductId(prod.id);
+    setProdName(prod.name);
+    setProdSku(prod.sku);
+    setProdCategory(prod.category);
+    setProdPrice(String(prod.priceVnd));
+    setProdComparePrice(prod.compareAtVnd ? String(prod.compareAtVnd) : '');
+    setProdStock(String(prod.stock));
+    setProdVariantsText((prod.variants || []).join(', '));
+    setProdFeatured(Boolean(prod.featured));
+    setProdDesc(prod.shortDesc);
+  };
+
+  const handleSaveProductForm = async (e: FormEvent) => {
     e.preventDefault();
     if (prodName.trim().length < 2) return;
     setSavingItem(true);
     const nowIso = new Date().toISOString();
+    const existing = editingProductId ? products.find((p) => p.id === editingProductId) : undefined;
     const priceNum = Math.max(0, Math.round(Number(prodPrice) || 0));
-    const newProd: CoreProduct = {
-      id: `prod-${Date.now().toString(36)}`,
-      sku: sanitizeSku(prodSku || `CORE-${Date.now().toString(36)}`),
+    const compareNum = prodComparePrice.trim()
+      ? Math.max(priceNum, Math.round(Number(prodComparePrice) || 0))
+      : Math.round(priceNum * 1.18);
+    const parsedVariants = prodVariantsText
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const payload: CoreProduct = {
+      id: existing?.id || `prod-${Date.now().toString(36)}`,
+      sku: sanitizeSku(prodSku || existing?.sku || `CORE-${Date.now().toString(36)}`),
       name: prodName.trim(),
       category: prodCategory.trim() || 'Dịch vụ',
       priceVnd: priceNum,
-      compareAtVnd: Math.round(priceNum * 1.18),
+      compareAtVnd: compareNum,
       stock: Math.max(0, Math.round(Number(prodStock) || 10)),
-      variants: ['Tiêu chuẩn', 'Nâng cao (+ Hỗ trợ triển khai)'],
-      accentTone: '#0B192C',
+      variants: parsedVariants.length > 0 ? parsedVariants : ['Tiêu chuẩn'],
+      accentTone: existing?.accentTone || '#0B192C',
       shortDesc: prodDesc.trim() || 'Sản phẩm thuộc hệ sinh thái Lõi Core đa tầng.',
-      status: 'active',
-      featured: true,
-      createdAt: nowIso,
+      status: existing?.status || 'active',
+      featured: prodFeatured,
+      createdAt: existing?.createdAt || nowIso,
       updatedAt: nowIso,
     };
     try {
-      await saveProduct(newProd);
-      setProdName('');
-      setProdSku('');
-      setProdDesc('');
-      onNotify(isEn ? 'Product saved & synced to Storefront.' : 'Đã lưu sản phẩm và đẩy lên Cửa hàng.');
+      await saveProduct(payload);
+      resetProductForm();
+      onNotify(
+        existing
+          ? isEn
+            ? 'Updated product in Cloudflare D1.'
+            : 'Đã cập nhật sản phẩm lên Cloudflare D1.'
+          : isEn
+            ? 'Product saved & synced to Storefront.'
+            : 'Đã thêm sản phẩm mới và đồng bộ Cloudflare D1.'
+      );
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to save product.');
     } finally {
@@ -409,13 +494,37 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
       {subTab === 'products' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form
-            onSubmit={handleCreateProduct}
+            onSubmit={handleSaveProductForm}
             className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5 h-fit"
           >
-            <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
-              <Plus className="h-4 w-4 text-[#C8102E]" />
-              <span>{isEn ? 'Add Product / Service Package' : 'Thêm Sản phẩm / Gói dịch vụ'}</span>
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
+                {editingProductId ? (
+                  <Pencil className="h-4 w-4 text-[#C8102E]" />
+                ) : (
+                  <Plus className="h-4 w-4 text-[#C8102E]" />
+                )}
+                <span>
+                  {editingProductId
+                    ? isEn
+                      ? 'Edit Product / Package'
+                      : 'Chỉnh sửa Sản phẩm / Gói'
+                    : isEn
+                      ? 'Add Product / Service Package'
+                      : 'Thêm Sản phẩm / Gói dịch vụ'}
+                </span>
+              </h3>
+              {editingProductId && (
+                <button
+                  type="button"
+                  onClick={resetProductForm}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-[#0B192C]"
+                >
+                  <X className="h-3 w-3" />
+                  <span>{isEn ? 'Cancel' : 'Hủy sửa'}</span>
+                </button>
+              )}
+            </div>
             <input
               type="text"
               required
@@ -440,7 +549,7 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
                 min={0}
@@ -452,12 +561,27 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
               <input
                 type="number"
                 min={0}
+                value={prodComparePrice}
+                onChange={(e) => setProdComparePrice(e.target.value)}
+                placeholder="Giá gốc (tuỳ chọn)"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C] tabular-nums"
+              />
+              <input
+                type="number"
+                min={0}
                 value={prodStock}
                 onChange={(e) => setProdStock(e.target.value)}
                 placeholder="Tồn kho"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C] tabular-nums"
               />
             </div>
+            <input
+              type="text"
+              value={prodVariantsText}
+              onChange={(e) => setProdVariantsText(e.target.value)}
+              placeholder="Phiên bản ngăn cách bởi dấu phẩy (vd: Tiêu chuẩn, Nâng cao)"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
+            />
             <textarea
               rows={3}
               value={prodDesc}
@@ -465,6 +589,15 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
               placeholder={isEn ? 'Short description' : 'Mô tả ngắn gọn giá trị sản phẩm...'}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
             />
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={prodFeatured}
+                onChange={(e) => setProdFeatured(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[#C8102E]"
+              />
+              <span>{isEn ? 'Featured product' : 'Đánh dấu sản phẩm nổi bật'}</span>
+            </label>
             <button
               type="submit"
               disabled={savingItem}
@@ -474,9 +607,13 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                 ? isEn
                   ? 'Saving...'
                   : 'Đang lưu...'
-                : isEn
-                  ? 'Save & Sync to Edge'
-                  : 'Lưu sản phẩm & Đồng bộ Edge'}
+                : editingProductId
+                  ? isEn
+                    ? 'Update Product in Cloudflare D1'
+                    : 'Cập nhật Sản phẩm vào Cloudflare D1'
+                  : isEn
+                    ? 'Save & Sync to Edge'
+                    : 'Lưu sản phẩm & Đồng bộ Edge'}
             </button>
           </form>
 
@@ -484,7 +621,9 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
             {products.map((prod) => (
               <div
                 key={prod.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+                className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-4 ${
+                  editingProductId === prod.id ? 'border-[#C8102E] ring-1 ring-[#C8102E]/20' : 'border-slate-200'
+                }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -502,6 +641,14 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => startEditProduct(prod)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>{isEn ? 'Edit' : 'Sửa'}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() =>
@@ -524,8 +671,9 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                   <button
                     type="button"
                     onClick={() => {
+                      if (editingProductId === prod.id) resetProductForm();
                       void deleteProduct(prod.id);
-                      onNotify(isEn ? 'Product removed.' : 'Đã xóa sản phẩm.');
+                      onNotify(isEn ? 'Product removed from Cloudflare D1.' : 'Đã xóa sản phẩm khỏi Cloudflare D1.');
                     }}
                     className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
                     aria-label="Delete product"
@@ -543,13 +691,37 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
       {subTab === 'cms' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form
-            onSubmit={handleCreatePost}
+            onSubmit={handleSavePostForm}
             className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5 h-fit"
           >
-            <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
-              <Plus className="h-4 w-4 text-[#C8102E]" />
-              <span>{isEn ? 'Publish CMS Article' : 'Soạn thảo Bài viết CMS'}</span>
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#0B192C] flex items-center gap-2">
+                {editingPostId ? (
+                  <Pencil className="h-4 w-4 text-[#C8102E]" />
+                ) : (
+                  <Plus className="h-4 w-4 text-[#C8102E]" />
+                )}
+                <span>
+                  {editingPostId
+                    ? isEn
+                      ? 'Edit CMS Article'
+                      : 'Chỉnh sửa Bài viết CMS'
+                    : isEn
+                      ? 'Publish CMS Article'
+                      : 'Soạn thảo Bài viết CMS'}
+                </span>
+              </h3>
+              {editingPostId && (
+                <button
+                  type="button"
+                  onClick={resetPostForm}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-[#0B192C]"
+                >
+                  <X className="h-3 w-3" />
+                  <span>{isEn ? 'Cancel' : 'Hủy sửa'}</span>
+                </button>
+              )}
+            </div>
             <input
               type="text"
               required
@@ -558,6 +730,22 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
               placeholder={isEn ? 'Article title' : 'Tiêu đề bài viết'}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
             />
+            <div className="grid grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={postSlug}
+                onChange={(e) => setPostSlug(e.target.value)}
+                placeholder="Slug URL (tự tạo nếu để trống)"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs text-[#0B192C]"
+              />
+              <input
+                type="text"
+                value={postAuthor}
+                onChange={(e) => setPostAuthor(e.target.value)}
+                placeholder={isEn ? 'Author' : 'Tác giả'}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
+              />
+            </div>
             <div className="grid grid-cols-2 gap-2.5">
               <input
                 type="text"
@@ -577,13 +765,20 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
             </div>
             <input
               type="text"
+              value={postTagsText}
+              onChange={(e) => setPostTagsText(e.target.value)}
+              placeholder="Thẻ SEO ngăn cách bởi dấu phẩy (vd: Cloudflare Edge, SEO)"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
+            />
+            <input
+              type="text"
               value={postExcerpt}
               onChange={(e) => setPostExcerpt(e.target.value)}
               placeholder={isEn ? 'Short excerpt (SEO description)' : 'Mô tả tóm tắt (SEO)...'}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#0B192C]"
             />
             <textarea
-              rows={4}
+              rows={5}
               value={postContent}
               onChange={(e) => setPostContent(e.target.value)}
               placeholder={isEn ? 'Full article content...' : 'Nội dung bài viết...'}
@@ -598,9 +793,13 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                 ? isEn
                   ? 'Saving...'
                   : 'Đang lưu...'
-                : isEn
-                  ? 'Save CMS Article'
-                  : 'Lưu bài viết & Đẩy Edge Cache'}
+                : editingPostId
+                  ? isEn
+                    ? 'Update Article in Cloudflare D1'
+                    : 'Cập nhật Bài viết vào Cloudflare D1'
+                  : isEn
+                    ? 'Save CMS Article'
+                    : 'Lưu bài viết & Đẩy Edge Cache'}
             </button>
           </form>
 
@@ -608,7 +807,9 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
             {cmsPosts.map((post) => (
               <div
                 key={post.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+                className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-4 ${
+                  editingPostId === post.id ? 'border-[#C8102E] ring-1 ring-[#C8102E]/20' : 'border-slate-200'
+                }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-[11px]">
@@ -634,6 +835,14 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
+                    onClick={() => startEditPost(post)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>{isEn ? 'Edit' : 'Sửa'}</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() =>
                       void saveCmsPost({
                         ...post,
@@ -654,8 +863,9 @@ export function AdminCoreHubTab({ onOpenCoreWorkspace, onNotify }: AdminCoreHubT
                   <button
                     type="button"
                     onClick={() => {
+                      if (editingPostId === post.id) resetPostForm();
                       void deleteCmsPost(post.id);
-                      onNotify(isEn ? 'Post deleted.' : 'Đã xóa bài viết.');
+                      onNotify(isEn ? 'Post deleted from Cloudflare D1.' : 'Đã xóa bài viết khỏi Cloudflare D1.');
                     }}
                     className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
                     aria-label="Delete post"

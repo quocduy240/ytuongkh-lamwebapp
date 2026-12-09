@@ -15,7 +15,8 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAppContext } from '../context/AppContext';
-import { APP_DOMAIN } from '../types/ideaForm';
+import { DEFAULT_FRONTEND_CMS_CONFIG } from '../data/frontendCmsDefaults';
+import { APP_DOMAIN, type FrontendHeroSlideConfig } from '../types/ideaForm';
 
 export type SolutionNeedId = 'upgrade_existing' | 'new_custom_webapp' | 'ai_coding_workspace';
 
@@ -57,106 +58,63 @@ interface HeroSlideItem {
 
 const SLIDE_DURATION_MS = 6500;
 
-const HERO_SLIDES: HeroSlideItem[] = [
-  {
-    id: 'slide-infinite-build',
-    index: '01',
-    tabVi: 'Webapp mới 100%',
-    tabEn: '100% New Webapp',
-    kickerVi: '3/10 Giao diện đẹp · 7/10 Vận hành & Bảo mật · 0đ Demo 24–48h',
-    kickerEn: '3/10 Visual UI · 7/10 Operations & Security · $0 Demo 24–48h',
-    headlineBeforeVi: 'Build bất kỳ Webapp nào — ',
-    headlineAccentVi: 'thấu hiểu trọn ý tưởng',
-    headlineAfterVi: ' & vận hành bền vững.',
-    headlineBeforeEn: 'Build any Webapp or feature — ',
-    headlineAccentEn: 'deeply understood',
-    headlineAfterEn: ' and engineered to last.',
-    subheadVi:
-      'Tích hợp mọi tính năng đặc thù: bán hàng QR, đặt lịch, CRM, cổng khách hàng. Chúng tôi tư vấn kỹ cả 7 phần chìm về bảo mật, luồng dữ liệu, tự động hóa — gửi bản Demo chạy thật sau 24–48h hoàn toàn 0đ.',
-    subheadEn:
-      'Any workflow, any integration, zero template limits. We engineer the full 7/10 operational foundation — security, dataflow, automation — and deliver a live interactive Demo in 24–48h for $0 upfront.',
-    ctaVi: 'Tạo bản nháp 30 giây (0đ)',
-    ctaEn: 'Create 30s Draft ($0)',
-    captionVi: 'Kiến trúc Fullstack tùy biến · Tích hợp không giới hạn · Demo 24–48h',
-    captionEn: 'Bespoke Fullstack Architecture · Unlimited Integrations · 24–48h Demo',
-    quoteVi: '“Lắng nghe sâu sắc để biến mọi ý tưởng thành sản phẩm vận hành thực tế vượt kỳ vọng.”',
-    quoteEn: '“Deep listening that turns ambitious ideas into durable products beyond expectation.”',
-    image: '/src/assets/images/hero_slide_infinite_build_1796448073080.jpg',
-    altVi: 'Không gian thiết kế và phát triển Webapp đa ngành chuẩn Fullstack với sơ đồ luồng người dùng',
-    altEn: 'Daylight Fullstack studio with modular multi-industry webapp platform and userflow sketches',
-    icon: Layers,
-    solutionNeed: 'new_custom_webapp',
-    motionFrom: { scale: 1.0, x: 0, y: 0 },
-    motionTo: { scale: 1.07, x: -12, y: -6 },
-  },
-  {
-    id: 'slide-upgrade-old',
-    index: '02',
-    tabVi: 'Nâng cấp Web cũ',
-    tabEn: 'Upgrade Old Site',
-    kickerVi: 'Giải pháp 02 · Tái thiết Website cũ & Tăng tốc Cloudflare Edge',
-    kickerEn: 'Track 02 · Modernize Legacy Sites on Cloudflare Edge',
-    headlineBeforeVi: 'Nâng cấp Website cũ — ',
-    headlineAccentVi: 'mở trang dưới 1 giây',
-    headlineAfterVi: ', bảo toàn SEO & dữ liệu.',
-    headlineBeforeEn: 'Upgrade your existing site — ',
-    headlineAccentEn: 'sub-1s mobile speed',
-    headlineAfterEn: ', zero SEO loss.',
-    subheadVi:
-      'Web cũ mở chậm trên điện thoại, khó tự cập nhật hay thiếu bảo mật? Chúng tôi tái thiết toàn diện trên hạ tầng Cloudflare Edge, giữ nguyên thứ hạng tìm kiếm và bứt phá tỷ lệ chuyển đổi.',
-    subheadEn:
-      'Slow on phones, dated layout, or painful to edit? We rebuild on Cloudflare Edge while preserving search authority and lifting mobile conversions.',
-    ctaVi: 'Tạo bản nháp 30 giây (0đ)',
-    ctaEn: 'Create 30s Draft ($0)',
-    captionVi: 'Bảo toàn URL & SEO cũ · Tối ưu mọi smartphone · Nâng cấp không gián đoạn',
-    captionEn: 'SEO URL Preservation · Multi-Device Mobile UX · Zero-Downtime Migration',
-    quoteVi: '“Giữ lại toàn bộ giá trị thương hiệu tích luỹ, nâng tầm tốc độ và bảo mật lên chuẩn mới.”',
-    quoteEn: '“Preserve every ounce of brand equity while elevating speed and security.”',
-    image: '/src/assets/images/hero_slide_upgrade_modern_1796448074749.jpg',
-    altVi: 'Website doanh nghiệp được nâng cấp hiện đại hiển thị sắc nét trên laptop và điện thoại',
-    altEn: 'Modernized business website displayed crisply across laptop and smartphone',
-    icon: RefreshCw,
-    solutionNeed: 'upgrade_existing',
-    motionFrom: { scale: 1.06, x: 10, y: 0 },
-    motionTo: { scale: 1.0, x: -8, y: -5 },
-  },
-  {
-    id: 'slide-ai-coding-env',
-    index: '03',
-    tabVi: 'Tự thiết kế AI-Coding',
-    tabEn: 'AI-Coding Studio',
-    kickerVi: 'Giải pháp 03 · Môi trường tự thiết kế chuyên nghiệp bằng ngôn ngữ tự nhiên',
-    kickerEn: 'Track 03 · Natural-Language AI-Coding Workspace',
-    headlineBeforeVi: 'Môi trường tự thiết kế — ',
-    headlineAccentVi: 'AI-Coding thấu hiểu ngôn ngữ tự nhiên',
-    headlineAfterVi: '.',
-    headlineBeforeEn: 'Your own design workspace — ',
-    headlineAccentEn: 'pro AI-Coding in plain language',
-    headlineAfterEn: '.',
-    subheadVi:
-      'Thiết lập sẵn bộ khung kiến trúc sạch, bảo mật và quy trình triển khai để chính bạn tự mô tả ý tưởng bằng tiếng Việt tự nhiên, chủ động tinh chỉnh giao diện với sự đồng hành của kỹ sư Fullstack.',
-    subheadEn:
-      'Pre-wired Clean Architecture, security rules, and one-click deploy so you can direct changes in plain natural language backed by senior engineers.',
-    ctaVi: 'Tạo bản nháp 30 giây (0đ)',
-    ctaEn: 'Create 30s Draft ($0)',
-    captionVi: 'Kiến trúc chuẩn sẵn sàng · Điều khiển ngôn ngữ tự nhiên · Chuyên gia kèm cặp',
-    captionEn: 'Pre-Engineered Architecture · Natural Language Control · Senior Oversight',
-    quoteVi: '“Trao quyền sáng tạo trực tiếp vào tay chủ doanh nghiệp trên nền tảng kỹ thuật vững chắc.”',
-    quoteEn: '“Empowering founders to shape live software directly in plain natural language.”',
-    image: '/src/assets/images/hero_slide_ai_coding_studio_1796448076085.jpg',
-    altVi: 'Chủ doanh nghiệp tự thiết kế giao diện bằng ngôn ngữ tự nhiên trong môi trường AI-Coding chuyên nghiệp',
-    altEn: 'Founder shaping a live website in natural language inside a clean split-screen AI-Coding studio',
-    icon: TerminalSquare,
-    solutionNeed: 'ai_coding_workspace',
-    motionFrom: { scale: 1.05, x: -6, y: 0 },
-    motionTo: { scale: 1.0, x: 10, y: -6 },
-  },
+const MOTION_PRESETS = [
+  { from: { scale: 1.0, x: 0, y: 0 }, to: { scale: 1.07, x: -12, y: -6 } },
+  { from: { scale: 1.06, x: 10, y: 0 }, to: { scale: 1.0, x: -8, y: -5 } },
+  { from: { scale: 1.05, x: -6, y: 0 }, to: { scale: 1.0, x: 10, y: -6 } },
 ];
 
+function resolveSlideIcon(need?: FrontendHeroSlideConfig['solutionNeed']): LucideIcon {
+  if (need === 'upgrade_existing') return RefreshCw;
+  if (need === 'ai_coding_workspace') return TerminalSquare;
+  return Layers;
+}
+
+function mapConfigSlides(rawSlides: FrontendHeroSlideConfig[]): HeroSlideItem[] {
+  const enabled = rawSlides.filter((s) => s.enabled !== false);
+  const source = enabled.length > 0 ? enabled : DEFAULT_FRONTEND_CMS_CONFIG.heroSlides;
+  return source.map((s, idx) => {
+    const preset = MOTION_PRESETS[idx % MOTION_PRESETS.length];
+    return {
+      id: s.id || `slide-${idx + 1}`,
+      index: String(idx + 1).padStart(2, '0'),
+      tabVi: s.tabVi,
+      tabEn: s.tabEn,
+      kickerVi: s.kickerVi,
+      kickerEn: s.kickerEn,
+      headlineBeforeVi: s.headlineBeforeVi,
+      headlineAccentVi: s.headlineAccentVi,
+      headlineAfterVi: s.headlineAfterVi,
+      headlineBeforeEn: s.headlineBeforeEn,
+      headlineAccentEn: s.headlineAccentEn,
+      headlineAfterEn: s.headlineAfterEn,
+      subheadVi: s.subheadVi,
+      subheadEn: s.subheadEn,
+      ctaVi: s.ctaVi,
+      ctaEn: s.ctaEn,
+      captionVi: s.captionVi,
+      captionEn: s.captionEn,
+      quoteVi: s.quoteVi,
+      quoteEn: s.quoteEn,
+      image: s.image,
+      altVi: s.altVi || s.tabVi,
+      altEn: s.altEn || s.tabEn,
+      icon: resolveSlideIcon(s.solutionNeed),
+      solutionNeed: s.solutionNeed,
+      motionFrom: preset.from,
+      motionTo: preset.to,
+    };
+  });
+}
+
 export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionProps) {
-  const { lang } = useAppContext();
+  const { lang, siteSettings } = useAppContext();
   const isEn = lang === 'en';
   const prefersReducedMotion = useReducedMotion();
+
+  const slides = mapConfigSlides(
+    siteSettings.frontendCms?.heroSlides || DEFAULT_FRONTEND_CMS_CONFIG.heroSlides
+  );
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -167,20 +125,27 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
   const tabListRef = useRef<HTMLDivElement | null>(null);
   const tabBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const activeSlide = HERO_SLIDES[activeIdx];
+  const safeActiveIdx = activeIdx >= slides.length ? 0 : activeIdx;
+  const activeSlide = slides[safeActiveIdx];
 
   useEffect(() => {
-    if (!isPlaying || isHovered || prefersReducedMotion) return;
+    if (activeIdx >= slides.length) {
+      setActiveIdx(0);
+    }
+  }, [activeIdx, slides.length]);
+
+  useEffect(() => {
+    if (!isPlaying || isHovered || prefersReducedMotion || slides.length <= 1) return;
     const timer = window.setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+      setActiveIdx((prev) => (prev + 1) % slides.length);
     }, SLIDE_DURATION_MS);
     return () => window.clearInterval(timer);
-  }, [isPlaying, isHovered, prefersReducedMotion]);
+  }, [isPlaying, isHovered, prefersReducedMotion, slides.length]);
 
   // Keep active slide tab centered inside horizontal mobile tab strip without moving vertical page scroll
   useEffect(() => {
     const container = tabListRef.current;
-    const activeBtn = tabBtnRefs.current[activeIdx];
+    const activeBtn = tabBtnRefs.current[safeActiveIdx];
     if (!container || !activeBtn || container.scrollWidth <= container.clientWidth) return;
     const targetLeft =
       activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.clientWidth / 2;
@@ -188,14 +153,14 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
       left: Math.max(0, targetLeft),
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
     });
-  }, [activeIdx, prefersReducedMotion]);
+  }, [safeActiveIdx, prefersReducedMotion]);
 
   const handlePrev = () => {
-    setActiveIdx((prev) => (prev === 0 ? HERO_SLIDES.length - 1 : prev - 1));
+    setActiveIdx((prev) => (prev <= 0 ? slides.length - 1 : prev - 1));
   };
 
   const handleNext = () => {
-    setActiveIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+    setActiveIdx((prev) => (prev + 1) % slides.length);
   };
 
   const handleSlideCta = () => {
@@ -249,7 +214,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
                     ·
                   </span>
                   <span className="font-mono text-xs font-semibold text-[#0B192C] tabular-nums">
-                    {activeSlide.index} / 0{HERO_SLIDES.length}
+                    {activeSlide.index} / {String(slides.length).padStart(2, '0')}
                   </span>
                 </p>
 
@@ -456,9 +421,9 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
           aria-label={isEn ? 'Select hero slide' : 'Chọn slide đầu trang'}
           className="no-scrollbar mt-5 sm:mt-7 flex snap-x snap-mandatory items-stretch gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible"
         >
-          {HERO_SLIDES.map((slide, idx) => {
+          {slides.map((slide, idx) => {
             const Icon = slide.icon;
-            const isActive = idx === activeIdx;
+            const isActive = idx === safeActiveIdx;
             return (
               <button
                 key={slide.id}

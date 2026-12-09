@@ -13,6 +13,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { BeforeAfterSlider } from './components/BeforeAfterSlider';
 import { CompletedProjectsSection } from './components/CompletedProjectsSection';
 import { Footer } from './components/Footer';
+import { FrontendCustomBlocks } from './components/FrontendCustomBlocks';
 import { Header } from './components/Header';
 import { HeroSection, type SolutionNeedId } from './components/HeroSection';
 import { IcebergArchitectureSection } from './components/IcebergArchitectureSection';
@@ -1443,24 +1444,37 @@ export default function App() {
         <Header onStartForm={scrollToFormTop} />
 
         <main className="relative z-10 flex-1">
-          <HeroSection
-            onStartForm={scrollToFormTop}
-            onSelectSolutionNeed={handleSelectSolutionNeed}
-          />
+          {siteSettings.frontendCms?.sectionVisibility?.showHero !== false && (
+            <HeroSection
+              onStartForm={scrollToFormTop}
+              onSelectSolutionNeed={handleSelectSolutionNeed}
+            />
+          )}
+
+          <FrontendCustomBlocks placement="after_hero" onFallbackAction={scrollToFormTop} />
 
           {/* Phase 1.1: Build Immediate Visual Trust BEFORE Intake Form */}
-          <CompletedProjectsSection
-            onAdoptProjectForBrief={handleAdoptCompletedProjectForBrief}
-          />
+          {siteSettings.frontendCms?.sectionVisibility?.showCompletedProjects !== false && (
+            <>
+              <CompletedProjectsSection
+                onAdoptProjectForBrief={handleAdoptCompletedProjectForBrief}
+              />
 
-          <BeforeAfterSlider
-            onActionClick={() => handleSelectSolutionNeed('upgrade_existing')}
-          />
+              <BeforeAfterSlider
+                onActionClick={() => handleSelectSolutionNeed('upgrade_existing')}
+              />
+            </>
+          )}
+
+          <FrontendCustomBlocks placement="after_projects" onFallbackAction={scrollToFormTop} />
 
           {/* 3/7 Iceberg Architecture: Show 7/10 Operational Depth Behind 3/10 UI */}
-          <IcebergArchitectureSection onStartForm={scrollToFormTop} />
+          {siteSettings.frontendCms?.sectionVisibility?.showIceberg !== false && (
+            <IcebergArchitectureSection onStartForm={scrollToFormTop} />
+          )}
 
           {/* Crisp Bright Studio Intake Card */}
+          {siteSettings.frontendCms?.sectionVisibility?.showIdeaForm !== false && (
           <section
             id="bieu-mau"
             ref={formCardRef}
@@ -1826,6 +1840,7 @@ export default function App() {
             </div>
           </div>
         </section>
+          )}
 
         <MetricStripAndProcess
           onOpenTemplate={(templateId) => {
@@ -1839,7 +1854,11 @@ export default function App() {
           onSelectSolutionNeed={handleSelectSolutionNeed}
         />
 
-        <PublicCaseStudiesStrip />
+        {siteSettings.frontendCms?.sectionVisibility?.showPublicCaseStudies !== false && (
+          <PublicCaseStudiesStrip />
+        )}
+
+        <FrontendCustomBlocks placement="before_footer" onFallbackAction={scrollToFormTop} />
       </main>
 
       <Footer isAdminView={isAdminView} onToggleAdminView={handleOpenAdminView} />

@@ -38,6 +38,7 @@ import {
   seedCoreSamplePackToD1,
   updateCoreOrderStatusInD1,
 } from '../services/corePlatformService';
+import { ensureCoreD1Bootstrapped } from '../services/cloudflareDataService';
 import type {
   CloudflareDbEngineMode,
   CoreCartItem,
@@ -120,6 +121,7 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
   const [d1Products, setD1Products] = useState<CoreProduct[]>([]);
   const [d1Orders, setD1Orders] = useState<CoreOrder[]>([]);
   const [d1Plugins, setD1Plugins] = useState<CorePluginDescriptor[] | null>(null);
+  const [d1Loaded, setD1Loaded] = useState(false);
 
   const [localSamplePosts, setLocalSamplePosts] = useState<CoreCmsPost[]>(DEFAULT_CORE_CMS_POSTS);
   const [localSampleProducts, setLocalSampleProducts] =
@@ -187,28 +189,44 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
 
     // Fetch live D1 CMS & Products (Admin gets drafts/archived too)
     try {
-      const [cmsRes, prodRes, pluginsRes] = await Promise.all([
+      let [cmsRes, prodRes, pluginsRes] = await Promise.all([
         fetchCoreCmsPostsD1(isAdmin),
         fetchCoreProductsD1(isAdmin),
         fetchCorePluginsD1(),
       ]);
-      if (cmsRes.posts.length > 0 || isAdmin) {
-        setD1Posts(cmsRes.posts);
+
+      // One-time Admin-authenticated idempotent bootstrap: if Cloudflare D1 has never been initialized yet,
+      // materialize the initial articles/products/plugins as real editable/deletable D1 rows once.
+      if (isAdmin && cmsRes.posts.length === 0 && prodRes.products.length === 0) {
+        const seeded = await ensureCoreD1Bootstrapped({
+          posts: DEFAULT_CORE_CMS_POSTS,
+          products: DEFAULT_CORE_PRODUCTS,
+          plugins: CORE_PLUGIN_REGISTRY_DEFAULTS,
+        });
+        if (seeded.seededNow) {
+          [cmsRes, prodRes, pluginsRes] = await Promise.all([
+            fetchCoreCmsPostsD1(isAdmin),
+            fetchCoreProductsD1(isAdmin),
+            fetchCorePluginsD1(),
+          ]);
+        }
       }
-      if (prodRes.products.length > 0 || isAdmin) {
-        setD1Products(prodRes.products);
-      }
+
+      setD1Posts(cmsRes.posts);
+      setD1Products(prodRes.products);
+      setD1Loaded(cmsRes.posts.length > 0 || prodRes.products.length > 0 || isAdmin);
       if (pluginsRes && pluginsRes.length > 0) {
         setD1Plugins(pluginsRes);
       }
       if (cmsRes.dbMode || prodRes.dbMode) {
         setEdgeTelemetry((prev) => ({
           ...prev,
+          source: prev.kvBound ? 'HIT-KV' : 'D1-LIVE',
           dbMode: cmsRes.dbMode || prodRes.dbMode || prev.dbMode,
         }));
       }
     } catch {
-      // Keep cached feed/samples smoothly
+      // Keep cached feed/samples smoothly if network/edge temporarily unavailable
     }
 
     // Authenticated orders & workspace strictly scoped by Google JWT on Cloudflare D1
@@ -281,24 +299,24 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
   const liveOrderIds = useMemo(() => new Set(d1Orders.map((o) => o.id)), [d1Orders]);
 
   const cmsPosts = useMemo(() => {
-    if (d1Posts.length === 0 || isMockModeActive) {
+    if (!d1Loaded || isMockModeActive) {
       const seen = new Set(d1Posts.map((b) => b.id));
       const extras = localSamplePosts.filter((s) => !seen.has(s.id));
       const combined = [...d1Posts, ...extras];
       return isAdmin ? combined : combined.filter((p) => p.status === 'published');
     }
     return isAdmin ? d1Posts : d1Posts.filter((p) => p.status === 'published');
-  }, [d1Posts, localSamplePosts, isMockModeActive, isAdmin]);
+  }, [d1Loaded, d1Posts, localSamplePosts, isMockModeActive, isAdmin]);
 
   const products = useMemo(() => {
-    if (d1Products.length === 0 || isMockModeActive) {
+    if (!d1Loaded || isMockModeActive) {
       const seen = new Set(d1Products.map((b) => b.id));
       const extras = localSampleProducts.filter((s) => !seen.has(s.id));
       const combined = [...d1Products, ...extras];
       return isAdmin ? combined : combined.filter((p) => p.status === 'active');
     }
     return isAdmin ? d1Products : d1Products.filter((p) => p.status === 'active');
-  }, [d1Products, localSampleProducts, isMockModeActive, isAdmin]);
+  }, [d1Loaded, d1Products, localSampleProducts, isMockModeActive, isAdmin]);
 
   const orders = useMemo(() => {
     const seen = new Set(d1Orders.map((o) => o.id));
@@ -533,13 +551,13 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
 
   const deleteCmsPost = useCallback(
     async (postId: string) => {
-      if (isAdmin && liveCmsIds.has(postId)) {
+      if (isAdmin) {
         await deleteCoreCmsPostFromD1(postId);
       }
       setD1Posts((prev) => prev.filter((p) => p.id !== postId));
       setLocalSamplePosts((prev) => prev.filter((p) => p.id !== postId));
     },
-    [isAdmin, liveCmsIds]
+    [isAdmin]
   );
 
   const saveProduct = useCallback(
@@ -561,13 +579,13 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
 
   const deleteProduct = useCallback(
     async (productId: string) => {
-      if (isAdmin && liveProductIds.has(productId)) {
+      if (isAdmin) {
         await deleteCoreProductFromD1(productId);
       }
       setD1Products((prev) => prev.filter((p) => p.id !== productId));
       setLocalSampleProducts((prev) => prev.filter((p) => p.id !== productId));
     },
-    [isAdmin, liveProductIds]
+    [isAdmin]
   );
 
   const updateOrderStatus = useCallback(

@@ -22,6 +22,16 @@ import {
 } from '../data/defaultConfig';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  createCfSubmission,
+  deleteCfRecord,
+  deleteCfSubmission,
+  fetchCfPublicDemoSite,
+  patchCfSubmission,
+  postCfPublicDemoFeedback,
+  saveCfConfig,
+  upsertCfRecord,
+} from './cloudflareDataService';
+import {
   AdminIntegrationsSettings,
   AiRunRecord,
   CatalogConfig,
@@ -414,10 +424,68 @@ export async function createSubmissionInFirestore(
     updatedAt: serverTimestamp(),
   };
 
+  // 1. Primary write: Cloudflare D1 (real persistent database)
+  const nowIso = new Date().toISOString();
+  const cfRecord = {
+    id: safeDocId,
+    requestCode: payload.requestCode,
+    submittedLanguage,
+    status: 'new',
+    submittedAt: nowIso,
+    updatedAt: nowIso,
+    brandName: payload.brandName,
+    formData: {
+      fullName: payload.fullName,
+      contactChannel: payload.contactChannel,
+      phoneZalo: payload.phoneZalo,
+      email: payload.email,
+      brandName: payload.brandName,
+      websiteType: payload.websiteType,
+      templateReferenceUrl: payload.templateReferenceUrl,
+      industry: payload.industry,
+      primaryGoal: payload.primaryGoal,
+      primaryGoalDetail: payload.primaryGoalDetail,
+      businessSummary: payload.businessSummary,
+      timeline: payload.timeline,
+      features: payload.features,
+      aiAutomationTasks: payload.aiAutomationTasks,
+      otherFeature: payload.otherFeature,
+      visualStyle: payload.visualStyle,
+      brandColors: payload.brandColors,
+      referenceLinks: payload.referenceLinks,
+      uploadedAssets: [],
+      domainStatus: payload.domainStatus,
+      existingDomain: payload.existingDomain,
+      designBudget: payload.designBudget,
+      maintenanceBudget: payload.maintenanceBudget,
+      freeformNotes: payload.freeformNotes,
+      referralCode: payload.referralCode,
+    },
+    uploadedAssetsMeta,
+    adminNotes: '',
+    deliveredDemoUrl: '',
+    markdownPrd: '',
+    webhookStatus: 'not_configured',
+    piiEncrypted: payload.piiEncrypted,
+    encryptedPii: payload.encryptedPii,
+    aiTriageSummary: '',
+    source: 'firestore',
+  };
+
+  let cfSaved = false;
+  try {
+    await createCfSubmission(cfRecord);
+    cfSaved = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 submission write fallback:', err);
+  }
+
+  // 2. Non-blocking Firestore mirror (backward compatibility)
   try {
     await setDoc(doc(db, 'submissions', safeDocId), payload);
     return safeDocId;
   } catch (error) {
+    if (cfSaved) return safeDocId;
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -449,25 +517,70 @@ export async function updateSubmissionWorkflowInFirestore(
   if (updates.studioPack) {
     patch.studioPack = updates.studioPack;
   }
+  // 1. Primary update: Cloudflare D1
+  let cfUpdated = false;
+  try {
+    const cfPatch: Record<string, unknown> = {
+      status: updates.status,
+      adminNotes: clampString(updates.adminNotes, 3000),
+      deliveredDemoUrl: clampString(updates.deliveredDemoUrl, 500),
+      ...(typeof updates.aiTriageSummary === 'string'
+        ? { aiTriageSummary: clampString(updates.aiTriageSummary, 600) }
+        : {}),
+      ...(updates.workflowMeta ? { workflowMeta: updates.workflowMeta } : {}),
+      ...(updates.studioPack ? { studioPack: updates.studioPack } : {}),
+    };
+    await patchCfSubmission(submissionId, cfPatch);
+    cfUpdated = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 submission patch fallback:', err);
+  }
+
+  // 2. Non-blocking Firestore mirror
   try {
     await updateDoc(doc(db, 'submissions', submissionId), patch);
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    if (!cfUpdated) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
   }
 }
 
 export async function deleteSubmissionInFirestore(submissionId: string): Promise<void> {
   const path = `submissions/${submissionId}`;
+  let cfDeleted = false;
+  try {
+    await deleteCfSubmission(submissionId);
+    cfDeleted = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 submission delete fallback:', err);
+  }
   try {
     await deleteDoc(doc(db, 'submissions', submissionId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    if (!cfDeleted) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }
 
 export async function saveAiRunToFirestore(run: AiRunRecord, adminUid: string): Promise<void> {
   const safeId = run.id.replace(/[^a-zA-Z0-9_-]/g, '') || `airun_${Date.now()}`;
   const path = `ai_runs/${safeId}`;
+  const nowIso = new Date().toISOString();
+  let cfSaved = false;
+  try {
+    await upsertCfRecord('ai_runs', safeId, {
+      ...run,
+      id: safeId,
+      createdAt: run.createdAt || nowIso,
+      createdBy: clampString(adminUid, 128),
+      source: 'firestore',
+    });
+    cfSaved = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 ai_runs save fallback:', err);
+  }
   try {
     await setDoc(doc(db, 'ai_runs', safeId), {
       agentId: run.agentId,
@@ -489,16 +602,27 @@ export async function saveAiRunToFirestore(run: AiRunRecord, adminUid: string): 
       createdBy: clampString(adminUid, 128),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    if (!cfSaved) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
   }
 }
 
 export async function deleteAiRunFromFirestore(runId: string): Promise<void> {
   const path = `ai_runs/${runId}`;
+  let cfDeleted = false;
+  try {
+    await deleteCfRecord('ai_runs', runId);
+    cfDeleted = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 ai_runs delete fallback:', err);
+  }
   try {
     await deleteDoc(doc(db, 'ai_runs', runId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    if (!cfDeleted) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }
 
@@ -508,6 +632,16 @@ export async function savePublicConfigDoc(
   adminUid: string
 ): Promise<void> {
   const path = `public_config/${section}`;
+  // 1. Primary write: Cloudflare D1 + Cloudflare KV
+  let cfSaved = false;
+  try {
+    await saveCfConfig(section, payload);
+    cfSaved = true;
+  } catch (err) {
+    console.warn(`Cloudflare D1 config (${section}) write fallback:`, err);
+  }
+
+  // 2. Non-blocking Firestore mirror
   try {
     await setDoc(doc(db, 'public_config', section), {
       schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -517,7 +651,9 @@ export async function savePublicConfigDoc(
       updatedBy: clampString(adminUid, 128),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (!cfSaved) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
   }
 }
 
@@ -526,6 +662,16 @@ export async function saveAdminSettingsDoc(
   adminUid: string
 ): Promise<void> {
   const path = 'admin_settings/integrations';
+  // 1. Primary write: Cloudflare D1
+  let cfSaved = false;
+  try {
+    await saveCfConfig('admin_settings', settings);
+    cfSaved = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 admin_settings write fallback:', err);
+  }
+
+  // 2. Non-blocking Firestore mirror
   try {
     await setDoc(doc(db, 'admin_settings', 'integrations'), {
       schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -548,7 +694,9 @@ export async function saveAdminSettingsDoc(
       updatedBy: clampString(adminUid, 128),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (!cfSaved) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
   }
 }
 
@@ -559,6 +707,31 @@ export async function saveAdminSettingsDoc(
 export async function getDemoSiteByIdFromFirestore(demoId: string): Promise<DemoSiteRecord | null> {
   const cleanId = demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
   if (!cleanId) return null;
+  // 1. Check Cloudflare D1 first
+  try {
+    const cfRec = await fetchCfPublicDemoSite(cleanId);
+    if (cfRec) {
+      return {
+        id: String(cfRec.id || cleanId),
+        demoId: String(cfRec.demoId || cleanId),
+        submissionId: String(cfRec.submissionId || ''),
+        requestCode: String(cfRec.requestCode || ''),
+        brandName: String(cfRec.brandName || ''),
+        subdomainUrl: String(cfRec.subdomainUrl || ''),
+        fallbackPreviewUrl: String(cfRec.fallbackPreviewUrl || `/preview/${cleanId}`),
+        gitBranchName: String(cfRec.gitBranchName || ''),
+        gitBranchUrl: String(cfRec.gitBranchUrl || ''),
+        status:
+          cfRec.status === 'expired' || cfRec.status === 'revoked' ? cfRec.status : 'active',
+        createdAt: String(cfRec.createdAt || new Date().toISOString()),
+        expiresAt: String(cfRec.expiresAt || new Date(Date.now() + 7 * 86400 * 1000).toISOString()),
+        blueprint: cfRec.blueprint as CustomDemoBlueprint,
+        source: 'firestore',
+      };
+    }
+  } catch {
+    // Fallback to Firestore
+  }
   try {
     const snap = await getDoc(doc(db, 'demo_sites', cleanId));
     if (!snap.exists()) return null;
@@ -626,6 +799,26 @@ export async function saveDemoSiteToFirestore(
 ): Promise<void> {
   const safeId = site.demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
   const path = `demo_sites/${safeId}`;
+  // 1. Primary write: Cloudflare D1
+  let cfSaved = false;
+  try {
+    await upsertCfRecord(
+      'demo_sites',
+      safeId,
+      {
+        ...site,
+        id: safeId,
+        demoId: safeId,
+        createdAt: new Date().toISOString(),
+        source: 'firestore',
+      },
+      safeId
+    );
+    cfSaved = true;
+  } catch (err) {
+    console.warn('Cloudflare D1 demo_sites save fallback:', err);
+  }
+
   try {
     const existingSnap = await getDoc(doc(db, 'demo_sites', safeId));
     if (existingSnap.exists()) {
@@ -655,7 +848,9 @@ export async function saveDemoSiteToFirestore(
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (!cfSaved) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
   }
 }
 
@@ -669,6 +864,28 @@ export async function updateDemoSiteLifecycleInFirestore(
 ): Promise<void> {
   const safeId = demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
   const path = `demo_sites/${safeId}`;
+  let cfUpdated = false;
+  try {
+    const existing = await fetchCfPublicDemoSite(safeId);
+    if (existing) {
+      await upsertCfRecord(
+        'demo_sites',
+        safeId,
+        {
+          ...existing,
+          status: updates.status,
+          expiresAt: clampString(updates.expiresAt, 64),
+          ...(typeof updates.gitBranchUrl === 'string'
+            ? { gitBranchUrl: clampString(updates.gitBranchUrl, 300) }
+            : {}),
+        },
+        safeId
+      );
+      cfUpdated = true;
+    }
+  } catch {
+    // Fallback
+  }
   const patch: Record<string, unknown> = {
     status: updates.status,
     expiresAt: clampString(updates.expiresAt, 64),
@@ -680,17 +897,28 @@ export async function updateDemoSiteLifecycleInFirestore(
   try {
     await updateDoc(doc(db, 'demo_sites', safeId), patch);
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    if (!cfUpdated) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
   }
 }
 
 export async function deleteDemoSiteFromFirestore(demoId: string): Promise<void> {
   const safeId = demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
   const path = `demo_sites/${safeId}`;
+  let cfDeleted = false;
+  try {
+    await deleteCfRecord('demo_sites', safeId);
+    cfDeleted = true;
+  } catch {
+    // Fallback
+  }
   try {
     await deleteDoc(doc(db, 'demo_sites', safeId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    if (!cfDeleted) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }
 
@@ -707,6 +935,24 @@ export async function createDemoFeedbackInFirestore(payload: {
   const safeDemoId = payload.demoId.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
   const fbId = `fb_${safeDemoId}_${Date.now()}`;
   const path = `demo_feedback/${fbId}`;
+  let cfSaved = false;
+  try {
+    await postCfPublicDemoFeedback({
+      id: fbId,
+      demoId: safeDemoId,
+      requestCode: clampString(payload.requestCode, 32),
+      brandName: clampString(payload.brandName, 160),
+      actionType: payload.actionType,
+      contactChannel: clampString(payload.contactChannel, 120),
+      preferredTime: clampString(payload.preferredTime, 120),
+      selectedPackage: clampString(payload.selectedPackage, 160),
+      message: clampString(payload.message, 2000),
+      createdAt: new Date().toISOString(),
+    });
+    cfSaved = true;
+  } catch {
+    // Fallback
+  }
   try {
     await setDoc(doc(db, 'demo_feedback', fbId), {
       demoId: safeDemoId,
@@ -721,6 +967,7 @@ export async function createDemoFeedbackInFirestore(payload: {
     });
     return fbId;
   } catch (error) {
+    if (cfSaved) return fbId;
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -762,9 +1009,18 @@ export function subscribeDemoFeedback(
 
 export async function deleteDemoFeedbackFromFirestore(feedbackId: string): Promise<void> {
   const path = `demo_feedback/${feedbackId}`;
+  let cfDeleted = false;
+  try {
+    await deleteCfRecord('demo_feedback', feedbackId);
+    cfDeleted = true;
+  } catch {
+    // Fallback
+  }
   try {
     await deleteDoc(doc(db, 'demo_feedback', feedbackId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    if (!cfDeleted) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }

@@ -12,6 +12,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { deleteCfRecord, postCfPublicAnalyticsEvent } from './cloudflareDataService';
 import {
   AnalyticsEventRecord,
   AnalyticsEventType,
@@ -307,7 +308,21 @@ export function trackEvent(input: TrackEventInput): void {
   // Mirror locally for instant fallback visibility
   appendLocalAnalyticsEvent(localRecord);
 
-  // Persist to privacy-first first-party Firestore collection (non-blocking)
+  // Persist to Cloudflare D1 first-party analytics (non-blocking)
+  void postCfPublicAnalyticsEvent({
+    id: eventId,
+    eventType: input.eventType,
+    pagePath,
+    styleId,
+    viewport,
+    language,
+    source,
+    sessionHash,
+    createdAt: localRecord.createdAt,
+    origin: 'firestore',
+  });
+
+  // Persist to privacy-first first-party Firestore collection (non-blocking mirror)
   void setDoc(doc(db, 'analytics_events', eventId), {
     eventType: input.eventType,
     pagePath,
@@ -479,10 +494,19 @@ export function subscribeAnalyticsEvents(
 
 export async function deleteAnalyticsEventFromFirestore(eventId: string): Promise<void> {
   const path = `analytics_events/${eventId}`;
+  let cfDeleted = false;
+  try {
+    await deleteCfRecord('analytics_events', eventId);
+    cfDeleted = true;
+  } catch {
+    // Fallback
+  }
   try {
     await deleteDoc(doc(db, 'analytics_events', eventId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    if (!cfDeleted) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
   }
 }
 

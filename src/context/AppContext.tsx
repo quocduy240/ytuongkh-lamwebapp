@@ -11,12 +11,17 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   DEFAULT_AGENCY_COMMERCE_CONFIG,
   getMockAgencyData,
+  mergeAgencyCommerceConfig,
 } from '../data/agencyDefaults';
 import {
   DEFAULT_ADMIN_SETTINGS,
   DEFAULT_CATALOG,
   DEFAULT_PUBLIC_PLAYBOOK,
   DEFAULT_SITE_SETTINGS,
+  mergeAdminSettings,
+  mergeCatalog,
+  mergePublicPlaybook,
+  mergeSiteSettings,
 } from '../data/defaultConfig';
 import {
   getMockAiRuns,
@@ -50,6 +55,14 @@ import {
   loadLocalAnalyticsEvents,
   subscribeAnalyticsEvents,
 } from '../services/analyticsService';
+import {
+  createCfSubmission,
+  fetchCfAdminBootstrap,
+  fetchCfPublicBootstrap,
+  saveCfConfig,
+  subscribeCfDataEvents,
+  upsertCfRecord,
+} from '../services/cloudflareDataService';
 import {
   subscribeAdminSettings,
   subscribeAiRuns,
@@ -154,6 +167,19 @@ interface AppContextValue {
   isMockModeActive: boolean;
   edgeStatus: EdgeRuntimeStatus;
   refreshEdgeStatus: () => Promise<void>;
+  cloudflareDataMeta: {
+    dbMode: string;
+    kvBound: boolean;
+    cacheStatus: string;
+    lastSyncedAt: string;
+    stats: {
+      configsCount: number;
+      submissionsCount: number;
+      recordsByCollection: Record<string, number>;
+    };
+  };
+  refreshFromCloudflare: () => Promise<void>;
+  syncAllCurrentDataToCloudflare: () => Promise<{ ok: boolean; syncedCount: number; error?: string }>;
   updateMockSubmission: (
     id: string,
     patch: {
@@ -243,6 +269,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const [edgeStatus, setEdgeStatus] = useState<EdgeRuntimeStatus>(DEFAULT_EDGE_STATUS);
+  const [cfSubmissions, setCfSubmissions] = useState<SubmittedRecord[]>([]);
+  const [cfAiRuns, setCfAiRuns] = useState<AiRunRecord[]>([]);
+  const [cfDemoSites, setCfDemoSites] = useState<DemoSiteRecord[]>([]);
+  const [cfDemoFeedbacks, setCfDemoFeedbacks] = useState<DemoFeedbackRecord[]>([]);
+  const [cfAgencyClients, setCfAgencyClients] = useState<AgencyClientRecord[]>([]);
+  const [cfAgencyContracts, setCfAgencyContracts] = useState<AgencyContractRecord[]>([]);
+  const [cfAgencyInvoices, setCfAgencyInvoices] = useState<AgencyInvoiceRecord[]>([]);
+  const [cfAgencyReferrals, setCfAgencyReferrals] = useState<AgencyReferralRecord[]>([]);
+  const [cfAnalyticsEvents, setCfAnalyticsEvents] = useState<AnalyticsEventRecord[]>([]);
+  const [cfHasPublicConfigs, setCfHasPublicConfigs] = useState<Set<string>>(() => new Set());
+  const [cloudflareDataMeta, setCloudflareDataMeta] = useState({
+    dbMode: 'cloudflare-d1',
+    kvBound: false,
+    cacheStatus: 'D1-LIVE',
+    lastSyncedAt: new Date().toISOString(),
+    stats: {
+      configsCount: 0,
+      submissionsCount: 0,
+      recordsByCollection: {} as Record<string, number>,
+    },
+  });
 
   const setLang = useCallback((next: Language) => {
     setLangState(next);
@@ -278,20 +325,151 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => unsub();
   }, []);
 
+  const isAdmin = useMemo(() => isAdminUser(user), [user]);
+
+  const loadCfPublicState = useCallback(async () => {
+    const boot = await fetchCfPublicBootstrap();
+    if (!boot || !boot.ok) return;
+    const loadedKeys = new Set<string>();
+    if (boot.configs?.site_settings) {
+      loadedKeys.add('site_settings');
+      setSiteSettings(mergeSiteSettings(boot.configs.site_settings as Partial<PublicSiteSettings>));
+    }
+    if (boot.configs?.catalog) {
+      loadedKeys.add('catalog');
+      setCatalog(mergeCatalog(boot.configs.catalog as Partial<CatalogConfig>));
+    }
+    if (boot.configs?.playbook) {
+      loadedKeys.add('playbook');
+      setPublicPlaybook(mergePublicPlaybook(boot.configs.playbook as Partial<PublicPlaybookConfig>));
+    }
+    if (boot.configs?.agency_commerce) {
+      loadedKeys.add('agency_commerce');
+      setAgencyCommerce(
+        mergeAgencyCommerceConfig(boot.configs.agency_commerce as Partial<AgencyCommerceConfig>)
+      );
+    }
+    if (loadedKeys.size > 0) {
+      setCfHasPublicConfigs((prev) => new Set([...prev, ...loadedKeys]));
+    }
+    setCloudflareDataMeta((prev) => ({
+      ...prev,
+      dbMode: boot.dbMode || prev.dbMode,
+      kvBound: Boolean(boot.kvBound),
+      cacheStatus: boot.cacheStatus || prev.cacheStatus,
+      lastSyncedAt: new Date().toISOString(),
+    }));
+  }, []);
+
+  const loadCfAdminState = useCallback(async () => {
+    if (!authReady || !isAdmin) return;
+    const boot = await fetchCfAdminBootstrap();
+    if (!boot || !boot.ok) return;
+    if (boot.adminSettings) {
+      setAdminSettings(mergeAdminSettings(boot.adminSettings as Partial<AdminIntegrationsSettings>));
+    }
+    if (Array.isArray(boot.submissions)) {
+      setCfSubmissions(boot.submissions as unknown as SubmittedRecord[]);
+    }
+    if (Array.isArray(boot.aiRuns)) {
+      setCfAiRuns(boot.aiRuns as unknown as AiRunRecord[]);
+    }
+    if (Array.isArray(boot.demoSites)) {
+      setCfDemoSites(boot.demoSites as unknown as DemoSiteRecord[]);
+    }
+    if (Array.isArray(boot.demoFeedbacks)) {
+      setCfDemoFeedbacks(boot.demoFeedbacks as unknown as DemoFeedbackRecord[]);
+    }
+    if (Array.isArray(boot.agencyClients)) {
+      setCfAgencyClients(boot.agencyClients as unknown as AgencyClientRecord[]);
+    }
+    if (Array.isArray(boot.agencyContracts)) {
+      setCfAgencyContracts(boot.agencyContracts as unknown as AgencyContractRecord[]);
+    }
+    if (Array.isArray(boot.agencyInvoices)) {
+      setCfAgencyInvoices(boot.agencyInvoices as unknown as AgencyInvoiceRecord[]);
+    }
+    if (Array.isArray(boot.agencyReferrals)) {
+      setCfAgencyReferrals(boot.agencyReferrals as unknown as AgencyReferralRecord[]);
+    }
+    if (Array.isArray(boot.analyticsEvents)) {
+      setCfAnalyticsEvents(boot.analyticsEvents as unknown as AnalyticsEventRecord[]);
+    }
+    setCloudflareDataMeta((prev) => ({
+      ...prev,
+      dbMode: boot.dbMode || prev.dbMode,
+      kvBound: Boolean(boot.kvBound),
+      lastSyncedAt: new Date().toISOString(),
+      stats: boot.stats || prev.stats,
+    }));
+  }, [authReady, isAdmin]);
+
+  const refreshFromCloudflare = useCallback(async () => {
+    await Promise.all([loadCfPublicState(), loadCfAdminState()]);
+  }, [loadCfPublicState, loadCfAdminState]);
+
   useEffect(() => {
-    const unsubPublic = subscribePublicConfig(setSiteSettings, setCatalog, setPublicPlaybook);
-    const unsubCommerce = subscribeAgencyCommerceConfig(setAgencyCommerce);
+    void loadCfPublicState();
+  }, [loadCfPublicState]);
+
+  useEffect(() => {
+    const unsubPublic = subscribePublicConfig(
+      (nextSettings) => {
+        if (!cfHasPublicConfigs.has('site_settings')) {
+          setSiteSettings(nextSettings);
+        }
+      },
+      (nextCatalog) => {
+        if (!cfHasPublicConfigs.has('catalog')) {
+          setCatalog(nextCatalog);
+        }
+      },
+      (nextPlaybook) => {
+        if (!cfHasPublicConfigs.has('playbook')) {
+          setPublicPlaybook(nextPlaybook);
+        }
+      }
+    );
+    const unsubCommerce = subscribeAgencyCommerceConfig((nextCommerce) => {
+      if (!cfHasPublicConfigs.has('agency_commerce')) {
+        setAgencyCommerce(nextCommerce);
+      }
+    });
     return () => {
       unsubPublic();
       unsubCommerce();
     };
-  }, []);
+  }, [cfHasPublicConfigs]);
 
   useEffect(() => {
     configureAnalytics(siteSettings.analytics);
   }, [siteSettings.analytics]);
 
-  const isAdmin = useMemo(() => isAdminUser(user), [user]);
+  // Listen to immediate local Cloudflare service mutations so UI updates instantaneously
+  useEffect(() => {
+    return subscribeCfDataEvents((evt) => {
+      if (evt.type === 'config' && evt.key && evt.payload) {
+        if (evt.key === 'site_settings') {
+          setCfHasPublicConfigs((prev) => new Set([...prev, 'site_settings']));
+          setSiteSettings(mergeSiteSettings(evt.payload as Partial<PublicSiteSettings>));
+        } else if (evt.key === 'catalog') {
+          setCfHasPublicConfigs((prev) => new Set([...prev, 'catalog']));
+          setCatalog(mergeCatalog(evt.payload as Partial<CatalogConfig>));
+        } else if (evt.key === 'playbook') {
+          setCfHasPublicConfigs((prev) => new Set([...prev, 'playbook']));
+          setPublicPlaybook(mergePublicPlaybook(evt.payload as Partial<PublicPlaybookConfig>));
+        } else if (evt.key === 'agency_commerce') {
+          setCfHasPublicConfigs((prev) => new Set([...prev, 'agency_commerce']));
+          setAgencyCommerce(mergeAgencyCommerceConfig(evt.payload as Partial<AgencyCommerceConfig>));
+        } else if (evt.key === 'admin_settings') {
+          setAdminSettings(mergeAdminSettings(evt.payload as Partial<AdminIntegrationsSettings>));
+        }
+      }
+      if (authReady && isAdmin) {
+        void loadCfAdminState();
+      }
+    });
+  }, [authReady, isAdmin, loadCfAdminState]);
 
   useEffect(() => {
     if (!authReady || !isAdmin) {
@@ -305,10 +483,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setLiveAgencyInvoices([]);
       setLiveAgencyReferrals([]);
       setLiveAnalyticsEvents([]);
+      setCfSubmissions([]);
+      setCfAiRuns([]);
+      setCfDemoSites([]);
+      setCfDemoFeedbacks([]);
+      setCfAgencyClients([]);
+      setCfAgencyContracts([]);
+      setCfAgencyInvoices([]);
+      setCfAgencyReferrals([]);
+      setCfAnalyticsEvents([]);
       return;
     }
 
-    const unsubAdminCfg = subscribeAdminSettings(setAdminSettings);
+    void loadCfAdminState();
+
+    const unsubAdminCfg = subscribeAdminSettings((next) => {
+      setAdminSettings((prev) => (prev === DEFAULT_ADMIN_SETTINGS ? next : prev));
+    });
     const unsubSubs = subscribeSubmissions(catalog, setLiveSubmissions);
     const unsubAi = subscribeAiRuns(setLiveAiRuns);
     const unsubDemos = subscribeDemoSites(setLiveDemoSites);
@@ -331,59 +522,136 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unsubReferrals();
       unsubAnalytics();
     };
-  }, [authReady, isAdmin, catalog]);
+  }, [authReady, isAdmin, catalog, loadCfAdminState]);
 
   const isMockModeActive = Boolean(adminSettings.securityEdge.enableMockDataFallback);
 
+  const mergedSubmissions = useMemo<SubmittedRecord[]>(() => {
+    const byId = new Map<string, SubmittedRecord>();
+    for (const item of cfSubmissions) byId.set(item.id, item);
+    for (const item of liveSubmissions) {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+    return Array.from(byId.values()).sort((a, b) =>
+      (b.submittedAt || '').localeCompare(a.submittedAt || '')
+    );
+  }, [cfSubmissions, liveSubmissions]);
+
   const submissions = useMemo<SubmittedRecord[]>(() => {
-    if (!isMockModeActive) return liveSubmissions;
-    return [...liveSubmissions, ...mockSubmissions];
-  }, [isMockModeActive, liveSubmissions, mockSubmissions]);
+    if (!isMockModeActive) return mergedSubmissions;
+    const seen = new Set(mergedSubmissions.map((s) => s.id));
+    return [...mergedSubmissions, ...mockSubmissions.filter((m) => !seen.has(m.id))];
+  }, [isMockModeActive, mergedSubmissions, mockSubmissions]);
+
+  const mergedAiRuns = useMemo<AiRunRecord[]>(() => {
+    const byId = new Map<string, AiRunRecord>();
+    for (const item of cfAiRuns) byId.set(item.id, item);
+    for (const item of liveAiRuns) {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+    return Array.from(byId.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [cfAiRuns, liveAiRuns]);
 
   const aiRuns = useMemo<AiRunRecord[]>(() => {
-    if (!isMockModeActive) return liveAiRuns;
-    return [...liveAiRuns, ...mockAiRuns];
-  }, [isMockModeActive, liveAiRuns, mockAiRuns]);
+    if (!isMockModeActive) return mergedAiRuns;
+    const seen = new Set(mergedAiRuns.map((r) => r.id));
+    return [...mergedAiRuns, ...mockAiRuns.filter((m) => !seen.has(m.id))];
+  }, [isMockModeActive, mergedAiRuns, mockAiRuns]);
+
+  const mergedDemoSites = useMemo<DemoSiteRecord[]>(() => {
+    const byId = new Map<string, DemoSiteRecord>();
+    for (const item of cfDemoSites) byId.set(item.demoId, item);
+    for (const item of liveDemoSites) {
+      if (!byId.has(item.demoId)) byId.set(item.demoId, item);
+    }
+    return Array.from(byId.values());
+  }, [cfDemoSites, liveDemoSites]);
 
   const demoSites = useMemo<DemoSiteRecord[]>(() => {
-    if (!isMockModeActive) return liveDemoSites;
-    const liveIds = new Set(liveDemoSites.map((d) => d.demoId));
-    return [...liveDemoSites, ...mockDemoSites.filter((m) => !liveIds.has(m.demoId))];
-  }, [isMockModeActive, liveDemoSites, mockDemoSites]);
+    if (!isMockModeActive) return mergedDemoSites;
+    const liveIds = new Set(mergedDemoSites.map((d) => d.demoId));
+    return [...mergedDemoSites, ...mockDemoSites.filter((m) => !liveIds.has(m.demoId))];
+  }, [isMockModeActive, mergedDemoSites, mockDemoSites]);
+
+  const mergedDemoFeedbacks = useMemo<DemoFeedbackRecord[]>(() => {
+    const byId = new Map<string, DemoFeedbackRecord>();
+    for (const item of cfDemoFeedbacks) byId.set(item.id, item);
+    for (const item of liveDemoFeedbacks) {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+    return Array.from(byId.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [cfDemoFeedbacks, liveDemoFeedbacks]);
 
   const demoFeedbacks = useMemo<DemoFeedbackRecord[]>(() => {
-    if (!isMockModeActive) return liveDemoFeedbacks;
-    return [...liveDemoFeedbacks, ...mockDemoFeedbacks];
-  }, [isMockModeActive, liveDemoFeedbacks, mockDemoFeedbacks]);
+    if (!isMockModeActive) return mergedDemoFeedbacks;
+    const seen = new Set(mergedDemoFeedbacks.map((f) => f.id));
+    return [...mergedDemoFeedbacks, ...mockDemoFeedbacks.filter((m) => !seen.has(m.id))];
+  }, [isMockModeActive, mergedDemoFeedbacks, mockDemoFeedbacks]);
+
+  const mergedAgencyClients = useMemo<AgencyClientRecord[]>(() => {
+    const byId = new Map<string, AgencyClientRecord>();
+    for (const item of cfAgencyClients) byId.set(item.id, item);
+    for (const item of liveAgencyClients) {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+    return Array.from(byId.values());
+  }, [cfAgencyClients, liveAgencyClients]);
 
   const agencyClients = useMemo<AgencyClientRecord[]>(() => {
-    if (!isMockModeActive) return liveAgencyClients;
-    const liveIds = new Set(liveAgencyClients.map((c) => c.id));
-    return [...liveAgencyClients, ...mockAgencyClients.filter((m) => !liveIds.has(m.id))];
-  }, [isMockModeActive, liveAgencyClients, mockAgencyClients]);
+    if (!isMockModeActive) return mergedAgencyClients;
+    const liveIds = new Set(mergedAgencyClients.map((c) => c.id));
+    return [...mergedAgencyClients, ...mockAgencyClients.filter((m) => !liveIds.has(m.id))];
+  }, [isMockModeActive, mergedAgencyClients, mockAgencyClients]);
+
+  const mergedAgencyContracts = useMemo<AgencyContractRecord[]>(() => {
+    const byId = new Map<string, AgencyContractRecord>();
+    for (const item of cfAgencyContracts) byId.set(item.id, item);
+    for (const item of liveAgencyContracts) {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+    return Array.from(byId.values());
+  }, [cfAgencyContracts, liveAgencyContracts]);
 
   const agencyContracts = useMemo<AgencyContractRecord[]>(() => {
-    if (!isMockModeActive) return liveAgencyContracts;
-    const liveIds = new Set(liveAgencyContracts.map((c) => c.id));
-    return [...liveAgencyContracts, ...mockAgencyContracts.filter((m) => !liveIds.has(m.id))];
-  }, [isMockModeActive, liveAgencyContracts, mockAgencyContracts]);
+    if (!isMockModeActive) return mergedAgencyContracts;
+    const liveIds = new Set(mergedAgencyContracts.map((c) => c.id));
+    return [...mergedAgencyContracts, ...mockAgencyContracts.filter((m) => !liveIds.has(m.id))];
+  }, [isMockModeActive, mergedAgencyContracts, mockAgencyContracts]);
+
+  const mergedAgencyInvoices = useMemo<AgencyInvoiceRecord[]>(() => {
+    const byId = new Map<string, AgencyInvoiceRecord>();
+    for (const item of cfAgencyInvoices) byId.set(item.id, item);
+    for (const item of liveAgencyInvoices) {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+    return Array.from(byId.values());
+  }, [cfAgencyInvoices, liveAgencyInvoices]);
 
   const agencyInvoices = useMemo<AgencyInvoiceRecord[]>(() => {
-    if (!isMockModeActive) return liveAgencyInvoices;
-    const liveIds = new Set(liveAgencyInvoices.map((i) => i.id));
-    return [...liveAgencyInvoices, ...mockAgencyInvoices.filter((m) => !liveIds.has(m.id))];
-  }, [isMockModeActive, liveAgencyInvoices, mockAgencyInvoices]);
+    if (!isMockModeActive) return mergedAgencyInvoices;
+    const liveIds = new Set(mergedAgencyInvoices.map((i) => i.id));
+    return [...mergedAgencyInvoices, ...mockAgencyInvoices.filter((m) => !liveIds.has(m.id))];
+  }, [isMockModeActive, mergedAgencyInvoices, mockAgencyInvoices]);
+
+  const mergedAgencyReferrals = useMemo<AgencyReferralRecord[]>(() => {
+    const byId = new Map<string, AgencyReferralRecord>();
+    for (const item of cfAgencyReferrals) byId.set(item.id, item);
+    for (const item of liveAgencyReferrals) {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+    return Array.from(byId.values());
+  }, [cfAgencyReferrals, liveAgencyReferrals]);
 
   const agencyReferrals = useMemo<AgencyReferralRecord[]>(() => {
-    if (!isMockModeActive) return liveAgencyReferrals;
-    const liveIds = new Set(liveAgencyReferrals.map((r) => r.id));
-    return [...liveAgencyReferrals, ...mockAgencyReferrals.filter((m) => !liveIds.has(m.id))];
-  }, [isMockModeActive, liveAgencyReferrals, mockAgencyReferrals]);
+    if (!isMockModeActive) return mergedAgencyReferrals;
+    const liveIds = new Set(mergedAgencyReferrals.map((r) => r.id));
+    return [...mergedAgencyReferrals, ...mockAgencyReferrals.filter((m) => !liveIds.has(m.id))];
+  }, [isMockModeActive, mergedAgencyReferrals, mockAgencyReferrals]);
 
   const analyticsEvents = useMemo<AnalyticsEventRecord[]>(() => {
     const seen = new Set<string>();
     const combined: AnalyticsEventRecord[] = [];
-    for (const evt of liveAnalyticsEvents) {
+    for (const evt of [...cfAnalyticsEvents, ...liveAnalyticsEvents]) {
       if (!seen.has(evt.id)) {
         seen.add(evt.id);
         combined.push(evt);
@@ -405,7 +673,75 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
     return combined;
-  }, [isMockModeActive, liveAnalyticsEvents, mockAnalyticsEvents]);
+  }, [isMockModeActive, cfAnalyticsEvents, liveAnalyticsEvents, mockAnalyticsEvents]);
+
+  const syncAllCurrentDataToCloudflare = useCallback(async () => {
+    if (!user || !isAdmin) {
+      return { ok: false, syncedCount: 0, error: 'Cần đăng nhập Admin để đồng bộ lên Cloudflare D1/KV.' };
+    }
+    try {
+      let syncedCount = 0;
+      await saveCfConfig('site_settings', siteSettings);
+      syncedCount += 1;
+      await saveCfConfig('catalog', catalog);
+      syncedCount += 1;
+      await saveCfConfig('playbook', publicPlaybook);
+      syncedCount += 1;
+      await saveCfConfig('agency_commerce', agencyCommerce);
+      syncedCount += 1;
+      await saveCfConfig('admin_settings', adminSettings);
+      syncedCount += 1;
+
+      for (const sub of liveSubmissions) {
+        await createCfSubmission(sub as unknown as Record<string, unknown>).catch(() => {});
+        syncedCount += 1;
+      }
+      for (const site of liveDemoSites) {
+        await upsertCfRecord('demo_sites', site.demoId, site as unknown as Record<string, unknown>, site.demoId).catch(() => {});
+        syncedCount += 1;
+      }
+      for (const client of liveAgencyClients) {
+        await upsertCfRecord('agency_clients', client.id, client as unknown as Record<string, unknown>).catch(() => {});
+        syncedCount += 1;
+      }
+      for (const ctr of liveAgencyContracts) {
+        await upsertCfRecord('agency_contracts', ctr.id, ctr as unknown as Record<string, unknown>).catch(() => {});
+        syncedCount += 1;
+      }
+      for (const inv of liveAgencyInvoices) {
+        await upsertCfRecord('agency_invoices', inv.id, inv as unknown as Record<string, unknown>).catch(() => {});
+        syncedCount += 1;
+      }
+      for (const ref of liveAgencyReferrals) {
+        await upsertCfRecord('agency_referrals', ref.id, ref as unknown as Record<string, unknown>).catch(() => {});
+        syncedCount += 1;
+      }
+
+      await refreshFromCloudflare();
+      return { ok: true, syncedCount };
+    } catch (err) {
+      return {
+        ok: false,
+        syncedCount: 0,
+        error: err instanceof Error ? err.message : 'Đồng bộ Cloudflare D1 thất bại',
+      };
+    }
+  }, [
+    user,
+    isAdmin,
+    siteSettings,
+    catalog,
+    publicPlaybook,
+    agencyCommerce,
+    adminSettings,
+    liveSubmissions,
+    liveDemoSites,
+    liveAgencyClients,
+    liveAgencyContracts,
+    liveAgencyInvoices,
+    liveAgencyReferrals,
+    refreshFromCloudflare,
+  ]);
 
   const syncPortalForClient = useCallback(
     async (
@@ -867,12 +1203,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       applyClientPortalLocalAcceptance,
       applyClientPortalLocalUpgradeNote,
       applyClientPortalLocalPayment,
-      liveSubmissionsCount: liveSubmissions.length,
+      liveSubmissionsCount: mergedSubmissions.length,
       analyticsEvents,
-      liveAnalyticsCount: liveAnalyticsEvents.length,
+      liveAnalyticsCount: cfAnalyticsEvents.length + liveAnalyticsEvents.length,
       isMockModeActive,
       edgeStatus,
       refreshEdgeStatus,
+      cloudflareDataMeta,
+      refreshFromCloudflare,
+      syncAllCurrentDataToCloudflare,
       updateMockSubmission,
       deleteMockSubmission,
       addMockAiRun,
@@ -917,12 +1256,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       applyClientPortalLocalAcceptance,
       applyClientPortalLocalUpgradeNote,
       applyClientPortalLocalPayment,
-      liveSubmissions.length,
+      mergedSubmissions.length,
       analyticsEvents,
+      cfAnalyticsEvents.length,
       liveAnalyticsEvents.length,
       isMockModeActive,
       edgeStatus,
       refreshEdgeStatus,
+      cloudflareDataMeta,
+      refreshFromCloudflare,
+      syncAllCurrentDataToCloudflare,
       updateMockSubmission,
       deleteMockSubmission,
       addMockAiRun,

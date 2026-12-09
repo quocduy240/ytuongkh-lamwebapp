@@ -1,5 +1,6 @@
 import { useAppContext } from '../context/AppContext';
 import { APP_DOMAIN } from '../types/ideaForm';
+import { sanitizeSafeHref } from './FrontendCustomBlocks';
 
 interface FooterProps {
   isAdminView: boolean;
@@ -7,7 +8,25 @@ interface FooterProps {
 }
 
 export function Footer({ isAdminView, onToggleAdminView }: FooterProps) {
-  const { t, isAdmin } = useAppContext();
+  const { lang, t, isAdmin, siteSettings } = useAppContext();
+  const isEn = lang === 'en';
+  const footerCms = siteSettings.frontendCms?.footer;
+  const tagline = isEn
+    ? footerCms?.taglineEn || t.footer.tagline
+    : footerCms?.taglineVi || t.footer.tagline;
+  const copyrightNote = isEn
+    ? footerCms?.copyrightNoteEn || t.footer.copyrightNote
+    : footerCms?.copyrightNoteVi || t.footer.copyrightNote;
+  const links =
+    footerCms?.links && footerCms.links.length > 0
+      ? footerCms.links
+      : [
+          { id: 'fl-form', labelVi: t.nav.submitIdea, labelEn: t.nav.submitIdea, href: '#bieu-mau' },
+          { id: 'fl-exp', labelVi: t.nav.expertise, labelEn: t.nav.expertise, href: '#giai-phap' },
+          { id: 'fl-demo', labelVi: t.nav.liveDemos, labelEn: t.nav.liveDemos, href: '#mau-demo' },
+          { id: 'fl-proc', labelVi: t.nav.process, labelEn: t.nav.process, href: '#quy-trinh' },
+          { id: 'fl-faq', labelVi: t.nav.faq, labelEn: t.nav.faq, href: '#ho-tro' },
+        ];
 
   return (
     <footer className="border-t border-slate-200 bg-white">
@@ -17,25 +36,25 @@ export function Footer({ isAdminView, onToggleAdminView }: FooterProps) {
             <p className="font-display text-base font-extrabold tracking-tight text-[#0B192C]">
               {APP_DOMAIN}
             </p>
-            <p className="mt-1 text-xs text-slate-500">{t.footer.tagline}</p>
+            <p className="mt-1 text-xs text-slate-500">{tagline}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500">
-            <a href="#bieu-mau" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
-              {t.nav.submitIdea}
-            </a>
-            <a href="#giai-phap" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
-              {t.nav.expertise}
-            </a>
-            <a href="#mau-demo" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
-              {t.nav.liveDemos}
-            </a>
-            <a href="#quy-trinh" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
-              {t.nav.process}
-            </a>
-            <a href="#ho-tro" className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors">
-              {t.nav.faq}
-            </a>
+            {links.map((link) => {
+              const safeHref = sanitizeSafeHref(link.href);
+              const isExternal = /^https?:\/\//i.test(safeHref);
+              return (
+                <a
+                  key={link.id}
+                  href={safeHref}
+                  target={isExternal ? '_blank' : undefined}
+                  rel={isExternal ? 'noopener noreferrer' : undefined}
+                  className="inline-flex min-h-[40px] items-center hover:text-[#0B192C] transition-colors"
+                >
+                  {isEn ? link.labelEn || link.labelVi : link.labelVi || link.labelEn}
+                </a>
+              );
+            })}
           </div>
         </div>
 
@@ -44,7 +63,7 @@ export function Footer({ isAdminView, onToggleAdminView }: FooterProps) {
             onDoubleClick={onToggleAdminView}
             className="tabular-nums select-none"
           >
-            © {new Date().getFullYear()} {APP_DOMAIN} · {t.footer.copyrightNote}
+            © {new Date().getFullYear()} {APP_DOMAIN} · {copyrightNote}
           </p>
 
           {isAdmin && (

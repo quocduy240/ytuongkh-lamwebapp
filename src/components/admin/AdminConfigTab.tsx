@@ -3,21 +3,27 @@ import {
   BarChart3,
   Clock,
   Cloud,
+  Database,
   Flower2,
+  LayoutGrid,
   Leaf,
   Loader2,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Shield,
+  Sliders,
   Snowflake,
   Sun,
   Trash2,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { DEFAULT_ADMIN_SETTINGS, DEFAULT_SITE_SETTINGS } from '../../data/defaultConfig';
+import { DEFAULT_FRONTEND_CMS_CONFIG } from '../../data/frontendCmsDefaults';
 import { syncSeasonalConfigToEdge } from '../../services/edgeApiService';
 import { saveAdminSettingsDoc, savePublicConfigDoc } from '../../services/firestoreService';
+import { FrontendCmsEditorPanel } from './FrontendCmsEditorPanel';
 import {
   AdminIntegrationsSettings,
   AnalyticsProviderMode,
@@ -35,13 +41,26 @@ interface AdminConfigTabProps {
 }
 
 export function AdminConfigTab({ onNotify }: AdminConfigTabProps) {
-  const { lang, t, user, siteSettings, adminSettings } = useAppContext();
+  const {
+    lang,
+    t,
+    user,
+    siteSettings,
+    adminSettings,
+    cloudflareDataMeta,
+    refreshFromCloudflare,
+    syncAllCurrentDataToCloudflare,
+  } = useAppContext();
   const isEn = lang === 'en';
 
+  const [configSubTab, setConfigSubTab] = useState<'general' | 'frontend_cms' | 'cloudflare_db'>(
+    'general'
+  );
   const [draftPublic, setDraftPublic] = useState<PublicSiteSettings>(siteSettings);
   const [draftPrivate, setDraftPrivate] = useState<AdminIntegrationsSettings>(adminSettings);
   const [savingPublic, setSavingPublic] = useState(false);
   const [savingPrivate, setSavingPrivate] = useState(false);
+  const [syncingCfAll, setSyncingCfAll] = useState(false);
 
   useEffect(() => {
     setDraftPublic(siteSettings);
@@ -167,8 +186,188 @@ export function AdminConfigTab({ onNotify }: AdminConfigTabProps) {
     }
   };
 
+  const handleSyncAllToCloudflare = async () => {
+    setSyncingCfAll(true);
+    try {
+      const res = await syncAllCurrentDataToCloudflare();
+      if (res.ok) {
+        onNotify(
+          isEn
+            ? `Synced ${res.syncedCount} configs & live records to Cloudflare D1 + KV.`
+            : `Đã đồng bộ ${res.syncedCount} cấu hình & bản ghi thật lên Cloudflare D1 + KV.`
+        );
+      } else {
+        onNotify(res.error || (isEn ? 'Cloudflare sync failed.' : 'Đồng bộ Cloudflare thất bại.'));
+      }
+    } finally {
+      setSyncingCfAll(false);
+    }
+  };
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      {/* Sub-tab Switcher */}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs">
+        {(
+          [
+            {
+              id: 'general',
+              icon: Sliders,
+              vi: 'Cấu hình Chung, 4 Mùa & Bảo mật',
+              en: 'General, 4 Seasons & Security',
+            },
+            {
+              id: 'frontend_cms',
+              icon: LayoutGrid,
+              vi: 'Chỉnh sửa Thành phần Frontend (Thêm/Sửa/Xóa)',
+              en: 'Frontend Live CMS Editor',
+            },
+            {
+              id: 'cloudflare_db',
+              icon: Database,
+              vi: 'Hạ tầng Dữ liệu Cloudflare D1 & KV',
+              en: 'Cloudflare D1 & KV Data Status',
+            },
+          ] as const
+        ).map((tabItem) => {
+          const Icon = tabItem.icon;
+          const active = configSubTab === tabItem.id;
+          return (
+            <button
+              key={tabItem.id}
+              type="button"
+              onClick={() => setConfigSubTab(tabItem.id)}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 font-semibold transition-colors ${
+                active
+                  ? 'bg-[#0B192C] text-white'
+                  : 'bg-[#F8FAFC] text-slate-600 hover:text-[#0B192C]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span>{isEn ? tabItem.en : tabItem.vi}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* SUBTAB 2: FRONTEND LIVE CMS EDITOR */}
+      {configSubTab === 'frontend_cms' && (
+        <FrontendCmsEditorPanel
+          lang={lang}
+          value={draftPublic.frontendCms || DEFAULT_FRONTEND_CMS_CONFIG}
+          saving={savingPublic}
+          onChange={(nextCms) => setDraftPublic((prev) => ({ ...prev, frontendCms: nextCms }))}
+          onSave={handleSavePublic}
+          onNotify={onNotify}
+        />
+      )}
+
+      {/* SUBTAB 3: CLOUDFLARE D1 + KV LIVE DATA CONTROL */}
+      {configSubTab === 'cloudflare_db' && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5 text-xs">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+            <div>
+              <h3 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#0B192C]">
+                <Cloud className="h-4 w-4 text-[#C8102E]" />
+                <span>
+                  {isEn
+                    ? 'Cloudflare D1 + KV + R2 Live Data Engine'
+                    : 'Trung tâm Dữ liệu Thật trên Hạ tầng Cloudflare (D1 + KV + R2)'}
+                </span>
+              </h3>
+              <p className="mt-1 text-slate-500">
+                {isEn
+                  ? 'All edits to Frontend components, Articles, Products, Packages, Leads, CRM, and Portals persist directly in Cloudflare D1 and refresh Cloudflare KV edge cache.'
+                  : 'Mọi thao tác thêm/sửa/xóa Thành phần Frontend, Bài viết, Sản phẩm, Gói dịch vụ, Khách hàng & CRM được ghi trực tiếp vào Cloudflare D1 và làm mới bộ nhớ đệm Cloudflare KV.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  void refreshFromCloudflare().then(() =>
+                    onNotify(isEn ? 'Reloaded live data from Cloudflare D1.' : 'Đã tải lại dữ liệu thật từ Cloudflare D1.')
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold text-[#0B192C] hover:border-[#0B192C]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>{isEn ? 'Reload from D1' : 'Tải lại từ D1'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={syncingCfAll}
+                onClick={() => void handleSyncAllToCloudflare()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-4 py-2 font-semibold text-white hover:bg-[#A50D26] disabled:opacity-60"
+              >
+                {syncingCfAll ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Cloud className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {syncingCfAll
+                    ? isEn
+                      ? 'Syncing...'
+                      : 'Đang đồng bộ...'
+                    : isEn
+                      ? 'Sync All Live Data to Cloudflare D1 + KV'
+                      : 'Đồng bộ toàn bộ Cấu hình & Dữ liệu lên Cloudflare D1+KV'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5">
+              <p className="text-[11px] text-slate-500">D1 Database Engine</p>
+              <p className="mt-1 font-mono text-sm font-bold text-[#0B192C]">
+                {cloudflareDataMeta.dbMode}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5">
+              <p className="text-[11px] text-slate-500">Cloudflare KV Cache</p>
+              <p className="mt-1 font-mono text-sm font-bold text-emerald-700">
+                {cloudflareDataMeta.kvBound ? 'CONNECTED (KV)' : cloudflareDataMeta.cacheStatus}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5">
+              <p className="text-[11px] text-slate-500">Configs in D1</p>
+              <p className="mt-1 font-mono text-sm font-bold text-[#0B192C] tabular-nums">
+                {cloudflareDataMeta.stats.configsCount}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5">
+              <p className="text-[11px] text-slate-500">Submissions in D1</p>
+              <p className="mt-1 font-mono text-sm font-bold text-[#C8102E] tabular-nums">
+                {cloudflareDataMeta.stats.submissionsCount}
+              </p>
+            </div>
+          </div>
+
+          {Object.keys(cloudflareDataMeta.stats.recordsByCollection).length > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 space-y-2">
+              <p className="font-bold text-[#0B192C]">
+                {isEn ? 'Live Record Counts in Cloudflare D1' : 'Số bản ghi đang lưu trong Cloudflare D1'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(cloudflareDataMeta.stats.recordsByCollection).map(([col, cnt]) => (
+                  <span
+                    key={col}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-[#0B192C]"
+                  >
+                    {col}: {cnt}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUBTAB 1: GENERAL, 4 SEASONS & PRIVATE SETTINGS */}
+      {configSubTab === 'general' && (
+      <div className="space-y-8">
       {/* SECTION A: Public Site Settings & Frontend Feature Flags */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -997,6 +1196,8 @@ export function AdminConfigTab({ onNotify }: AdminConfigTabProps) {
           </div>
         </div>
       </div>
+      </div>
+      )}
     </div>
   );
 }

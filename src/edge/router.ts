@@ -70,6 +70,23 @@ import {
   upsertCoreProductD1,
   upsertMemberWorkspaceD1,
 } from './cloudflareDb.ts';
+import {
+  deleteAppRecordD1,
+  deleteSubmissionD1,
+  getAppRecordByIdD1,
+  getPublicSiteConfigsD1,
+  getSiteConfigD1,
+  getSiteDataStatsD1,
+  isPublicConfigKey,
+  isValidConfigKey,
+  isValidRecordCollection,
+  listAppRecordsD1,
+  listSubmissionsD1,
+  patchSubmissionD1,
+  upsertAppRecordD1,
+  upsertSiteConfigD1,
+  upsertSubmissionD1,
+} from './siteDataDb.ts';
 import type { ArchitectBlueprintConfig, TechRadarSettings } from '../types/architectStudio.ts';
 import {
   createPosOrderD1,
@@ -5094,6 +5111,485 @@ export async function handleEdgeApiRequest(
     }
     const saved = await saveDynamicAdminEmails(kv, body.emails);
     return jsonResponse({ ok: true, ...saved }, 200, corsHeaders);
+  }
+
+  // ============================================================================
+  // CLOUDFLARE-FIRST REAL DATA API (D1 + KV) — SITE CONFIGS, FRONTEND CMS, SUBMISSIONS & RECORDS
+  // ============================================================================
+
+  const CF_PUBLIC_BOOTSTRAP_KV_KEY = 'cf:v1:public-bootstrap';
+
+  // ROUTE 56: GET /api/cf/bootstrap — Public live configs (site_settings, catalog, playbook, agency_commerce) from KV -> D1
+  if (pathname === '/api/cf/bootstrap' && (method === 'GET' || method === 'HEAD')) {
+    const kv = resolveCoreKv(env);
+    const { db, mode } = resolveCoreD1(env);
+
+    if (kv) {
+      try {
+        const cached = await kv.get(CF_PUBLIC_BOOTSTRAP_KV_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached) as Record<string, unknown>;
+          return jsonResponse(
+            {
+              ok: true,
+              dbMode: mode,
+              kvBound: true,
+              cacheStatus: 'HIT-KV',
+              configs: parsed,
+            },
+            200,
+            {
+              ...corsHeaders,
+              'Cache-Control': 'public, max-age=30, stale-while-revalidate=120',
+            }
+          );
+        }
+      } catch {
+        // Fallback to D1
+      }
+    }
+
+    const configs = db ? await getPublicSiteConfigsD1(db) : {};
+    if (kv && Object.keys(configs).length > 0) {
+      try {
+        await kv.put(CF_PUBLIC_BOOTSTRAP_KV_KEY, JSON.stringify(configs), { expirationTtl: 120 });
+      } catch {
+        // Non-fatal KV warm
+      }
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        dbMode: mode,
+        kvBound: Boolean(kv),
+        cacheStatus: 'D1-LIVE',
+        configs,
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'public, max-age=15, stale-while-revalidate=60',
+      }
+    );
+  }
+
+  // ROUTE 57: GET /api/cf/admin/bootstrap — Admin real data snapshot from Cloudflare D1
+  if (pathname === '/api/cf/admin/bootstrap' && method === 'GET') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Cloudflare D1 database is unavailable.' }, 503, corsHeaders);
+    }
+
+    const [
+      adminCfg,
+      submissions,
+      aiRuns,
+      demoSites,
+      demoFeedbacks,
+      agencyClients,
+      agencyContracts,
+      agencyInvoices,
+      agencyReferrals,
+      analyticsEvents,
+      stats,
+    ] = await Promise.all([
+      getSiteConfigD1(db, 'admin_settings'),
+      listSubmissionsD1(db, 200),
+      listAppRecordsD1(db, 'ai_runs', 120),
+      listAppRecordsD1(db, 'demo_sites', 120),
+      listAppRecordsD1(db, 'demo_feedback', 150),
+      listAppRecordsD1(db, 'agency_clients', 200),
+      listAppRecordsD1(db, 'agency_contracts', 200),
+      listAppRecordsD1(db, 'agency_invoices', 250),
+      listAppRecordsD1(db, 'agency_referrals', 200),
+      listAppRecordsD1(db, 'analytics_events', 300),
+      getSiteDataStatsD1(db),
+    ]);
+
+    return jsonResponse(
+      {
+        ok: true,
+        dbMode: mode,
+        kvBound: Boolean(kv),
+        adminSettings: adminCfg?.payload || null,
+        submissions,
+        aiRuns,
+        demoSites,
+        demoFeedbacks,
+        agencyClients,
+        agencyContracts,
+        agencyInvoices,
+        agencyReferrals,
+        analyticsEvents,
+        stats,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 58: PUT /api/cf/config/:key — Admin update real site config in Cloudflare D1 + refresh KV
+  const cfConfigMatch = pathname.match(/^\/api\/cf\/config\/([a-z0-9_]+)$/);
+  if (cfConfigMatch && (method === 'PUT' || method === 'POST')) {
+    const configKey = cfConfigMatch[1];
+    if (!isValidConfigKey(configKey)) {
+      return jsonResponse({ error: 'Invalid config key.' }, 400, corsHeaders);
+    }
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Cloudflare D1 database is unavailable.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ payload?: unknown }>(request);
+    if (!body || body.payload === undefined || typeof body.payload !== 'object') {
+      return jsonResponse({ error: 'JSON object payload is required.' }, 400, corsHeaders);
+    }
+
+    const saved = await upsertSiteConfigD1(
+      db,
+      configKey,
+      body.payload,
+      adminAuth.admin.email || adminAuth.admin.uid || 'admin'
+    );
+
+    // Immediately warm & refresh Cloudflare KV for public configs (plus Season & SEO KV keys when site_settings updated)
+    let kvPersisted = false;
+    if (kv && isPublicConfigKey(configKey)) {
+      try {
+        const allPublic = await getPublicSiteConfigsD1(db);
+        await kv.put(CF_PUBLIC_BOOTSTRAP_KV_KEY, JSON.stringify(allPublic), { expirationTtl: 120 });
+        kvPersisted = true;
+
+        if (configKey === 'site_settings' && body.payload && typeof body.payload === 'object') {
+          const sitePayload = body.payload as {
+            seasonalTheme?: Partial<SeasonalThemeConfig>;
+            seo?: Partial<PublicSeoConfig>;
+          };
+          if (sitePayload.seasonalTheme && typeof sitePayload.seasonalTheme === 'object') {
+            await saveSeasonConfigAtEdge(sitePayload.seasonalTheme, kv);
+          }
+          if (sitePayload.seo && typeof sitePayload.seo === 'object') {
+            await saveSeoConfigAtEdge(sitePayload.seo, kv);
+          }
+        }
+      } catch {
+        // Non-fatal KV sync
+      }
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        ...saved,
+        dbMode: mode,
+        kvPersisted,
+      },
+      200,
+      corsHeaders
+    );
+  }
+
+  // ROUTE 59: POST /api/cf/submissions — Public validated submission create into Cloudflare D1
+  if (pathname === '/api/cf/submissions' && method === 'POST') {
+    const rate = checkSlidingWindowRateLimit(`cf_sub:${clientIp}`, 12);
+    if (!rate.allowed) {
+      return jsonResponse(
+        { error: 'Too many submissions. Please retry shortly.' },
+        429,
+        { ...corsHeaders, 'Retry-After': String(rate.retryAfterSeconds) }
+      );
+    }
+
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Cloudflare D1 database is unavailable.' }, 503, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ record?: Record<string, unknown> }>(request);
+    if (!body?.record || typeof body.record !== 'object') {
+      return jsonResponse({ error: 'Valid submission record is required.' }, 400, corsHeaders);
+    }
+
+    const saved = await upsertSubmissionD1(db, body.record);
+    return jsonResponse({ ok: true, dbMode: mode, record: saved }, 201, corsHeaders);
+  }
+
+  // ROUTE 60: PATCH / DELETE /api/cf/submissions/:id — Admin manage submissions on Cloudflare D1
+  const cfSubMatch = pathname.match(/^\/api\/cf\/submissions\/([a-zA-Z0-9_-]{3,96})$/);
+  if (cfSubMatch && (method === 'PATCH' || method === 'PUT' || method === 'DELETE')) {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Cloudflare D1 database is unavailable.' }, 503, corsHeaders);
+    }
+
+    const subId = cfSubMatch[1];
+    if (method === 'DELETE') {
+      await deleteSubmissionD1(db, subId);
+      return jsonResponse({ ok: true, deletedId: subId, dbMode: mode }, 200, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ patch?: Record<string, unknown>; record?: Record<string, unknown> }>(
+      request
+    );
+    if (body?.record && typeof body.record === 'object') {
+      const saved = await upsertSubmissionD1(db, { ...body.record, id: subId });
+      return jsonResponse({ ok: true, dbMode: mode, record: saved }, 200, corsHeaders);
+    }
+    const updated = await patchSubmissionD1(db, subId, body?.patch || {});
+    if (!updated) {
+      return jsonResponse({ error: 'Submission not found in Cloudflare D1.' }, 404, corsHeaders);
+    }
+    return jsonResponse({ ok: true, dbMode: mode, record: updated }, 200, corsHeaders);
+  }
+
+  // ROUTE 61: Public Cloudflare D1 lookups & validated creates (demo_sites, demo_feedback, client_portals, analytics_events)
+  const cfPublicDemoMatch = pathname.match(/^\/api\/cf\/public\/demo-site\/([a-zA-Z0-9_-]{5,96})$/);
+  if (cfPublicDemoMatch && method === 'GET') {
+    const { db } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ ok: true, record: null }, 200, corsHeaders);
+    const record = await getAppRecordByIdD1(db, 'demo_sites', cfPublicDemoMatch[1]);
+    return jsonResponse({ ok: true, record }, 200, corsHeaders);
+  }
+
+  const cfPublicPortalMatch = pathname.match(/^\/api\/cf\/public\/client-portal\/([a-zA-Z0-9_-]{20,96})$/);
+  if (cfPublicPortalMatch && (method === 'GET' || method === 'PATCH')) {
+    const { db } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Database unavailable.' }, 503, corsHeaders);
+    const token = cfPublicPortalMatch[1];
+    const existing = await getAppRecordByIdD1(db, 'client_portals', token);
+    if (method === 'GET') {
+      return jsonResponse({ ok: true, record: existing }, 200, corsHeaders);
+    }
+    if (!existing) {
+      return jsonResponse({ error: 'Client portal not found.' }, 404, corsHeaders);
+    }
+    const rate = checkSlidingWindowRateLimit(`cf_portal:${clientIp}`, 15);
+    if (!rate.allowed) {
+      return jsonResponse({ error: 'Too many requests.' }, 429, corsHeaders);
+    }
+    const body = await safeReadJson<{
+      action?: 'accept_contract' | 'upgrade_note';
+      signerName?: string;
+      note?: string;
+    }>(request);
+    const nowIso = new Date().toISOString();
+    const updated = { ...existing };
+    if (body?.action === 'accept_contract' && body.signerName?.trim()) {
+      updated.clientAcceptedContract = true;
+      updated.clientAcceptedAt = nowIso;
+      updated.clientAcceptedName = body.signerName.trim().slice(0, 120);
+    } else if (body?.action === 'upgrade_note' && body.note?.trim()) {
+      updated.clientUpgradeRequestNote = body.note.trim().slice(0, 1500);
+      updated.clientUpgradeRequestedAt = nowIso;
+    } else {
+      return jsonResponse({ error: 'Invalid client portal action.' }, 400, corsHeaders);
+    }
+    const saved = await upsertAppRecordD1(db, 'client_portals', token, updated, {
+      lookupToken: token,
+    });
+    return jsonResponse({ ok: true, record: saved }, 200, corsHeaders);
+  }
+
+  if (pathname === '/api/cf/public/demo-feedback' && method === 'POST') {
+    const rate = checkSlidingWindowRateLimit(`cf_fb:${clientIp}`, 15);
+    if (!rate.allowed) {
+      return jsonResponse({ error: 'Too many feedback requests.' }, 429, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Database unavailable.' }, 503, corsHeaders);
+    const body = await safeReadJson<{ record?: Record<string, unknown> }>(request);
+    if (!body?.record || typeof body.record !== 'object') {
+      return jsonResponse({ error: 'Valid feedback record required.' }, 400, corsHeaders);
+    }
+    const id = String(body.record.id || `fb-${Date.now().toString(36)}`);
+    const saved = await upsertAppRecordD1(db, 'demo_feedback', id, {
+      ...body.record,
+      id,
+      source: 'firestore',
+    });
+    return jsonResponse({ ok: true, record: saved }, 201, corsHeaders);
+  }
+
+  if (pathname === '/api/cf/public/analytics' && method === 'POST') {
+    const rate = checkSlidingWindowRateLimit(`cf_ana:${clientIp}`, 60);
+    if (!rate.allowed) {
+      return jsonResponse({ ok: true, skipped: true }, 200, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ ok: true, skipped: true }, 200, corsHeaders);
+    const body = await safeReadJson<{ record?: Record<string, unknown> }>(request);
+    if (!body?.record || typeof body.record !== 'object') {
+      return jsonResponse({ error: 'Valid analytics event required.' }, 400, corsHeaders);
+    }
+    const id = String(body.record.id || `evt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+    const saved = await upsertAppRecordD1(db, 'analytics_events', id, {
+      ...body.record,
+      id,
+      origin: 'firestore',
+    });
+    return jsonResponse({ ok: true, record: saved }, 201, corsHeaders);
+  }
+
+  // ROUTE 62: PUT / DELETE /api/cf/records/:collection/:id — Admin CRUD for all Agency, Demo, AI & Portal records
+  const cfRecordMatch = pathname.match(/^\/api\/cf\/records\/([a-z0-9_]+)\/([a-zA-Z0-9_-]{2,96})$/);
+  if (cfRecordMatch && (method === 'PUT' || method === 'POST' || method === 'DELETE')) {
+    const collectionName = cfRecordMatch[1];
+    const recordId = cfRecordMatch[2];
+    if (!isValidRecordCollection(collectionName)) {
+      return jsonResponse({ error: 'Invalid collection name.' }, 400, corsHeaders);
+    }
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ error: 'Cloudflare D1 database is unavailable.' }, 503, corsHeaders);
+    }
+
+    if (method === 'DELETE') {
+      await deleteAppRecordD1(db, collectionName, recordId);
+      return jsonResponse({ ok: true, deletedId: recordId, dbMode: mode }, 200, corsHeaders);
+    }
+
+    const body = await safeReadJson<{ record?: Record<string, unknown>; lookupToken?: string }>(
+      request
+    );
+    if (!body?.record || typeof body.record !== 'object') {
+      return jsonResponse({ error: 'JSON record payload is required.' }, 400, corsHeaders);
+    }
+
+    const saved = await upsertAppRecordD1(db, collectionName, recordId, body.record, {
+      lookupToken: body.lookupToken,
+    });
+    return jsonResponse({ ok: true, dbMode: mode, record: saved }, 200, corsHeaders);
+  }
+
+  // ROUTE 63: POST /api/cf/core/ensure-seeded — Admin-authenticated one-time idempotent seed of initial CMS posts/products/plugins into real Cloudflare D1
+  if (pathname === '/api/cf/core/ensure-seeded' && method === 'POST') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+    }
+
+    const meta = await getSiteConfigD1<{ seeded?: boolean }>(db, 'core_bootstrap_meta');
+    if (meta?.payload?.seeded) {
+      return jsonResponse({ ok: true, alreadySeeded: true, dbMode: mode }, 200, corsHeaders);
+    }
+
+    const [existingPosts, existingProducts] = await Promise.all([
+      listCoreCmsPostsD1(db, true),
+      listCoreProductsD1(db, true),
+    ]);
+
+    const body = await safeReadJson<{
+      posts?: CoreCmsPost[];
+      products?: CoreProduct[];
+      plugins?: CorePluginDescriptor[];
+    }>(request);
+
+    const hasIncomingSeed =
+      (Array.isArray(body?.posts) && body.posts.length > 0) ||
+      (Array.isArray(body?.products) && body.products.length > 0);
+    if (existingPosts.length === 0 && existingProducts.length === 0 && !hasIncomingSeed) {
+      return jsonResponse({ ok: false, error: 'Non-empty seed payload is required.' }, 400, corsHeaders);
+    }
+
+    const actor = adminAuth.admin.email || adminAuth.admin.uid || 'admin-bootstrap';
+
+    if (existingPosts.length === 0 && Array.isArray(body?.posts)) {
+      for (const post of body.posts.slice(0, 25)) {
+        await upsertCoreCmsPostD1(db, post, actor);
+      }
+    }
+    if (existingProducts.length === 0 && Array.isArray(body?.products)) {
+      for (const prod of body.products.slice(0, 25)) {
+        await upsertCoreProductD1(db, prod, actor);
+      }
+    }
+    const existingPlugins = await getCorePluginsD1(db);
+    if ((!existingPlugins || existingPlugins.length === 0) && Array.isArray(body?.plugins)) {
+      await saveCorePluginsD1(db, body.plugins.slice(0, 20), actor);
+    }
+
+    await upsertSiteConfigD1(
+      db,
+      'core_bootstrap_meta',
+      { seeded: true, seededAt: new Date().toISOString() },
+      actor
+    );
+
+    // Refresh Core public feed cache in KV if bound
+    if (kv) {
+      try {
+        const [postsNow, productsNow, pluginsNow] = await Promise.all([
+          listCoreCmsPostsD1(db, false),
+          listCoreProductsD1(db, false),
+          getCorePluginsD1(db),
+        ]);
+        await kv.put(
+          'core:v1:public-feed',
+          JSON.stringify({
+            posts: postsNow,
+            products: productsNow,
+            plugins: pluginsNow || [],
+            syncedAt: new Date().toISOString(),
+          }),
+          { expirationTtl: 120 }
+        );
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    return jsonResponse({ ok: true, alreadySeeded: false, seededNow: true, dbMode: mode }, 200, corsHeaders);
   }
 
   return jsonResponse({ error: 'API route not found.' }, 404, corsHeaders);

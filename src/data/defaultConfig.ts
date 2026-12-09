@@ -12,6 +12,10 @@ import {
   DEFAULT_COMPLETED_PROJECTS,
   sanitizeCompletedProjectsList,
 } from '../edge/portfolioScraperEngine';
+import {
+  DEFAULT_FRONTEND_CMS_CONFIG,
+  mergeFrontendCmsConfig,
+} from './frontendCmsDefaults';
 
 export const CURRENT_SCHEMA_VERSION = 4;
 
@@ -147,6 +151,7 @@ export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   },
   seo: DEFAULT_SEO_CONFIG,
   completedProjects: DEFAULT_COMPLETED_PROJECTS,
+  frontendCms: DEFAULT_FRONTEND_CMS_CONFIG,
   customFlags: [
     {
       id: 'cfg-demo-eta',
@@ -854,9 +859,9 @@ export const DEFAULT_ADMIN_SETTINGS: AdminIntegrationsSettings = {
       'hook.eu2.make.com',
       'hook.us1.make.com',
     ],
-    enableMockDataFallback: true,
-    simulateAiInMockMode: true,
-    simulateWebhookInMockMode: true,
+    enableMockDataFallback: false,
+    simulateAiInMockMode: false,
+    simulateWebhookInMockMode: false,
     productionDomain: 'ytuongkh.duyvo.win',
     cloudflareWorkerName: 'ytuongkh-duyvo-win',
     cloudflareAccountId: 'cf-sandbox-account-demo-0001',
@@ -1700,6 +1705,7 @@ export function mergeSiteSettings(
     seasonalTheme: mergeSeasonalThemeConfig(remote.seasonalTheme),
     seo: sanitizeSeoConfig(remote.seo),
     completedProjects: sanitizeCompletedProjectsList(remote.completedProjects),
+    frontendCms: mergeFrontendCmsConfig(remote.frontendCms),
     customFlags: Array.isArray(remote.customFlags)
       ? remote.customFlags
       : DEFAULT_SITE_SETTINGS.customFlags,

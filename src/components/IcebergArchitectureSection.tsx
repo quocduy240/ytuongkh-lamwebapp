@@ -13,220 +13,43 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+import { DEFAULT_FRONTEND_CMS_CONFIG } from '../data/frontendCmsDefaults';
+import type { FrontendIcebergLayerConfig } from '../types/ideaForm';
 
-interface IcebergLayer {
-  id: string;
-  zone: 'above' | 'below';
-  weight: string;
+interface IcebergLayer extends FrontendIcebergLayerConfig {
   icon: LucideIcon;
-  titleVi: string;
-  titleEn: string;
-  shortVi: string;
-  shortEn: string;
-  summaryVi: string;
-  summaryEn: string;
-  impactVi: string;
-  impactEn: string;
-  bulletsVi: string[];
-  bulletsEn: string[];
 }
 
-const ICEBERG_LAYERS: IcebergLayer[] = [
-  {
-    id: 'ui_surface',
-    zone: 'above',
-    weight: '3/10',
-    icon: Layers,
-    titleVi: 'Giao diện Hiển thị & Trải nghiệm Thị giác (3/10 Phần nổi)',
-    titleEn: 'Visual Interface & Responsive UI (3/10 Above Water)',
-    shortVi: '3/10 · Giao diện & Thương hiệu',
-    shortEn: '3/10 · Visual UI & Branding',
-    summaryVi:
-      'Ấn tượng ban đầu giúp khách hàng ở lại 5 giây đầu tiên: bố cục sáng rõ, màu sắc nhận diện, hình ảnh sắc nét và thao tác mượt trên mọi màn hình smartphone.',
-    summaryEn:
-      'The first impression that earns trust in the opening 5 seconds: crisp layout, brand palette, sharp typography, and smooth thumb-friendly smartphone ergonomics.',
-    impactVi: 'Tạo thiện cảm tức thì — nhưng chỉ là điểm khởi đầu, chưa đủ để vận hành bền vững.',
-    impactEn: 'Creates immediate credibility — yet only marks the surface of a durable web product.',
-    bulletsVi: [
-      'Chuẩn responsive đa thiết bị (iPhone, Android, Tablet, Desktop)',
-      'Tối ưu trải nghiệm đọc, nút bấm chuyển đổi rõ ràng không rối mắt',
-      'Thẩm mỹ sáng sủa, hiện đại, thể hiện đúng định vị thương hiệu',
-    ],
-    bulletsEn: [
-      'Responsive across iPhone, Android, Tablet, and Desktop viewports',
-      'Clear conversion hierarchy and distraction-free reading flow',
-      'Cohesive visual craft tailored to your brand positioning',
-    ],
-  },
-  {
-    id: 'business_logic',
-    zone: 'below',
-    weight: '1.5/10',
-    icon: Workflow,
-    titleVi: 'Logic Vận hành Chuyên biệt của Doanh nghiệp',
-    titleEn: 'Bespoke Business Operations Logic',
-    shortVi: 'Logic nghiệp vụ đặc thù',
-    shortEn: 'Custom Business Logic',
-    summaryVi:
-      'Mỗi doanh nghiệp có cách chốt đơn, tính báo giá, đặt lịch và phân quyền riêng. Chúng tôi lập trình đúng quy trình thật của bạn thay vì ép bạn chạy theo mẫu có sẵn.',
-    summaryEn:
-      'Every business sells, quotes, books, and delivers differently. We engineer your exact operational rules instead of forcing your team into rigid templates.',
-    impactVi: 'Giảm 70% thao tác thủ công và sai sót của nhân sự khi xử lý đơn hàng.',
-    impactEn: 'Cuts manual coordination and operational errors by up to 70%.',
-    bulletsVi: [
-      'Quy trình báo giá, đặt lịch, phân chia gói dịch vụ sát thực tế ngành nghề',
-      'Phân quyền rạch ròi giữa Khách hàng — Nhân viên — Quản trị viên',
-      'Xử lý chuẩn xác bằng mã nguồn thuần, không lỗi vặt khi mở rộng quy mô',
-    ],
-    bulletsEn: [
-      'Pricing calculators, booking rules, and order flows tailored to your domain',
-      'Strict role separation across Customers, Staff, and Administrators',
-      'Deterministic pure-code business rules that stay reliable at scale',
-    ],
-  },
-  {
-    id: 'infra_edge',
-    zone: 'below',
-    weight: '1.2/10',
-    icon: Cpu,
-    titleVi: 'Tối ưu Hạ tầng Cloudflare Edge & Tốc độ Tải',
-    titleEn: 'Cloudflare Edge Infrastructure & Speed Optimization',
-    shortVi: 'Hạ tầng Edge & Tốc độ < 1s',
-    shortEn: 'Cloudflare Edge & Sub-1s Speed',
-    summaryVi:
-      'Triển khai trên mạng lưới biên Cloudflare (Workers, D1, KV, R2) giúp trang mở dưới 1 giây ngay cả trên 4G, tự động nén ảnh WebP/JPEG và chịu tải cao không sập.',
-    summaryEn:
-      'Deployed across Cloudflare Edge (Workers, D1, KV, R2) for sub-second 4G loads, automatic asset optimization, and resilient zero-downtime concurrency.',
-    impactVi: 'Tăng tỷ lệ giữ chân khách trên di động và tối ưu điểm Core Web Vitals cho SEO.',
-    impactEn: 'Maximizes mobile retention and Core Web Vitals search ranking.',
-    bulletsVi: [
-      'Tách biệt lưu trữ ảnh R2, bộ nhớ đệm KV và cơ sở dữ liệu D1 tốc độ cao',
-      'Không cần thuê VPS cồng kềnh hay lo bảo trì máy chủ mỗi tháng',
-      'Tối ưu SEO kỹ thuật từ tầng máy chủ (SSR metadata, Sitemap, Robots động)',
-    ],
-    bulletsEn: [
-      'Separated R2 object storage, KV edge cache, and D1 relational database',
-      'No bulky VPS maintenance or monthly server babysitting',
-      'Server-level technical SEO injection, dynamic Sitemap, and Robots control',
-    ],
-  },
-  {
-    id: 'security_anti_ai',
-    zone: 'below',
-    weight: '1.3/10',
-    icon: ShieldAlert,
-    titleVi: 'Bảo mật Đa tầng, Mã hóa Dữ liệu & Chống AI Cào Dữ liệu',
-    titleEn: 'Multi-Layer Security, PII Encryption & Anti-AI-Scraper Shield',
-    shortVi: 'Bảo mật & Chống AI cào dữ liệu',
-    shortEn: 'Security & Anti-AI-Scraper Shield',
-    summaryVi:
-      'Bảo vệ tài sản quý nhất của doanh nghiệp là danh sách khách hàng và nội dung độc quyền bằng mã hóa AES-256-GCM, chặn bot/AI cào dữ liệu trái phép và kiểm soát tốc độ truy cập.',
-    summaryEn:
-      'Protects your most valuable asset — customer records and proprietary content — via AES-256-GCM PII encryption, anti-AI-scraper filtering, and sliding-window rate limits.',
-    impactVi: 'An tâm tuyệt đối: không rò rỉ SĐT/Email khách hàng, không bị đối thủ dùng bot sao chép.',
-    impactEn: 'Complete peace of mind: zero leaked customer contacts or automated content theft.',
-    bulletsVi: [
-      'Mã hóa AES-256-GCM số điện thoại, email khách hàng ngay tại máy chủ biên',
-      'Lớp tường lửa chặn bot tự động và các trình thu thập dữ liệu AI trái phép',
-      'Xác thực chữ ký HMAC-SHA256 cho thanh toán & giới hạn chống spam biểu mẫu',
-    ],
-    bulletsEn: [
-      'AES-256-GCM encryption for sensitive customer phone and email records at the Edge',
-      'Edge bot guard blocking unauthorized AI scrapers and automated harvesters',
-      'HMAC-SHA256 signature verification for payment webhooks and form rate limiting',
-    ],
-  },
-  {
-    id: 'backend_dataflow',
-    zone: 'below',
-    weight: '1.1/10',
-    icon: Database,
-    titleVi: 'Luồng Dữ liệu Sạch & Quản trị Backend Chủ động',
-    titleEn: 'Clean Dataflow & Self-Service Backend Admin',
-    shortVi: 'Quản trị Backend & Luồng dữ liệu',
-    shortEn: 'Backend Admin & Clean Dataflow',
-    summaryVi:
-      'Mọi yêu cầu khách gửi, hình ảnh, bài viết, bảng giá và lịch sử chăm sóc đều đổ về một hệ thống quản trị trực quan — giúp chủ doanh nghiệp tự cập nhật trong 30 giây mà không cần biết code.',
-    summaryEn:
-      'Every lead, media asset, article, price list, and client milestone flows into one intuitive admin cockpit — letting owners update content in 30 seconds without touching code.',
-    impactVi: 'Chủ động hoàn toàn dữ liệu khách hàng, dễ tra cứu, dễ xuất báo cáo, không phụ thuộc kỹ thuật.',
-    impactEn: 'Full ownership of customer data with effortless updates and zero vendor lock-in.',
-    bulletsVi: [
-      'Quản lý bài viết, sản phẩm, dự án, SEO và hồ sơ khách hàng tập trung 1 nơi',
-      'Lưu vết đầy đủ lịch sử yêu cầu, nâng cấp và tiến độ từng khách hàng 360°',
-      'Cập nhật thông tin tức thì lên website thật không cần chờ đơn vị ngoài sửa tay',
-    ],
-    bulletsEn: [
-      'Unified management for articles, products, SEO rules, and 360° client profiles',
-      'Full chronological history of revisions, upgrades, and client care touchpoints',
-      'Instant publishing to live site without waiting on external developers',
-    ],
-  },
-  {
-    id: 'automation_ops',
-    zone: 'below',
-    weight: '1.0/10',
-    icon: Sparkles,
-    titleVi: 'Tích hợp Tự động hóa Vận hành 24/7',
-    titleEn: '24/7 Automated Operational Workflows',
-    shortVi: 'Tự động hóa & Tích hợp',
-    shortEn: 'Workflow Automation',
-    summaryVi:
-      'Kết nối liền mạch biểu mẫu khách hàng với Zalo, Email, Google Sheets, CRM và đối soát chuyển khoản VietQR tự động — hệ thống làm việc cần mẫn ngay cả khi bạn đang nghỉ ngơi.',
-    summaryEn:
-      'Connects client intake seamlessly with Zalo, Email, Google Sheets, CRM, and automated VietQR reconciliation — keeping operations running smoothly around the clock.',
-    impactVi: 'Phản hồi khách hàng trong vài giây, không bỏ sót cơ hội bán hàng nào.',
-    impactEn: 'Responds to leads within seconds so zero sales opportunities slip through.',
-    bulletsVi: [
-      'Gửi thông báo & phân loại hồ sơ khách hàng tự động ngay khi khách bấm gửi',
-      'Đối soát mã chuyển khoản VietQR & cập nhật tiến độ đơn hàng tự động',
-      'Lịch nhắc chăm sóc khách hàng định kỳ giúp tăng tỷ lệ khách quay lại',
-    ],
-    bulletsEn: [
-      'Instant lead triage and structured handoff alerts on every submission',
-      'Automated VietQR deposit matching and live client progress updates',
-      'Scheduled follow-up reminders to nurture repeat business effortlessly',
-    ],
-  },
-  {
-    id: 'cost_ownership',
-    zone: 'below',
-    weight: '0.9/10',
-    icon: PiggyBank,
-    titleVi: 'Tiết kiệm Chi phí Dài hạn & Sở hữu Độc lập 100%',
-    titleEn: 'Long-Term Cost Savings & 100% Ownership',
-    shortVi: 'Tiết kiệm chi phí & Mở rộng',
-    shortEn: 'Cost Efficiency & Ownership',
-    summaryVi:
-      'Thay vì trả phí thuê bao đắt đỏ mỗi tháng hoặc phải đập đi xây lại sau 1 năm vì web quá yếu, kiến trúc chuẩn ngay từ đầu giúp chi phí vận hành cực thấp và mở rộng tính năng mượt mà.',
-    summaryEn:
-      'Instead of paying escalating monthly SaaS rents or rebuilding from scratch next year, clean Edge architecture keeps running costs minimal while scaling cleanly.',
-    impactVi: 'Tiết kiệm hàng chục triệu đồng phí hạ tầng, bảo trì và nhân công mỗi năm.',
-    impactEn: 'Saves significant annual hosting, maintenance, and manual labor expenses.',
-    bulletsVi: [
-      'Tận dụng hạn mức hào phóng của hạ tầng Cloudflare Edge, chi phí duy trì tối ưu',
-      'Bàn giao mã nguồn và dữ liệu minh bạch, doanh nghiệp toàn quyền làm chủ',
-      'Dễ dàng cắm thêm module mới (CRM, POS, đặt lịch, cổng thành viên) khi lớn mạnh',
-    ],
-    bulletsEn: [
-      'Edge-native architecture minimizes recurring hosting overhead',
-      'Transparent source and data ownership with zero platform captivity',
-      'Modular design lets you plug in CRM, POS, or booking modules as you grow',
-    ],
-  },
-];
-
+const ICEBERG_ICON_MAP: Record<FrontendIcebergLayerConfig['iconKey'], LucideIcon> = {
+  layers: Layers,
+  workflow: Workflow,
+  cpu: Cpu,
+  shield: ShieldAlert,
+  database: Database,
+  sparkles: Sparkles,
+  piggybank: PiggyBank,
+};
 interface IcebergArchitectureSectionProps {
   onStartForm?: () => void;
 }
 
 export function IcebergArchitectureSection({ onStartForm }: IcebergArchitectureSectionProps) {
-  const { lang } = useAppContext();
+  const { lang, siteSettings } = useAppContext();
   const isEn = lang === 'en';
+  const cms = siteSettings.frontendCms || DEFAULT_FRONTEND_CMS_CONFIG;
+  const header = cms.icebergHeader || DEFAULT_FRONTEND_CMS_CONFIG.icebergHeader;
+  const rawLayers =
+    cms.icebergLayers && cms.icebergLayers.length > 0
+      ? cms.icebergLayers
+      : DEFAULT_FRONTEND_CMS_CONFIG.icebergLayers;
+  const layers: IcebergLayer[] = rawLayers.map((l) => ({
+    ...l,
+    icon: ICEBERG_ICON_MAP[l.iconKey] || Layers,
+  }));
+
   const [activeId, setActiveId] = useState<string>('security_anti_ai');
 
-  const activeLayer =
-    ICEBERG_LAYERS.find((l) => l.id === activeId) || ICEBERG_LAYERS[0];
+  const activeLayer = layers.find((l) => l.id === activeId) || layers[0];
   const ActiveIcon = activeLayer.icon;
 
   return (
@@ -240,24 +63,16 @@ export function IcebergArchitectureSection({ onStartForm }: IcebergArchitectureS
         <div className="max-w-3xl">
           <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#C8102E]">
             <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {isEn
-                ? 'ENGINEERING TRUTH · THE 3/10 – 7/10 WEB ICEBERG'
-                : 'TƯ DUY KIẾN TRÚC BỀN VỮNG · TẢNG BĂNG 3 PHẦN NỔI — 7 PHẦN CHÌM'}
-            </span>
+            <span>{isEn ? header.kickerEn : header.kickerVi}</span>
           </div>
           <h2
             id="iceberg-heading"
             className="mt-2.5 font-display text-2xl font-extrabold tracking-tight text-[#0B192C] sm:text-3xl lg:text-[34px] lg:leading-[1.18]"
           >
-            {isEn
-              ? 'Visual UI is only 3/10. The hidden 7/10 is what runs, protects, and scales your business.'
-              : 'Giao diện đẹp chỉ chiếm 3/10. 7/10 phần chìm mới là sức mạnh vận hành thực sự của doanh nghiệp.'}
+            {isEn ? header.headingEn : header.headingVi}
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-[15px]">
-            {isEn
-              ? 'Many designers stop at surface visuals. We counsel you honestly on the full 7/10 operational foundation — custom logic, Edge speed, customer data security, anti-AI-scraper protection, backend control, and automation — so your web app saves costs and compounds trust for years.'
-              : 'Không phải đơn vị làm web nào cũng đủ tâm và tầm để tư vấn cặn kẽ 7 phần chìm ngay từ ngày đầu. Trước khi bạn điền phiếu ý tưởng bên dưới, hãy bấm vào từng tầng của tảng băng để thấy rõ những yếu tố kỹ thuật quyết định hiệu quả đầu tư của bạn.'}
+            {isEn ? header.subtitleEn : header.subtitleVi}
           </p>
         </div>
 
@@ -436,7 +251,7 @@ export function IcebergArchitectureSection({ onStartForm }: IcebergArchitectureS
 
             {/* Compact Layer Switcher Buttons (Easy Tap on Mobile) */}
             <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {ICEBERG_LAYERS.map((layer) => {
+              {layers.map((layer) => {
                 const Icon = layer.icon;
                 const isSelected = layer.id === activeLayer.id;
                 return (
@@ -524,14 +339,10 @@ export function IcebergArchitectureSection({ onStartForm }: IcebergArchitectureS
             {/* Consultant's Heart & Vision Commitment Card bridging into the Form */}
             <div className="rounded-2xl border border-[#0B192C]/15 bg-[#0B192C] p-5 sm:p-6 text-white">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-300">
-                {isEn
-                  ? 'WHY CLIENTS TRUST OUR PROCESS'
-                  : 'TÂM & TẦM CỦA NGƯỜI TƯ VẤN KỸ THUẬT TẬN TÂM'}
+                {isEn ? header.trustTitleEn : header.trustTitleVi}
               </p>
               <p className="mt-2 text-sm leading-relaxed text-slate-200">
-                {isEn
-                  ? 'Every project brief you submit below is reviewed directly by a Fullstack Architect — not just for colors, but for your exact dataflow, security boundaries, automation hooks, and long-term cost efficiency. You receive a live working Demo in 24–48h ($0) to verify both the 3/10 look and the 7/10 engineering.'
-                  : 'Mỗi phiếu ý tưởng bạn chia sẻ ngay bên dưới đều được Kiến trúc sư Fullstack đọc kỹ để tư vấn cả 3 phần nổi lẫn 7 phần chìm: từ luồng dữ liệu, bảo mật thông tin khách hàng, chống AI cào dữ liệu đến tự động hóa giúp tiết kiệm nhân công và chi phí vận hành. Bạn được trải nghiệm bản Demo chạy thật sau 24–48h hoàn toàn 0đ.'}
+                {isEn ? header.trustBodyEn : header.trustBodyVi}
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-slate-300">

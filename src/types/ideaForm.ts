@@ -663,6 +663,132 @@ export interface CompletedWebProject {
   clientName?: string;
 }
 
+export interface FrontendHeroSlideConfig {
+  id: string;
+  tabVi: string;
+  tabEn: string;
+  kickerVi: string;
+  kickerEn: string;
+  headlineBeforeVi: string;
+  headlineAccentVi: string;
+  headlineAfterVi: string;
+  headlineBeforeEn: string;
+  headlineAccentEn: string;
+  headlineAfterEn: string;
+  subheadVi: string;
+  subheadEn: string;
+  ctaVi: string;
+  ctaEn: string;
+  captionVi: string;
+  captionEn: string;
+  quoteVi: string;
+  quoteEn: string;
+  image: string;
+  altVi: string;
+  altEn: string;
+  solutionNeed?: 'upgrade_existing' | 'new_custom_webapp' | 'ai_coding_workspace';
+  enabled: boolean;
+}
+
+export interface FrontendIcebergLayerConfig {
+  id: string;
+  zone: 'above' | 'below';
+  weight: string;
+  iconKey: 'layers' | 'workflow' | 'cpu' | 'shield' | 'database' | 'sparkles' | 'piggybank';
+  titleVi: string;
+  titleEn: string;
+  shortVi: string;
+  shortEn: string;
+  summaryVi: string;
+  summaryEn: string;
+  impactVi: string;
+  impactEn: string;
+  bulletsVi: string[];
+  bulletsEn: string[];
+}
+
+export interface FrontendMetricItemConfig {
+  id: string;
+  value: string;
+  labelVi: string;
+  labelEn: string;
+  detailVi: string;
+  detailEn: string;
+}
+
+export interface FrontendFaqItemConfig {
+  id: string;
+  qVi: string;
+  qEn: string;
+  aVi: string;
+  aEn: string;
+}
+
+export interface FrontendCustomBlockConfig {
+  id: string;
+  placement: 'after_hero' | 'after_projects' | 'before_footer';
+  tone: 'light' | 'navy' | 'accent';
+  badgeVi: string;
+  badgeEn: string;
+  titleVi: string;
+  titleEn: string;
+  bodyVi: string;
+  bodyEn: string;
+  ctaLabelVi?: string;
+  ctaLabelEn?: string;
+  ctaHref?: string;
+  imageUrl?: string;
+  enabled: boolean;
+}
+
+export interface FrontendFooterLinkConfig {
+  id: string;
+  labelVi: string;
+  labelEn: string;
+  href: string;
+}
+
+export interface FrontendSectionVisibility {
+  showHero: boolean;
+  showCompletedProjects: boolean;
+  showIceberg: boolean;
+  showIdeaForm: boolean;
+  showMetricsStrip: boolean;
+  showDemoGallery: boolean;
+  showExpertiseShowcase: boolean;
+  showFaq: boolean;
+  showPublicCaseStudies: boolean;
+  showCustomBlocks: boolean;
+}
+
+export interface FrontendCmsConfig {
+  sectionVisibility: FrontendSectionVisibility;
+  heroSlides: FrontendHeroSlideConfig[];
+  icebergHeader: {
+    kickerVi: string;
+    kickerEn: string;
+    headingVi: string;
+    headingEn: string;
+    subtitleVi: string;
+    subtitleEn: string;
+    trustTitleVi: string;
+    trustTitleEn: string;
+    trustBodyVi: string;
+    trustBodyEn: string;
+  };
+  icebergLayers: FrontendIcebergLayerConfig[];
+  metrics: FrontendMetricItemConfig[];
+  faqs: FrontendFaqItemConfig[];
+  customBlocks: FrontendCustomBlockConfig[];
+  footer: {
+    taglineVi: string;
+    taglineEn: string;
+    copyrightNoteVi: string;
+    copyrightNoteEn: string;
+    links: FrontendFooterLinkConfig[];
+  };
+}
+
 export interface PublicSiteSettings {
   schemaVersion: number;
   contactZalo: string;
@@ -680,6 +806,7 @@ export interface PublicSiteSettings {
   seasonalTheme?: SeasonalThemeConfig;
   seo?: PublicSeoConfig;
   completedProjects?: CompletedWebProject[];
+  frontendCms?: FrontendCmsConfig;
   customFlags: CustomConfigEntry[];
 }
 
