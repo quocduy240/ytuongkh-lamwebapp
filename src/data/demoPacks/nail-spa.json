@@ -1,0 +1,421 @@
+{
+  "slug": "nail-spa",
+  "industry": {
+    "vi": "Nail & Spa Chăm Sóc Sắc Đẹp",
+    "en": "Nail & Botanical Spa"
+  },
+  "brandName": "Lụa Thảo Mộc Nail & Spa",
+  "tagline": {
+    "vi": "Chăm sóc móng và thư giãn thảo mộc theo lịch hẹn riêng tư",
+    "en": "Botanical nail care and restorative spa rituals by appointment"
+  },
+  "recommendedThemes": [
+    "nail_spa_beauty",
+    "luxury_premium",
+    "minimal_modern"
+  ],
+  "suggestedWebsiteType": "nail_spa",
+  "features": [
+    "Bảng dịch vụ minh bạch theo thời lượng",
+    "Đặt lịch chọn khung giờ trực tuyến",
+    "Thư viện mẫu móng thiết kế theo mùa",
+    "Nhắc lịch tự động qua Zalo"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Lụa Thảo Mộc Nail & Spa — Mẫu Website Đặt Lịch Làm Đẹp",
+      "en": "Lua Thao Moc Nail & Spa — Beauty Booking Demo"
+    },
+    "description": {
+      "vi": "Mẫu website tiệm Nail & Spa có bảng giá rõ ràng, thư viện mẫu thiết kế và khung đặt lịch trực tuyến.",
+      "en": "Sample Nail & Spa website featuring transparent service pricing, lookbook gallery, and online slot booking."
+    },
+    "ogImage": "/assets/demo/nail-spa-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "hero-main",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Không gian thư giãn riêng tư",
+          "en": "Private Botanical Studio"
+        },
+        "headline": {
+          "vi": "Chăm sóc móng tỉ mỉ và thư giãn tinh dầu trong không gian yên tĩnh",
+          "en": "Precision nail artistry and warm botanical care in a quiet sanctuary"
+        },
+        "subheadline": {
+          "vi": "Mỗi bộ dụng cụ được tiệt trùng riêng theo từng lượt khách. Đặt lịch trước để chọn kỹ thuật viên và khung giờ không phải chờ.",
+          "en": "Medical-grade sterilization for every guest. Book ahead to reserve your specialist and preferred time with zero waiting."
+        },
+        "primaryCta": {
+          "vi": "Đặt lịch ngay",
+          "en": "Book an appointment"
+        },
+        "secondaryCta": {
+          "vi": "Xem bảng dịch vụ",
+          "en": "Explore menu"
+        },
+        "imageUrl": "/assets/demo/nail-spa-hero.webp",
+        "imageAlt": {
+          "vi": "Không gian chăm sóc móng và spa tối giản ánh sáng tự nhiên",
+          "en": "Minimal sunlit nail and spa studio interior"
+        },
+        "highlights": [
+          {
+            "vi": "Sơn gel hữu cơ ít mùi",
+            "en": "Low-odor botanical gels"
+          },
+          {
+            "vi": "Tiệt trùng dụng cụ 3 bước",
+            "en": "3-step tool sterilization"
+          },
+          {
+            "vi": "Bảo hành bong tróc 7 ngày",
+            "en": "7-day chip-free care"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stats-overview",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "4.9/5",
+            "label": {
+              "vi": "Đánh giá hài lòng",
+              "en": "Guest rating"
+            },
+            "detail": {
+              "vi": "Từ khách đặt lịch định kỳ",
+              "en": "From returning guests"
+            }
+          },
+          {
+            "value": "120+",
+            "label": {
+              "vi": "Tông sơn gel chọn lọc",
+              "en": "Curated gel shades"
+            },
+            "detail": {
+              "vi": "Cập nhật theo bảng màu mùa mới",
+              "en": "Refreshed every season"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Dụng cụ khử khuẩn riêng",
+              "en": "Sterilized tool kits"
+            },
+            "detail": {
+              "vi": "Mở túi niêm phong tại bàn",
+              "en": "Unsealed at your table"
+            }
+          },
+          {
+            "value": "0 phút",
+            "label": {
+              "vi": "Thời gian chờ khi hẹn trước",
+              "en": "Wait time with booking"
+            },
+            "detail": {
+              "vi": "Giữ ghế đúng giờ đã chọn",
+              "en": "Seat reserved on arrival"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "services-menu",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Dịch vụ nổi bật tại tiệm",
+          "en": "Signature Treatments"
+        },
+        "subheading": {
+          "vi": "Giá niêm yết trọn gói theo từng liệu trình, không phát sinh phụ phí ẩn.",
+          "en": "Transparent all-inclusive ritual pricing with no hidden add-ons."
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Sơn Gel Tự Nhiên & Dưỡng Biểu Bì",
+              "en": "Signature Botanical Gel Manicure"
+            },
+            "description": {
+              "vi": "Làm sạch da khô nhẹ nhàng, tạo phom móng cân đối và sơn gel bóng bền màu đến 3 tuần.",
+              "en": "Gentle cuticle refinement, balanced shaping, and glossy gel color lasting up to 3 weeks."
+            },
+            "priceLabel": "220.000₫",
+            "duration": "45 phút",
+            "imageUrl": "/assets/demo/nail-spa-gel.webp",
+            "imageAlt": {
+              "vi": "Mẫu sơn gel tông nude và vẽ vân tối giản",
+              "en": "Minimal nude gel nail artistry"
+            }
+          },
+          {
+            "title": {
+              "vi": "Liệu Trình Chăm Sóc Chân Thảo Mộc",
+              "en": "Warm Herbal Pedicure Ritual"
+            },
+            "description": {
+              "vi": "Ngâm chân muối khoáng gừng sả, tẩy tế bào chết dịu nhẹ và massage thư giãn bắp chân.",
+              "en": "Lemongrass mineral soak, gentle exfoliation, and warm stone calf massage."
+            },
+            "priceLabel": "360.000₫",
+            "duration": "60 phút",
+            "imageUrl": "/assets/demo/nail-spa-pedicure.webp",
+            "imageAlt": {
+              "vi": "Không gian ghế chăm sóc chân thư giãn với khăn ấm",
+              "en": "Relaxing pedicure ritual station with warm towels"
+            }
+          },
+          {
+            "title": {
+              "vi": "Thiết Kế Móng Nghệ Thuật Theo Yêu Cầu",
+              "en": "Bespoke Editorial Nail Art"
+            },
+            "description": {
+              "vi": "Vẽ tay tinh tế, tráng gương nhẹ hoặc đính charm tối giản phù hợp đi tiệc và chụp ảnh.",
+              "en": "Hand-painted accents, soft chrome finish, and minimalist charms tailored to your outfit."
+            },
+            "priceLabel": "450.000₫",
+            "duration": "75 phút",
+            "imageUrl": "/assets/demo/nail-spa-hero.webp",
+            "imageAlt": {
+              "vi": "Bộ móng thiết kế nghệ thuật tại bàn làm đẹp",
+              "en": "Bespoke nail art studio desk"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery-lookbook",
+      "type": "gallery",
+      "variant": "bento",
+      "data": {
+        "heading": {
+          "vi": "Bộ sưu tập mẫu móng gần đây",
+          "en": "Recent Studio Lookbook"
+        },
+        "subheading": {
+          "vi": "Gợi ý các tông màu dễ ứng dụng hằng ngày và bền đẹp khi làm việc.",
+          "en": "Wearable seasonal palettes crafted for everyday elegance."
+        },
+        "items": [
+          {
+            "imageUrl": "/assets/demo/nail-spa-hero.webp",
+            "alt": {
+              "vi": "Không gian bàn làm móng ánh sáng ấm áp",
+              "en": "Warm sunlit manicure sanctuary"
+            },
+            "caption": {
+              "vi": "Không gian riêng tư 6 ghế yên tĩnh",
+              "en": "Quiet 6-seat private sanctuary"
+            },
+            "tag": {
+              "vi": "Studio",
+              "en": "Studio"
+            }
+          },
+          {
+            "imageUrl": "/assets/demo/nail-spa-gel.webp",
+            "alt": {
+              "vi": "Mẫu móng gel tông thạch sữa tự nhiên",
+              "en": "Sheer milky gel nail set"
+            },
+            "caption": {
+              "vi": "Tông thạch sữa tối giản",
+              "en": "Sheer Milky Minimal"
+            },
+            "tag": {
+              "vi": "220K",
+              "en": "220K"
+            }
+          },
+          {
+            "imageUrl": "/assets/demo/nail-spa-pedicure.webp",
+            "alt": {
+              "vi": "Liệu trình ngâm chân thảo mộc ấm",
+              "en": "Warm botanical foot soak"
+            },
+            "caption": {
+              "vi": "Ngâm chân gừng sả & ủ dưỡng",
+              "en": "Ginger Lemongrass Soak"
+            },
+            "tag": {
+              "vi": "360K",
+              "en": "360K"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "booking-quick",
+      "type": "booking",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Chọn dịch vụ & giữ khung giờ đẹp",
+          "en": "Choose Treatment & Reserve Your Slot"
+        },
+        "subheading": {
+          "vi": "Khách đặt trực tuyến sẽ nhận tin nhắn xác nhận tự động trong vài phút.",
+          "en": "Online bookings receive automatic slot confirmation within minutes."
+        },
+        "services": [
+          {
+            "id": "svc-gel",
+            "name": {
+              "vi": "Sơn Gel Tự Nhiên",
+              "en": "Botanical Gel Manicure"
+            },
+            "price": "220.000₫",
+            "duration": "45 phút"
+          },
+          {
+            "id": "svc-pedi",
+            "name": {
+              "vi": "Chăm Sóc Chân Thảo Mộc",
+              "en": "Herbal Pedicure Ritual"
+            },
+            "price": "360.000₫",
+            "duration": "60 phút"
+          },
+          {
+            "id": "svc-combo",
+            "name": {
+              "vi": "Combo Tay + Chân Thư Giãn",
+              "en": "Hands & Feet Signature Combo"
+            },
+            "price": "540.000₫",
+            "duration": "90 phút"
+          },
+          {
+            "id": "svc-art",
+            "name": {
+              "vi": "Thiết Kế Móng Nghệ Thuật",
+              "en": "Bespoke Nail Art"
+            },
+            "price": "450.000₫",
+            "duration": "75 phút"
+          }
+        ],
+        "slots": [
+          "09:30",
+          "11:00",
+          "14:00",
+          "15:30",
+          "17:30",
+          "19:00"
+        ],
+        "ctaLabel": {
+          "vi": "Xác nhận giữ lịch",
+          "en": "Confirm time slot"
+        },
+        "note": {
+          "vi": "Miễn phí đổi giờ trước 2 tiếng. Không yêu cầu đặt cọc cho lịch cá nhân.",
+          "en": "Free rescheduling up to 2 hours before arrival. No deposit for solo visits."
+        }
+      }
+    },
+    {
+      "id": "testimonials-guests",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Cảm nhận từ khách hàng thân thiết",
+          "en": "Words from Regular Guests"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Mình thích nhất là đặt giờ trước rồi ghé là làm ngay, không phải chờ. Móng giữ bền hơn 3 tuần vẫn bóng đẹp.",
+              "en": "Booking ahead means zero waiting when I arrive after work. My gel manicure stays glossy for over three weeks."
+            },
+            "author": "Chị Minh Thư",
+            "role": {
+              "vi": "Nhân viên văn phòng · Quận 3",
+              "en": "Office Lead · District 3"
+            },
+            "result": {
+              "vi": "Ghé định kỳ 8 tháng",
+              "en": "8-month regular guest"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Kỹ thuật viên làm da cực kỳ nhẹ tay, không gian thoảng mùi tinh dầu dễ chịu. Bảng giá rõ ràng ngay trên web.",
+              "en": "Very gentle cuticle care and calming herbal aroma. Seeing clear prices online makes choosing effortless."
+            },
+            "author": "Chị Ngọc Hân",
+            "role": {
+              "vi": "Chủ shop thời trang · Phú Nhuận",
+              "en": "Boutique Owner · Phu Nhuan"
+            },
+            "result": {
+              "vi": "Combo Tay + Chân mỗi tháng",
+              "en": "Monthly combo ritual"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Mình đặt lịch cho 3 chị em đi tiệc cuối tuần, tiệm sắp xếp ghế liền kề và chuẩn bị trà ấm rất chu đáo.",
+              "en": "Booked three seats together for a weekend event—warm tea and matching tones were ready right on time."
+            },
+            "author": "Chị Thảo Nguyên",
+            "role": {
+              "vi": "Kiến trúc sư · Bình Thạnh",
+              "en": "Architect · Binh Thanh"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-studio",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Ghé tiệm hoặc nhắn lịch nhanh",
+          "en": "Visit the Studio or Message Us"
+        },
+        "subheading": {
+          "vi": "Có chỗ đậu xe hơi thuận tiện ngay trước sảnh và trà thảo mộc miễn phí.",
+          "en": "Convenient parking right outside and complimentary herbal tea for every visit."
+        },
+        "address": {
+          "vi": "48 Đường Hoa Sứ, Phường 2, Quận Phú Nhuận, TP.HCM (Địa chỉ minh họa)",
+          "en": "48 Hoa Su Street, Phu Nhuan District, HCMC (Sample address)"
+        },
+        "hours": {
+          "vi": "Thứ 2 – Chủ Nhật: 09:00 – 20:30",
+          "en": "Mon – Sun: 09:00 – 20:30"
+        },
+        "phoneDisplay": "0900 112 233",
+        "zaloDisplay": "Zalo đặt lịch: 0900 112 233",
+        "emailDisplay": "hello@luathaomoc.example",
+        "ctaLabel": {
+          "vi": "Nhắn giữ chỗ qua Zalo",
+          "en": "Reserve via Zalo"
+        }
+      }
+    }
+  ]
+}

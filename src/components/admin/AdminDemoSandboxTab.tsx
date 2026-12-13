@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
   Eye,
+  Loader2,
   RefreshCw,
   Search,
   Sparkles,
@@ -19,6 +20,10 @@ import {
 } from '../../services/demoSandboxService';
 import type { SandboxVisitorSession, VisitorSegment } from '../../types/demoSandbox';
 import type { DemoStyleId } from '../../types/ideaForm';
+
+const AdminDemoPackEditor = lazy(() =>
+  import('./AdminDemoPackEditor').then((mod) => ({ default: mod.AdminDemoPackEditor }))
+);
 
 interface AdminDemoSandboxTabProps {
   onPreviewDemo: (styleId: DemoStyleId) => void;
@@ -136,6 +141,17 @@ export function AdminDemoSandboxTab({ onPreviewDemo, onNotify }: AdminDemoSandbo
 
   return (
     <div className="space-y-6 text-xs">
+      {/* Data-Driven Demo Engine Pack Manager (Bước 8) */}
+      <Suspense
+        fallback={
+          <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-8">
+            <Loader2 className="h-5 w-5 animate-spin text-[#0B192C]" />
+          </div>
+        }
+      >
+        <AdminDemoPackEditor onNotify={onNotify} />
+      </Suspense>
+
       {/* Header & 4-Segment CRM Strip */}
       <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">

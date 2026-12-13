@@ -77,6 +77,7 @@ const CmsArticleDetailPage = lazy(() =>
     default: mod.CmsArticleDetailPage,
   }))
 );
+const DemoRoute = lazy(() => import('./demoEngine/DemoRoute'));
 const CompletedProjectsSection = lazy(() =>
   import('./components/CompletedProjectsSection').then((mod) => ({
     default: mod.CompletedProjectsSection,
@@ -396,6 +397,30 @@ function detectArticleRouteFromPathname(pathname: string): { active: boolean; sl
   return { active: false, slug: null };
 }
 
+const VALID_DEMO_ROUTE_THEMES = new Set<DemoStyleId>([
+  'minimal_modern',
+  'luxury_premium',
+  'nail_spa_beauty',
+  'tech_dark',
+  'friendly_creative',
+  'corporate_pro',
+]);
+
+function detectDemoPackRouteFromLocation(): { slug: string; themeId: DemoStyleId | null } | null {
+  try {
+    const clean = window.location.pathname.replace(/\/+$/, '');
+    const m = clean.match(/^\/mau\/([a-z0-9_-]{2,80})$/i);
+    if (!m || !m[1]) return null;
+    const rawTheme = (new URLSearchParams(window.location.search).get('theme') || '').trim();
+    const themeId = VALID_DEMO_ROUTE_THEMES.has(rawTheme as DemoStyleId)
+      ? (rawTheme as DemoStyleId)
+      : null;
+    return { slug: m[1].toLowerCase(), themeId };
+  } catch {
+    return null;
+  }
+}
+
 const CTA_PRESET_WEBSITE_TYPE_MAP: Record<string, { websiteType: string; labelVi: string; labelEn: string }> = {
   spa: { websiteType: 'nail_spa', labelVi: 'Website Spa / Làm đẹp', labelEn: 'Spa & Beauty Website' },
   nail_spa: { websiteType: 'nail_spa', labelVi: 'Website Nail & Spa', labelEn: 'Nail & Spa Website' },
@@ -463,6 +488,10 @@ export default function App() {
   const [articleRoute, setArticleRoute] = useState<{ active: boolean; slug: string | null }>(() =>
     detectArticleRouteFromPathname(window.location.pathname)
   );
+  const [demoPackRoute, setDemoPackRoute] = useState<{
+    slug: string;
+    themeId: DemoStyleId | null;
+  } | null>(() => detectDemoPackRouteFromLocation());
   const [modalDemoStyle, setModalDemoStyle] = useState<DemoStyleId | null>(null);
   const [isPlaybookOpen, setIsPlaybookOpen] = useState(false);
 
@@ -629,13 +658,15 @@ export default function App() {
     activeClientPortalToken,
     activeDealRoomToken,
     articleRoute.active,
+    demoPackRoute?.slug,
     siteSettings.frontendCms?.sectionVisibility?.showIdeaForm,
   ]);
 
-  // Sync browser Back/Forward for /bai-viet and /bai-viet/:slug
+  // Sync browser Back/Forward for /bai-viet, /bai-viet/:slug, and /mau/:slug
   useEffect(() => {
     const onPopState = () => {
       setArticleRoute(detectArticleRouteFromPathname(window.location.pathname));
+      setDemoPackRoute(detectDemoPackRouteFromLocation());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -1845,6 +1876,71 @@ export default function App() {
             syncUrlParams({ demo: null });
           }}
           onOpenAdminView={handleOpenAdminView}
+        />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 1B: Data-Driven Demo Engine Route (/mau/:slug?theme=<themeId>)
+  if (demoPackRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#0F172A] text-white">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </div>
+        }
+      >
+        <DemoRoute
+          slug={demoPackRoute.slug}
+          initialThemeId={demoPackRoute.themeId}
+          lang={lang}
+          onBackHome={() => {
+            setDemoPackRoute(null);
+            try {
+              window.history.pushState({}, '', '/');
+            } catch {
+              // ignore
+            }
+            window.scrollTo({ top: 0 });
+          }}
+          onUsePack={({ pack, themeId, themeName }) => {
+            const noteLine = `Thích mẫu: ${pack.brandName} · ${themeName}`;
+            setFormData((prev) => {
+              const existing = (prev.freeformNotes || '').trim();
+              const nextNotes = existing.includes(noteLine)
+                ? existing
+                : existing
+                  ? `${existing}\n${noteLine}`
+                  : noteLine;
+              return {
+                ...prev,
+                websiteType: pack.suggestedWebsiteType,
+                visualStyle: themeId,
+                freeformNotes: nextNotes,
+              };
+            });
+            setErrors((prev) => {
+              const next = { ...prev };
+              delete next.websiteType;
+              return next;
+            });
+            setSubmittedRecord(null);
+            setIntakeMode('full');
+            setCurrentStep(1);
+            setDemoPackRoute(null);
+            try {
+              window.history.pushState({}, '', '/#bieu-mau');
+            } catch {
+              // ignore
+            }
+            showToast(
+              lang === 'en'
+                ? `Applied template "${pack.brandName}" (${themeName}) to your brief.`
+                : `Đã áp dụng "${pack.brandName} · ${themeName}" vào phiếu ý tưởng.`
+            );
+            window.setTimeout(scrollToFormTop, 160);
+          }}
         />
       </Suspense>
     );

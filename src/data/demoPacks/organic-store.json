@@ -1,0 +1,366 @@
+{
+  "slug": "organic-store",
+  "industry": {
+    "vi": "Cửa Hàng Nông Sản & Thực Phẩm Sạch",
+    "en": "Organic Farm & Grocery Store"
+  },
+  "brandName": "Vườn Mộc Nông Sản Sạch",
+  "tagline": {
+    "vi": "Rau củ thu hoạch sáng sớm từ nông trại Đà Lạt, giao mát trong ngày",
+    "en": "Dawn-harvested Da Lat produce delivered chilled the same day"
+  },
+  "recommendedThemes": [
+    "friendly_creative",
+    "minimal_modern",
+    "nail_spa_beauty"
+  ],
+  "suggestedWebsiteType": "ecommerce",
+  "features": [
+    "Danh mục nông sản theo mùa kèm giá rõ ràng",
+    "Đặt giỏ rau định kỳ hàng tuần",
+    "Truy xuất ngày thu hoạch từng lô hàng",
+    "Giao hàng lạnh trong 2 giờ nội thành"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Vườn Mộc Nông Sản Sạch — Mẫu Website Bán Hàng Thực Phẩm",
+      "en": "Vuon Moc Organic Store — Fresh Produce Ecommerce Demo"
+    },
+    "description": {
+      "vi": "Mẫu website cửa hàng nông sản sạch với lưới sản phẩm trực quan, nhật ký nông trại và câu hỏi giao hàng.",
+      "en": "Sample organic grocery storefront featuring a clean product grid, farm gallery, and same-day delivery FAQ."
+    },
+    "ogImage": "/assets/demo/organic-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "hero-organic",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Thu hoạch sáng sớm · Giao lạnh trong ngày",
+          "en": "Harvested at Dawn · Delivered Chilled"
+        },
+        "headline": {
+          "vi": "Thực phẩm lành từ nông trại cao nguyên đến thẳng gian bếp gia đình bạn",
+          "en": "Honest highland farm produce delivered straight to your family kitchen"
+        },
+        "subheadline": {
+          "vi": "Canh tác hữu cơ không thuốc bảo vệ thực vật hóa học. Chọn từng món lẻ hoặc đặt giỏ rau tuần tiện lợi, miễn phí giao nội thành từ 300K.",
+          "en": "Grown without synthetic pesticides. Shop individual staples or weekly family boxes with free local delivery over 300K."
+        },
+        "primaryCta": {
+          "vi": "Chọn giỏ nông sản hôm nay",
+          "en": "Shop today's harvest"
+        },
+        "secondaryCta": {
+          "vi": "Xem nguồn gốc vườn trồng",
+          "en": "Meet our farms"
+        },
+        "imageUrl": "/assets/demo/organic-hero.webp",
+        "imageAlt": {
+          "vi": "Giao diện cửa hàng nông sản sạch với sản phẩm tươi theo mùa",
+          "en": "Fresh organic storefront showcasing seasonal produce"
+        },
+        "highlights": [
+          {
+            "vi": "Cắt vườn lúc 5h sáng mỗi ngày",
+            "en": "Harvested daily at 5 AM"
+          },
+          {
+            "vi": "Đóng gói túi giấy hạn chế nhựa",
+            "en": "Low-plastic paper packaging"
+          },
+          {
+            "vi": "Đổi trả 100% nếu dập héo",
+            "en": "100% freshness guarantee"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stats-organic",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "18 vườn",
+            "label": {
+              "vi": "Nông hộ liên kết trực tiếp",
+              "en": "Partner family farms"
+            }
+          },
+          {
+            "value": "2 giờ",
+            "label": {
+              "vi": "Giao lạnh nội thành",
+              "en": "Chilled city delivery"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Rõ ngày thu hoạch",
+              "en": "Harvest date labeled"
+            }
+          },
+          {
+            "value": "3.600+",
+            "label": {
+              "vi": "Gia đình đặt hàng mỗi tháng",
+              "en": "Monthly household orders"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "products-harvest",
+      "type": "productGrid",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Nông sản mới về sáng nay",
+          "en": "Fresh Arrivals This Morning"
+        },
+        "subheading": {
+          "vi": "Bấm chọn thử từng sản phẩm để trải nghiệm bố cục gian hàng thực tế.",
+          "en": "Preview selecting items to experience the storefront layout."
+        },
+        "products": [
+          {
+            "id": "prod-box-family",
+            "name": {
+              "vi": "Giỏ Rau Củ Gia Đình 5 Ngày",
+              "en": "5-Day Family Harvest Box"
+            },
+            "category": {
+              "vi": "Combo tiết kiệm",
+              "en": "Weekly Box"
+            },
+            "price": "285.000₫",
+            "unit": {
+              "vi": "giỏ 4kg",
+              "en": "4kg box"
+            },
+            "imageUrl": "/assets/demo/organic-hero.webp",
+            "imageAlt": {
+              "vi": "Giỏ rau củ tươi nhiều loại cho bữa ăn gia đình",
+              "en": "Assorted family vegetable harvest box"
+            },
+            "summary": {
+              "vi": "Gồm 8 loại rau ăn lá, củ quả theo mùa đủ cho gia đình 3–4 người.",
+              "en": "8 seasonal leafy greens and root vegetables for a family of 3–4."
+            }
+          },
+          {
+            "id": "prod-honey",
+            "name": {
+              "vi": "Mật Ong Hoa Cà Phê Nguyên Chất",
+              "en": "Raw Coffee Blossom Honey"
+            },
+            "category": {
+              "vi": "Đặc sản cao nguyên",
+              "en": "Pantry Staple"
+            },
+            "price": "195.000₫",
+            "unit": {
+              "vi": "chai 500ml",
+              "en": "500ml jar"
+            },
+            "imageUrl": "/assets/demo/organic-harvest.webp",
+            "imageAlt": {
+              "vi": "Chai mật ong hoa cà phê vàng óng đóng lọ thủy tinh",
+              "en": "Golden raw honey in glass jar"
+            },
+            "summary": {
+              "vi": "Thu hoạch tại Đắk Lắk, không pha đường, thơm dịu tự nhiên.",
+              "en": "Single-origin highland honey, unfiltered and naturally aromatic."
+            }
+          },
+          {
+            "id": "prod-tea",
+            "name": {
+              "vi": "Trà Thảo Mộc Hoa Cúc & Táo Đỏ",
+              "en": "Chamomile & Red Date Herbal Tea"
+            },
+            "category": {
+              "vi": "Thức uống lành",
+              "en": "Herbal Infusion"
+            },
+            "price": "145.000₫",
+            "unit": {
+              "vi": "hộp 20 gói",
+              "en": "20 sachets"
+            },
+            "imageUrl": "/assets/demo/studio-craft.webp",
+            "imageAlt": {
+              "vi": "Hộp trà thảo mộc sấy lạnh thủ công",
+              "en": "Artisanal freeze-dried herbal tea box"
+            },
+            "summary": {
+              "vi": "Sấy lạnh giữ trọn hương thơm, hỗ trợ ngủ ngon sau ngày làm việc.",
+              "en": "Freeze-dried botanical blend for calm evening relaxation."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery-farm",
+      "type": "gallery",
+      "variant": "bento",
+      "data": {
+        "heading": {
+          "vi": "Minh bạch từ vườn trồng đến tay khách hàng",
+          "en": "Transparency from Soil to Doorstep"
+        },
+        "items": [
+          {
+            "imageUrl": "/assets/demo/organic-harvest.webp",
+            "alt": {
+              "vi": "Quy trình phân loại và đóng gói nông sản sạch",
+              "en": "Sorting and packing morning farm harvest"
+            },
+            "caption": {
+              "vi": "Phân loại thủ công trước khi lên xe lạnh",
+              "en": "Hand-sorted before chilled dispatch"
+            },
+            "tag": {
+              "vi": "05:30 AM",
+              "en": "05:30 AM"
+            }
+          },
+          {
+            "imageUrl": "/assets/demo/organic-hero.webp",
+            "alt": {
+              "vi": "Giỏ rau củ tươi đóng gói giấy kraft",
+              "en": "Fresh produce packed in kraft paper"
+            },
+            "caption": {
+              "vi": "Đóng gói túi giấy thân thiện môi trường",
+              "en": "Eco-friendly paper packaging"
+            }
+          },
+          {
+            "imageUrl": "/assets/demo/studio-craft.webp",
+            "alt": {
+              "vi": "Kiểm tra chất lượng lô hàng trước giao",
+              "en": "Pre-delivery batch quality check"
+            },
+            "caption": {
+              "vi": "Kiểm tra độ tươi từng đơn trước khi giao",
+              "en": "Freshness checked before every courier pickup"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-organic",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Bếp nhà khách hàng chia sẻ",
+          "en": "Notes from Home Kitchens"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Mình đặt giỏ rau tuần giao mỗi sáng Thứ 2 và Thứ 5, rau còn giòn ngọt và đỡ hẳn công nghĩ hôm nay ăn gì.",
+              "en": "Our Monday and Thursday harvest boxes arrive crisp and sweet, saving hours of weekday grocery planning."
+            },
+            "author": "Chị Mai Anh",
+            "role": {
+              "vi": "Khách hàng định kỳ · Quận 2",
+              "en": "Weekly Subscriber · District 2"
+            },
+            "result": {
+              "vi": "Đặt liên tục 14 tuần",
+              "en": "14 consecutive weeks"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Mỗi túi đều ghi rõ tên vườn và ngày hái, nấu đồ ăn dặm cho bé nhỏ trong nhà thấy an tâm hơn hẳn.",
+              "en": "Every bag lists the farm name and harvest date, which gives me peace of mind cooking for my toddler."
+            },
+            "author": "Chị Thanh Trúc",
+            "role": {
+              "vi": "Nội trợ · Quận 7",
+              "en": "Home Cook · District 7"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq-organic",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi về giao hàng & bảo quản",
+          "en": "Delivery & Freshness FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Đặt hàng lúc mấy giờ thì được giao trong ngày?",
+              "en": "What is the cutoff time for same-day delivery?"
+            },
+            "answer": {
+              "vi": "Đơn đặt trước 16:00 mỗi ngày sẽ được giao lạnh nội thành trong vòng 2 giờ. Đơn sau 16:00 chuyển sang chuyến sáng sớm hôm sau.",
+              "en": "Orders placed before 4:00 PM qualify for 2-hour chilled city delivery; later orders arrive on the next morning's run."
+            }
+          },
+          {
+            "question": {
+              "vi": "Nếu rau quả bị dập trong quá trình vận chuyển thì xử lý thế nào?",
+              "en": "What happens if produce arrives bruised?"
+            },
+            "answer": {
+              "vi": "Bạn chỉ cần chụp ảnh gửi Zalo trong vòng 12 giờ kể từ lúc nhận, cửa hàng sẽ hoàn tiền hoặc giao bù miễn phí ngay chuyến kế tiếp.",
+              "en": "Send a quick photo via Zalo within 12 hours and we will refund or replace the item free on the next run."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-organic",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Đặt giỏ tuần hoặc ghé cửa hàng trực tiếp",
+          "en": "Order a Weekly Box or Visit Our Shop"
+        },
+        "subheading": {
+          "vi": "Miễn phí giao hàng nội thành cho đơn từ 300.000₫.",
+          "en": "Complimentary local delivery on orders from 300,000₫."
+        },
+        "address": {
+          "vi": "19 Đường Thảo Điền, TP. Thủ Đức, TP.HCM (Địa chỉ minh họa)",
+          "en": "19 Thao Dien Street, Thu Duc City, HCMC (Sample address)"
+        },
+        "hours": {
+          "vi": "Thứ 2 – Chủ Nhật: 07:00 – 20:00",
+          "en": "Mon – Sun: 07:00 – 20:00"
+        },
+        "phoneDisplay": "0900 445 566",
+        "zaloDisplay": "Zalo đặt hàng nhanh: 0900 445 566",
+        "emailDisplay": "donhang@vuonmoc.example",
+        "ctaLabel": {
+          "vi": "Đặt giỏ rau qua Zalo",
+          "en": "Order via Zalo"
+        }
+      }
+    }
+  ]
+}

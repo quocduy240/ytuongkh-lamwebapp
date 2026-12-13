@@ -13,6 +13,7 @@ import {
   handleEdgeApiRequest,
   handleScheduledCron,
   resolveArticleFirstByteSeo,
+  resolveDemoPackFirstByteSeo,
   serveDynamicRobotsTxt,
   serveDynamicSitemapXml,
 } from '../edge/router.ts';
@@ -167,6 +168,31 @@ export default {
               ogImage: articleSeo.ogImage,
               ogImageAlt: articleSeo.ogImageAlt,
               jsonLdGraph: articleSeo.jsonLdGraph,
+              isPrivateRoute: false,
+            };
+          }
+        }
+
+        // First-Byte Dynamic Demo Engine SEO for `/mau/:slug`
+        const demoPackMatch = url.pathname.match(/^\/mau\/([a-zA-Z0-9_-]{2,80})\/?$/);
+        if (demoPackMatch) {
+          const demoSeo = await resolveDemoPackFirstByteSeo(
+            decodeURIComponent(demoPackMatch[1]),
+            seoConfig.canonicalOrigin || env.APP_URL || url.origin,
+            workerEnv,
+            url.searchParams.get('lang') === 'en' ? 'en' : 'vi'
+          );
+          if (demoSeo) {
+            resolvedSeo = {
+              ...resolvedSeo,
+              title: demoSeo.title,
+              description: demoSeo.description,
+              canonicalUrl: demoSeo.canonicalUrl,
+              ogTitle: demoSeo.title,
+              ogDescription: demoSeo.description,
+              ogUrl: demoSeo.canonicalUrl,
+              ogImage: demoSeo.ogImage,
+              ogImageAlt: demoSeo.ogImageAlt,
               isPrivateRoute: false,
             };
           }

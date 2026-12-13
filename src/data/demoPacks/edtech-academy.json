@@ -1,0 +1,403 @@
+{
+  "slug": "edtech-academy",
+  "industry": {
+    "vi": "Giáo Dục & Trung Tâm Đào Tạo",
+    "en": "EdTech & Learning Academy"
+  },
+  "brandName": "Học Viện Khai Minh",
+  "tagline": {
+    "vi": "Lộ trình học trực tuyến cá nhân hóa kèm cố vấn sát sao từng tuần",
+    "en": "Structured cohort learning with weekly mentor feedback"
+  },
+  "recommendedThemes": [
+    "tech_dark",
+    "minimal_modern",
+    "friendly_creative"
+  ],
+  "suggestedWebsiteType": "custom_webapp",
+  "features": [
+    "Lộ trình khóa học theo năng lực đầu vào",
+    "Bảng học phí minh bạch từng cấp độ",
+    "Theo dõi tiến độ và bài tập hàng tuần",
+    "Đăng ký học thử & kiểm tra đầu vào"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Học Viện Khai Minh — Mẫu Website Trung Tâm Đào Tạo & EdTech",
+      "en": "Khai Minh Academy — EdTech & Course Platform Demo"
+    },
+    "description": {
+      "vi": "Mẫu website học viện trực tuyến hiển thị chương trình học, bảng học phí và đánh giá học viên rõ ràng.",
+      "en": "Sample academy website showcasing structured programs, tuition plans, and verified learner outcomes."
+    },
+    "ogImage": "/assets/demo/edtech-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "hero-edtech",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Nền tảng học tập tương tác",
+          "en": "Cohort & Interactive LMS"
+        },
+        "headline": {
+          "vi": "Làm chủ tư duy dữ liệu và tiếng Anh công sở trong 12 tuần có cố vấn kèm cặp",
+          "en": "Master practical analytics and workplace English in 12 mentor-led weeks"
+        },
+        "subheadline": {
+          "vi": "Sĩ số nhỏ tối đa 15 học viên mỗi lớp. Thực hành trực tiếp trên tình huống công việc thật và nhận nhận xét chi tiết sau từng buổi.",
+          "en": "Small cohorts capped at 15 learners. Practice on real workplace projects with weekly written mentor critiques."
+        },
+        "primaryCta": {
+          "vi": "Đăng ký kiểm tra đầu vào",
+          "en": "Take placement check"
+        },
+        "secondaryCta": {
+          "vi": "Xem khung chương trình",
+          "en": "Browse curriculum"
+        },
+        "imageUrl": "/assets/demo/edtech-hero.webp",
+        "imageAlt": {
+          "vi": "Giao diện học tập và bảng theo dõi tiến độ học viên",
+          "en": "Interactive learning workspace and progress dashboard"
+        },
+        "highlights": [
+          {
+            "vi": "Sĩ số tối đa 15 học viên/lớp",
+            "en": "Max 15 learners per cohort"
+          },
+          {
+            "vi": "Chấm bài 1–1 hàng tuần",
+            "en": "Weekly 1-on-1 feedback"
+          },
+          {
+            "vi": "Lưu bài giảng xem lại trọn đời",
+            "en": "Lifetime replay access"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stats-edtech",
+      "type": "stats",
+      "variant": "cards",
+      "data": {
+        "items": [
+          {
+            "value": "91%",
+            "label": {
+              "vi": "Tỷ lệ hoàn thành khóa",
+              "en": "Cohort completion rate"
+            }
+          },
+          {
+            "value": "2.400+",
+            "label": {
+              "vi": "Học viên đã tốt nghiệp",
+              "en": "Alumni graduated"
+            }
+          },
+          {
+            "value": "12 tuần",
+            "label": {
+              "vi": "Lộ trình thực chiến",
+              "en": "Applied capstone track"
+            }
+          },
+          {
+            "value": "1:15",
+            "label": {
+              "vi": "Tỷ lệ cố vấn / học viên",
+              "en": "Mentor-to-learner ratio"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "services-programs",
+      "type": "services",
+      "variant": "numbered",
+      "data": {
+        "heading": {
+          "vi": "3 chương trình đào tạo trọng điểm",
+          "en": "Core Learning Tracks"
+        },
+        "subheading": {
+          "vi": "Thiết kế dành cho người đi làm cần kết quả đo lường được ngay trong công việc.",
+          "en": "Designed for working professionals seeking measurable career outcomes."
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Phân Tích Dữ Liệu Kinh Doanh (Excel & SQL)",
+              "en": "Business Analytics with Spreadsheets & SQL"
+            },
+            "description": {
+              "vi": "Tự xây bảng báo cáo doanh thu, tồn kho và phễu chuyển đổi từ dữ liệu thô mà không cần nền tảng lập trình.",
+              "en": "Build clean revenue, inventory, and funnel dashboards from raw tables—no prior coding required."
+            },
+            "priceLabel": "4.800.000₫",
+            "duration": "10 tuần",
+            "imageUrl": "/assets/demo/edtech-class.webp",
+            "imageAlt": {
+              "vi": "Buổi học nhóm nhỏ thực hành dự án thực tế",
+              "en": "Small-group workshop practicing live case studies"
+            }
+          },
+          {
+            "title": {
+              "vi": "Tiếng Anh Thuyết Trình & Giao Tiếp Dự Án",
+              "en": "Executive English & Project Presentations"
+            },
+            "description": {
+              "vi": "Luyện phản xạ họp trực tuyến, viết email ngắn gọn và trình bày đề xuất tự tin trước đối tác.",
+              "en": "Practice concise stakeholder meetings, crisp emails, and confident proposal pitches."
+            },
+            "priceLabel": "5.200.000₫",
+            "duration": "12 tuần"
+          },
+          {
+            "title": {
+              "vi": "Quản Trị Vận Hành Cho Quản Lý Cấp Trung",
+              "en": "Operations Leadership for Team Leads"
+            },
+            "description": {
+              "vi": "Hệ thống hóa KPI, quy trình bàn giao công việc và kỹ năng kèm cặp nhân sự mới.",
+              "en": "Structure clear KPIs, handoff workflows, and constructive team coaching cadences."
+            },
+            "priceLabel": "6.500.000₫",
+            "duration": "8 tuần"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pricing-tuition",
+      "type": "pricing",
+      "variant": "tiers",
+      "data": {
+        "heading": {
+          "vi": "Học phí minh bạch theo hình thức học",
+          "en": "Transparent Tuition Options"
+        },
+        "subheading": {
+          "vi": "Học thử miễn phí buổi đầu trước khi đóng học phí chính thức.",
+          "en": "Join the first session free before committing to full enrollment."
+        },
+        "tiers": [
+          {
+            "name": {
+              "vi": "Tự Học Có Lộ Trình",
+              "en": "Self-Paced Track"
+            },
+            "price": "2.400.000₫",
+            "period": {
+              "vi": "/ khóa trọn bộ",
+              "en": "/ full course"
+            },
+            "description": {
+              "vi": "Phù hợp người chủ động thời gian, cần tài liệu chuẩn và bài tập mẫu.",
+              "en": "Ideal for independent learners needing structured lessons and templates."
+            },
+            "features": [
+              {
+                "vi": "36 video bài giảng ngắn gọn dưới 15 phút",
+                "en": "36 focused lessons under 15 minutes"
+              },
+              {
+                "vi": "Kho 20 bộ dữ liệu & biểu mẫu thực hành",
+                "en": "20 practice datasets & templates"
+              },
+              {
+                "vi": "Hỏi đáp trong cộng đồng học viên",
+                "en": "Community Q&A access"
+              }
+            ],
+            "ctaLabel": {
+              "vi": "Chọn gói Tự học",
+              "en": "Choose Self-Paced"
+            }
+          },
+          {
+            "name": {
+              "vi": "Lớp Trực Tuyến Có Cố Vấn",
+              "en": "Mentor-Led Cohort"
+            },
+            "price": "4.800.000₫",
+            "period": {
+              "vi": "/ 10 tuần",
+              "en": "/ 10 weeks"
+            },
+            "highlighted": true,
+            "description": {
+              "vi": "Lựa chọn phổ biến nhất cho người đi làm muốn có kỷ luật và bài tốt nghiệp thật.",
+              "en": "Most popular choice for accountability and a portfolio-ready capstone."
+            },
+            "features": [
+              {
+                "vi": "2 buổi trực tuyến/tuần cùng giảng viên",
+                "en": "2 live instructor sessions per week"
+              },
+              {
+                "vi": "Chấm bài & góp ý trực tiếp từng tuần",
+                "en": "Weekly individualized assignment critiques"
+              },
+              {
+                "vi": "Hỗ trợ sửa hồ sơ & bảo vệ dự án cuối khóa",
+                "en": "Capstone defense & portfolio review"
+              }
+            ],
+            "ctaLabel": {
+              "vi": "Đăng ký lớp Cố vấn",
+              "en": "Join Mentor Cohort"
+            }
+          },
+          {
+            "name": {
+              "vi": "Đào Tạo Riêng Doanh Nghiệp",
+              "en": "In-House Team Training"
+            },
+            "price": "Liên hệ",
+            "period": {
+              "vi": "từ 10 nhân sự",
+              "en": "10+ seats"
+            },
+            "description": {
+              "vi": "Tùy chỉnh giáo trình trực tiếp trên dữ liệu và quy trình của công ty bạn.",
+              "en": "Tailored curriculum built around your company's actual data and workflows."
+            },
+            "features": [
+              {
+                "vi": "Khảo sát năng lực đầu vào từng phòng ban",
+                "en": "Department skill assessment"
+              },
+              {
+                "vi": "Giảng dạy trực tiếp hoặc trực tuyến linh hoạt",
+                "en": "Onsite or live online delivery"
+              },
+              {
+                "vi": "Báo cáo tiến bộ gửi quản lý hàng tháng",
+                "en": "Monthly progress report for leadership"
+              }
+            ],
+            "ctaLabel": {
+              "vi": "Nhận đề xuất doanh nghiệp",
+              "en": "Request team proposal"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-learners",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Học viên nói gì sau khi tốt nghiệp",
+          "en": "Alumni Outcomes"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Trước đây mình mất cả buổi sáng tổng hợp báo cáo bán hàng, sau tuần thứ 6 mình đã tự dựng bảng tự động chạy trong 5 phút.",
+              "en": "I used to spend all morning compiling sales reports—by week 6 I automated the dashboard to run in 5 minutes."
+            },
+            "author": "Chị Khánh Linh",
+            "role": {
+              "vi": "Trưởng nhóm Kinh doanh · Hà Nội",
+              "en": "Sales Team Lead · Hanoi"
+            },
+            "result": {
+              "vi": "Tiết kiệm 6 giờ báo cáo/tuần",
+              "en": "Saved 6 hours/week"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Cố vấn chấm bài rất kỹ, chỉ rõ chỗ nào diễn đạt dài dòng nên khả năng trình bày dự án bằng tiếng Anh của mình cải thiện rõ rệt.",
+              "en": "Detailed weekly feedback trimmed the fluff from my slides and boosted my confidence in client calls."
+            },
+            "author": "Anh Đức Huy",
+            "role": {
+              "vi": "Quản lý sản phẩm · TP.HCM",
+              "en": "Product Manager · HCMC"
+            },
+            "result": {
+              "vi": "Thăng tiến sau 3 tháng",
+              "en": "Promoted within 3 months"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq-edtech",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Giải đáp trước khi đăng ký",
+          "en": "Enrollment FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Nếu bận công tác không kịp học trực tiếp thì sao?",
+              "en": "What if I miss a live class due to work travel?"
+            },
+            "answer": {
+              "vi": "Mọi buổi học đều có video ghi hình rõ nét đăng ngay trong tối hôm đó, kèm tài liệu tóm tắt để bạn theo kịp bài tập tuần.",
+              "en": "Every live session is recorded and uploaded the same evening along with concise notes so you stay on track."
+            }
+          },
+          {
+            "question": {
+              "vi": "Học phí có hỗ trợ chia làm 2 đợt không?",
+              "en": "Can tuition be split into installments?"
+            },
+            "answer": {
+              "vi": "Có. Học viên lớp trực tuyến có thể đóng 50% khi nhập học và 50% vào đầu tuần thứ 5 với 0% lãi suất.",
+              "en": "Yes—cohort learners can pay 50% at enrollment and 50% in week 5 with zero interest."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-edtech",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Nhận tư vấn lộ trình học phù hợp",
+          "en": "Get a Personalized Learning Plan"
+        },
+        "subheading": {
+          "vi": "Đội ngũ cố vấn học tập sẽ gửi bài đánh giá nhanh 5 phút và lịch khai giảng gần nhất.",
+          "en": "Our advisors will send a 5-minute placement check and upcoming cohort dates."
+        },
+        "address": {
+          "vi": "Tầng 6, 82 Đường Nguyễn Đình Chiểu, Quận 1, TP.HCM (Địa chỉ minh họa)",
+          "en": "Floor 6, 82 Nguyen Dinh Chieu St, District 1, HCMC (Sample address)"
+        },
+        "hours": {
+          "vi": "Thứ 2 – Thứ 7: 08:30 – 21:00",
+          "en": "Mon – Sat: 08:30 – 21:00"
+        },
+        "phoneDisplay": "0900 334 455",
+        "zaloDisplay": "Zalo tuyển sinh: 0900 334 455",
+        "emailDisplay": "tuyensinh@khaiminh.example",
+        "ctaLabel": {
+          "vi": "Nhận lịch khai giảng",
+          "en": "Request cohort dates"
+        }
+      }
+    }
+  ]
+}

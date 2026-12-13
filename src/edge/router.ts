@@ -258,6 +258,17 @@ import {
   type EdgeAgentExecuteRequest,
   isValidTaskId,
 } from '../services/agent/schemas.ts';
+import {
+  deleteDemoPackD1,
+  getDemoPackEdge,
+  listDemoPacksEdge,
+  upsertDemoPackD1,
+} from './demoPacksDb.ts';
+import {
+  isValidDemoSlug,
+  pickLocalizedText,
+  validateIndustryPack,
+} from '../types/demoEngine.ts';
 import type { PublicSeoConfig, SeasonalThemeConfig } from '../types/ideaForm.ts';
 
 export interface EdgeEnv {
@@ -6938,6 +6949,162 @@ export async function handleEdgeApiRequest(
     );
   }
 
+  // ROUTE 75: GET /api/demo-packs — Public list of published demo packs (5-min KV cache); Admin may pass ?includeDrafts=true
+  if (pathname === '/api/demo-packs' && method === 'GET') {
+    const kv = resolveCoreKv(env);
+    const { db } = resolveCoreD1(env);
+    const wantDrafts = url.searchParams.get('includeDrafts') === 'true';
+    let includeDrafts = false;
+    if (wantDrafts) {
+      const adminAuth = await verifyFirebaseAdminBearer(
+        request.headers.get('authorization'),
+        projectId,
+        kv
+      );
+      includeDrafts = adminAuth.ok;
+    }
+
+    const { items, source } = await listDemoPacksEdge({ db, kv, includeDrafts });
+    return jsonResponse(
+      { ok: true, source, items },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': includeDrafts
+          ? 'no-store'
+          : 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+      }
+    );
+  }
+
+  // ROUTE 76: GET /api/demo-packs/:slug — Public full demo pack (published only; Admin may also read drafts)
+  const demoPackGetMatch =
+    method === 'GET' ? pathname.match(/^\/api\/demo-packs\/([a-zA-Z0-9_-]{2,80})\/?$/) : null;
+  if (demoPackGetMatch) {
+    const kv = resolveCoreKv(env);
+    const { db } = resolveCoreD1(env);
+    const slug = decodeURIComponent(demoPackGetMatch[1]).toLowerCase();
+    let includeDrafts = false;
+    if (request.headers.get('authorization')) {
+      const adminAuth = await verifyFirebaseAdminBearer(
+        request.headers.get('authorization'),
+        projectId,
+        kv
+      );
+      includeDrafts = adminAuth.ok;
+    }
+    const { pack, source } = await getDemoPackEdge({ db, slug, includeDrafts });
+    if (!pack) {
+      return jsonResponse({ ok: false, error: 'Demo pack not found.' }, 404, corsHeaders);
+    }
+    return jsonResponse(
+      { ok: true, source, pack },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': includeDrafts
+          ? 'no-store'
+          : 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+      }
+    );
+  }
+
+  // ROUTE 77: PUT /api/admin/demo-packs/:slug — Verified Admin upsert with pure validateIndustryPack guard + KV purge
+  const demoPackAdminMatch =
+    method === 'PUT' || method === 'DELETE'
+      ? pathname.match(/^\/api\/admin\/demo-packs\/([a-zA-Z0-9_-]{2,80})\/?$/)
+      : null;
+  if (demoPackAdminMatch && method === 'PUT') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse(
+        { ok: false, error: adminAuth.error || 'Admin access required.' },
+        403,
+        corsHeaders
+      );
+    }
+
+    const rawSlug = decodeURIComponent(demoPackAdminMatch[1]).trim().toLowerCase();
+    if (!isValidDemoSlug(rawSlug)) {
+      return jsonResponse(
+        { ok: false, errors: ['slug trên URL không hợp lệ (chỉ dùng chữ thường, số và dấu -).'] },
+        400,
+        corsHeaders
+      );
+    }
+
+    const body = await safeReadJson<Record<string, unknown>>(request);
+    const candidate =
+      body && typeof body === 'object' && 'pack' in body && body.pack && typeof body.pack === 'object'
+        ? { ...(body.pack as Record<string, unknown>), slug: rawSlug }
+        : body && typeof body === 'object'
+          ? { ...body, slug: rawSlug }
+          : null;
+
+    const validation = validateIndustryPack(candidate);
+    if (!validation.ok) {
+      return jsonResponse(
+        { ok: false, error: 'Dữ liệu gói demo không hợp lệ.', errors: validation.errors },
+        400,
+        corsHeaders
+      );
+    }
+
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse(
+        { ok: false, error: 'Cloudflare D1 unavailable.' },
+        503,
+        corsHeaders
+      );
+    }
+
+    const { pack, updatedAt } = await upsertDemoPackD1({
+      db,
+      kv,
+      pack: validation.pack,
+    });
+    return jsonResponse({ ok: true, pack, updatedAt }, 200, {
+      ...corsHeaders,
+      'Cache-Control': 'no-store',
+    });
+  }
+
+  // ROUTE 78: DELETE /api/admin/demo-packs/:slug — Verified Admin delete + KV purge
+  if (demoPackAdminMatch && method === 'DELETE') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse(
+        { ok: false, error: adminAuth.error || 'Admin access required.' },
+        403,
+        corsHeaders
+      );
+    }
+    const rawSlug = decodeURIComponent(demoPackAdminMatch[1]).trim().toLowerCase();
+    if (!isValidDemoSlug(rawSlug)) {
+      return jsonResponse({ ok: false, error: 'Invalid slug.' }, 400, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+    }
+    const { deleted } = await deleteDemoPackD1({ db, kv, slug: rawSlug });
+    return jsonResponse({ ok: true, deleted, slug: rawSlug }, 200, {
+      ...corsHeaders,
+      'Cache-Control': 'no-store',
+    });
+  }
+
   return jsonResponse({ error: 'API route not found.' }, 404, corsHeaders);
 }
 
@@ -7140,6 +7307,48 @@ export async function resolveArticleFirstByteSeo(
         '@context': 'https://schema.org',
         '@graph': graphNodes,
       },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * First-Byte Edge SEO Resolver for `/mau/:slug` (Data-driven Demo Engine)
+ */
+export async function resolveDemoPackFirstByteSeo(
+  slug: string,
+  origin: string,
+  env: EdgeEnv,
+  lang: 'vi' | 'en' = 'vi'
+): Promise<{
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  ogImage: string;
+  ogImageAlt: string;
+} | null> {
+  try {
+    const { db } = resolveCoreD1(env);
+    const { pack } = await getDemoPackEdge({ db, slug, includeDrafts: false });
+    if (!pack) return null;
+
+    const cleanOrigin = origin.replace(/\/+$/, '');
+    const title = pickLocalizedText(pack.seo.title, lang) || `${pack.brandName} — Mẫu minh họa`;
+    const description =
+      pickLocalizedText(pack.seo.description, lang) || pickLocalizedText(pack.tagline, lang);
+    const canonicalUrl = `${cleanOrigin}/mau/${encodeURIComponent(pack.slug)}`;
+    const rawOg = pack.seo.ogImage || '/og-preview.jpg';
+    const ogImage = rawOg.startsWith('https://')
+      ? rawOg
+      : `${cleanOrigin}${rawOg.startsWith('/') ? rawOg : `/${rawOg}`}`;
+
+    return {
+      title,
+      description,
+      canonicalUrl,
+      ogImage,
+      ogImageAlt: title,
     };
   } catch {
     return null;

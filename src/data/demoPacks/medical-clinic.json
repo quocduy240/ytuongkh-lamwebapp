@@ -1,0 +1,369 @@
+{
+  "slug": "medical-clinic",
+  "industry": {
+    "vi": "Phòng Khám & Chăm Sóc Sức Khỏe",
+    "en": "Medical Clinic & Diagnostics"
+  },
+  "brandName": "Phòng Khám Đa Khoa An Tâm",
+  "tagline": {
+    "vi": "Đặt lịch khám chuyên khoa chủ động, tra cứu kết quả rõ ràng",
+    "en": "Proactive specialist appointments and clear diagnostic care"
+  },
+  "recommendedThemes": [
+    "corporate_pro",
+    "minimal_modern",
+    "luxury_premium"
+  ],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Đặt lịch khám theo chuyên khoa và bác sĩ",
+    "Bảng giá gói khám sức khỏe minh bạch",
+    "Hỏi đáp chuẩn bị trước khi xét nghiệm",
+    "Nhắc lịch tái khám tự động"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Phòng Khám Đa Khoa An Tâm — Mẫu Website Đặt Lịch Khám",
+      "en": "An Tam Medical Clinic — Healthcare Booking Demo"
+    },
+    "description": {
+      "vi": "Mẫu website phòng khám chuyên nghiệp với danh mục chuyên khoa, gói tầm soát và khung đặt lịch nhanh.",
+      "en": "Sample clinic website with specialist departments, preventive packages, and online appointment slots."
+    },
+    "ogImage": "/assets/demo/clinic-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "hero-clinic",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Hệ thống khám ngoại trú chuẩn mực",
+          "en": "Outpatient Specialist Care"
+        },
+        "headline": {
+          "vi": "Đặt lịch khám chuyên khoa trong 30 giây, không xếp hàng chờ đợi",
+          "en": "Schedule specialist visits in 30 seconds without waiting rooms"
+        },
+        "subheadline": {
+          "vi": "Quy tụ đội ngũ bác sĩ giàu kinh nghiệm tại các chuyên khoa Nội tổng quát, Nhi khoa, Tim mạch và Xét nghiệm nhanh trả kết quả trong ngày.",
+          "en": "Experienced specialists across General Medicine, Pediatrics, Cardiology, and same-day diagnostic lab panels."
+        },
+        "primaryCta": {
+          "vi": "Đặt lịch khám ngay",
+          "en": "Book consultation"
+        },
+        "secondaryCta": {
+          "vi": "Xem gói tầm soát",
+          "en": "View checkup plans"
+        },
+        "imageUrl": "/assets/demo/clinic-hero.webp",
+        "imageAlt": {
+          "vi": "Không gian tiếp đón sạch sẽ và hiện đại của phòng khám",
+          "en": "Clean modern outpatient clinic reception"
+        },
+        "highlights": [
+          {
+            "vi": "Trả kết quả xét nghiệm trong 2 giờ",
+            "en": "Lab results within 2 hours"
+          },
+          {
+            "vi": "Lưu hồ sơ điện tử bảo mật",
+            "en": "Encrypted visit history"
+          },
+          {
+            "vi": "Khám cả Thứ 7 & Chủ Nhật",
+            "en": "Weekend hours available"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stats-clinic",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "14+",
+            "label": {
+              "vi": "Bác sĩ chuyên khoa",
+              "en": "Board-certified doctors"
+            }
+          },
+          {
+            "value": "15 phút",
+            "label": {
+              "vi": "Thời gian tiếp đón trung bình",
+              "en": "Average check-in time"
+            }
+          },
+          {
+            "value": "98%",
+            "label": {
+              "vi": "Bệnh nhân hài lòng tư vấn",
+              "en": "Patient clarity score"
+            }
+          },
+          {
+            "value": "07:30",
+            "label": {
+              "vi": "Mở cửa lấy mẫu sớm",
+              "en": "Early lab opening"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "services-departments",
+      "type": "services",
+      "variant": "numbered",
+      "data": {
+        "heading": {
+          "vi": "Các chuyên khoa & dịch vụ trọng tâm",
+          "en": "Core Clinical Departments"
+        },
+        "subheading": {
+          "vi": "Quy trình thăm khám giải thích cặn kẽ, phác đồ rõ ràng cho từng độ tuổi.",
+          "en": "Clear diagnostic explanations and personalized care plans for every stage of life."
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Khám Nội Tổng Quát & Tầm Soát Định Kỳ",
+              "en": "Internal Medicine & Preventive Screening"
+            },
+            "description": {
+              "vi": "Đánh giá chức năng gan, thận, mỡ máu, đường huyết và tư vấn chế độ sinh hoạt cá nhân hóa.",
+              "en": "Comprehensive metabolic, liver, kidney, and cardiovascular screening with actionable guidance."
+            },
+            "priceLabel": "Từ 350.000₫",
+            "duration": "30 phút",
+            "imageUrl": "/assets/demo/clinic-care.webp",
+            "imageAlt": {
+              "vi": "Bác sĩ tư vấn hồ sơ khám sức khỏe định kỳ",
+              "en": "Physician reviewing preventive health plan"
+            }
+          },
+          {
+            "title": {
+              "vi": "Nhi Khoa & Tư Vấn Dinh Dưỡng",
+              "en": "Pediatrics & Growth Consultation"
+            },
+            "description": {
+              "vi": "Theo dõi phát triển chiều cao, hô hấp theo mùa và hạn chế lạm dụng kháng sinh ở trẻ nhỏ.",
+              "en": "Evidence-based pediatric care for seasonal respiratory health and balanced growth."
+            },
+            "priceLabel": "320.000₫",
+            "duration": "30 phút"
+          },
+          {
+            "title": {
+              "vi": "Siêu Âm Màu & Xét Nghiệm Nhanh",
+              "en": "Color Doppler Ultrasound & Rapid Lab"
+            },
+            "description": {
+              "vi": "Trang thiết bị thế hệ mới cho hình ảnh sắc nét, gửi bản đọc kết quả điện tử tiện theo dõi.",
+              "en": "High-resolution imaging and rapid laboratory testing with digital report summaries."
+            },
+            "priceLabel": "Từ 280.000₫",
+            "duration": "20 phút"
+          },
+          {
+            "title": {
+              "vi": "Quản Lý Bệnh Mạn Tính Tại Nhà",
+              "en": "Chronic Condition Follow-up"
+            },
+            "description": {
+              "vi": "Theo dõi huyết áp, tiểu đường định kỳ hàng tháng và nhắc lịch tái khám đúng hẹn.",
+              "en": "Structured monthly blood pressure and glucose tracking with scheduled follow-ups."
+            },
+            "priceLabel": "250.000₫",
+            "duration": "25 phút"
+          }
+        ]
+      }
+    },
+    {
+      "id": "booking-clinic",
+      "type": "booking",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Đăng ký khung giờ khám ưu tiên",
+          "en": "Reserve Priority Consultation Slot"
+        },
+        "subheading": {
+          "vi": "Chọn chuyên khoa và giờ phù hợp để quầy lễ tân chuẩn bị sẵn hồ sơ.",
+          "en": "Select your department and arrival time so reception prepares your chart in advance."
+        },
+        "services": [
+          {
+            "id": "med-general",
+            "name": {
+              "vi": "Khám Nội Tổng Quát",
+              "en": "General Internal Medicine"
+            },
+            "price": "350.000₫",
+            "duration": "30 phút"
+          },
+          {
+            "id": "med-pediatric",
+            "name": {
+              "vi": "Khám Nhi Chuyên Khoa",
+              "en": "Pediatric Consultation"
+            },
+            "price": "320.000₫",
+            "duration": "30 phút"
+          },
+          {
+            "id": "med-screen",
+            "name": {
+              "vi": "Gói Tầm Soát Cơ Bản (18 chỉ số)",
+              "en": "Essential Screening Panel"
+            },
+            "price": "1.250.000₫",
+            "duration": "60 phút"
+          },
+          {
+            "id": "med-ultrasound",
+            "name": {
+              "vi": "Siêu Âm Tổng Quát",
+              "en": "General Ultrasound"
+            },
+            "price": "280.000₫",
+            "duration": "20 phút"
+          }
+        ],
+        "slots": [
+          "07:30",
+          "08:30",
+          "10:00",
+          "13:30",
+          "15:00",
+          "16:30"
+        ],
+        "ctaLabel": {
+          "vi": "Giữ lịch khám",
+          "en": "Reserve visit"
+        },
+        "note": {
+          "vi": "Lưu ý nhịn ăn 8 tiếng trước khi lấy máu xét nghiệm đường huyết hoặc mỡ máu.",
+          "en": "Please fast for 8 hours before lipid or glucose blood draws."
+        }
+      }
+    },
+    {
+      "id": "testimonials-clinic",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Phản hồi từ gia đình đến khám",
+          "en": "Feedback from Patient Families"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Mình đặt khung 7h30 sáng cho ba đi xét nghiệm định kỳ, đến nơi làm thủ tục chưa tới 5 phút và có kết quả trong buổi sáng.",
+              "en": "Booked the 7:30 AM slot for my father's checkup—check-in took under 5 minutes and results arrived the same morning."
+            },
+            "author": "Anh Quốc Bảo",
+            "role": {
+              "vi": "Khách hàng gia đình · Quận 10",
+              "en": "Family Patient · District 10"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Bác sĩ Nhi giải thích rất kỹ từng triệu chứng, không kê thuốc dư thừa nên phụ huynh yên tâm hẳn.",
+              "en": "Our pediatrician explained every symptom clearly without unnecessary prescriptions."
+            },
+            "author": "Chị Lan Phương",
+            "role": {
+              "vi": "Phụ huynh bé 4 tuổi · Tân Bình",
+              "en": "Parent · Tan Binh"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq-clinic",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp trước khi đi khám",
+          "en": "Frequently Asked Questions"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Khám tổng quát buổi sáng có cần nhịn ăn không?",
+              "en": "Do I need to fast before a morning checkup?"
+            },
+            "answer": {
+              "vi": "Bạn nên nhịn ăn 8–10 tiếng (vẫn uống nước lọc bình thường) để kết quả đường huyết và mỡ máu chính xác nhất.",
+              "en": "Yes, fast for 8–10 hours (plain water is fine) for accurate glucose and lipid readings."
+            }
+          },
+          {
+            "question": {
+              "vi": "Tôi có thể đổi giờ khám sau khi đặt trực tuyến không?",
+              "en": "Can I reschedule after booking online?"
+            },
+            "answer": {
+              "vi": "Hoàn toàn được. Bạn chỉ cần gọi quầy tiếp tân hoặc nhắn Zalo trước 60 phút để chuyển sang khung giờ khác miễn phí.",
+              "en": "Yes—simply message Zalo or call reception at least 60 minutes prior to move your slot free of charge."
+            }
+          },
+          {
+            "question": {
+              "vi": "Phòng khám có xuất hóa đơn VAT cho công ty không?",
+              "en": "Do you issue VAT invoices for corporate checkups?"
+            },
+            "answer": {
+              "vi": "Có. Quầy thu ngân xuất hóa đơn điện tử ngay trong ngày theo thông tin doanh nghiệp hoặc bảo hiểm sức khỏe.",
+              "en": "Yes, electronic VAT invoices are issued the same day for corporate or insurance claims."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-clinic",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Liên hệ quầy tiếp đón & đặt lịch",
+          "en": "Reception & Appointment Desk"
+        },
+        "subheading": {
+          "vi": "Hỗ trợ tư vấn chọn gói khám phù hợp theo độ tuổi và tiền sử sức khỏe.",
+          "en": "Our care coordinators help match the right checkup panel to your needs."
+        },
+        "address": {
+          "vi": "126 Đường Lý Thường Kiệt, Quận 10, TP.HCM (Địa chỉ minh họa)",
+          "en": "126 Ly Thuong Kiet St, District 10, HCMC (Sample address)"
+        },
+        "hours": {
+          "vi": "Thứ 2 – Chủ Nhật: 07:30 – 19:00",
+          "en": "Mon – Sun: 07:30 – 19:00"
+        },
+        "phoneDisplay": "1900 001 234",
+        "zaloDisplay": "Zalo tiếp đón: 0900 223 344",
+        "emailDisplay": "tiepdon@antamclinic.example",
+        "ctaLabel": {
+          "vi": "Tư vấn chọn gói khám",
+          "en": "Ask about checkup plans"
+        }
+      }
+    }
+  ]
+}
