@@ -11,4 +11,7 @@ coverage/
 .data/
 r2_ready_webp/
 raw_images/
+playwright-report/
+test-results/
+.lighthouseci/
 

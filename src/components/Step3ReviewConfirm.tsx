@@ -456,6 +456,7 @@ export function Step3ReviewConfirm({
             <div className="relative mt-1.5">
               <input
                 id="fullName"
+                data-testid="full-fullname-input"
                 type="text"
                 autoComplete="name"
                 value={data.fullName}
@@ -515,6 +516,7 @@ export function Step3ReviewConfirm({
             <div className="relative mt-2">
               <input
                 id="phoneZalo"
+                data-testid="full-phone-input"
                 type={
                   data.contactChannel === 'messenger' || data.contactChannel === 'telegram'
                     ? 'text'
@@ -560,6 +562,7 @@ export function Step3ReviewConfirm({
             <div className="relative mt-1.5">
               <input
                 id="email"
+                data-testid="full-email-input"
                 type="email"
                 inputMode="email"
                 autoComplete="email"
@@ -657,6 +660,7 @@ export function Step3ReviewConfirm({
 
         <button
           type="button"
+          data-testid="full-submit-btn"
           onClick={onSubmit}
           disabled={isSubmitting || isCooldownLocked}
           className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#C8102E] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#A50D26] active:scale-[0.99] disabled:opacity-55 disabled:cursor-not-allowed sm:w-auto whitespace-nowrap shrink-0"

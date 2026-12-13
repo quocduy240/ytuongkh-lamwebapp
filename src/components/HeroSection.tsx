@@ -343,6 +343,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
                   <div className="mt-5 sm:mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-6">
                     <button
                       type="button"
+                      data-testid="hero-cta"
                       onClick={handleSlideCta}
                       className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 sm:px-6 py-3 text-center text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#A50D26] active:scale-[0.98] sm:whitespace-nowrap shrink-0"
                     >

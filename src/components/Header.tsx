@@ -98,6 +98,7 @@ export function Header({ onStartForm, onOpenKnowledgeHub, onNavigateHome }: Head
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
+            data-testid="header-cta"
             onClick={() => {
               setMobileMenuOpen(false);
               onStartForm();

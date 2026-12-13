@@ -639,6 +639,7 @@ export function WebsiteTypeVisualSelector({
                         return (
                           <div
                             key={type.id}
+                            data-testid={`website-type-option-${type.id}`}
                             role="button"
                             tabIndex={0}
                             aria-pressed={isSelected}
@@ -765,6 +766,7 @@ export function WebsiteTypeVisualSelector({
             return (
               <div
                 key={type.id}
+                data-testid={`website-type-card-${type.id}`}
                 onClick={() => onSelect(type.id)}
                 role="button"
                 tabIndex={0}

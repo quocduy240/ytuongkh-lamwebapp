@@ -405,4 +405,34 @@ npx wrangler secret put VIETQR_WEBHOOK_SECRET
 npm run cf:deploy     # wrangler deploy
 ```
 
+## 7.4. Kiểm thử bắt buộc (Playwright E2E, Ngân sách Bundle & Lighthouse CI)
+
+> **Quy tắc cứng cho mọi phiên nâng cấp (từ Bước 8 trở đi):**
+> - Mọi thay đổi mã nguồn **bắt buộc phải giữ xanh cả 6 bộ kiểm thử E2E** trong `tests/e2e/` trên cả hai viewport `mobile` (`390×844`) và `desktop` (`1440×900`).
+> - **Mỗi tính năng mới bắt buộc đi kèm test E2E của chính tính năng đó** trong `tests/e2e/` (chọn phần tử bằng `data-testid`, không chọn bằng class Tailwind, không gọi Firebase/Turnstile thật).
+> - Không sửa giao diện hay hành vi thực tế của trang chỉ để test "dễ qua".
+> - GitHub Actions (`.github/workflows/deploy-cloudflare.yml`) chạy job `verify` (`lint` → `build` → `check:budget` → `test:e2e` → `test:lhci`) **trước** job `deploy` (`needs: verify`). Nếu bất kỳ bước nào đỏ, pipeline sẽ **chặn deploy** và tải lên `playwright-report/` để kiểm tra.
+
+```bash
+# Kiểm tra ngân sách JS ban đầu (bắt buộc <= 260 KB gzip)
+npm run check:budget
+
+# Cài Chromium cho Playwright (chỉ cần 1 lần trên máy mới)
+npx playwright install --with-deps chromium
+
+# Chạy toàn bộ 6 test E2E (mobile + desktop, chạy offline không phụ thuộc mạng ngoài)
+npm run test:e2e
+
+# Chạy Lighthouse CI (mobile, 3 lần chạy; chặn nếu Perf < 0.85, CLS > 0.1, LCP > 2500ms, A11y < 0.9)
+npm run test:lhci
+```
+
+Danh sách 6 bộ test E2E bắt buộc trong `tests/e2e/`:
+1. `cta-scroll.spec.ts` — Bấm CTA **"Nhận Demo 0đ"** (thanh dính mobile, header, hero) phải cuộn `#bieu-mau` dừng trong `0–120px` tính từ đỉnh viewport.
+2. `sticky-bar.spec.ts` — Trên mobile, ở hero thanh dính chỉ hiện CTA nhận Demo; trong phiếu chi tiết khi cuộn sâu (`+800/+2000/+3500px`) luôn giữ nút chuyển bước.
+3. `quick-intake.spec.ts` — Gửi trống hiện đủ 3 lỗi (nhu cầu, tên, Zalo/SĐT); điền đủ gửi thành công tới trang cảm ơn, payload `register-intake` có `intakeMode: 'quick'` và không chứa chuỗi `undefined`.
+4. `full-intake.spec.ts` — Bước 1 chưa chọn loại hình mà bấm tiếp thì `#websiteType-error` nằm gọn trong viewport; đi đủ 3 bước với email bỏ trống gửi thành công.
+5. `analytics-privacy.spec.ts` — Ghi đủ `form_view`, `form_start`, `form_submit_success` trong `localStorage['ytuongkh_analytics_events_v1']` và tuyệt đối không rò rỉ tên, SĐT hay email.
+6. `zalo-placeholder.spec.ts` — Với cấu hình mặc định `0908 000 000`, trang không hiển thị bất kỳ link `zalo.me` nào.
+
 > **Lưu ý cấu hình Firebase hiện tại:** `firebase-applet-config.json` trỏ tới `projectId: "gen-lang-client-0128606853"`, `firestoreDatabaseId: "ai-studio-f7e55ef4-7dab-43e7-8410-e9007f0f0c14"`, đã đồng bộ luật bảo mật `firestore.rules`.

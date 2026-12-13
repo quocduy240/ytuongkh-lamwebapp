@@ -217,7 +217,7 @@ export function ThankYouView({
   };
 
   return (
-    <div className="space-y-8">
+    <div data-testid="thank-you-view" className="space-y-8">
       {/* Strictly Client-Facing Studio Confirmation Header */}
       <div className="text-center sm:text-left">
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">

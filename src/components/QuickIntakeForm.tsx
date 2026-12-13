@@ -209,6 +209,7 @@ export function QuickIntakeForm({
               <button
                 key={opt.id}
                 type="button"
+                data-testid={`quick-need-${opt.id}`}
                 aria-pressed={active}
                 onClick={() => handleSelectNeed(opt)}
                 className={`flex min-h-[68px] items-start gap-3 rounded-xl border p-3.5 text-left transition-all active:scale-[0.99] ${
@@ -243,7 +244,11 @@ export function QuickIntakeForm({
         </div>
 
         {errors.websiteType && (
-          <p role="alert" className="mt-2 text-xs font-medium text-[#C8102E]">
+          <p
+            role="alert"
+            data-testid="quick-error-websiteType"
+            className="mt-2 text-xs font-medium text-[#C8102E]"
+          >
             {errors.websiteType}
           </p>
         )}
@@ -267,6 +272,7 @@ export function QuickIntakeForm({
         </div>
         <textarea
           id="quickBusinessSummary"
+          data-testid="quick-summary-input"
           rows={3}
           maxLength={500}
           value={data.businessSummary}
@@ -321,6 +327,7 @@ export function QuickIntakeForm({
             <div className="relative mt-1.5">
               <input
                 id="quickFullName"
+                data-testid="quick-fullname-input"
                 type="text"
                 autoComplete="name"
                 value={data.fullName}
@@ -343,7 +350,11 @@ export function QuickIntakeForm({
               )}
             </div>
             {errors.fullName && (
-              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
+              <p
+                role="alert"
+                data-testid="quick-error-fullName"
+                className="mt-1.5 text-xs font-medium text-[#C8102E]"
+              >
                 {errors.fullName}
               </p>
             )}
@@ -357,6 +368,7 @@ export function QuickIntakeForm({
             <div className="relative mt-1.5">
               <input
                 id="quickPhoneZalo"
+                data-testid="quick-phone-input"
                 type="text"
                 inputMode={
                   data.contactChannel === 'zalo' ||
@@ -386,7 +398,11 @@ export function QuickIntakeForm({
               )}
             </div>
             {errors.phoneZalo && (
-              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
+              <p
+                role="alert"
+                data-testid="quick-error-phoneZalo"
+                className="mt-1.5 text-xs font-medium text-[#C8102E]"
+              >
                 {errors.phoneZalo}
               </p>
             )}
@@ -439,6 +455,7 @@ export function QuickIntakeForm({
       <div className="space-y-3 pt-1">
         <button
           type="button"
+          data-testid="quick-submit-btn"
           disabled={isSubmitting || isCooldownLocked}
           onClick={onSubmit}
           className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-6 py-3.5 text-base font-bold text-white shadow-sm transition-colors hover:bg-[#A50D26] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
@@ -465,6 +482,7 @@ export function QuickIntakeForm({
         <div className="flex justify-center pt-1">
           <button
             type="button"
+            data-testid="quick-switch-full-btn"
             onClick={onSwitchToFull}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#0B192C] underline-offset-4 hover:text-[#C8102E] hover:underline transition-colors"
           >

@@ -8,6 +8,10 @@
     "start": "node server.ts",
     "build": "NODE_ENV=production vite build",
     "preview": "vite preview",
+    "preview:ci": "vite preview --port 4173 --strictPort",
+    "check:budget": "node scripts/check-bundle-budget.mjs",
+    "test:e2e": "playwright test",
+    "test:lhci": "lhci autorun",
     "cf:dev": "wrangler dev",
     "cf:check": "wrangler deploy --dry-run",
     "cf:deploy": "wrangler deploy",
@@ -36,6 +40,8 @@
     "vite": "^8.3.0"
   },
   "devDependencies": {
+    "@lhci/cli": "^0.17.0",
+    "@playwright/test": "^1.66.0",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",

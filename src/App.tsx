@@ -2112,6 +2112,7 @@ export default function App() {
                 >
                   <button
                     type="button"
+                    data-testid="intake-mode-quick"
                     aria-pressed={intakeMode === 'quick'}
                     onClick={() => {
                       setErrors({});
@@ -2128,6 +2129,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    data-testid="intake-mode-full"
                     aria-pressed={intakeMode === 'full'}
                     onClick={() => {
                       setErrors({});
@@ -2294,6 +2296,7 @@ export default function App() {
               {hasAnyValidationError && !submittedRecord && (
                 <div
                   role="alert"
+                  data-testid="form-validation-banner"
                   className="mb-6 rounded-xl border border-[#C8102E]/30 bg-[#C8102E]/[0.05] px-4 py-3 text-sm font-medium text-[#C8102E]"
                 >
                   {intakeMode === 'quick'
@@ -2453,6 +2456,7 @@ export default function App() {
                   {currentStep > 1 ? (
                     <button
                       type="button"
+                      data-testid="desktop-step-prev"
                       onClick={handlePrevStep}
                       className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
                     >
@@ -2468,6 +2472,7 @@ export default function App() {
                   {currentStep < 3 && (
                     <button
                       type="button"
+                      data-testid="desktop-step-next"
                       onClick={handleNextStep}
                       className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C8102E] px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#A50D26] transition-colors whitespace-nowrap shrink-0"
                     >
@@ -2602,6 +2607,7 @@ export default function App() {
       {/* Smartphone Thumb-Zone Sticky Action Bar (Context-aware CTA outside form, step navigation inside form) */}
       {!submittedRecord && (
         <div
+          data-testid="mobile-sticky-bar"
           className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_-8px_24px_-12px_rgba(11,25,44,0.14)] md:hidden"
           role="region"
           aria-label={
@@ -2617,6 +2623,7 @@ export default function App() {
           <div className="mx-auto grid max-w-4xl px-3 py-2">
             {/* Outside Form State: Free Demo CTA */}
             <div
+              data-testid="sticky-outside-state"
               aria-hidden={isFormInView}
               className={`col-start-1 row-start-1 flex min-h-[44px] items-center justify-between gap-2 transition-opacity duration-150 ${
                 isFormInView ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'
@@ -2628,6 +2635,7 @@ export default function App() {
 
               <button
                 type="button"
+                data-testid="sticky-cta-demo"
                 tabIndex={isFormInView ? -1 : 0}
                 onClick={scrollToFormTop}
                 className="inline-flex min-h-[44px] flex-1 max-w-[210px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
@@ -2641,6 +2649,7 @@ export default function App() {
 
             {/* Inside Form State: Quick Submit OR Step Navigation */}
             <div
+              data-testid="sticky-inside-state"
               aria-hidden={!isFormInView}
               className={`col-start-1 row-start-1 flex min-h-[44px] items-center justify-between gap-2 transition-opacity duration-150 ${
                 isFormInView ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
@@ -2649,6 +2658,7 @@ export default function App() {
               {intakeMode === 'quick' ? (
                 <button
                   type="button"
+                  data-testid="sticky-quick-submit"
                   tabIndex={isFormInView ? 0 : -1}
                   disabled={
                     isSubmitting || (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0)
@@ -2677,6 +2687,7 @@ export default function App() {
                   {currentStep > 1 ? (
                     <button
                       type="button"
+                      data-testid="sticky-step-prev"
                       tabIndex={isFormInView ? 0 : -1}
                       onClick={handlePrevStep}
                       className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold text-[#0B192C] active:bg-slate-100 whitespace-nowrap shrink-0"
@@ -2705,6 +2716,7 @@ export default function App() {
                   {currentStep < 3 ? (
                     <button
                       type="button"
+                      data-testid="sticky-step-next"
                       tabIndex={isFormInView ? 0 : -1}
                       onClick={handleNextStep}
                       className="inline-flex min-h-[44px] flex-1 max-w-[220px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
@@ -2723,6 +2735,7 @@ export default function App() {
                   ) : (
                     <button
                       type="button"
+                      data-testid="sticky-step-submit"
                       tabIndex={isFormInView ? 0 : -1}
                       disabled={
                         isSubmitting || (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0)

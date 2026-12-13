@@ -369,7 +369,12 @@ export function Step1BasicInfo({
         </div>
 
         {errors.websiteType && (
-          <p id="websiteType-error" role="alert" className="mt-2.5 text-xs font-medium text-[#C8102E]">
+          <p
+            id="websiteType-error"
+            data-testid="website-type-error"
+            role="alert"
+            className="mt-2.5 text-xs font-medium text-[#C8102E]"
+          >
             {errors.websiteType}
           </p>
         )}
@@ -441,6 +446,7 @@ export function Step1BasicInfo({
             </label>
             <input
               id="industry"
+              data-testid="full-industry-input"
               type="text"
               value={data.industry}
               onChange={(e) => onChange('industry', e.target.value)}
