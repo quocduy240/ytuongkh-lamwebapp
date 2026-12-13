@@ -12,6 +12,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { BeforeAfterSlider } from './components/BeforeAfterSlider';
 import { CompletedProjectsSection } from './components/CompletedProjectsSection';
+import { FloatingContactButtons } from './components/FloatingContactButtons';
 import { Footer } from './components/Footer';
 import { FrontendCustomBlocks } from './components/FrontendCustomBlocks';
 import { Header } from './components/Header';
@@ -30,7 +31,16 @@ import { submitToWebhook } from './config/webhook';
 import { useAppContext } from './context/AppContext';
 import { SeasonThemeProvider } from './context/SeasonThemeContext';
 import { getMockIdeaFormData } from './data/mockData';
-import { trackPageView } from './services/analyticsService';
+import {
+  trackFormStart,
+  trackFormStepComplete,
+  trackFormSubmitAttempt,
+  trackFormSubmitError,
+  trackFormSubmitSuccess,
+  trackFormValidationError,
+  trackFormView,
+  trackPageView,
+} from './services/analyticsService';
 import { prepareSubmissionAtEdge } from './services/edgeApiService';
 import { createSubmissionInFirestore } from './services/firestoreService';
 
@@ -86,7 +96,7 @@ import type { AiIntakeAutofillFields } from './types/refinement';
 import { ALL_DEMO_TEMPLATE_IDS, DEMO_TEMPLATE_REGISTRY } from './data/demoTemplates';
 import { computeInstantPackageEstimate } from './utils/packageEstimator';
 import { generateAIStudioPrompt, generateRequestCode } from './utils/promptGenerator';
-import { scrollToFirstError } from './utils/scrollToFirstError';
+import { resolveFirstErrorKey, scrollToFirstError } from './utils/scrollToFirstError';
 import { hasErrors, validateStep1, validateStep2, validateStep3 } from './utils/validation';
 
 const DRAFT_STORAGE_KEY = 'ytuongkh_duyvo_win_draft_v2';
@@ -352,6 +362,20 @@ export default function App() {
 
   const formCardRef = useRef<HTMLDivElement>(null);
   const lastTrackedPageRef = useRef<string>('');
+  const funnelFiredRef = useRef({
+    formView: false,
+    formStart: false,
+    step1Complete: false,
+    step2Complete: false,
+    submitSuccess: false,
+  });
+
+  useEffect(() => {
+    if (isAdminView || submittedRecord || !isFormInView) return;
+    if (funnelFiredRef.current.formView) return;
+    funnelFiredRef.current.formView = true;
+    trackFormView(lang);
+  }, [isFormInView, submittedRecord, isAdminView, lang]);
 
   const activeSeoView: SeoActiveView = activeCustomDemoId
     ? 'preview'
@@ -612,7 +636,14 @@ export default function App() {
 
   const [aiUndoSnapshot, setAiUndoSnapshot] = useState<IdeaFormData | null>(null);
 
+  const markFormStarted = () => {
+    if (funnelFiredRef.current.formStart) return;
+    funnelFiredRef.current.formStart = true;
+    trackFormStart(lang);
+  };
+
   const handleFieldChange = <K extends keyof IdeaFormData>(field: K, value: IdeaFormData[K]) => {
+    markFormStarted();
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (field in errors) {
       setErrors((prev) => {
@@ -624,6 +655,7 @@ export default function App() {
   };
 
   const handleApplyAiAutofill = (fields: AiIntakeAutofillFields, summary: string) => {
+    markFormStarted();
     setAiUndoSnapshot(formData);
     setFormData((prev) => {
       const extraLines: string[] = [];
@@ -692,6 +724,7 @@ export default function App() {
   };
 
   const handleApplyQuickPreset = (patch: Partial<IdeaFormData>, label: string) => {
+    markFormStarted();
     setFormData((prev) => ({
       ...prev,
       ...patch,
@@ -781,8 +814,14 @@ export default function App() {
       const step1Errors = validateStep1(formData, lang);
       if (hasErrors(step1Errors)) {
         setErrors(step1Errors);
+        const firstKey = resolveFirstErrorKey(step1Errors, 1);
+        if (firstKey) trackFormValidationError(1, firstKey, lang);
         focusFirstErrorField(step1Errors, 1);
         return;
+      }
+      if (!funnelFiredRef.current.step1Complete) {
+        funnelFiredRef.current.step1Complete = true;
+        trackFormStepComplete(1, lang);
       }
       setErrors({});
       setCurrentStep(2);
@@ -794,8 +833,14 @@ export default function App() {
       const step2Errors = validateStep2(formData, lang);
       if (hasErrors(step2Errors)) {
         setErrors(step2Errors);
+        const firstKey = resolveFirstErrorKey(step2Errors, 2);
+        if (firstKey) trackFormValidationError(2, firstKey, lang);
         focusFirstErrorField(step2Errors, 2);
         return;
+      }
+      if (!funnelFiredRef.current.step2Complete) {
+        funnelFiredRef.current.step2Complete = true;
+        trackFormStepComplete(2, lang);
       }
       setErrors({});
       setCurrentStep(3);
@@ -818,8 +863,14 @@ export default function App() {
         const step1Errors = validateStep1(formData, lang);
         if (hasErrors(step1Errors)) {
           setErrors(step1Errors);
+          const firstKey = resolveFirstErrorKey(step1Errors, 1);
+          if (firstKey) trackFormValidationError(1, firstKey, lang);
           focusFirstErrorField(step1Errors, 1);
           return;
+        }
+        if (!funnelFiredRef.current.step1Complete) {
+          funnelFiredRef.current.step1Complete = true;
+          trackFormStepComplete(1, lang);
         }
       }
       if (targetStep === 3) {
@@ -829,13 +880,21 @@ export default function App() {
         if (hasErrors(combined)) {
           setErrors(combined);
           if (hasErrors(step1Errors)) {
+            const firstKey = resolveFirstErrorKey(step1Errors, 1);
+            if (firstKey) trackFormValidationError(1, firstKey, lang);
             setCurrentStep(1);
             focusFirstErrorField(step1Errors, 1);
           } else {
+            const firstKey = resolveFirstErrorKey(step2Errors, 2);
+            if (firstKey) trackFormValidationError(2, firstKey, lang);
             setCurrentStep(2);
             focusFirstErrorField(step2Errors, 2);
           }
           return;
+        }
+        if (!funnelFiredRef.current.step2Complete) {
+          funnelFiredRef.current.step2Complete = true;
+          trackFormStepComplete(2, lang);
         }
       }
     }
@@ -959,6 +1018,8 @@ export default function App() {
     const step1Errors = validateStep1(formData, lang);
     if (hasErrors(step1Errors)) {
       setErrors(step1Errors);
+      const firstKey = resolveFirstErrorKey(step1Errors, 1);
+      if (firstKey) trackFormValidationError(1, firstKey, lang);
       setCurrentStep(1);
       focusFirstErrorField(step1Errors, 1);
       return;
@@ -967,6 +1028,8 @@ export default function App() {
     const step2Errors = validateStep2(formData, lang);
     if (hasErrors(step2Errors)) {
       setErrors(step2Errors);
+      const firstKey = resolveFirstErrorKey(step2Errors, 2);
+      if (firstKey) trackFormValidationError(2, firstKey, lang);
       setCurrentStep(2);
       focusFirstErrorField(step2Errors, 2);
       return;
@@ -975,16 +1038,20 @@ export default function App() {
     const step3Errors = validateStep3(formData, lang);
     if (hasErrors(step3Errors)) {
       setErrors(step3Errors);
+      const firstKey = resolveFirstErrorKey(step3Errors, 3);
+      if (firstKey) trackFormValidationError(3, firstKey, lang);
       setCurrentStep(3);
       focusFirstErrorField(step3Errors, 3);
       return;
     }
 
     setSubmitError(null);
+    trackFormSubmitAttempt(lang);
 
     // Client-side Honeypot & Time-Trap check (controlled by Backend siteSettings.security)
     const sec = siteSettings.security;
     if (sec?.enableHoneypot && honeypotValue.trim().length > 0) {
+      trackFormSubmitError('honeypot', lang);
       setSubmitError(
         lang === 'en'
           ? 'Automated submission blocked.'
@@ -995,6 +1062,7 @@ export default function App() {
 
     const elapsedSeconds = (Date.now() - formOpenedAtRef.current) / 1000;
     if (sec?.enableTimeTrap && !isAdmin && elapsedSeconds < (sec.minFormSeconds || 4)) {
+      trackFormSubmitError('time_trap', lang);
       setSubmitError(
         lang === 'en'
           ? 'Please take a quick moment to review your brief before submitting.'
@@ -1004,6 +1072,7 @@ export default function App() {
     }
 
     if (sec?.enableTurnstile && sec.turnstileSiteKey.trim() && !turnstileToken) {
+      trackFormSubmitError('turnstile', lang);
       setSubmitError(
         lang === 'en'
           ? 'Please complete the human verification check before submitting.'
@@ -1014,6 +1083,7 @@ export default function App() {
 
     // Layer 1 Anti-Spam Cooldown Check (Exempt for authenticated Admin)
     if (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0) {
+      trackFormSubmitError('cooldown', lang);
       const minsLeft = Math.max(1, Math.ceil(cooldownRemainingMs / 60000));
       const h = Math.floor(minsLeft / 60);
       const m = minsLeft % 60;
@@ -1130,6 +1200,13 @@ export default function App() {
             // Ignore
           }
         }
+        const edgeReasonMap: Record<string, string> = {
+          HONEYPOT_TRIGGERED: 'honeypot',
+          TIME_TRAP: 'time_trap',
+          TURNSTILE_FAILED: 'turnstile',
+          SUBMISSION_COOLDOWN: 'cooldown',
+        };
+        trackFormSubmitError(edgeReasonMap[code] || 'edge_blocked', lang);
         setIsSubmitting(false);
         setSubmitError(
           edgeErr instanceof Error ? edgeErr.message : t.step3.submitErrorGeneric
@@ -1155,6 +1232,7 @@ export default function App() {
     });
 
     if (webhookRes.status === 'failed') {
+      trackFormSubmitError('network', lang);
       setIsSubmitting(false);
       setSubmitError(t.step3.submitErrorGeneric);
       return;
@@ -1238,6 +1316,10 @@ export default function App() {
     setSubmittedRecord(record);
     setIsSubmitting(false);
     setSubmitError(null);
+    if (!funnelFiredRef.current.submitSuccess) {
+      funnelFiredRef.current.submitSuccess = true;
+      trackFormSubmitSuccess(lang);
+    }
 
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -1257,6 +1339,13 @@ export default function App() {
       );
       return;
     }
+    funnelFiredRef.current = {
+      formView: false,
+      formStart: false,
+      step1Complete: false,
+      step2Complete: false,
+      submitSuccess: false,
+    };
     setFormData(INITIAL_FORM_DATA);
     setErrors({});
     setSubmittedRecord(null);
@@ -2225,8 +2314,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Compact, Refined 4-Season Switcher Control */}
-      <SeasonalThemeControl hasMobileBottomBar={!submittedRecord} />
+      {/* Compact, Refined 4-Season Switcher Control (Admin-only so guest thumb-zone stays uncluttered) */}
+      {isAdmin && <SeasonalThemeControl hasMobileBottomBar={!submittedRecord} />}
+
+      {/* Floating Zalo / Call Contact Buttons (hidden while DemoShowcaseModal or PlaybookDrawer is open) */}
+      {!modalDemoStyle && !isPlaybookOpen && (
+        <FloatingContactButtons hasMobileBottomBar={!submittedRecord} lang={lang} />
+      )}
 
       {/* Non-overlapping Responsive Toast Notification (Full-width balanced on Mobile, Top-Right on Desktop) */}
       <AnimatePresence>

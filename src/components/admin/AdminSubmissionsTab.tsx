@@ -32,6 +32,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
+import { AdminConversionFunnelPanel } from './AdminConversionFunnelPanel';
 import { AdminConversionRadarPanel } from './AdminConversionRadarPanel';
 import {
   AiStudioDemoBlueprintModal,
@@ -1777,6 +1778,9 @@ export function AdminSubmissionsTab({
         onNotify={onNotify}
         refreshSignal={radarRefreshTick}
       />
+
+      {/* Idea Form 6-Stage Funnel & Drop-Off Diagnostics */}
+      <AdminConversionFunnelPanel />
 
       {/* Real-Time Webhook Delivery Monitor for PRD Tasks (GAS / Make.com) */}
       <WebhookMonitorWidget onNotify={onNotify} defaultExpanded={false} />

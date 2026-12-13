@@ -556,6 +556,14 @@ service cloud.firestore {
         && isBoundedString(data.updatedBy, 1, 128);
     }
 
+    function isValidAnalyticsMeta(meta) {
+      return meta is map
+        && meta.keys().hasOnly(['step', 'field', 'reason'])
+        && (!('step' in meta) || (meta.step is int && meta.step >= 1 && meta.step <= 3))
+        && (!('field' in meta) || (meta.field is string && meta.field.size() >= 1 && meta.field.size() <= 40 && meta.field.matches('^[a-zA-Z]+$')))
+        && (!('reason' in meta) || (meta.reason is string && meta.reason.size() >= 1 && meta.reason.size() <= 60));
+    }
+
     function isValidAnalyticsEvent(data) {
       return data.keys().hasAll([
           'eventType',
@@ -575,6 +583,7 @@ service cloud.firestore {
           'language',
           'source',
           'sessionHash',
+          'meta',
           'createdAt'
         ])
         && data.eventType in [
@@ -584,7 +593,16 @@ service cloud.firestore {
           'demo_style_apply',
           'demo_viewport_switch',
           'demo_link_copy',
-          'demo_open_standalone'
+          'demo_open_standalone',
+          'form_view',
+          'form_start',
+          'form_step_complete',
+          'form_validation_error',
+          'form_submit_attempt',
+          'form_submit_success',
+          'form_submit_error',
+          'contact_zalo_click',
+          'hero_cta_click'
         ]
         && isBoundedString(data.pagePath, 1, 120)
         && data.styleId in [
@@ -601,6 +619,7 @@ service cloud.firestore {
         && data.source in ['modal', 'standalone', 'portal', 'app']
         && isBoundedString(data.sessionHash, 4, 32)
         && data.sessionHash.matches('^[a-zA-Z0-9_\\-]+$')
+        && (!('meta' in data) || isValidAnalyticsMeta(data.meta))
         && data.createdAt is timestamp;
     }
 

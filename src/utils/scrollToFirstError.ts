@@ -29,7 +29,7 @@ function hasErrorForKey(errors: ValidationErrors, key: ValidationErrorKey): bool
   return Boolean(val);
 }
 
-function resolveFirstErrorKey(errors: ValidationErrors, step?: FormStep): ValidationErrorKey | null {
+export function resolveFirstErrorKey(errors: ValidationErrors, step?: FormStep): ValidationErrorKey | null {
   const orderedKeys = step ? [...STEP_FIELD_ORDER[step], ...ALL_FIELD_ORDER] : ALL_FIELD_ORDER;
   const seen = new Set<ValidationErrorKey>();
   for (const key of orderedKeys) {

@@ -14,6 +14,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { deleteCfRecord, postCfPublicAnalyticsEvent } from './cloudflareDataService';
 import {
+  AnalyticsEventMeta,
   AnalyticsEventRecord,
   AnalyticsEventType,
   AnalyticsSource,
@@ -36,6 +37,15 @@ const VALID_EVENT_TYPES: readonly AnalyticsEventType[] = [
   'demo_viewport_switch',
   'demo_link_copy',
   'demo_open_standalone',
+  'form_view',
+  'form_start',
+  'form_step_complete',
+  'form_validation_error',
+  'form_submit_attempt',
+  'form_submit_success',
+  'form_submit_error',
+  'contact_zalo_click',
+  'hero_cta_click',
 ];
 
 export const TRACKED_DEMO_STYLE_IDS: readonly DemoStyleId[] = [
@@ -129,6 +139,43 @@ function sanitizeSource(source?: string): AnalyticsSource {
     return source as AnalyticsSource;
   }
   return 'app';
+}
+
+const SAFE_FIELD_KEY_PATTERN = /^[a-zA-Z]{1,40}$/;
+
+function sanitizeAnalyticsMeta(raw?: AnalyticsEventMeta | Record<string, unknown> | null): AnalyticsEventMeta | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: AnalyticsEventMeta = {};
+
+  const rawStep = (raw as { step?: unknown }).step;
+  if (rawStep === 1 || rawStep === 2 || rawStep === 3) {
+    out.step = rawStep;
+  }
+
+  const rawField = (raw as { field?: unknown }).field;
+  if (typeof rawField === 'string') {
+    const trimmedField = rawField.trim();
+    if (SAFE_FIELD_KEY_PATTERN.test(trimmedField)) {
+      out.field = trimmedField;
+    }
+  }
+
+  const rawReason = (raw as { reason?: unknown }).reason;
+  if (typeof rawReason === 'string') {
+    const cleanedReason = rawReason.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 60);
+    if (cleanedReason.length > 0) {
+      out.reason = cleanedReason;
+    }
+  }
+
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function detectCurrentViewport(): AnalyticsViewport {
+  if (typeof window === 'undefined') return 'desktop';
+  if (window.innerWidth < 640) return 'mobile';
+  if (window.innerWidth < 1024) return 'tablet';
+  return 'desktop';
 }
 
 function ensureGa4Script(measurementId: string): void {
@@ -233,6 +280,7 @@ export interface TrackEventInput {
   viewport?: AnalyticsViewport;
   language: Language;
   source?: AnalyticsSource;
+  meta?: AnalyticsEventMeta;
 }
 
 export function trackEvent(input: TrackEventInput): void {
@@ -245,10 +293,12 @@ export function trackEvent(input: TrackEventInput): void {
     input.pagePath || (typeof window !== 'undefined' ? window.location.pathname : '/')
   );
   const styleId = sanitizeStyleId(input.styleId);
-  const viewport = sanitizeViewport(input.viewport);
+  const viewport =
+    input.viewport !== undefined ? sanitizeViewport(input.viewport) : detectCurrentViewport();
   const language: Language = input.language === 'en' ? 'en' : 'vi';
   const source = sanitizeSource(input.source);
   const sessionHash = getEphemeralSessionHash();
+  const sanitizedMeta = sanitizeAnalyticsMeta(input.meta);
 
   const localRecord: AnalyticsEventRecord = {
     id: eventId,
@@ -260,6 +310,7 @@ export function trackEvent(input: TrackEventInput): void {
     source,
     sessionHash,
     createdAt: new Date().toISOString(),
+    ...(sanitizedMeta ? { meta: sanitizedMeta } : {}),
     origin: 'local',
   };
 
@@ -278,11 +329,14 @@ export function trackEvent(input: TrackEventInput): void {
       });
     } else {
       window.gtag('event', input.eventType, {
-        event_category: 'demo_showcase',
+        event_category: input.eventType.startsWith('demo_') ? 'demo_showcase' : 'intake_funnel',
         design_style: styleId || undefined,
         viewport: viewport || undefined,
         source,
         language,
+        ...(sanitizedMeta?.step ? { form_step: sanitizedMeta.step } : {}),
+        ...(sanitizedMeta?.field ? { field_key: sanitizedMeta.field } : {}),
+        ...(sanitizedMeta?.reason ? { reason_code: sanitizedMeta.reason } : {}),
       });
     }
   }
@@ -301,6 +355,9 @@ export function trackEvent(input: TrackEventInput): void {
         ...(viewport ? { viewport } : {}),
         source,
         lang: language,
+        ...(sanitizedMeta?.step ? { step: String(sanitizedMeta.step) } : {}),
+        ...(sanitizedMeta?.field ? { field: sanitizedMeta.field } : {}),
+        ...(sanitizedMeta?.reason ? { reason: sanitizedMeta.reason } : {}),
       },
     });
   }
@@ -319,6 +376,7 @@ export function trackEvent(input: TrackEventInput): void {
     source,
     sessionHash,
     createdAt: localRecord.createdAt,
+    ...(sanitizedMeta ? { meta: sanitizedMeta } : {}),
     origin: 'firestore',
   });
 
@@ -331,6 +389,7 @@ export function trackEvent(input: TrackEventInput): void {
     language,
     source,
     sessionHash,
+    ...(sanitizedMeta ? { meta: sanitizedMeta } : {}),
     createdAt: serverTimestamp(),
   }).catch((error) => {
     // Non-fatal for client UX so tracking never blocks form interaction
@@ -444,6 +503,108 @@ export function trackDemoOpenStandalone(styleId: DemoStyleId, language: Language
   });
 }
 
+export function trackFormView(language: Language = 'vi'): void {
+  trackEvent({
+    eventType: 'form_view',
+    pagePath: '/#bieu-mau',
+    styleId: '',
+    language,
+    source: 'app',
+  });
+}
+
+export function trackFormStart(language: Language = 'vi'): void {
+  trackEvent({
+    eventType: 'form_start',
+    pagePath: '/step-1',
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { step: 1 },
+  });
+}
+
+export function trackFormStepComplete(step: 1 | 2 | 3, language: Language = 'vi'): void {
+  trackEvent({
+    eventType: 'form_step_complete',
+    pagePath: `/step-${step}`,
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { step },
+  });
+}
+
+export function trackFormValidationError(
+  step: 1 | 2 | 3,
+  field: string,
+  language: Language = 'vi'
+): void {
+  trackEvent({
+    eventType: 'form_validation_error',
+    pagePath: `/step-${step}`,
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { step, field },
+  });
+}
+
+export function trackFormSubmitAttempt(language: Language = 'vi'): void {
+  trackEvent({
+    eventType: 'form_submit_attempt',
+    pagePath: '/step-3',
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { step: 3 },
+  });
+}
+
+export function trackFormSubmitSuccess(language: Language = 'vi'): void {
+  trackEvent({
+    eventType: 'form_submit_success',
+    pagePath: '/thank-you',
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { step: 3 },
+  });
+}
+
+export function trackFormSubmitError(reason: string, language: Language = 'vi'): void {
+  trackEvent({
+    eventType: 'form_submit_error',
+    pagePath: '/step-3',
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { step: 3, reason },
+  });
+}
+
+export function trackContactZaloClick(source: string, language: Language = 'vi'): void {
+  trackEvent({
+    eventType: 'contact_zalo_click',
+    pagePath: '/contact/zalo',
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { reason: source },
+  });
+}
+
+export function trackHeroCtaClick(ctaId: string, language: Language = 'vi'): void {
+  trackEvent({
+    eventType: 'hero_cta_click',
+    pagePath: '/',
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { reason: ctaId },
+  });
+}
+
 function timestampToIso(ts: unknown): string {
   if (ts instanceof Timestamp) {
     return ts.toDate().toISOString();
@@ -469,6 +630,7 @@ export function subscribeAnalyticsEvents(
     (snapshot) => {
       const list: AnalyticsEventRecord[] = snapshot.docs.map((docSnap) => {
         const d = docSnap.data();
+        const meta = sanitizeAnalyticsMeta(d.meta as Record<string, unknown> | undefined);
         return {
           id: docSnap.id,
           eventType: VALID_EVENT_TYPES.includes(d.eventType as AnalyticsEventType)
@@ -481,6 +643,7 @@ export function subscribeAnalyticsEvents(
           source: sanitizeSource(typeof d.source === 'string' ? d.source : 'app'),
           sessionHash: String(d.sessionHash || 'anon'),
           createdAt: timestampToIso(d.createdAt),
+          ...(meta ? { meta } : {}),
           origin: 'firestore',
         };
       });

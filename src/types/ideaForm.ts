@@ -184,10 +184,25 @@ export type AnalyticsEventType =
   | 'demo_style_apply'
   | 'demo_viewport_switch'
   | 'demo_link_copy'
-  | 'demo_open_standalone';
+  | 'demo_open_standalone'
+  | 'form_view'
+  | 'form_start'
+  | 'form_step_complete'
+  | 'form_validation_error'
+  | 'form_submit_attempt'
+  | 'form_submit_success'
+  | 'form_submit_error'
+  | 'contact_zalo_click'
+  | 'hero_cta_click';
 
 export type AnalyticsViewport = '' | 'desktop' | 'tablet' | 'mobile';
 export type AnalyticsSource = 'modal' | 'standalone' | 'portal' | 'app';
+
+export interface AnalyticsEventMeta {
+  step?: 1 | 2 | 3;
+  field?: string;
+  reason?: string;
+}
 
 export interface AnalyticsEventRecord {
   id: string;
@@ -199,6 +214,7 @@ export interface AnalyticsEventRecord {
   source: AnalyticsSource;
   sessionHash: string;
   createdAt: string;
+  meta?: AnalyticsEventMeta;
   origin?: 'firestore' | 'local' | 'mock';
 }
 

@@ -5705,10 +5705,61 @@ export async function handleEdgeApiRequest(
     if (!body?.record || typeof body.record !== 'object') {
       return jsonResponse({ error: 'Valid analytics event required.' }, 400, corsHeaders);
     }
-    const id = String(body.record.id || `evt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+    const allowedEventTypes = new Set([
+      'page_view',
+      'demo_modal_open',
+      'demo_style_view',
+      'demo_style_apply',
+      'demo_viewport_switch',
+      'demo_link_copy',
+      'demo_open_standalone',
+      'form_view',
+      'form_start',
+      'form_step_complete',
+      'form_validation_error',
+      'form_submit_attempt',
+      'form_submit_success',
+      'form_submit_error',
+      'contact_zalo_click',
+      'hero_cta_click',
+    ]);
+    const rawEventType = String(body.record.eventType || '').trim();
+    if (!allowedEventTypes.has(rawEventType)) {
+      return jsonResponse({ error: 'Invalid analytics event type.' }, 400, corsHeaders);
+    }
+
+    const rawMeta = body.record.meta;
+    let cleanMeta: { step?: 1 | 2 | 3; field?: string; reason?: string } | undefined;
+    if (rawMeta && typeof rawMeta === 'object' && !Array.isArray(rawMeta)) {
+      const m = rawMeta as Record<string, unknown>;
+      const out: { step?: 1 | 2 | 3; field?: string; reason?: string } = {};
+      if (m.step === 1 || m.step === 2 || m.step === 3) out.step = m.step;
+      if (typeof m.field === 'string' && /^[a-zA-Z]{1,40}$/.test(m.field.trim())) {
+        out.field = m.field.trim();
+      }
+      if (typeof m.reason === 'string') {
+        const cleaned = m.reason.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 60);
+        if (cleaned) out.reason = cleaned;
+      }
+      if (Object.keys(out).length > 0) cleanMeta = out;
+    }
+
+    const id = String(
+      body.record.id || `evt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+    )
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 64);
     const saved = await upsertAppRecordD1(db, 'analytics_events', id, {
-      ...body.record,
       id,
+      eventType: rawEventType,
+      pagePath: String(body.record.pagePath || '/').slice(0, 120),
+      styleId: String(body.record.styleId || '').slice(0, 32),
+      viewport: String(body.record.viewport || '').slice(0, 16),
+      language: body.record.language === 'en' ? 'en' : 'vi',
+      source: String(body.record.source || 'app').slice(0, 16),
+      sessionHash: String(body.record.sessionHash || 'anon').slice(0, 32),
+      createdAt: String(body.record.createdAt || new Date().toISOString()).slice(0, 40),
+      ...(cleanMeta ? { meta: cleanMeta } : {}),
       origin: 'firestore',
     });
     return jsonResponse({ ok: true, record: saved }, 201, corsHeaders);

@@ -16,6 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAppContext } from '../context/AppContext';
 import { DEFAULT_FRONTEND_CMS_CONFIG } from '../data/frontendCmsDefaults';
+import { trackHeroCtaClick } from '../services/analyticsService';
 import { APP_DOMAIN, type FrontendHeroSlideConfig } from '../types/ideaForm';
 
 export type SolutionNeedId = 'upgrade_existing' | 'new_custom_webapp' | 'ai_coding_workspace';
@@ -164,6 +165,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
   };
 
   const handleSlideCta = () => {
+    trackHeroCtaClick(`slide_${activeSlide.index}`, lang);
     if (activeSlide.solutionNeed && onSelectSolutionNeed) {
       onSelectSolutionNeed(activeSlide.solutionNeed);
       return;
@@ -310,6 +312,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
 
                     <a
                       href="#du-an-da-lam"
+                      onClick={() => trackHeroCtaClick('live_projects', lang)}
                       className="inline-flex min-h-[44px] items-center justify-center sm:justify-start text-sm font-semibold text-[#0B192C] underline decoration-slate-300 underline-offset-4 transition-colors hover:text-[#C8102E] hover:decoration-[#C8102E] whitespace-nowrap shrink-0"
                     >
                       {isEn ? 'See Real Live Projects' : 'Xem dự án thật đã triển khai'}

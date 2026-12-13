@@ -15,6 +15,7 @@ import {
   Send,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+import { trackContactZaloClick } from '../services/analyticsService';
 import { sendVerificationCodeAtEdge, verifyEmailCodeAtEdge } from '../services/edgeApiService';
 import { APP_DOMAIN, ProjectIdentity, SubmittedRecord } from '../types/ideaForm';
 import {
@@ -344,7 +345,10 @@ export function ThankYouView({
               href={zaloDirectUrl}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => void handleCopyZaloMessage()}
+              onClick={() => {
+                trackContactZaloClick('thank_you', lang);
+                void handleCopyZaloMessage();
+              }}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#A50D26] active:scale-[0.99] whitespace-nowrap"
             >
               <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
