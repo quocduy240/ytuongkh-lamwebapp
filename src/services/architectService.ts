@@ -3,7 +3,7 @@
  * and Autonomous Idle Tech Radar.
  */
 
-import { auth } from '../lib/firebase';
+import { getFirebaseIdToken } from '../lib/firebase';
 import type {
   ArchitectBlueprintConfig,
   ArchitectD1Snapshot,
@@ -42,7 +42,7 @@ export function setCachedArchitectDnaMarkdown(markdown: string): void {
 }
 
 async function getAdminAuthHeaders(): Promise<HeadersInit> {
-  const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+  const token = (await getFirebaseIdToken(false)) || '';
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),

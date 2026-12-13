@@ -26,17 +26,18 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+import { PUBLIC_IMAGE_ASSETS, resolveOptimizedImage } from '../utils/responsiveImages';
 import type { SolutionNeedId } from './HeroSection';
 
-const IMG_INFINITE_BUILD = '/src/assets/images/hero_slide_infinite_build_1796448073080.jpg';
-const IMG_UPGRADE_MODERN = '/src/assets/images/hero_slide_upgrade_modern_1796448074749.jpg';
-const IMG_AI_CODING_STUDIO = '/src/assets/images/hero_slide_ai_coding_studio_1796448076085.jpg';
-const IMG_LISTENING_CRAFT = '/src/assets/images/article_listening_craft_1796448076197.jpg';
-const IMG_DEMO_ZERO_RISK = '/src/assets/images/agency_slide_demo_zero_risk_1796447346467.jpg';
-const IMG_FULLSTACK_DEVOPS = '/src/assets/images/agency_slide_fullstack_devops_1796447348201.jpg';
-const IMG_CARE_MAINTENANCE = '/src/assets/images/agency_slide_care_maintenance_1796447349469.jpg';
-const IMG_MOBILE_UX_SPEC = '/src/assets/images/article_mobile_ux_spec_1796447349646.jpg';
-const IMG_STUDIO_HERO = '/src/assets/images/hero_bright_studio_1796446308611.jpg';
+const IMG_INFINITE_BUILD = PUBLIC_IMAGE_ASSETS.heroInfiniteBuild.src;
+const IMG_UPGRADE_MODERN = PUBLIC_IMAGE_ASSETS.heroUpgradeModern.src;
+const IMG_AI_CODING_STUDIO = PUBLIC_IMAGE_ASSETS.heroAiCodingStudio.src;
+const IMG_LISTENING_CRAFT = PUBLIC_IMAGE_ASSETS.articleListeningCraft.src;
+const IMG_DEMO_ZERO_RISK = PUBLIC_IMAGE_ASSETS.agencyDemoZeroRisk.src;
+const IMG_FULLSTACK_DEVOPS = PUBLIC_IMAGE_ASSETS.agencyFullstackDevops.src;
+const IMG_CARE_MAINTENANCE = PUBLIC_IMAGE_ASSETS.agencyCareMaintenance.src;
+const IMG_MOBILE_UX_SPEC = PUBLIC_IMAGE_ASSETS.articleMobileUxSpec.src;
+const IMG_STUDIO_HERO = PUBLIC_IMAGE_ASSETS.heroBrightStudio.src;
 
 interface AgencyExpertiseShowcaseProps {
   onStartForm?: () => void;
@@ -927,15 +928,24 @@ export function AgencyExpertiseShowcase({
                 className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-colors hover:border-[#0B192C]/40"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
-                  {!brokenImages[sol.id] ? (
-                    <img
-                      src={sol.image}
-                      alt={isEn ? sol.altEn : sol.altVi}
-                      referrerPolicy="no-referrer"
-                      onError={() => markBroken(sol.id)}
-                      className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
-                  ) : (
+                  {!brokenImages[sol.id] ? (() => {
+                    const img = resolveOptimizedImage(sol.image);
+                    return (
+                      <img
+                        src={img.src}
+                        srcSet={img.srcSet}
+                        sizes="(max-width: 1024px) 100vw, 33vw"
+                        width={img.width}
+                        height={img.height}
+                        loading="lazy"
+                        decoding="async"
+                        alt={isEn ? sol.altEn : sol.altVi}
+                        referrerPolicy="no-referrer"
+                        onError={() => markBroken(sol.id)}
+                        className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    );
+                  })() : (
                     <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6">
                       <Icon className="h-8 w-8 text-slate-400" />
                     </div>
@@ -1447,16 +1457,25 @@ export function AgencyExpertiseShowcase({
         >
           <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
             <div className="relative aspect-[16/10] bg-slate-100 lg:col-span-7 lg:aspect-auto lg:min-h-[400px]">
-              {!brokenImages[activeSlide.id] ? (
-                <img
-                  key={activeSlide.image}
-                  src={activeSlide.image}
-                  alt={isEn ? activeSlide.imageAltEn : activeSlide.imageAltVi}
-                  referrerPolicy="no-referrer"
-                  onError={() => markBroken(activeSlide.id)}
-                  className="h-full w-full object-cover object-center transition-opacity duration-200"
-                />
-              ) : (
+              {!brokenImages[activeSlide.id] ? (() => {
+                const img = resolveOptimizedImage(activeSlide.image);
+                return (
+                  <img
+                    key={img.src}
+                    src={img.src}
+                    srcSet={img.srcSet}
+                    sizes="(max-width: 1024px) 100vw, 58vw"
+                    width={img.width}
+                    height={img.height}
+                    loading="lazy"
+                    decoding="async"
+                    alt={isEn ? activeSlide.imageAltEn : activeSlide.imageAltVi}
+                    referrerPolicy="no-referrer"
+                    onError={() => markBroken(activeSlide.id)}
+                    className="h-full w-full object-cover object-center transition-opacity duration-200"
+                  />
+                );
+              })() : (
                 <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 p-8 text-center">
                   <p className="font-display text-base font-bold text-[#0B192C]">
                     {isEn ? activeSlide.tagEn : activeSlide.tagVi}
@@ -1548,15 +1567,24 @@ export function AgencyExpertiseShowcase({
               className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-colors hover:border-[#0B192C]/35 sm:flex-row"
             >
               <div className="relative aspect-[4/3] sm:aspect-auto sm:w-44 md:w-48 lg:w-52 shrink-0 overflow-hidden bg-slate-100">
-                {!brokenImages[article.id] ? (
-                  <img
-                    src={article.image}
-                    alt={isEn ? article.imageAltEn : article.imageAltVi}
-                    referrerPolicy="no-referrer"
-                    onError={() => markBroken(article.id)}
-                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
-                  />
-                ) : (
+                {!brokenImages[article.id] ? (() => {
+                  const img = resolveOptimizedImage(article.image);
+                  return (
+                    <img
+                      src={img.src}
+                      srcSet={img.srcSet}
+                      sizes="(max-width: 640px) 100vw, 220px"
+                      width={img.width}
+                      height={img.height}
+                      loading="lazy"
+                      decoding="async"
+                      alt={isEn ? article.imageAltEn : article.imageAltVi}
+                      referrerPolicy="no-referrer"
+                      onError={() => markBroken(article.id)}
+                      className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
+                    />
+                  );
+                })() : (
                   <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center">
                     <BookOpen className="h-7 w-7 text-slate-400" />
                   </div>
@@ -1659,12 +1687,23 @@ export function AgencyExpertiseShowcase({
               </div>
 
               <div className="aspect-[16/9] overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                <img
-                  src={openArticle.image}
-                  alt={isEn ? openArticle.imageAltEn : openArticle.imageAltVi}
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
-                />
+                {(() => {
+                  const img = resolveOptimizedImage(openArticle.image);
+                  return (
+                    <img
+                      src={img.src}
+                      srcSet={img.srcSet}
+                      sizes="(max-width: 768px) 100vw, 640px"
+                      width={img.width}
+                      height={img.height}
+                      loading="lazy"
+                      decoding="async"
+                      alt={isEn ? openArticle.imageAltEn : openArticle.imageAltVi}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  );
+                })()}
               </div>
 
               <div className="space-y-4 sm:space-y-5">

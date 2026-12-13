@@ -3,7 +3,7 @@
  * Communicates strictly with server-side /api/* Edge routes (never touches secrets or DB directly).
  */
 
-import { auth } from '../lib/firebase';
+import { getFirebaseIdToken } from '../lib/firebase';
 import type { Language } from '../types/ideaForm';
 import type {
   AiIntakeAutofillRequest,
@@ -21,7 +21,7 @@ import type {
 } from '../types/refinement';
 
 async function buildAdminHeaders(): Promise<Record<string, string>> {
-  const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+  const token = (await getFirebaseIdToken(false)) || '';
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) {
     headers.Authorization = `Bearer ${token}`;

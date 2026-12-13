@@ -1,10 +1,18 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import type { DemoTemplateDefinition, DemoTemplateId } from '../types/demoSandbox';
-import { AgencyExpertiseShowcase } from './AgencyExpertiseShowcase';
 import type { SolutionNeedId } from './HeroSection';
-import { InteractiveShowcaseGallery } from './demos/InteractiveShowcaseGallery';
+import { ViewportDeferredSection } from './ViewportDeferredSection';
+
+const AgencyExpertiseShowcase = lazy(() =>
+  import('./AgencyExpertiseShowcase').then((mod) => ({ default: mod.AgencyExpertiseShowcase }))
+);
+const InteractiveShowcaseGallery = lazy(() =>
+  import('./demos/InteractiveShowcaseGallery').then((mod) => ({
+    default: mod.InteractiveShowcaseGallery,
+  }))
+);
 
 interface MetricStripAndProcessProps {
   onOpenTemplate: (templateId: DemoTemplateId) => void;
@@ -77,21 +85,29 @@ export function MetricStripAndProcess({
         </section>
       )}
 
-      {/* Live Interactive 15-Template Showcase Gallery (5 Slides + Expandable Downward) */}
+      {/* Live Interactive 15-Template Showcase Gallery (Lazy + Deferred near viewport) */}
       {siteSettings.enableDemoShowcase && vis?.showDemoGallery !== false && (
-        <InteractiveShowcaseGallery
-          onOpenTemplate={onOpenTemplate}
-          onSelectTemplateForBrief={onSelectTemplateForBrief}
-          onCopyTemplateLink={onCopyTemplateLink}
-        />
+        <ViewportDeferredSection minHeight={680} anchorIds={['kho-mau', 'mau-demo']}>
+          <Suspense fallback={<div style={{ minHeight: '680px' }} aria-hidden="true" />}>
+            <InteractiveShowcaseGallery
+              onOpenTemplate={onOpenTemplate}
+              onSelectTemplateForBrief={onSelectTemplateForBrief}
+              onCopyTemplateLink={onCopyTemplateLink}
+            />
+          </Suspense>
+        </ViewportDeferredSection>
       )}
 
       {/* 3 Core Solutions + 6-Stage Fullstack/DevOps Architecture + 4 Expert Slides + 4 Articles */}
       {vis?.showExpertiseShowcase !== false && (
-        <AgencyExpertiseShowcase
-          onStartForm={onStartForm}
-          onSelectSolutionNeed={onSelectSolutionNeed}
-        />
+        <ViewportDeferredSection minHeight={820} anchorIds={['quy-trinh', 'chuyen-mon', 'kien-thuc']}>
+          <Suspense fallback={<div style={{ minHeight: '820px' }} aria-hidden="true" />}>
+            <AgencyExpertiseShowcase
+              onStartForm={onStartForm}
+              onSelectSolutionNeed={onSelectSolutionNeed}
+            />
+          </Suspense>
+        </ViewportDeferredSection>
       )}
 
       {/* Support / Transparent FAQ Section */}

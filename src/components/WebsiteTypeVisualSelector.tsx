@@ -11,20 +11,13 @@ import {
   Target,
 } from 'lucide-react';
 import type { CatalogOptionItem, DemoStyleId, Language, LocalizedText } from '../types/ideaForm';
-
-import wtypeCorporateImg from '../assets/images/wtype_corporate_brand_1796449174829.jpg';
-import wtypeEcommerceImg from '../assets/images/wtype_ecommerce_store_1796449175232.jpg';
-import wtypeLandingImg from '../assets/images/wtype_landing_campaign_1796449176900.jpg';
-import wtypeBookingImg from '../assets/images/wtype_booking_service_1796449177048.jpg';
-import wtypeCustomWebappImg from '../assets/images/wtype_custom_webapp_1796449177897.jpg';
-import wtypeNailSpaImg from '../assets/images/nail_spa_hero_1795374615141.jpg';
-import wtypeAdvisoryImg from '../assets/images/article_listening_craft_1796448076197.jpg';
+import { PUBLIC_IMAGE_ASSETS, type ResponsiveImageAsset } from '../utils/responsiveImages';
 
 type MindmapBranchId = 'revenue' | 'brand_booking' | 'systems_advisory';
 type SelectorViewMode = 'mindmap' | 'cards';
 
 interface WebsiteTypeVisualMeta {
-  image: string;
+  image: ResponsiveImageAsset;
   alt: LocalizedText;
   branchId: MindmapBranchId;
   kicker: LocalizedText;
@@ -88,7 +81,7 @@ const MINDMAP_BRANCHES: MindmapBranchConfig[] = [
 
 const WEBSITE_TYPE_VISUALS: Record<string, WebsiteTypeVisualMeta> = {
   company_profile: {
-    image: wtypeCorporateImg,
+    image: PUBLIC_IMAGE_ASSETS.wtypeCorporateBrand,
     alt: {
       vi: 'Minh hoạ website giới thiệu doanh nghiệp và hồ sơ năng lực trên laptop',
       en: 'Corporate business profile website showcased on a studio laptop',
@@ -108,7 +101,7 @@ const WEBSITE_TYPE_VISUALS: Record<string, WebsiteTypeVisualMeta> = {
     diagramKey: 'company_profile',
   },
   ecommerce: {
-    image: wtypeEcommerceImg,
+    image: PUBLIC_IMAGE_ASSETS.wtypeEcommerceStore,
     alt: {
       vi: 'Minh hoạ website bán hàng trực tuyến với lưới sản phẩm và giỏ hàng',
       en: 'E-commerce storefront interface with product catalog and cart',
@@ -128,7 +121,7 @@ const WEBSITE_TYPE_VISUALS: Record<string, WebsiteTypeVisualMeta> = {
     diagramKey: 'ecommerce',
   },
   landing_page: {
-    image: wtypeLandingImg,
+    image: PUBLIC_IMAGE_ASSETS.wtypeLandingCampaign,
     alt: {
       vi: 'Minh hoạ Landing Page chuyển đổi chạy quảng cáo trên tablet và smartphone',
       en: 'High-conversion campaign landing page on tablet and phone',
@@ -148,7 +141,7 @@ const WEBSITE_TYPE_VISUALS: Record<string, WebsiteTypeVisualMeta> = {
     diagramKey: 'landing_page',
   },
   booking_service: {
-    image: wtypeBookingImg,
+    image: PUBLIC_IMAGE_ASSETS.wtypeBookingService,
     alt: {
       vi: 'Minh hoạ website đặt lịch hẹn dịch vụ với bảng giờ trống trên iPad',
       en: 'Service appointment booking calendar interface on an iPad',
@@ -168,7 +161,7 @@ const WEBSITE_TYPE_VISUALS: Record<string, WebsiteTypeVisualMeta> = {
     diagramKey: 'booking_service',
   },
   custom_webapp: {
-    image: wtypeCustomWebappImg,
+    image: PUBLIC_IMAGE_ASSETS.wtypeCustomWebapp,
     alt: {
       vi: 'Minh hoạ Webapp quản lý vận hành nội bộ với bảng điều khiển dữ liệu',
       en: 'Custom business operations SaaS dashboard on a studio monitor',
@@ -188,7 +181,7 @@ const WEBSITE_TYPE_VISUALS: Record<string, WebsiteTypeVisualMeta> = {
     diagramKey: 'custom_webapp',
   },
   nail_spa: {
-    image: wtypeNailSpaImg,
+    image: PUBLIC_IMAGE_ASSETS.nailSpaHero,
     alt: {
       vi: 'Minh hoạ website tiệm Nail & Spa với bộ sưu tập mẫu và đặt lịch thợ',
       en: 'Nail salon and wellness spa website with lookbook and booking',
@@ -208,7 +201,7 @@ const WEBSITE_TYPE_VISUALS: Record<string, WebsiteTypeVisualMeta> = {
     diagramKey: 'nail_spa',
   },
   unsure: {
-    image: wtypeAdvisoryImg,
+    image: PUBLIC_IMAGE_ASSETS.articleListeningCraft,
     alt: {
       vi: 'Minh hoạ buổi trao đổi lắng nghe ý tưởng và phác thảo sơ đồ website',
       en: 'Discovery workshop sketching custom web architecture with client',
@@ -668,9 +661,14 @@ export function WebsiteTypeVisualSelector({
                               <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200/80 bg-[#F8FAFC]">
                                 {!imgBroken ? (
                                   <img
-                                    src={visual.image}
+                                    src={visual.image.src800}
+                                    srcSet={visual.image.srcSet}
+                                    sizes="64px"
+                                    width={visual.image.width}
+                                    height={visual.image.height}
                                     alt={visual.alt[lang]}
                                     loading="lazy"
+                                    decoding="async"
                                     referrerPolicy="no-referrer"
                                     onError={() => markImageBroken(type.id)}
                                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -788,9 +786,14 @@ export function WebsiteTypeVisualSelector({
                   <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-slate-200/80 bg-[#F8FAFC]">
                     {!imgBroken ? (
                       <img
-                        src={visual.image}
+                        src={visual.image.src}
+                        srcSet={visual.image.srcSet}
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        width={visual.image.width}
+                        height={visual.image.height}
                         alt={visual.alt[lang]}
                         loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         onError={() => markImageBroken(type.id)}
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"

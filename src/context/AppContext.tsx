@@ -7,51 +7,30 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import {
   DEFAULT_AGENCY_COMMERCE_CONFIG,
-  getMockAgencyData,
   mergeAgencyCommerceConfig,
 } from '../data/agencyDefaults';
 import {
-  DEFAULT_ADMIN_SETTINGS,
+  CURRENT_SCHEMA_VERSION,
   DEFAULT_CATALOG,
   DEFAULT_PUBLIC_PLAYBOOK,
   DEFAULT_SITE_SETTINGS,
-  mergeAdminSettings,
   mergeCatalog,
   mergePublicPlaybook,
   mergeSiteSettings,
 } from '../data/defaultConfig';
-import {
-  getMockAiRuns,
-  getMockDemoFeedbacks,
-  getMockDemoSites,
-  getMockSubmissions,
-} from '../data/mockData';
 import { getUiCopy } from '../i18n/translations';
-import { auth, isAdminUser } from '../lib/firebase';
 import {
-  deleteAgencyClientFromFirestore,
-  deleteAgencyContractFromFirestore,
-  deleteAgencyInvoiceFromFirestore,
-  deleteAgencyReferralFromFirestore,
-  saveAgencyClientToFirestore,
-  saveAgencyCommerceConfigDoc,
-  saveAgencyContractToFirestore,
-  saveAgencyInvoiceToFirestore,
-  saveAgencyReferralToFirestore,
-  subscribeAgencyClients,
-  subscribeAgencyCommerceConfig,
-  subscribeAgencyContracts,
-  subscribeAgencyInvoices,
-  subscribeAgencyReferrals,
-  syncClientPortalSnapshotToFirestore,
-} from '../services/agencyFirestoreService';
+  getFirebase,
+  isAdminUser,
+  onFirebaseLoaded,
+  shouldBootFirebaseAuthOnLoad,
+} from '../lib/firebase';
 import { fetchEdgeHealth } from '../services/edgeApiService';
 import {
   configureAnalytics,
-  getMockAnalyticsEvents,
   loadLocalAnalyticsEvents,
   subscribeAnalyticsEvents,
 } from '../services/analyticsService';
@@ -63,14 +42,6 @@ import {
   subscribeCfDataEvents,
   upsertCfRecord,
 } from '../services/cloudflareDataService';
-import {
-  subscribeAdminSettings,
-  subscribeAiRuns,
-  subscribeDemoFeedback,
-  subscribeDemoSites,
-  subscribePublicConfig,
-  subscribeSubmissions,
-} from '../services/firestoreService';
 import {
   AgencyClientRecord,
   AgencyCommerceConfig,
@@ -122,6 +93,7 @@ interface AppContextValue {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
+  ensureAuthInitialized: () => Promise<void>;
   siteSettings: PublicSiteSettings;
   catalog: CatalogConfig;
   publicPlaybook: PublicPlaybookConfig;
@@ -215,17 +187,94 @@ const DEFAULT_EDGE_STATUS: EdgeRuntimeStatus = {
   antiScraperActive: false,
 };
 
+const MINIMAL_ADMIN_SETTINGS_STUB: AdminIntegrationsSettings = {
+  schemaVersion: CURRENT_SCHEMA_VERSION,
+  webhookUrl: '',
+  webhookDeliveryMode: 'direct_gas',
+  enableAutoWebhook: false,
+  defaultPrdLanguage: 'bilingual',
+  securityEdge: {
+    enablePiiEncryption: true,
+    enableAntiScraper: true,
+    enableEdgeRateLimit: true,
+    rateLimitMaxRequestsPerMinute: 20,
+    enableTurnstileVerification: false,
+    allowedWebhookHosts: ['script.google.com', 'script.googleusercontent.com'],
+    enableMockDataFallback: false,
+    simulateAiInMockMode: false,
+    simulateWebhookInMockMode: false,
+    productionDomain: 'ytuongkh.duyvo.win',
+    cloudflareWorkerName: 'ytuongkh-duyvo-win',
+    cloudflareAccountId: '',
+    cloudflareZoneId: '',
+    firebaseProjectIdRef: '',
+    geminiSecretVarName: 'GEMINI_API_KEY',
+    encryptionSecretVarName: 'ENCRYPTION_MASTER_KEY',
+    turnstileSecretVarName: 'TURNSTILE_SECRET_KEY',
+    cronSecretVarName: 'CRON_SECRET',
+  },
+  demoFactory: {
+    approvalMode: 'manual',
+    requireEmailVerification: true,
+    autoBuildMinScore: 70,
+    maxFreeDemosPerContact: 1,
+    demoTtlDays: 7,
+    emailProvider: 'both',
+    superAdminEmail: '',
+    senderEmail: '',
+    wildcardBaseDomain: 'duyvo.win',
+    githubEnabled: false,
+    githubOwner: '',
+    githubRepo: '',
+    githubBaseBranch: 'main',
+    autoSilentAnalysisOnLoad: true,
+    aiStudioWorkspaceEmail: '',
+    cloudflareAutoDeployEnabled: false,
+  },
+  aiOrchestration: {
+    masterEnabled: true,
+    budget: {
+      enabled: true,
+      dailyTokenLimit: 120000,
+      monthlyTokenLimit: 2500000,
+      autoDowngradeThresholdPct: 80,
+      pauseLowPriorityOnCap: true,
+      enableHashCache: true,
+      cacheTtlHours: 72,
+      ecoModel: 'gemini-3.1-flash-lite',
+      standardModel: 'gemini-4-hydrogen',
+      deepModel: 'gemini-4-hydrogen',
+    },
+    cron: {
+      enabled: true,
+      cronExpression: '0 1 * * *',
+      timezone: 'Asia/Ho_Chi_Minh',
+      runDigestOnCron: true,
+      runBackgroundTriageOnCron: true,
+      maxItemsPerCycle: 10,
+    },
+    agents: [],
+  },
+  customConfigs: [],
+  backendPlaybook: {} as AdminIntegrationsSettings['backendPlaybook'],
+};
+
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>(() => detectInitialLanguage());
   const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [authInitialized, setAuthInitialized] = useState<boolean>(() =>
+    shouldBootFirebaseAuthOnLoad()
+  );
+  const [authReady, setAuthReady] = useState<boolean>(() => !shouldBootFirebaseAuthOnLoad());
 
   const [siteSettings, setSiteSettings] = useState<PublicSiteSettings>(DEFAULT_SITE_SETTINGS);
   const [catalog, setCatalog] = useState<CatalogConfig>(DEFAULT_CATALOG);
   const [publicPlaybook, setPublicPlaybook] = useState<PublicPlaybookConfig>(DEFAULT_PUBLIC_PLAYBOOK);
-  const [adminSettings, setAdminSettings] = useState<AdminIntegrationsSettings>(DEFAULT_ADMIN_SETTINGS);
+  const [adminSettings, setAdminSettings] = useState<AdminIntegrationsSettings>(
+    MINIMAL_ADMIN_SETTINGS_STUB
+  );
   const [agencyCommerce, setAgencyCommerce] = useState<AgencyCommerceConfig>(
     DEFAULT_AGENCY_COMMERCE_CONFIG
   );
@@ -239,34 +288,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [liveAgencyInvoices, setLiveAgencyInvoices] = useState<AgencyInvoiceRecord[]>([]);
   const [liveAgencyReferrals, setLiveAgencyReferrals] = useState<AgencyReferralRecord[]>([]);
   const [liveAnalyticsEvents, setLiveAnalyticsEvents] = useState<AnalyticsEventRecord[]>([]);
-  const [mockAnalyticsEvents] = useState<AnalyticsEventRecord[]>(() => getMockAnalyticsEvents());
+  const [mockAnalyticsEvents, setMockAnalyticsEvents] = useState<AnalyticsEventRecord[]>([]);
 
-  const [mockSubmissions, setMockSubmissions] = useState<SubmittedRecord[]>(() =>
-    getMockSubmissions(DEFAULT_CATALOG)
-  );
-  const [mockAiRuns, setMockAiRuns] = useState<AiRunRecord[]>(() =>
-    getMockAiRuns(detectInitialLanguage())
-  );
-  const [mockDemoSites, setMockDemoSites] = useState<DemoSiteRecord[]>(() =>
-    getMockDemoSites(DEFAULT_CATALOG)
-  );
-  const [mockDemoFeedbacks, setMockDemoFeedbacks] = useState<DemoFeedbackRecord[]>(() =>
-    getMockDemoFeedbacks(DEFAULT_CATALOG)
-  );
+  const [mockSubmissions, setMockSubmissions] = useState<SubmittedRecord[]>([]);
+  const [mockAiRuns, setMockAiRuns] = useState<AiRunRecord[]>([]);
+  const [mockDemoSites, setMockDemoSites] = useState<DemoSiteRecord[]>([]);
+  const [mockDemoFeedbacks, setMockDemoFeedbacks] = useState<DemoFeedbackRecord[]>([]);
 
-  const initialMockAgency = useMemo(() => getMockAgencyData(), []);
-  const [mockAgencyClients, setMockAgencyClients] = useState<AgencyClientRecord[]>(
-    initialMockAgency.clients
-  );
-  const [mockAgencyContracts, setMockAgencyContracts] = useState<AgencyContractRecord[]>(
-    initialMockAgency.contracts
-  );
-  const [mockAgencyInvoices, setMockAgencyInvoices] = useState<AgencyInvoiceRecord[]>(
-    initialMockAgency.invoices
-  );
-  const [mockAgencyReferrals, setMockAgencyReferrals] = useState<AgencyReferralRecord[]>(
-    initialMockAgency.referrals
-  );
+  const [mockAgencyClients, setMockAgencyClients] = useState<AgencyClientRecord[]>([]);
+  const [mockAgencyContracts, setMockAgencyContracts] = useState<AgencyContractRecord[]>([]);
+  const [mockAgencyInvoices, setMockAgencyInvoices] = useState<AgencyInvoiceRecord[]>([]);
+  const [mockAgencyReferrals, setMockAgencyReferrals] = useState<AgencyReferralRecord[]>([]);
+  const [mockHydrated, setMockHydrated] = useState(false);
 
   const [edgeStatus, setEdgeStatus] = useState<EdgeRuntimeStatus>(DEFAULT_EDGE_STATUS);
   const [cfSubmissions, setCfSubmissions] = useState<SubmittedRecord[]>([]);
@@ -317,13 +350,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void refreshEdgeStatus();
   }, [refreshEdgeStatus]);
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
+  const ensureAuthInitialized = useCallback(async () => {
+    setAuthInitialized(true);
+    try {
+      await getFirebase();
+    } catch {
       setAuthReady(true);
-    });
-    return () => unsub();
+    }
   }, []);
+
+  // If any sign-in / Step 3 flow loads Firebase on demand, bind auth listener automatically
+  useEffect(() => {
+    return onFirebaseLoaded(() => {
+      setAuthInitialized(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!authInitialized) {
+      setAuthReady(true);
+      return;
+    }
+    let cancelled = false;
+    let unsub: (() => void) | null = null;
+
+    void Promise.all([getFirebase(), import('firebase/auth')])
+      .then(([{ auth }, authMod]) => {
+        if (cancelled) return;
+        unsub = authMod.onAuthStateChanged(auth, (nextUser) => {
+          setUser(nextUser);
+          setAuthReady(true);
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setAuthReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
+  }, [authInitialized]);
 
   const isAdmin = useMemo(() => isAdminUser(user), [user]);
 
@@ -366,6 +433,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const boot = await fetchCfAdminBootstrap();
     if (!boot || !boot.ok) return;
     if (boot.adminSettings) {
+      const { mergeAdminSettings } = await import('../data/adminDefaultConfig');
       setAdminSettings(mergeAdminSettings(boot.adminSettings as Partial<AdminIntegrationsSettings>));
     }
     if (Array.isArray(boot.submissions)) {
@@ -412,34 +480,53 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void loadCfPublicState();
   }, [loadCfPublicState]);
 
+  // Attach Firestore public-config fallback ONLY when Firebase Auth is initialized (admin / returning user),
+  // keeping anonymous homepage visits at zero Firestore/IdentityToolkit requests (served via Cloudflare D1/KV).
   useEffect(() => {
-    const unsubPublic = subscribePublicConfig(
-      (nextSettings) => {
-        if (!cfHasPublicConfigs.has('site_settings')) {
-          setSiteSettings(nextSettings);
-        }
-      },
-      (nextCatalog) => {
-        if (!cfHasPublicConfigs.has('catalog')) {
-          setCatalog(nextCatalog);
-        }
-      },
-      (nextPlaybook) => {
-        if (!cfHasPublicConfigs.has('playbook')) {
-          setPublicPlaybook(nextPlaybook);
-        }
-      }
-    );
-    const unsubCommerce = subscribeAgencyCommerceConfig((nextCommerce) => {
-      if (!cfHasPublicConfigs.has('agency_commerce')) {
-        setAgencyCommerce(nextCommerce);
-      }
-    });
+    if (!authInitialized) return;
+    let cancelled = false;
+    let unsubPublic: (() => void) | null = null;
+    let unsubCommerce: (() => void) | null = null;
+
+    void Promise.all([
+      import('../services/firestoreService'),
+      import('../services/agencyFirestoreService'),
+    ])
+      .then(([fsSvc, agencySvc]) => {
+        if (cancelled) return;
+        unsubPublic = fsSvc.subscribePublicConfig(
+          (nextSettings) => {
+            if (!cfHasPublicConfigs.has('site_settings')) {
+              setSiteSettings(nextSettings);
+            }
+          },
+          (nextCatalog) => {
+            if (!cfHasPublicConfigs.has('catalog')) {
+              setCatalog(nextCatalog);
+            }
+          },
+          (nextPlaybook) => {
+            if (!cfHasPublicConfigs.has('playbook')) {
+              setPublicPlaybook(nextPlaybook);
+            }
+          }
+        );
+        unsubCommerce = agencySvc.subscribeAgencyCommerceConfig((nextCommerce) => {
+          if (!cfHasPublicConfigs.has('agency_commerce')) {
+            setAgencyCommerce(nextCommerce);
+          }
+        });
+      })
+      .catch(() => {
+        // Non-fatal fallback
+      });
+
     return () => {
-      unsubPublic();
-      unsubCommerce();
+      cancelled = true;
+      unsubPublic?.();
+      unsubCommerce?.();
     };
-  }, [cfHasPublicConfigs]);
+  }, [authInitialized, cfHasPublicConfigs]);
 
   useEffect(() => {
     configureAnalytics(siteSettings.analytics);
@@ -462,7 +549,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setCfHasPublicConfigs((prev) => new Set([...prev, 'agency_commerce']));
           setAgencyCommerce(mergeAgencyCommerceConfig(evt.payload as Partial<AgencyCommerceConfig>));
         } else if (evt.key === 'admin_settings') {
-          setAdminSettings(mergeAdminSettings(evt.payload as Partial<AdminIntegrationsSettings>));
+          void import('../data/adminDefaultConfig').then(({ mergeAdminSettings }) => {
+            setAdminSettings(mergeAdminSettings(evt.payload as Partial<AdminIntegrationsSettings>));
+          });
         }
       }
       if (authReady && isAdmin) {
@@ -473,7 +562,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!authReady || !isAdmin) {
-      setAdminSettings(DEFAULT_ADMIN_SETTINGS);
+      setAdminSettings(MINIMAL_ADMIN_SETTINGS_STUB);
       setLiveSubmissions([]);
       setLiveAiRuns([]);
       setLiveDemoSites([]);
@@ -497,34 +586,80 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     void loadCfAdminState();
 
-    const unsubAdminCfg = subscribeAdminSettings((next) => {
-      setAdminSettings((prev) => (prev === DEFAULT_ADMIN_SETTINGS ? next : prev));
-    });
-    const unsubSubs = subscribeSubmissions(catalog, setLiveSubmissions);
-    const unsubAi = subscribeAiRuns(setLiveAiRuns);
-    const unsubDemos = subscribeDemoSites(setLiveDemoSites);
-    const unsubFeedback = subscribeDemoFeedback(setLiveDemoFeedbacks);
-    const unsubClients = subscribeAgencyClients(setLiveAgencyClients);
-    const unsubContracts = subscribeAgencyContracts(setLiveAgencyContracts);
-    const unsubInvoices = subscribeAgencyInvoices(setLiveAgencyInvoices);
-    const unsubReferrals = subscribeAgencyReferrals(setLiveAgencyReferrals);
-    const unsubAnalytics = subscribeAnalyticsEvents(setLiveAnalyticsEvents);
+    let cancelled = false;
+    const unsubs: Array<() => void> = [];
+
+    void Promise.all([
+      import('../data/adminDefaultConfig'),
+      import('../services/firestoreService'),
+      import('../services/agencyFirestoreService'),
+    ])
+      .then(([adminCfg, fsSvc, agencySvc]) => {
+        if (cancelled) return;
+        setAdminSettings((prev) =>
+          prev === MINIMAL_ADMIN_SETTINGS_STUB ? adminCfg.DEFAULT_ADMIN_SETTINGS : prev
+        );
+        unsubs.push(
+          fsSvc.subscribeAdminSettings((next) => {
+            setAdminSettings((prev) =>
+              prev === MINIMAL_ADMIN_SETTINGS_STUB || prev === adminCfg.DEFAULT_ADMIN_SETTINGS
+                ? next
+                : prev
+            );
+          })
+        );
+        unsubs.push(fsSvc.subscribeSubmissions(catalog, setLiveSubmissions));
+        unsubs.push(fsSvc.subscribeAiRuns(setLiveAiRuns));
+        unsubs.push(fsSvc.subscribeDemoSites(setLiveDemoSites));
+        unsubs.push(fsSvc.subscribeDemoFeedback(setLiveDemoFeedbacks));
+        unsubs.push(agencySvc.subscribeAgencyClients(setLiveAgencyClients));
+        unsubs.push(agencySvc.subscribeAgencyContracts(setLiveAgencyContracts));
+        unsubs.push(agencySvc.subscribeAgencyInvoices(setLiveAgencyInvoices));
+        unsubs.push(agencySvc.subscribeAgencyReferrals(setLiveAgencyReferrals));
+        unsubs.push(subscribeAnalyticsEvents(setLiveAnalyticsEvents));
+      })
+      .catch((err) => {
+        console.warn('Admin Firestore subscriptions skipped:', err);
+      });
 
     return () => {
-      unsubAdminCfg();
-      unsubSubs();
-      unsubAi();
-      unsubDemos();
-      unsubFeedback();
-      unsubClients();
-      unsubContracts();
-      unsubInvoices();
-      unsubReferrals();
-      unsubAnalytics();
+      cancelled = true;
+      unsubs.forEach((fn) => fn());
     };
   }, [authReady, isAdmin, catalog, loadCfAdminState]);
 
   const isMockModeActive = Boolean(adminSettings.securityEdge.enableMockDataFallback);
+
+  // Lazy-load mock datasets only when Admin or Mock Mode actually needs them (saves ~90KB on homepage)
+  useEffect(() => {
+    if ((!isMockModeActive && !isAdmin) || mockHydrated) return;
+    let cancelled = false;
+    void Promise.all([
+      import('../data/mockData'),
+      import('../data/agencyDefaults'),
+      import('../services/analyticsService'),
+    ])
+      .then(([mockMod, agencyMod, analyticsMod]) => {
+        if (cancelled) return;
+        setMockSubmissions(mockMod.getMockSubmissions(catalog));
+        setMockAiRuns(mockMod.getMockAiRuns(lang));
+        setMockDemoSites(mockMod.getMockDemoSites(catalog));
+        setMockDemoFeedbacks(mockMod.getMockDemoFeedbacks(catalog));
+        const freshAgency = agencyMod.getMockAgencyData();
+        setMockAgencyClients(freshAgency.clients);
+        setMockAgencyContracts(freshAgency.contracts);
+        setMockAgencyInvoices(freshAgency.invoices);
+        setMockAgencyReferrals(freshAgency.referrals);
+        setMockAnalyticsEvents(analyticsMod.getMockAnalyticsEvents());
+        setMockHydrated(true);
+      })
+      .catch(() => {
+        // Non-fatal
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMockModeActive, isAdmin, mockHydrated, catalog, lang]);
 
   const mergedSubmissions = useMemo<SubmittedRecord[]>(() => {
     const byId = new Map<string, SubmittedRecord>();
@@ -757,6 +892,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         invoicesList,
         referralsList
       );
+      const { syncClientPortalSnapshotToFirestore } = await import(
+        '../services/agencyFirestoreService'
+      );
       await syncClientPortalSnapshotToFirestore(snapshot, user.uid);
     },
     [user, isAdmin]
@@ -766,6 +904,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (next: AgencyCommerceConfig) => {
       setAgencyCommerce(next);
       if (user && isAdmin) {
+        const { saveAgencyCommerceConfigDoc } = await import('../services/agencyFirestoreService');
         await saveAgencyCommerceConfigDoc(next, user.uid);
       }
     },
@@ -782,6 +921,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
+      const { saveAgencyClientToFirestore } = await import('../services/agencyFirestoreService');
       await saveAgencyClientToFirestore(updated, user.uid);
       await syncPortalForClient(updated, agencyContracts, agencyInvoices, agencyReferrals);
     },
@@ -795,6 +935,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setMockAgencyClients((prev) => prev.filter((c) => c.id !== clientId));
         return;
       }
+      const { deleteAgencyClientFromFirestore } = await import(
+        '../services/agencyFirestoreService'
+      );
       await deleteAgencyClientFromFirestore(clientId);
     },
     [agencyClients, user, isAdmin]
@@ -814,6 +957,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
+      const { saveAgencyContractToFirestore } = await import(
+        '../services/agencyFirestoreService'
+      );
       await saveAgencyContractToFirestore(updated, user.uid);
       const ownerClient = agencyClients.find((c) => c.id === updated.clientId);
       if (ownerClient) {
@@ -830,6 +976,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setMockAgencyContracts((prev) => prev.filter((c) => c.id !== contractId));
         return;
       }
+      const { deleteAgencyContractFromFirestore } = await import(
+        '../services/agencyFirestoreService'
+      );
       await deleteAgencyContractFromFirestore(contractId);
     },
     [agencyContracts, user, isAdmin]
@@ -849,6 +998,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
+      const { saveAgencyInvoiceToFirestore } = await import('../services/agencyFirestoreService');
       await saveAgencyInvoiceToFirestore(updated, user.uid);
       const ownerClient = agencyClients.find((c) => c.id === updated.clientId);
       if (ownerClient) {
@@ -865,6 +1015,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setMockAgencyInvoices((prev) => prev.filter((i) => i.id !== invoiceId));
         return;
       }
+      const { deleteAgencyInvoiceFromFirestore } = await import(
+        '../services/agencyFirestoreService'
+      );
       await deleteAgencyInvoiceFromFirestore(invoiceId);
     },
     [agencyInvoices, user, isAdmin]
@@ -884,6 +1037,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
+      const { saveAgencyReferralToFirestore } = await import(
+        '../services/agencyFirestoreService'
+      );
       await saveAgencyReferralToFirestore(updated, user.uid);
       const ownerClient = agencyClients.find((c) => c.id === updated.referrerClientId);
       if (ownerClient) {
@@ -900,6 +1056,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setMockAgencyReferrals((prev) => prev.filter((r) => r.id !== referralId));
         return;
       }
+      const { deleteAgencyReferralFromFirestore } = await import(
+        '../services/agencyFirestoreService'
+      );
       await deleteAgencyReferralFromFirestore(referralId);
     },
     [agencyReferrals, user, isAdmin]
@@ -1144,15 +1303,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const resetMockData = useCallback(() => {
-    setMockSubmissions(getMockSubmissions(catalog));
-    setMockAiRuns(getMockAiRuns(lang));
-    setMockDemoSites(getMockDemoSites(catalog));
-    setMockDemoFeedbacks(getMockDemoFeedbacks(catalog));
-    const freshAgency = getMockAgencyData();
-    setMockAgencyClients(freshAgency.clients);
-    setMockAgencyContracts(freshAgency.contracts);
-    setMockAgencyInvoices(freshAgency.invoices);
-    setMockAgencyReferrals(freshAgency.referrals);
+    void Promise.all([
+      import('../data/mockData'),
+      import('../data/agencyDefaults'),
+      import('../services/analyticsService'),
+    ]).then(([mockMod, agencyMod, analyticsMod]) => {
+      setMockSubmissions(mockMod.getMockSubmissions(catalog));
+      setMockAiRuns(mockMod.getMockAiRuns(lang));
+      setMockDemoSites(mockMod.getMockDemoSites(catalog));
+      setMockDemoFeedbacks(mockMod.getMockDemoFeedbacks(catalog));
+      const freshAgency = agencyMod.getMockAgencyData();
+      setMockAgencyClients(freshAgency.clients);
+      setMockAgencyContracts(freshAgency.contracts);
+      setMockAgencyInvoices(freshAgency.invoices);
+      setMockAgencyReferrals(freshAgency.referrals);
+      setMockAnalyticsEvents(analyticsMod.getMockAnalyticsEvents());
+      setMockHydrated(true);
+    });
   }, [catalog, lang]);
 
   const buildShareableDemoUrl = useCallback(
@@ -1177,6 +1344,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       isAdmin,
+      ensureAuthInitialized,
       siteSettings,
       catalog,
       publicPlaybook,
@@ -1230,6 +1398,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       isAdmin,
+      ensureAuthInitialized,
       siteSettings,
       catalog,
       publicPlaybook,

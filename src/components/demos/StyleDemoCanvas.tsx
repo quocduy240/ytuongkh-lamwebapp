@@ -10,10 +10,11 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { DemoStyleId, Language } from '../../types/ideaForm';
+import { PUBLIC_IMAGE_ASSETS } from '../../utils/responsiveImages';
 
-const NAIL_SPA_HERO_IMG = '/src/assets/images/nail_spa_hero_1795374615141.jpg';
-const NAIL_SPA_GEL_IMG = '/src/assets/images/nail_spa_gel_art_1795374615701.jpg';
-const NAIL_SPA_RITUAL_IMG = '/src/assets/images/nail_spa_pedicure_ritual_1795374616314.jpg';
+const NAIL_SPA_HERO = PUBLIC_IMAGE_ASSETS.nailSpaHero;
+const NAIL_SPA_GEL = PUBLIC_IMAGE_ASSETS.nailSpaGelArt;
+const NAIL_SPA_RITUAL = PUBLIC_IMAGE_ASSETS.nailSpaPedicureRitual;
 
 interface StyleDemoCanvasProps {
   styleId: DemoStyleId;
@@ -793,7 +794,13 @@ function NailSpaBeautyDemo({ lang, compact }: { lang: Language; compact: boolean
             <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#EAE0D8] bg-[#F4ECE6] lg:h-full lg:aspect-auto">
               {!imgFailed.hero ? (
                 <img
-                  src={NAIL_SPA_HERO_IMG}
+                  src={NAIL_SPA_HERO.src}
+                  srcSet={NAIL_SPA_HERO.srcSet}
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  width={NAIL_SPA_HERO.width}
+                  height={NAIL_SPA_HERO.height}
+                  loading="lazy"
+                  decoding="async"
                   alt={
                     isEn
                       ? 'Sunlit minimalist nail salon and botanical spa interior'
@@ -818,7 +825,13 @@ function NailSpaBeautyDemo({ lang, compact }: { lang: Language; compact: boolean
             <div className="aspect-[4/3] w-full overflow-hidden bg-[#F4ECE6]">
               {!imgFailed.gel ? (
                 <img
-                  src={NAIL_SPA_GEL_IMG}
+                  src={NAIL_SPA_GEL.src}
+                  srcSet={NAIL_SPA_GEL.srcSet}
+                  sizes="(max-width: 640px) 100vw, 50vw"
+                  width={NAIL_SPA_GEL.width}
+                  height={NAIL_SPA_GEL.height}
+                  loading="lazy"
+                  decoding="async"
                   alt={isEn ? 'Sheer milky-rose Japanese gel manicure close-up' : 'Mẫu sơn gel Nhật tông hồng sữa đính ngọc trai mảnh'}
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed((prev) => ({ ...prev, gel: true }))}
@@ -849,7 +862,13 @@ function NailSpaBeautyDemo({ lang, compact }: { lang: Language; compact: boolean
             <div className="aspect-[4/3] w-full overflow-hidden bg-[#F4ECE6]">
               {!imgFailed.ritual ? (
                 <img
-                  src={NAIL_SPA_RITUAL_IMG}
+                  src={NAIL_SPA_RITUAL.src}
+                  srcSet={NAIL_SPA_RITUAL.srcSet}
+                  sizes="(max-width: 640px) 100vw, 50vw"
+                  width={NAIL_SPA_RITUAL.width}
+                  height={NAIL_SPA_RITUAL.height}
+                  loading="lazy"
+                  decoding="async"
                   alt={isEn ? 'Herbal eucalyptus soak and organic spa ritual' : 'Liệu trình ngâm thảo mộc khuynh diệp và chăm sóc tay chân'}
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed((prev) => ({ ...prev, ritual: true }))}

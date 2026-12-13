@@ -30,7 +30,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
-import { DEFAULT_ADMIN_SETTINGS } from '../../data/defaultConfig';
+import { DEFAULT_ADMIN_SETTINGS } from '../../data/adminDefaultConfig';
 import { ADMIN_EMAIL, signInAdminWithGoogle, signOutAdmin } from '../../lib/firebase';
 import { fetchCrmProjects } from '../../services/projectCrmService';
 import { fetchAdminRefinementOverview } from '../../services/refinementService';

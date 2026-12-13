@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -11,7 +11,12 @@ import {
 import { useAppContext } from '../context/AppContext';
 import { DEFAULT_COMPLETED_PROJECTS } from '../edge/portfolioScraperEngine';
 import type { CompletedWebProject } from '../types/ideaForm';
-import { CompletedProjectPreviewModal } from './CompletedProjectPreviewModal';
+
+const CompletedProjectPreviewModal = lazy(() =>
+  import('./CompletedProjectPreviewModal').then((m) => ({
+    default: m.CompletedProjectPreviewModal,
+  }))
+);
 
 interface CompletedProjectsSectionProps {
   onAdoptProjectForBrief: (project: CompletedWebProject) => void;
@@ -123,6 +128,10 @@ export function CompletedProjectsSection({
                       <img
                         src={project.faviconUrl}
                         alt=""
+                        width={14}
+                        height={14}
+                        loading="lazy"
+                        decoding="async"
                         className="h-3.5 w-3.5 shrink-0 rounded-xs bg-white/90 p-0.5 object-contain"
                       />
                     ) : (
@@ -231,15 +240,19 @@ export function CompletedProjectsSection({
         ))}
       </div>
 
-      {/* Professional Interactive Preview Frame Modal */}
-      <CompletedProjectPreviewModal
-        project={inspectingProject}
-        onClose={() => setInspectingProject(null)}
-        onAdoptForBrief={(proj) => {
-          setInspectingProject(null);
-          onAdoptProjectForBrief(proj);
-        }}
-      />
+      {/* Professional Interactive Preview Frame Modal (lazy-loaded on click) */}
+      {inspectingProject && (
+        <Suspense fallback={null}>
+          <CompletedProjectPreviewModal
+            project={inspectingProject}
+            onClose={() => setInspectingProject(null)}
+            onAdoptForBrief={(proj) => {
+              setInspectingProject(null);
+              onAdoptProjectForBrief(proj);
+            }}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

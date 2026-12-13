@@ -1,17 +1,11 @@
+import type { Unsubscribe } from 'firebase/firestore';
 import {
-  collection,
-  deleteDoc,
-  doc,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  Timestamp,
-  type Unsubscribe,
-} from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+  getFirebase,
+  getLoadedFirebase,
+  handleFirestoreError,
+  onFirebaseLoaded,
+  OperationType,
+} from '../lib/firebase';
 import { deleteCfRecord, postCfPublicAnalyticsEvent } from './cloudflareDataService';
 import {
   AnalyticsEventMeta,
@@ -80,6 +74,88 @@ let activeConfig: PublicAnalyticsConfig = {
 
 let loadedGa4Id = '';
 let loadedPlausibleDomain = '';
+
+interface QueuedFirestoreAnalyticsEvent {
+  eventId: string;
+  payload: {
+    eventType: AnalyticsEventType;
+    pagePath: string;
+    styleId: '' | DemoStyleId;
+    viewport: AnalyticsViewport;
+    language: Language;
+    source: AnalyticsSource;
+    sessionHash: string;
+    meta?: AnalyticsEventMeta;
+  };
+}
+
+const MAX_PENDING_FIRESTORE_ANALYTICS = 40;
+const pendingFirestoreAnalyticsQueue: QueuedFirestoreAnalyticsEvent[] = [];
+let analyticsFlushScheduled = false;
+let analyticsLoadedHookBound = false;
+
+function scheduleIdleAnalyticsFlush(): void {
+  if (analyticsFlushScheduled || pendingFirestoreAnalyticsQueue.length === 0) return;
+  if (!getLoadedFirebase()) return;
+  analyticsFlushScheduled = true;
+
+  const runFlush = () => {
+    analyticsFlushScheduled = false;
+    const loaded = getLoadedFirebase();
+    if (!loaded || pendingFirestoreAnalyticsQueue.length === 0) return;
+
+    const batch = pendingFirestoreAnalyticsQueue.splice(0, pendingFirestoreAnalyticsQueue.length);
+    void import('firebase/firestore')
+      .then((fsMod) =>
+        Promise.all(
+          batch.map((item) =>
+            fsMod
+              .setDoc(fsMod.doc(loaded.db, 'analytics_events', item.eventId), {
+                ...item.payload,
+                createdAt: fsMod.serverTimestamp(),
+              })
+              .catch(() => {
+                // Non-fatal mirror write
+              })
+          )
+        )
+      )
+      .catch(() => {
+        // Non-fatal
+      });
+  };
+
+  if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+    (
+      window as Window & {
+        requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number;
+      }
+    ).requestIdleCallback(runFlush, { timeout: 3000 });
+  } else {
+    setTimeout(runFlush, 1000);
+  }
+}
+
+function enqueueFirestoreAnalyticsEvent(item: QueuedFirestoreAnalyticsEvent): void {
+  pendingFirestoreAnalyticsQueue.push(item);
+  if (pendingFirestoreAnalyticsQueue.length > MAX_PENDING_FIRESTORE_ANALYTICS) {
+    pendingFirestoreAnalyticsQueue.shift();
+  }
+
+  if (getLoadedFirebase()) {
+    scheduleIdleAnalyticsFlush();
+    return;
+  }
+
+  // Only flush to Firestore AFTER Firebase is loaded by another user flow (Step 3 / Admin / Auth).
+  // Anonymous homepage visitors make ZERO Firestore SDK requests.
+  if (!analyticsLoadedHookBound) {
+    analyticsLoadedHookBound = true;
+    onFirebaseLoaded(() => {
+      scheduleIdleAnalyticsFlush();
+    });
+  }
+}
 
 function isDntActive(): boolean {
   try {
@@ -380,20 +456,19 @@ export function trackEvent(input: TrackEventInput): void {
     origin: 'firestore',
   });
 
-  // Persist to privacy-first first-party Firestore collection (non-blocking mirror)
-  void setDoc(doc(db, 'analytics_events', eventId), {
-    eventType: input.eventType,
-    pagePath,
-    styleId,
-    viewport,
-    language,
-    source,
-    sessionHash,
-    ...(sanitizedMeta ? { meta: sanitizedMeta } : {}),
-    createdAt: serverTimestamp(),
-  }).catch((error) => {
-    // Non-fatal for client UX so tracking never blocks form interaction
-    console.warn('Analytics event write skipped:', error instanceof Error ? error.message : String(error));
+  // Queue privacy-first Firestore mirror write; flushes via requestIdleCallback ONLY once Firebase is loaded
+  enqueueFirestoreAnalyticsEvent({
+    eventId,
+    payload: {
+      eventType: input.eventType,
+      pagePath,
+      styleId,
+      viewport,
+      language,
+      source,
+      sessionHash,
+      ...(sanitizedMeta ? { meta: sanitizedMeta } : {}),
+    },
   });
 }
 
@@ -606,9 +681,6 @@ export function trackHeroCtaClick(ctaId: string, language: Language = 'vi'): voi
 }
 
 function timestampToIso(ts: unknown): string {
-  if (ts instanceof Timestamp) {
-    return ts.toDate().toISOString();
-  }
   if (
     ts &&
     typeof ts === 'object' &&
@@ -624,35 +696,56 @@ export function subscribeAnalyticsEvents(
   onEvents: (events: AnalyticsEventRecord[]) => void
 ): Unsubscribe {
   const path = 'analytics_events';
-  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(500));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const list: AnalyticsEventRecord[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        const meta = sanitizeAnalyticsMeta(d.meta as Record<string, unknown> | undefined);
-        return {
-          id: docSnap.id,
-          eventType: VALID_EVENT_TYPES.includes(d.eventType as AnalyticsEventType)
-            ? (d.eventType as AnalyticsEventType)
-            : 'page_view',
-          pagePath: String(d.pagePath || '/'),
-          styleId: sanitizeStyleId(typeof d.styleId === 'string' ? d.styleId : ''),
-          viewport: sanitizeViewport(typeof d.viewport === 'string' ? d.viewport : ''),
-          language: d.language === 'en' ? 'en' : 'vi',
-          source: sanitizeSource(typeof d.source === 'string' ? d.source : 'app'),
-          sessionHash: String(d.sessionHash || 'anon'),
-          createdAt: timestampToIso(d.createdAt),
-          ...(meta ? { meta } : {}),
-          origin: 'firestore',
-        };
-      });
-      onEvents(list);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
-    }
-  );
+  let cancelled = false;
+  let innerUnsub: Unsubscribe | null = null;
+
+  void Promise.all([getFirebase(), import('firebase/firestore')])
+    .then(([{ db }, fsMod]) => {
+      if (cancelled) return;
+      const q = fsMod.query(
+        fsMod.collection(db, path),
+        fsMod.orderBy('createdAt', 'desc'),
+        fsMod.limit(500)
+      );
+      innerUnsub = fsMod.onSnapshot(
+        q,
+        (snapshot) => {
+          const list: AnalyticsEventRecord[] = snapshot.docs.map((docSnap) => {
+            const d = docSnap.data();
+            const meta = sanitizeAnalyticsMeta(d.meta as Record<string, unknown> | undefined);
+            return {
+              id: docSnap.id,
+              eventType: VALID_EVENT_TYPES.includes(d.eventType as AnalyticsEventType)
+                ? (d.eventType as AnalyticsEventType)
+                : 'page_view',
+              pagePath: String(d.pagePath || '/'),
+              styleId: sanitizeStyleId(typeof d.styleId === 'string' ? d.styleId : ''),
+              viewport: sanitizeViewport(typeof d.viewport === 'string' ? d.viewport : ''),
+              language: d.language === 'en' ? 'en' : 'vi',
+              source: sanitizeSource(typeof d.source === 'string' ? d.source : 'app'),
+              sessionHash: String(d.sessionHash || 'anon'),
+              createdAt: timestampToIso(d.createdAt),
+              ...(meta ? { meta } : {}),
+              origin: 'firestore',
+            };
+          });
+          onEvents(list);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, path);
+        }
+      );
+    })
+    .catch((error) => {
+      if (!cancelled) {
+        console.warn('Analytics subscription skipped:', error);
+      }
+    });
+
+  return () => {
+    cancelled = true;
+    innerUnsub?.();
+  };
 }
 
 export async function deleteAnalyticsEventFromFirestore(eventId: string): Promise<void> {
@@ -665,7 +758,8 @@ export async function deleteAnalyticsEventFromFirestore(eventId: string): Promis
     // Fallback
   }
   try {
-    await deleteDoc(doc(db, 'analytics_events', eventId));
+    const [{ db }, fsMod] = await Promise.all([getFirebase(), import('firebase/firestore')]);
+    await fsMod.deleteDoc(fsMod.doc(db, 'analytics_events', eventId));
   } catch (error) {
     if (!cfDeleted) {
       handleFirestoreError(error, OperationType.DELETE, path);

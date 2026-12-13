@@ -9,28 +9,21 @@ import {
   Send,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { BeforeAfterSlider } from './components/BeforeAfterSlider';
-import { CompletedProjectsSection } from './components/CompletedProjectsSection';
+import { AnimatePresence, m } from 'motion/react';
 import { FloatingContactButtons } from './components/FloatingContactButtons';
 import { Footer } from './components/Footer';
 import { FrontendCustomBlocks } from './components/FrontendCustomBlocks';
 import { Header } from './components/Header';
 import { HeroSection, type SolutionNeedId } from './components/HeroSection';
-import { IcebergArchitectureSection } from './components/IcebergArchitectureSection';
-import { MetricStripAndProcess } from './components/MetricStripAndProcess';
-import { PlaybookDrawer } from './components/PlaybookDrawer';
 import { SeasonalAtmosphereCanvas } from './components/SeasonalAtmosphereCanvas';
-import { SeasonalThemeControl } from './components/SeasonalThemeControl';
 import { type SeoActiveView, useSeoHead } from './components/SeoHeadManager';
 import { Step1BasicInfo } from './components/Step1BasicInfo';
-import { Step2ExtendedInfo } from './components/Step2ExtendedInfo';
-import { Step3ReviewConfirm } from './components/Step3ReviewConfirm';
-import { ThankYouView } from './components/ThankYouView';
+import { ViewportDeferredSection } from './components/ViewportDeferredSection';
 import { submitToWebhook } from './config/webhook';
 import { useAppContext } from './context/AppContext';
+import { useCorePlatform } from './context/CorePlatformContext';
 import { SeasonThemeProvider } from './context/SeasonThemeContext';
-import { getMockIdeaFormData } from './data/mockData';
+import { getFirebase, prefetchFirebase } from './lib/firebase';
 import {
   trackFormStart,
   trackFormStepComplete,
@@ -42,44 +35,97 @@ import {
   trackPageView,
 } from './services/analyticsService';
 import { prepareSubmissionAtEdge } from './services/edgeApiService';
-import { createSubmissionInFirestore } from './services/firestoreService';
 
-// Lazy-load heavy Admin Portal & 5 Interactive Demos so Client Intake initial load stays ultra-fast
+// Lazy-load heavy routes, modals, below-the-fold sections, and secondary form steps
 const AdminPortal = lazy(() =>
-  import('./components/admin/AdminPortal').then((m) => ({ default: m.AdminPortal }))
+  import('./components/admin/AdminPortal').then((mod) => ({ default: mod.AdminPortal }))
 );
 const DemoShowcaseModal = lazy(() =>
-  import('./components/demos/DemoShowcaseModal').then((m) => ({ default: m.DemoShowcaseModal }))
+  import('./components/demos/DemoShowcaseModal').then((mod) => ({
+    default: mod.DemoShowcaseModal,
+  }))
 );
 const StandaloneDemoPage = lazy(() =>
-  import('./components/demos/StandaloneDemoPage').then((m) => ({ default: m.StandaloneDemoPage }))
+  import('./components/demos/StandaloneDemoPage').then((mod) => ({
+    default: mod.StandaloneDemoPage,
+  }))
 );
 const ClientCustomDemoPage = lazy(() =>
-  import('./components/demos/ClientCustomDemoPage').then((m) => ({
-    default: m.ClientCustomDemoPage,
+  import('./components/demos/ClientCustomDemoPage').then((mod) => ({
+    default: mod.ClientCustomDemoPage,
   }))
 );
 const ClientPortalPage = lazy(() =>
-  import('./components/client/ClientPortalPage').then((m) => ({
-    default: m.ClientPortalPage,
+  import('./components/client/ClientPortalPage').then((mod) => ({
+    default: mod.ClientPortalPage,
   }))
 );
 const DealRoomPage = lazy(() =>
-  import('./components/client/DealRoomPage').then((m) => ({
-    default: m.DealRoomPage,
+  import('./components/client/DealRoomPage').then((mod) => ({
+    default: mod.DealRoomPage,
   }))
 );
 const CoreLiveWorkspacePage = lazy(() =>
-  import('./components/core/CoreLiveWorkspacePage').then((m) => ({
-    default: m.CoreLiveWorkspacePage,
+  import('./components/core/CoreLiveWorkspacePage').then((mod) => ({
+    default: mod.CoreLiveWorkspacePage,
   }))
 );
 const CmsArticleDetailPage = lazy(() =>
-  import('./components/core/CmsArticleDetailPage').then((m) => ({
-    default: m.CmsArticleDetailPage,
+  import('./components/core/CmsArticleDetailPage').then((mod) => ({
+    default: mod.CmsArticleDetailPage,
   }))
 );
-import { PublicCaseStudiesStrip } from './components/PublicCaseStudiesStrip';
+const CompletedProjectsSection = lazy(() =>
+  import('./components/CompletedProjectsSection').then((mod) => ({
+    default: mod.CompletedProjectsSection,
+  }))
+);
+const BeforeAfterSlider = lazy(() =>
+  import('./components/BeforeAfterSlider').then((mod) => ({
+    default: mod.BeforeAfterSlider,
+  }))
+);
+const IcebergArchitectureSection = lazy(() =>
+  import('./components/IcebergArchitectureSection').then((mod) => ({
+    default: mod.IcebergArchitectureSection,
+  }))
+);
+const MetricStripAndProcess = lazy(() =>
+  import('./components/MetricStripAndProcess').then((mod) => ({
+    default: mod.MetricStripAndProcess,
+  }))
+);
+const PublicCaseStudiesStrip = lazy(() =>
+  import('./components/PublicCaseStudiesStrip').then((mod) => ({
+    default: mod.PublicCaseStudiesStrip,
+  }))
+);
+const Step2ExtendedInfo = lazy(() =>
+  import('./components/Step2ExtendedInfo').then((mod) => ({
+    default: mod.Step2ExtendedInfo,
+  }))
+);
+const Step3ReviewConfirm = lazy(() =>
+  import('./components/Step3ReviewConfirm').then((mod) => ({
+    default: mod.Step3ReviewConfirm,
+  }))
+);
+const ThankYouView = lazy(() =>
+  import('./components/ThankYouView').then((mod) => ({
+    default: mod.ThankYouView,
+  }))
+);
+const PlaybookDrawer = lazy(() =>
+  import('./components/PlaybookDrawer').then((mod) => ({
+    default: mod.PlaybookDrawer,
+  }))
+);
+const SeasonalThemeControl = lazy(() =>
+  import('./components/SeasonalThemeControl').then((mod) => ({
+    default: mod.SeasonalThemeControl,
+  }))
+);
+
 import type { CoreWorkspaceTab } from './components/core/CoreLiveWorkspacePage';
 import {
   CompletedWebProject,
@@ -93,9 +139,7 @@ import {
 } from './types/ideaForm';
 import type { DemoTemplateDefinition, DemoTemplateId } from './types/demoSandbox';
 import type { AiIntakeAutofillFields } from './types/refinement';
-import { ALL_DEMO_TEMPLATE_IDS, DEMO_TEMPLATE_REGISTRY } from './data/demoTemplates';
 import { computeInstantPackageEstimate } from './utils/packageEstimator';
-import { generateAIStudioPrompt, generateRequestCode } from './utils/promptGenerator';
 import { resolveFirstErrorKey, scrollToFirstError } from './utils/scrollToFirstError';
 import { hasErrors, validateStep1, validateStep2, validateStep3 } from './utils/validation';
 
@@ -124,7 +168,27 @@ function loadCooldownFromStorage(): CooldownMeta | null {
   }
 }
 
-const VALID_DEMO_TEMPLATES: DemoTemplateId[] = ALL_DEMO_TEMPLATE_IDS;
+const DEMO_TEMPLATE_BASE_STYLE_MAP: Record<DemoTemplateId, DemoStyleId> = {
+  minimal_modern: 'minimal_modern',
+  luxury_premium: 'luxury_premium',
+  corporate_pro: 'corporate_pro',
+  real_estate_luxury: 'luxury_premium',
+  interior_studio: 'minimal_modern',
+  tech_dark: 'tech_dark',
+  fashion_ecommerce: 'luxury_premium',
+  retail_electronics: 'corporate_pro',
+  organic_store: 'friendly_creative',
+  resort_hotel: 'luxury_premium',
+  travel_homestay: 'friendly_creative',
+  friendly_creative: 'friendly_creative',
+  nail_spa_beauty: 'nail_spa_beauty',
+  medical_clinic_pro: 'corporate_pro',
+  edtech_academy: 'minimal_modern',
+};
+
+const VALID_DEMO_TEMPLATES: DemoTemplateId[] = Object.keys(
+  DEMO_TEMPLATE_BASE_STYLE_MAP
+) as DemoTemplateId[];
 
 function loadDraftFromStorage(): IdeaFormData {
   try {
@@ -306,6 +370,7 @@ export default function App() {
     setLang,
     t,
     isAdmin,
+    ensureAuthInitialized,
     siteSettings,
     catalog,
     publicPlaybook,
@@ -313,6 +378,7 @@ export default function App() {
     edgeStatus,
     buildShareableDemoUrl,
   } = useAppContext();
+  const { ensureCoreHydrated } = useCorePlatform();
 
   const [formData, setFormData] = useState<IdeaFormData>(() => {
     const draft = loadDraftFromStorage();
@@ -418,7 +484,7 @@ export default function App() {
     lastTrackedPageRef.current = trackKey;
     trackPageView(pagePath, lang, {
       styleId: standaloneDemoStyle
-        ? DEMO_TEMPLATE_REGISTRY[standaloneDemoStyle]?.baseStyleId
+        ? DEMO_TEMPLATE_BASE_STYLE_MAP[standaloneDemoStyle]
         : undefined,
       source: standaloneDemoStyle ? 'standalone' : activeClientPortalToken ? 'portal' : 'app',
     });
@@ -431,6 +497,33 @@ export default function App() {
     currentStep,
     lang,
   ]);
+
+  // Warm up Firebase SDK quietly when visitor reaches Step 3 (before clicking Submit)
+  useEffect(() => {
+    if (currentStep === 3 && !submittedRecord) {
+      prefetchFirebase();
+    }
+  }, [currentStep, submittedRecord]);
+
+  // Ensure Firebase Auth is initialized when entering Admin / Core / Client / Deal views
+  useEffect(() => {
+    if (isAdminView || activeCoreTab || activeClientPortalToken || activeDealRoomToken) {
+      void ensureAuthInitialized();
+    }
+  }, [
+    isAdminView,
+    activeCoreTab,
+    activeClientPortalToken,
+    activeDealRoomToken,
+    ensureAuthInitialized,
+  ]);
+
+  // Ensure Core D1 + 60-article defaults pack hydrates only when Admin / Core / Articles are active
+  useEffect(() => {
+    if (isAdminView || activeCoreTab || articleRoute.active) {
+      ensureCoreHydrated();
+    }
+  }, [isAdminView, activeCoreTab, articleRoute.active, ensureCoreHydrated]);
 
   const cooldownHours = Math.max(
     0,
@@ -1104,6 +1197,7 @@ export default function App() {
     }
 
     setIsSubmitting(true);
+    const { generateAIStudioPrompt, generateRequestCode } = await import('./utils/promptGenerator');
     const requestCode = generateRequestCode();
     const submittedAt = new Date().toISOString();
     const uploadedAssetsMeta = formData.uploadedAssets.map((a) => ({
@@ -1238,11 +1332,15 @@ export default function App() {
       return;
     }
 
-    // Layer 3: Persist lightweight metadata & encrypted PII envelope to Firestore (never base64 images)
+    // Layer 3: Persist lightweight metadata & encrypted PII envelope to D1 + lazy Firestore mirror
     let firestoreDocId = requestCode;
     let source: 'firestore' | 'local' = 'firestore';
     try {
-      firestoreDocId = await createSubmissionInFirestore(
+      const [, fsService] = await Promise.all([
+        getFirebase().catch(() => null),
+        import('./services/firestoreService'),
+      ]);
+      firestoreDocId = await fsService.createSubmissionInFirestore(
         requestCode,
         lang,
         formData,
@@ -1443,18 +1541,20 @@ export default function App() {
   };
 
   const handleQuickTestMockData = () => {
-    setFormData(getMockIdeaFormData(lang));
-    setErrors({});
-    setSubmittedRecord(null);
-    setCurrentStep(1);
-    setIsAdminView(false);
-    syncUrlParams({ admin: false, demo: null });
-    showToast(
-      lang === 'en'
-        ? 'Mock data populated across all 3 steps.'
-        : 'Đã điền dữ liệu mẫu cho cả 3 bước để kiểm thử nhanh.'
-    );
-    window.setTimeout(scrollToFormTop, 120);
+    void import('./data/mockData').then(({ getMockIdeaFormData }) => {
+      setFormData(getMockIdeaFormData(lang));
+      setErrors({});
+      setSubmittedRecord(null);
+      setCurrentStep(1);
+      setIsAdminView(false);
+      syncUrlParams({ admin: false, demo: null });
+      showToast(
+        lang === 'en'
+          ? 'Mock data populated across all 3 steps.'
+          : 'Đã điền dữ liệu mẫu cho cả 3 bước để kiểm thử nhanh.'
+      );
+      window.setTimeout(scrollToFormTop, 120);
+    });
   };
 
   // ROUTE 0: Bespoke Client Custom Demo Page (demoweb-<id>.duyvo.win or /preview/<demoId> or ?preview=<demoId>)
@@ -1535,7 +1635,7 @@ export default function App() {
 
         <AnimatePresence>
           {toastMessage && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: -12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
@@ -1545,7 +1645,7 @@ export default function App() {
               className="no-print fixed top-16 right-4 z-[65] max-w-sm rounded-xl bg-[#0B192C] px-4 py-3 text-xs font-medium text-white shadow-xl"
             >
               {toastMessage}
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </Suspense>
@@ -1662,7 +1762,7 @@ export default function App() {
 
         <AnimatePresence>
           {toastMessage && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
@@ -1672,7 +1772,7 @@ export default function App() {
               className="no-print fixed bottom-5 right-5 z-50 max-w-sm rounded-lg bg-[#0B192C] px-4 py-3 text-xs font-medium text-white shadow-lg"
             >
               {toastMessage}
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </Suspense>
@@ -1748,16 +1848,24 @@ export default function App() {
 
           <FrontendCustomBlocks placement="after_hero" onFallbackAction={scrollToFormTop} />
 
-          {/* Phase 1.1: Build Immediate Visual Trust BEFORE Intake Form */}
+          {/* Phase 1.1: Build Immediate Visual Trust BEFORE Intake Form (Deferred near viewport) */}
           {siteSettings.frontendCms?.sectionVisibility?.showCompletedProjects !== false && (
             <>
-              <CompletedProjectsSection
-                onAdoptProjectForBrief={handleAdoptCompletedProjectForBrief}
-              />
+              <ViewportDeferredSection minHeight={640} anchorIds={['du-an-da-lam', 'du-an']}>
+                <Suspense fallback={<div style={{ minHeight: '640px' }} aria-hidden="true" />}>
+                  <CompletedProjectsSection
+                    onAdoptProjectForBrief={handleAdoptCompletedProjectForBrief}
+                  />
+                </Suspense>
+              </ViewportDeferredSection>
 
-              <BeforeAfterSlider
-                onActionClick={() => handleSelectSolutionNeed('upgrade_existing')}
-              />
+              <ViewportDeferredSection minHeight={520} anchorIds={['so-sanh-nang-cap']}>
+                <Suspense fallback={<div style={{ minHeight: '520px' }} aria-hidden="true" />}>
+                  <BeforeAfterSlider
+                    onActionClick={() => handleSelectSolutionNeed('upgrade_existing')}
+                  />
+                </Suspense>
+              </ViewportDeferredSection>
             </>
           )}
 
@@ -1765,7 +1873,11 @@ export default function App() {
 
           {/* 3/7 Iceberg Architecture: Show 7/10 Operational Depth Behind 3/10 UI */}
           {siteSettings.frontendCms?.sectionVisibility?.showIceberg !== false && (
-            <IcebergArchitectureSection onStartForm={scrollToFormTop} />
+            <ViewportDeferredSection minHeight={580} anchorIds={['tang-bang-kien-truc']}>
+              <Suspense fallback={<div style={{ minHeight: '580px' }} aria-hidden="true" />}>
+                <IcebergArchitectureSection onStartForm={scrollToFormTop} />
+              </Suspense>
+            </ViewportDeferredSection>
           )}
 
           {/* Crisp Bright Studio Intake Card */}
@@ -2026,28 +2138,36 @@ export default function App() {
 
               <AnimatePresence mode="wait">
                 {submittedRecord ? (
-                  <motion.div
+                  <m.div
                     key="thank-you"
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                   >
-                    <ThankYouView
-                      record={submittedRecord}
-                      cooldownRemainingMs={cooldownRemainingMs}
-                      cooldownHours={cooldownHours}
-                      onCreateNew={handleCreateNew}
-                      onOpenPlaybook={() => setIsPlaybookOpen(true)}
-                      onOpenClientPortal={(token) => {
-                        setActiveClientPortalToken(token);
-                        syncUrlParams({ client: token });
-                        window.scrollTo({ top: 0 });
-                      }}
-                    />
-                  </motion.div>
+                    <Suspense
+                      fallback={
+                        <div className="flex min-h-[280px] items-center justify-center">
+                          <Loader2 className="h-5 w-5 animate-spin text-[#0B192C]" />
+                        </div>
+                      }
+                    >
+                      <ThankYouView
+                        record={submittedRecord}
+                        cooldownRemainingMs={cooldownRemainingMs}
+                        cooldownHours={cooldownHours}
+                        onCreateNew={handleCreateNew}
+                        onOpenPlaybook={() => setIsPlaybookOpen(true)}
+                        onOpenClientPortal={(token) => {
+                          setActiveClientPortalToken(token);
+                          syncUrlParams({ client: token });
+                          window.scrollTo({ top: 0 });
+                        }}
+                      />
+                    </Suspense>
+                  </m.div>
                 ) : (
-                  <motion.div
+                  <m.div
                     key={`step-${currentStep}`}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -2067,36 +2187,52 @@ export default function App() {
                       />
                     )}
                     {currentStep === 2 && (
-                      <Step2ExtendedInfo
-                        data={formData}
-                        errors={errors}
-                        onChange={handleFieldChange}
-                        onPreviewDemo={(sid) => setModalDemoStyle(sid)}
-                        onNotify={showToast}
-                      />
+                      <Suspense
+                        fallback={
+                          <div className="flex min-h-[360px] items-center justify-center">
+                            <Loader2 className="h-5 w-5 animate-spin text-[#0B192C]" />
+                          </div>
+                        }
+                      >
+                        <Step2ExtendedInfo
+                          data={formData}
+                          errors={errors}
+                          onChange={handleFieldChange}
+                          onPreviewDemo={(sid) => setModalDemoStyle(sid)}
+                          onNotify={showToast}
+                        />
+                      </Suspense>
                     )}
                     {currentStep === 3 && (
-                      <Step3ReviewConfirm
-                        data={formData}
-                        errors={errors}
-                        isSubmitting={isSubmitting}
-                        submitError={submitError}
-                        cooldownRemainingMs={cooldownRemainingMs}
-                        cooldownHours={cooldownHours}
-                        honeypotValue={honeypotValue}
-                        onHoneypotChange={setHoneypotValue}
-                        onTurnstileToken={setTurnstileToken}
-                        onChange={handleFieldChange}
-                        onJumpToStep={(step) => {
-                          setErrors({});
-                          setSubmitError(null);
-                          setCurrentStep(step);
-                          scrollToFormTop();
-                        }}
-                        onSubmit={() => void handleSubmit()}
-                      />
+                      <Suspense
+                        fallback={
+                          <div className="flex min-h-[360px] items-center justify-center">
+                            <Loader2 className="h-5 w-5 animate-spin text-[#0B192C]" />
+                          </div>
+                        }
+                      >
+                        <Step3ReviewConfirm
+                          data={formData}
+                          errors={errors}
+                          isSubmitting={isSubmitting}
+                          submitError={submitError}
+                          cooldownRemainingMs={cooldownRemainingMs}
+                          cooldownHours={cooldownHours}
+                          honeypotValue={honeypotValue}
+                          onHoneypotChange={setHoneypotValue}
+                          onTurnstileToken={setTurnstileToken}
+                          onChange={handleFieldChange}
+                          onJumpToStep={(step) => {
+                            setErrors({});
+                            setSubmitError(null);
+                            setCurrentStep(step);
+                            scrollToFormTop();
+                          }}
+                          onSubmit={() => void handleSubmit()}
+                        />
+                      </Suspense>
                     )}
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
 
@@ -2137,20 +2273,31 @@ export default function App() {
         </section>
           )}
 
-        <MetricStripAndProcess
-          onOpenTemplate={(templateId) => {
-            setStandaloneDemoStyle(templateId);
-            syncUrlParams({ demo: templateId });
-            window.scrollTo({ top: 0 });
-          }}
-          onSelectTemplateForBrief={handleSelectTemplateForBrief}
-          onCopyTemplateLink={(templateId) => void handleCopyTemplateLink(templateId)}
-          onStartForm={scrollToFormTop}
-          onSelectSolutionNeed={handleSelectSolutionNeed}
-        />
+        <ViewportDeferredSection
+          minHeight={960}
+          anchorIds={['thong-ke', 'kho-mau', 'quy-trinh', 'ho-tro']}
+        >
+          <Suspense fallback={<div style={{ minHeight: '960px' }} aria-hidden="true" />}>
+            <MetricStripAndProcess
+              onOpenTemplate={(templateId) => {
+                setStandaloneDemoStyle(templateId);
+                syncUrlParams({ demo: templateId });
+                window.scrollTo({ top: 0 });
+              }}
+              onSelectTemplateForBrief={handleSelectTemplateForBrief}
+              onCopyTemplateLink={(templateId) => void handleCopyTemplateLink(templateId)}
+              onStartForm={scrollToFormTop}
+              onSelectSolutionNeed={handleSelectSolutionNeed}
+            />
+          </Suspense>
+        </ViewportDeferredSection>
 
         {siteSettings.frontendCms?.sectionVisibility?.showPublicCaseStudies !== false && (
-          <PublicCaseStudiesStrip />
+          <ViewportDeferredSection minHeight={440} anchorIds={['case-study', 'du-an-thuc-te']}>
+            <Suspense fallback={<div style={{ minHeight: '440px' }} aria-hidden="true" />}>
+              <PublicCaseStudiesStrip />
+            </Suspense>
+          </ViewportDeferredSection>
         )}
 
         <FrontendCustomBlocks placement="before_footer" onFallbackAction={scrollToFormTop} />
@@ -2180,14 +2327,18 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Contextual Step Playbook Drawer */}
-      <PlaybookDrawer
-        isOpen={isPlaybookOpen}
-        mode="frontend"
-        guide={publicPlaybook.pages[activePlaybookKey]}
-        onClose={() => setIsPlaybookOpen(false)}
-        onOpenDemo={(sid) => setModalDemoStyle(sid)}
-      />
+      {/* Contextual Step Playbook Drawer (Lazy Loaded when opened) */}
+      {isPlaybookOpen && (
+        <Suspense fallback={null}>
+          <PlaybookDrawer
+            isOpen={isPlaybookOpen}
+            mode="frontend"
+            guide={publicPlaybook.pages[activePlaybookKey]}
+            onClose={() => setIsPlaybookOpen(false)}
+            onOpenDemo={(sid) => setModalDemoStyle(sid)}
+          />
+        </Suspense>
+      )}
 
       {/* Smartphone Thumb-Zone Sticky Action Bar (Context-aware CTA outside form, step navigation inside form) */}
       {!submittedRecord && (
@@ -2314,8 +2465,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Compact, Refined 4-Season Switcher Control (Admin-only so guest thumb-zone stays uncluttered) */}
-      {isAdmin && <SeasonalThemeControl hasMobileBottomBar={!submittedRecord} />}
+      {/* Compact, Refined 4-Season Switcher Control (Admin-only, lazy loaded) */}
+      {isAdmin && (
+        <Suspense fallback={null}>
+          <SeasonalThemeControl hasMobileBottomBar={!submittedRecord} />
+        </Suspense>
+      )}
 
       {/* Floating Zalo / Call Contact Buttons (hidden while DemoShowcaseModal or PlaybookDrawer is open) */}
       {!modalDemoStyle && !isPlaybookOpen && (
@@ -2325,7 +2480,7 @@ export default function App() {
       {/* Non-overlapping Responsive Toast Notification (Full-width balanced on Mobile, Top-Right on Desktop) */}
       <AnimatePresence>
         {toastMessage && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
@@ -2335,7 +2490,7 @@ export default function App() {
             className="no-print fixed top-16 inset-x-3.5 sm:inset-x-auto sm:right-4 z-[65] sm:max-w-sm rounded-xl bg-[#0B192C] px-4 py-3 text-xs font-medium leading-relaxed text-white shadow-xl"
           >
             {toastMessage}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

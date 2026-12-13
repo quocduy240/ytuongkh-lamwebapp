@@ -2,7 +2,7 @@
  * Admin Bearer API client for Backend Web-Project Lifecycle 360° CRM & Unified Timeline.
  */
 
-import { auth } from '../lib/firebase';
+import { getFirebaseIdToken } from '../lib/firebase';
 import type {
   ProjectCrmDetailResponse,
   ProjectCrmListResponse,
@@ -16,7 +16,7 @@ import type {
 } from '../types/projectCrm';
 
 async function getAdminAuthHeaders(): Promise<HeadersInit> {
-  const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+  const token = (await getFirebaseIdToken(false)) || '';
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),

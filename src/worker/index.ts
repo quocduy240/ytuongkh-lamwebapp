@@ -122,6 +122,17 @@ export default {
     // Cloudflare Edge HTMLRewriter: first-byte SEO injection + active 4-season Zero-FOUC injection
     const contentType = mutableHeaders.get('content-type') || '';
     const isHtmlResponse = isDocumentRequest && contentType.includes('text/html');
+    const isHashedViteAsset =
+      assetResponse.status === 200 &&
+      !isHtmlResponse &&
+      url.pathname.startsWith('/assets/');
+
+    if (isHashedViteAsset) {
+      mutableHeaders.set('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (isHtmlResponse) {
+      mutableHeaders.set('Cache-Control', 'no-cache');
+    }
+
     if (isHtmlResponse && typeof HTMLRewriter === 'function') {
       try {
         const edgeStartMs = Date.now();

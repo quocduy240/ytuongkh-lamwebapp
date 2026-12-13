@@ -5,7 +5,7 @@
  * ZERO Firestore database dependency.
  */
 
-import { auth } from '../lib/firebase';
+import { getFirebaseIdToken } from '../lib/firebase';
 import type {
   CloudflareDbEngineMode,
   CoreCmsPost,
@@ -24,16 +24,9 @@ const LOCAL_WORKSPACE_KEY = 'duyvo_core_guest_workspace_v1';
 async function getBearerHeaders(includeJson = false): Promise<Record<string, string>> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (includeJson) headers['Content-Type'] = 'application/json';
-  const currentUser = auth.currentUser;
-  if (currentUser) {
-    try {
-      const token = await currentUser.getIdToken();
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
-      }
-    } catch {
-      // Proceed without token for public endpoints
-    }
+  const token = await getFirebaseIdToken(false);
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
   return headers;
 }

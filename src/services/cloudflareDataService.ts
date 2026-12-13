@@ -4,7 +4,7 @@
  * Uses Firebase ID Token strictly as the verified Admin authentication Bearer token.
  */
 
-import { auth } from '../lib/firebase';
+import { getFirebaseIdToken } from '../lib/firebase';
 import type {
   CoreCmsPost,
   CorePluginDescriptor,
@@ -91,7 +91,7 @@ export function emitCfDataEvent(event: {
 async function getBearerHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   try {
-    const token = await auth.currentUser?.getIdToken();
+    const token = await getFirebaseIdToken(false);
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }

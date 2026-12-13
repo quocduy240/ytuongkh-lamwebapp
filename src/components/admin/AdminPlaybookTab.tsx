@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Loader2, RefreshCw, RotateCcw, Save } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
-import { DEFAULT_ADMIN_SETTINGS, DEFAULT_PUBLIC_PLAYBOOK } from '../../data/defaultConfig';
+import { DEFAULT_ADMIN_SETTINGS } from '../../data/adminDefaultConfig';
+import { DEFAULT_PUBLIC_PLAYBOOK } from '../../data/defaultConfig';
 import { saveAdminSettingsDoc, savePublicConfigDoc } from '../../services/firestoreService';
 import {
   AdminIntegrationsSettings,

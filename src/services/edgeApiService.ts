@@ -1,4 +1,4 @@
-import { auth } from '../lib/firebase';
+import { getFirebaseIdToken } from '../lib/firebase';
 import {
   AiAgentId,
   AiOrchestrationConfig,
@@ -29,11 +29,10 @@ import type {
 } from './agent/schemas';
 
 async function getAdminBearerHeader(): Promise<Record<string, string>> {
-  const user = auth.currentUser;
-  if (!user) {
+  const token = await getFirebaseIdToken(true);
+  if (!token) {
     throw new Error('Admin sign-in is required for this action.');
   }
-  const token = await user.getIdToken();
   return {
     Authorization: `Bearer ${token}`,
   };
@@ -99,13 +98,9 @@ export async function prepareSubmissionAtEdge(payload: {
   };
 }): Promise<PrepareSubmissionEdgeResponse> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (auth.currentUser) {
-    try {
-      const token = await auth.currentUser.getIdToken();
-      headers.Authorization = `Bearer ${token}`;
-    } catch {
-      // Proceed as standard public visitor
-    }
+  const token = await getFirebaseIdToken(false);
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
 
   const resp = await fetch('/api/security/prepare-submission', {
@@ -175,13 +170,9 @@ export async function dispatchWebhookViaEdgeProxy(params: {
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (auth.currentUser) {
-      try {
-        const token = await auth.currentUser.getIdToken();
-        headers.Authorization = `Bearer ${token}`;
-      } catch {
-        // Proceed without admin token for public client submissions
-      }
+    const token = await getFirebaseIdToken(false);
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
     }
     const resp = await fetch('/api/webhook/proxy', {
       method: 'POST',

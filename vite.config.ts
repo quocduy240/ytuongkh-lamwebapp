@@ -4,11 +4,69 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
   return {
+    define:
+      command === 'build'
+        ? { 'process.env.NODE_ENV': JSON.stringify('production') }
+        : undefined,
     plugins: [
       react(),
       tailwindcss(),
+      // Injects <link rel="preload" as="image"> for Hero slide 0 WebP (desktop + 800w mobile srcSet)
+      // into dist/index.html so the browser fetches the LCP image at highest priority before JS executes.
+      {
+        name: 'inject-hero-lcp-preload',
+        apply: 'build',
+        transformIndexHtml: {
+          order: 'post',
+          handler(html, ctx) {
+            const bundle = ctx.bundle;
+            if (!bundle) {
+              return html;
+            }
+            const assetFiles = Object.keys(bundle);
+            const heroFull = assetFiles.find(
+              (f) =>
+                f.includes('hero_slide_infinite_build_1796448073080') &&
+                !f.includes('-800w') &&
+                f.endsWith('.webp')
+            );
+            const heroMobile = assetFiles.find(
+              (f) =>
+                f.includes('hero_slide_infinite_build_1796448073080-800w') &&
+                f.endsWith('.webp')
+            );
+            if (!heroFull) {
+              return html;
+            }
+            const fullHref = `/${heroFull.replace(/^\/+/, '')}`;
+            const mobileHref = heroMobile ? `/${heroMobile.replace(/^\/+/, '')}` : null;
+            return {
+              html,
+              tags: [
+                {
+                  tag: 'link',
+                  attrs: {
+                    rel: 'preload',
+                    as: 'image',
+                    type: 'image/webp',
+                    href: fullHref,
+                    ...(mobileHref
+                      ? {
+                          imagesrcset: `${mobileHref} 800w, ${fullHref} 1376w`,
+                          imagesizes: '(max-width: 1024px) 100vw, 50vw',
+                        }
+                      : {}),
+                    fetchpriority: 'high',
+                  },
+                  injectTo: 'head',
+                },
+              ],
+            };
+          },
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -33,10 +91,29 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules/firebase')) return 'vendor-firebase';
-            if (id.includes('node_modules/motion')) return 'vendor-motion';
-            if (id.includes('node_modules/lucide-react')) return 'vendor-icons';
-            if (id.includes('node_modules/react')) return 'vendor-react';
+            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+              return 'vendor-firebase';
+            }
+            if (
+              id.includes('node_modules/recharts') ||
+              id.includes('node_modules/d3-') ||
+              id.includes('node_modules/victory-vendor')
+            ) {
+              return 'vendor-recharts';
+            }
+            if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) {
+              return 'vendor-motion';
+            }
+            if (id.includes('node_modules/lucide-react')) {
+              return 'vendor-icons';
+            }
+            if (
+              id.includes('node_modules/react/') ||
+              id.includes('node_modules/react-dom/') ||
+              id.includes('node_modules/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
             return undefined;
           },
         },

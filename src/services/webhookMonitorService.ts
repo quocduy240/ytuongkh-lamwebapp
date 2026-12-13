@@ -1,4 +1,4 @@
-import { auth } from '../lib/firebase';
+import { getFirebaseIdToken } from '../lib/firebase';
 import { SubmittedRecord, WebhookDeliveryMode } from '../types/ideaForm';
 
 export type WebhookProviderKind =
@@ -142,9 +142,8 @@ export async function fetchEdgeWebhookLogs(): Promise<{
   logs: WebhookDeliveryLogEntry[];
 }> {
   try {
-    const user = auth.currentUser;
-    if (!user) return { ok: false, logs: [] };
-    const token = await user.getIdToken();
+    const token = await getFirebaseIdToken(false);
+    if (!token) return { ok: false, logs: [] };
     const resp = await fetch('/api/webhook/logs', {
       method: 'GET',
       headers: {

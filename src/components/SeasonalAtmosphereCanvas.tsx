@@ -133,71 +133,109 @@ export function SeasonalAtmosphereCanvas() {
 
   useEffect(() => {
     if (!enabled || !particlesEnabled) return;
+    if (typeof window === 'undefined') return;
+
     const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     if (prefersReduced) return;
 
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    // Disable background canvas particles on low-core mobile/entry devices (<= 4 logical cores)
+    const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined;
+    if (typeof cores === 'number' && cores > 0 && cores <= 4) {
+      return;
+    }
 
+    let cancelled = false;
     let rafId = 0;
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    let particles = createParticles(width, height, activeSeason);
+    let idleId: number | null = null;
+    let fallbackTimer: number | null = null;
+    let cleanupRunning: (() => void) | null = null;
 
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
+    const startParticles = () => {
+      if (cancelled) return;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-    resize();
-    window.addEventListener('resize', resize, { passive: true });
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      const particles = createParticles(width, height, activeSeason);
 
-    let tick = 0;
-    const palette = SEASON_PARTICLE_COLORS[activeSeason];
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
 
-    const renderFrame = () => {
-      if (!document.hidden) {
-        tick += 0.012;
-        ctx.clearRect(0, 0, width, height);
+      resize();
+      window.addEventListener('resize', resize, { passive: true });
 
-        for (const p of particles) {
-          p.x += p.vx + Math.sin(tick + p.phase) * 0.28;
-          p.y += p.vy;
-          p.rot += p.vRot;
+      let tick = 0;
+      const palette = SEASON_PARTICLE_COLORS[activeSeason];
 
-          // Wrap smoothly around viewport edges
-          if (p.y > height + 24) {
-            p.y = -20;
-            p.x = Math.random() * width;
-          } else if (p.y < -24) {
-            p.y = height + 20;
-            p.x = Math.random() * width;
+      const renderFrame = () => {
+        if (cancelled) return;
+        if (!document.hidden) {
+          tick += 0.012;
+          ctx.clearRect(0, 0, width, height);
+
+          for (const p of particles) {
+            p.x += p.vx + Math.sin(tick + p.phase) * 0.28;
+            p.y += p.vy;
+            p.rot += p.vRot;
+
+            // Wrap smoothly around viewport edges
+            if (p.y > height + 24) {
+              p.y = -20;
+              p.x = Math.random() * width;
+            } else if (p.y < -24) {
+              p.y = height + 20;
+              p.x = Math.random() * width;
+            }
+            if (p.x > width + 24) p.x = -20;
+            if (p.x < -24) p.x = width + 20;
+
+            drawSeasonalParticle(ctx, p, activeSeason, palette[p.toneIdx]);
           }
-          if (p.x > width + 24) p.x = -20;
-          if (p.x < -24) p.x = width + 20;
-
-          drawSeasonalParticle(ctx, p, activeSeason, palette[p.toneIdx]);
         }
-      }
+        rafId = window.requestAnimationFrame(renderFrame);
+      };
+
       rafId = window.requestAnimationFrame(renderFrame);
+
+      cleanupRunning = () => {
+        window.cancelAnimationFrame(rafId);
+        window.removeEventListener('resize', resize);
+        ctx.clearRect(0, 0, width, height);
+      };
     };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+    // Start particle animation only after browser is idle so LCP & first paint stay unblocked
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof winWithIdle.requestIdleCallback === 'function') {
+      idleId = winWithIdle.requestIdleCallback(startParticles, { timeout: 2500 });
+    } else {
+      fallbackTimer = window.setTimeout(startParticles, 1200);
+    }
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
-      ctx.clearRect(0, 0, width, height);
+      cancelled = true;
+      if (idleId !== null && typeof winWithIdle.cancelIdleCallback === 'function') {
+        winWithIdle.cancelIdleCallback(idleId);
+      }
+      if (fallbackTimer !== null) {
+        window.clearTimeout(fallbackTimer);
+      }
+      cleanupRunning?.();
     };
   }, [enabled, activeSeason, particlesEnabled]);
 

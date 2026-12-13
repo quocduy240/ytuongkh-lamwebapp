@@ -10,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
-import { DEFAULT_ADMIN_SETTINGS } from '../../data/defaultConfig';
+import { DEFAULT_ADMIN_SETTINGS } from '../../data/adminDefaultConfig';
 import { generateSimulatedAiRun } from '../../data/mockData';
 import { executeCronDigestAtEdge } from '../../services/edgeApiService';
 import {

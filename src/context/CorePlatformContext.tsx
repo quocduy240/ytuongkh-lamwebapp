@@ -8,12 +8,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  CORE_PLUGIN_REGISTRY_DEFAULTS,
-  DEFAULT_CORE_CMS_POSTS,
-  DEFAULT_CORE_ORDERS,
-  DEFAULT_CORE_PRODUCTS,
-} from '../data/corePlatformDefaults';
 import { resolveUserRole, signInWithGooglePopup, signOutAdmin } from '../lib/firebase';
 import {
   createCoreOrderInD1,
@@ -105,10 +99,28 @@ interface CorePlatformContextValue {
   togglePluginEnabled: (pluginId: CorePluginDescriptor['id']) => Promise<void>;
   syncEdgeCacheNow: () => Promise<{ ok: boolean; kvPersisted?: boolean; error?: string }>;
   loadSampleCorePack: () => Promise<void>;
+  ensureCoreHydrated: () => void;
   isCommandPaletteOpen: boolean;
   setIsCommandPaletteOpen: (open: boolean) => void;
   isCartDrawerOpen: boolean;
   setIsCartDrawerOpen: (open: boolean) => void;
+}
+
+function shouldHydrateCoreOnInitialLoad(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const pathname = window.location.pathname.toLowerCase();
+    const params = new URLSearchParams(window.location.search);
+    return (
+      pathname.startsWith('/core') ||
+      pathname.startsWith('/bai-viet') ||
+      pathname.startsWith('/admin') ||
+      Boolean(params.get('core')) ||
+      params.get('admin') === 'true'
+    );
+  } catch {
+    return false;
+  }
 }
 
 const CorePlatformContext = createContext<CorePlatformContextValue | null>(null);
@@ -123,13 +135,11 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
   const [d1Plugins, setD1Plugins] = useState<CorePluginDescriptor[] | null>(null);
   const [d1Loaded, setD1Loaded] = useState(false);
 
-  const [localSamplePosts, setLocalSamplePosts] = useState<CoreCmsPost[]>(DEFAULT_CORE_CMS_POSTS);
-  const [localSampleProducts, setLocalSampleProducts] =
-    useState<CoreProduct[]>(DEFAULT_CORE_PRODUCTS);
-  const [localOrders, setLocalOrders] = useState<CoreOrder[]>(DEFAULT_CORE_ORDERS);
-  const [localPlugins, setLocalPlugins] = useState<CorePluginDescriptor[]>(
-    CORE_PLUGIN_REGISTRY_DEFAULTS
-  );
+  const [coreHydrated, setCoreHydrated] = useState<boolean>(() => shouldHydrateCoreOnInitialLoad());
+  const [localSamplePosts, setLocalSamplePosts] = useState<CoreCmsPost[]>([]);
+  const [localSampleProducts, setLocalSampleProducts] = useState<CoreProduct[]>([]);
+  const [localOrders, setLocalOrders] = useState<CoreOrder[]>([]);
+  const [localPlugins, setLocalPlugins] = useState<CorePluginDescriptor[]>([]);
 
   const [edgeTelemetry, setEdgeTelemetry] = useState<EdgeCacheTelemetry>({
     source: 'LOCAL-SEED',
@@ -147,6 +157,23 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
 
   const mergedOnSignInRef = useRef<string | null>(null);
+  const defaultsLoadedRef = useRef(false);
+
+  const ensureCoreHydrated = useCallback(() => {
+    setCoreHydrated(true);
+  }, []);
+
+  const loadDefaultsModule = useCallback(async () => {
+    const mod = await import('../data/corePlatformDefaults');
+    if (!defaultsLoadedRef.current) {
+      defaultsLoadedRef.current = true;
+      setLocalSamplePosts((prev) => (prev.length > 0 ? prev : mod.DEFAULT_CORE_CMS_POSTS));
+      setLocalSampleProducts((prev) => (prev.length > 0 ? prev : mod.DEFAULT_CORE_PRODUCTS));
+      setLocalOrders((prev) => (prev.length > 0 ? prev : mod.DEFAULT_CORE_ORDERS));
+      setLocalPlugins((prev) => (prev.length > 0 ? prev : mod.CORE_PLUGIN_REGISTRY_DEFAULTS));
+    }
+    return mod;
+  }, []);
 
   // Keyboard shortcut Ctrl+K / Cmd+K for Global Command Palette
   useEffect(() => {
@@ -198,10 +225,11 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
       // One-time Admin-authenticated idempotent bootstrap: if Cloudflare D1 has never been initialized yet,
       // materialize the initial articles/products/plugins as real editable/deletable D1 rows once.
       if (isAdmin && cmsRes.posts.length === 0 && prodRes.products.length === 0) {
+        const defaults = await loadDefaultsModule();
         const seeded = await ensureCoreD1Bootstrapped({
-          posts: DEFAULT_CORE_CMS_POSTS,
-          products: DEFAULT_CORE_PRODUCTS,
-          plugins: CORE_PLUGIN_REGISTRY_DEFAULTS,
+          posts: defaults.DEFAULT_CORE_CMS_POSTS,
+          products: defaults.DEFAULT_CORE_PRODUCTS,
+          plugins: defaults.CORE_PLUGIN_REGISTRY_DEFAULTS,
         });
         if (seeded.seededNow) {
           [cmsRes, prodRes, pluginsRes] = await Promise.all([
@@ -245,11 +273,21 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
       setD1Orders([]);
       setMemberWorkspace(null);
     }
-  }, [isAdmin, userRole]);
+  }, [isAdmin, userRole, loadDefaultsModule]);
 
+  // Activate Core hydration automatically when Admin, Member, or Command Palette opens
   useEffect(() => {
+    if (isAdmin || Boolean(user?.uid) || isCommandPaletteOpen) {
+      setCoreHydrated(true);
+    }
+  }, [isAdmin, user?.uid, isCommandPaletteOpen]);
+
+  // Only load the 60-article defaults pack & D1 feed once Core/Articles/Admin/CommandPalette is active
+  useEffect(() => {
+    if (!coreHydrated) return;
+    void loadDefaultsModule();
     void refreshFromCloudflareD1();
-  }, [refreshFromCloudflareD1, user?.uid]);
+  }, [coreHydrated, loadDefaultsModule, refreshFromCloudflareD1, user?.uid]);
 
   // Auto-merge local guest wishlist/history into Google Member Cloudflare D1 workspace on sign-in
   useEffect(() => {
@@ -632,23 +670,25 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
   );
 
   const loadSampleCorePack = useCallback(async () => {
-    setLocalSamplePosts(DEFAULT_CORE_CMS_POSTS);
-    setLocalSampleProducts(DEFAULT_CORE_PRODUCTS);
-    setLocalOrders(DEFAULT_CORE_ORDERS);
-    setLocalPlugins(CORE_PLUGIN_REGISTRY_DEFAULTS);
+    setCoreHydrated(true);
+    const defaults = await loadDefaultsModule();
+    setLocalSamplePosts(defaults.DEFAULT_CORE_CMS_POSTS);
+    setLocalSampleProducts(defaults.DEFAULT_CORE_PRODUCTS);
+    setLocalOrders(defaults.DEFAULT_CORE_ORDERS);
+    setLocalPlugins(defaults.CORE_PLUGIN_REGISTRY_DEFAULTS);
 
     if (isAdmin) {
       const res = await seedCoreSamplePackToD1({
-        posts: DEFAULT_CORE_CMS_POSTS,
-        products: DEFAULT_CORE_PRODUCTS,
-        orders: DEFAULT_CORE_ORDERS,
-        plugins: CORE_PLUGIN_REGISTRY_DEFAULTS,
+        posts: defaults.DEFAULT_CORE_CMS_POSTS,
+        products: defaults.DEFAULT_CORE_PRODUCTS,
+        orders: defaults.DEFAULT_CORE_ORDERS,
+        plugins: defaults.CORE_PLUGIN_REGISTRY_DEFAULTS,
       });
       if (res.ok) {
         await refreshFromCloudflareD1();
       }
     }
-  }, [isAdmin, refreshFromCloudflareD1]);
+  }, [isAdmin, loadDefaultsModule, refreshFromCloudflareD1]);
 
   const signInGoogleMember = useCallback(async () => {
     await signInWithGooglePopup();
@@ -695,6 +735,7 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
       togglePluginEnabled,
       syncEdgeCacheNow,
       loadSampleCorePack,
+      ensureCoreHydrated,
       isCommandPaletteOpen,
       setIsCommandPaletteOpen,
       isCartDrawerOpen,
@@ -736,6 +777,7 @@ export function CorePlatformProvider({ children }: { children: ReactNode }) {
       togglePluginEnabled,
       syncEdgeCacheNow,
       loadSampleCorePack,
+      ensureCoreHydrated,
       isCommandPaletteOpen,
       isCartDrawerOpen,
     ]

@@ -1,26 +1,12 @@
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  Timestamp,
-  updateDoc,
-  type Unsubscribe,
-} from 'firebase/firestore';
+import type { Unsubscribe } from 'firebase/firestore';
+import { mergeAdminSettings } from '../data/adminDefaultConfig';
 import {
   CURRENT_SCHEMA_VERSION,
-  mergeAdminSettings,
   mergeCatalog,
   mergePublicPlaybook,
   mergeSiteSettings,
 } from '../data/defaultConfig';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { getFirebase, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   createCfSubmission,
   deleteCfRecord,
@@ -57,10 +43,12 @@ function clampString(val: string | undefined | null, maxLen: number): string {
   return String(val).trim().slice(0, maxLen);
 }
 
+async function loadFirestoreRuntime() {
+  const [{ db }, fs] = await Promise.all([getFirebase(), import('firebase/firestore')]);
+  return { db, fs };
+}
+
 function timestampToIso(ts: unknown): string {
-  if (ts instanceof Timestamp) {
-    return ts.toDate().toISOString();
-  }
   if (
     ts &&
     typeof ts === 'object' &&
@@ -77,58 +65,73 @@ export function subscribePublicConfig(
   onCatalog: (catalog: CatalogConfig) => void,
   onPlaybook: (playbook: PublicPlaybookConfig) => void
 ): Unsubscribe {
-  const unsubSite = onSnapshot(
-    doc(db, 'public_config', 'site_settings'),
-    (snap) => {
-      if (snap.exists()) {
-        const data = snap.data() as { payload?: Partial<PublicSiteSettings> };
-        onSiteSettings(mergeSiteSettings(data.payload));
-      } else {
-        onSiteSettings(mergeSiteSettings(null));
-      }
-    },
-    (error) => {
-      console.warn('Fallback to default site_settings:', error.message);
-      onSiteSettings(mergeSiteSettings(null));
-    }
-  );
+  let cancelled = false;
+  const unsubs: Unsubscribe[] = [];
 
-  const unsubCatalog = onSnapshot(
-    doc(db, 'public_config', 'catalog'),
-    (snap) => {
-      if (snap.exists()) {
-        const data = snap.data() as { payload?: Partial<CatalogConfig> };
-        onCatalog(mergeCatalog(data.payload));
-      } else {
-        onCatalog(mergeCatalog(null));
-      }
-    },
-    (error) => {
-      console.warn('Fallback to default catalog:', error.message);
-      onCatalog(mergeCatalog(null));
-    }
-  );
+  void loadFirestoreRuntime()
+    .then(({ db, fs }) => {
+      if (cancelled) return;
+      unsubs.push(
+        fs.onSnapshot(
+          fs.doc(db, 'public_config', 'site_settings'),
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data() as { payload?: Partial<PublicSiteSettings> };
+              onSiteSettings(mergeSiteSettings(data.payload));
+            } else {
+              onSiteSettings(mergeSiteSettings(null));
+            }
+          },
+          (error) => {
+            console.warn('Fallback to default site_settings:', error.message);
+            onSiteSettings(mergeSiteSettings(null));
+          }
+        )
+      );
 
-  const unsubPlaybook = onSnapshot(
-    doc(db, 'public_config', 'playbook'),
-    (snap) => {
-      if (snap.exists()) {
-        const data = snap.data() as { payload?: Partial<PublicPlaybookConfig> };
-        onPlaybook(mergePublicPlaybook(data.payload));
-      } else {
-        onPlaybook(mergePublicPlaybook(null));
-      }
-    },
-    (error) => {
-      console.warn('Fallback to default playbook:', error.message);
-      onPlaybook(mergePublicPlaybook(null));
-    }
-  );
+      unsubs.push(
+        fs.onSnapshot(
+          fs.doc(db, 'public_config', 'catalog'),
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data() as { payload?: Partial<CatalogConfig> };
+              onCatalog(mergeCatalog(data.payload));
+            } else {
+              onCatalog(mergeCatalog(null));
+            }
+          },
+          (error) => {
+            console.warn('Fallback to default catalog:', error.message);
+            onCatalog(mergeCatalog(null));
+          }
+        )
+      );
+
+      unsubs.push(
+        fs.onSnapshot(
+          fs.doc(db, 'public_config', 'playbook'),
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data() as { payload?: Partial<PublicPlaybookConfig> };
+              onPlaybook(mergePublicPlaybook(data.payload));
+            } else {
+              onPlaybook(mergePublicPlaybook(null));
+            }
+          },
+          (error) => {
+            console.warn('Fallback to default playbook:', error.message);
+            onPlaybook(mergePublicPlaybook(null));
+          }
+        )
+      );
+    })
+    .catch((err) => {
+      if (!cancelled) console.warn('Public config Firestore subscription skipped:', err);
+    });
 
   return () => {
-    unsubSite();
-    unsubCatalog();
-    unsubPlaybook();
+    cancelled = true;
+    unsubs.forEach((fn) => fn());
   };
 }
 
@@ -136,20 +139,35 @@ export function subscribeAdminSettings(
   onSettings: (settings: AdminIntegrationsSettings) => void
 ): Unsubscribe {
   const path = 'admin_settings/integrations';
-  return onSnapshot(
-    doc(db, 'admin_settings', 'integrations'),
-    (snap) => {
-      if (snap.exists()) {
-        const raw = snap.data() as Partial<AdminIntegrationsSettings>;
-        onSettings(mergeAdminSettings(raw));
-      } else {
-        onSettings(mergeAdminSettings(null));
-      }
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.GET, path);
-    }
-  );
+  let cancelled = false;
+  let unsub: Unsubscribe | null = null;
+
+  void loadFirestoreRuntime()
+    .then(({ db, fs }) => {
+      if (cancelled) return;
+      unsub = fs.onSnapshot(
+        fs.doc(db, 'admin_settings', 'integrations'),
+        (snap) => {
+          if (snap.exists()) {
+            const raw = snap.data() as Partial<AdminIntegrationsSettings>;
+            onSettings(mergeAdminSettings(raw));
+          } else {
+            onSettings(mergeAdminSettings(null));
+          }
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.GET, path);
+        }
+      );
+    })
+    .catch((err) => {
+      if (!cancelled) console.warn('Admin settings subscription skipped:', err);
+    });
+
+  return () => {
+    cancelled = true;
+    unsub?.();
+  };
 }
 
 export function subscribeSubmissions(
@@ -157,10 +175,20 @@ export function subscribeSubmissions(
   onSubmissions: (records: SubmittedRecord[]) => void
 ): Unsubscribe {
   const path = 'submissions';
-  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(150));
-  return onSnapshot(
-    q,
-    (snapshot) => {
+  let cancelled = false;
+  let unsub: Unsubscribe | null = null;
+
+  void loadFirestoreRuntime()
+    .then(({ db, fs }) => {
+      if (cancelled) return;
+      const q = fs.query(
+        fs.collection(db, path),
+        fs.orderBy('createdAt', 'desc'),
+        fs.limit(150)
+      );
+      unsub = fs.onSnapshot(
+        q,
+        (snapshot) => {
       const list: SubmittedRecord[] = snapshot.docs.map((docSnap) => {
         const d = docSnap.data();
         const validChannels = ['zalo', 'messenger', 'telegram', 'whatsapp', 'phone'] as const;
@@ -288,42 +316,70 @@ export function subscribeSubmissions(
       handleFirestoreError(error, OperationType.LIST, path);
     }
   );
+    })
+    .catch((err) => {
+      if (!cancelled) console.warn('Submissions subscription skipped:', err);
+    });
+
+  return () => {
+    cancelled = true;
+    unsub?.();
+  };
 }
 
 export function subscribeAiRuns(onRuns: (runs: AiRunRecord[]) => void): Unsubscribe {
   const path = 'ai_runs';
-  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(100));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const list: AiRunRecord[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        return {
-          id: docSnap.id,
-          agentId: d.agentId || 'brief_analyzer',
-          targetRequestCode: String(d.targetRequestCode || ''),
-          priority: d.priority || 'normal',
-          requestedTier: d.requestedTier || 'standard',
-          effectiveTier: d.effectiveTier || 'standard',
-          modelUsed: String(d.modelUsed || ''),
-          downgraded: Boolean(d.downgraded),
-          cacheHit: Boolean(d.cacheHit),
-          inputHash: String(d.inputHash || ''),
-          promptTokens: Number(d.promptTokens || 0),
-          outputTokens: Number(d.outputTokens || 0),
-          totalTokens: Number(d.totalTokens || 0),
-          summary: String(d.summary || ''),
-          outputMarkdown: String(d.outputMarkdown || ''),
-          status: d.status || 'completed',
-          createdAt: timestampToIso(d.createdAt),
-        };
-      });
-      onRuns(list);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
-    }
-  );
+  let cancelled = false;
+  let unsub: Unsubscribe | null = null;
+
+  void loadFirestoreRuntime()
+    .then(({ db, fs }) => {
+      if (cancelled) return;
+      const q = fs.query(
+        fs.collection(db, path),
+        fs.orderBy('createdAt', 'desc'),
+        fs.limit(100)
+      );
+      unsub = fs.onSnapshot(
+        q,
+        (snapshot) => {
+          const list: AiRunRecord[] = snapshot.docs.map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              agentId: d.agentId || 'brief_analyzer',
+              targetRequestCode: String(d.targetRequestCode || ''),
+              priority: d.priority || 'normal',
+              requestedTier: d.requestedTier || 'standard',
+              effectiveTier: d.effectiveTier || 'standard',
+              modelUsed: String(d.modelUsed || ''),
+              downgraded: Boolean(d.downgraded),
+              cacheHit: Boolean(d.cacheHit),
+              inputHash: String(d.inputHash || ''),
+              promptTokens: Number(d.promptTokens || 0),
+              outputTokens: Number(d.outputTokens || 0),
+              totalTokens: Number(d.totalTokens || 0),
+              summary: String(d.summary || ''),
+              outputMarkdown: String(d.outputMarkdown || ''),
+              status: d.status || 'completed',
+              createdAt: timestampToIso(d.createdAt),
+            };
+          });
+          onRuns(list);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, path);
+        }
+      );
+    })
+    .catch((err) => {
+      if (!cancelled) console.warn('AI runs subscription skipped:', err);
+    });
+
+  return () => {
+    cancelled = true;
+    unsub?.();
+  };
 }
 
 export async function createSubmissionInFirestore(
@@ -420,8 +476,6 @@ export async function createSubmissionInFirestore(
     piiEncrypted: Boolean(encryptionEnvelope?.piiEncrypted),
     encryptedPii: encryptionEnvelope?.piiEncrypted ? encryptionEnvelope.encryptedPii : {},
     aiTriageSummary: '',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
   };
 
   // 1. Primary write: Cloudflare D1 (real persistent database)
@@ -482,7 +536,12 @@ export async function createSubmissionInFirestore(
 
   // 2. Non-blocking Firestore mirror (backward compatibility)
   try {
-    await setDoc(doc(db, 'submissions', safeDocId), payload);
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.setDoc(fs.doc(db, 'submissions', safeDocId), {
+      ...payload,
+      createdAt: fs.serverTimestamp(),
+      updatedAt: fs.serverTimestamp(),
+    });
     return safeDocId;
   } catch (error) {
     if (cfSaved) return safeDocId;
@@ -506,7 +565,6 @@ export async function updateSubmissionWorkflowInFirestore(
     status: updates.status,
     adminNotes: clampString(updates.adminNotes, 3000),
     deliveredDemoUrl: clampString(updates.deliveredDemoUrl, 500),
-    updatedAt: serverTimestamp(),
   };
   if (typeof updates.aiTriageSummary === 'string') {
     patch.aiTriageSummary = clampString(updates.aiTriageSummary, 600);
@@ -538,7 +596,11 @@ export async function updateSubmissionWorkflowInFirestore(
 
   // 2. Non-blocking Firestore mirror
   try {
-    await updateDoc(doc(db, 'submissions', submissionId), patch);
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.updateDoc(fs.doc(db, 'submissions', submissionId), {
+      ...patch,
+      updatedAt: fs.serverTimestamp(),
+    });
   } catch (error) {
     if (!cfUpdated) {
       handleFirestoreError(error, OperationType.UPDATE, path);
@@ -556,7 +618,8 @@ export async function deleteSubmissionInFirestore(submissionId: string): Promise
     console.warn('Cloudflare D1 submission delete fallback:', err);
   }
   try {
-    await deleteDoc(doc(db, 'submissions', submissionId));
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.deleteDoc(fs.doc(db, 'submissions', submissionId));
   } catch (error) {
     if (!cfDeleted) {
       handleFirestoreError(error, OperationType.DELETE, path);
@@ -582,7 +645,8 @@ export async function saveAiRunToFirestore(run: AiRunRecord, adminUid: string): 
     console.warn('Cloudflare D1 ai_runs save fallback:', err);
   }
   try {
-    await setDoc(doc(db, 'ai_runs', safeId), {
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.setDoc(fs.doc(db, 'ai_runs', safeId), {
       agentId: run.agentId,
       targetRequestCode: clampString(run.targetRequestCode || 'PORTFOLIO', 64),
       priority: run.priority,
@@ -598,7 +662,7 @@ export async function saveAiRunToFirestore(run: AiRunRecord, adminUid: string): 
       summary: clampString(run.summary, 300),
       outputMarkdown: clampString(run.outputMarkdown, 12000),
       status: run.status,
-      createdAt: serverTimestamp(),
+      createdAt: fs.serverTimestamp(),
       createdBy: clampString(adminUid, 128),
     });
   } catch (error) {
@@ -618,7 +682,8 @@ export async function deleteAiRunFromFirestore(runId: string): Promise<void> {
     console.warn('Cloudflare D1 ai_runs delete fallback:', err);
   }
   try {
-    await deleteDoc(doc(db, 'ai_runs', runId));
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.deleteDoc(fs.doc(db, 'ai_runs', runId));
   } catch (error) {
     if (!cfDeleted) {
       handleFirestoreError(error, OperationType.DELETE, path);
@@ -643,11 +708,12 @@ export async function savePublicConfigDoc(
 
   // 2. Non-blocking Firestore mirror
   try {
-    await setDoc(doc(db, 'public_config', section), {
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.setDoc(fs.doc(db, 'public_config', section), {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       section,
       payload,
-      updatedAt: serverTimestamp(),
+      updatedAt: fs.serverTimestamp(),
       updatedBy: clampString(adminUid, 128),
     });
   } catch (error) {
@@ -673,7 +739,8 @@ export async function saveAdminSettingsDoc(
 
   // 2. Non-blocking Firestore mirror
   try {
-    await setDoc(doc(db, 'admin_settings', 'integrations'), {
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.setDoc(fs.doc(db, 'admin_settings', 'integrations'), {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       webhookUrl: clampString(settings.webhookUrl, 500),
       webhookDeliveryMode:
@@ -690,7 +757,7 @@ export async function saveAdminSettingsDoc(
         description: clampString(c.description, 300),
       })),
       backendPlaybook: settings.backendPlaybook,
-      updatedAt: serverTimestamp(),
+      updatedAt: fs.serverTimestamp(),
       updatedBy: clampString(adminUid, 128),
     });
   } catch (error) {
@@ -733,7 +800,8 @@ export async function getDemoSiteByIdFromFirestore(demoId: string): Promise<Demo
     // Fallback to Firestore
   }
   try {
-    const snap = await getDoc(doc(db, 'demo_sites', cleanId));
+    const { db, fs } = await loadFirestoreRuntime();
+    const snap = await fs.getDoc(fs.doc(db, 'demo_sites', cleanId));
     if (!snap.exists()) return null;
     const d = snap.data();
     return {
@@ -761,36 +829,55 @@ export async function getDemoSiteByIdFromFirestore(demoId: string): Promise<Demo
 
 export function subscribeDemoSites(onSites: (sites: DemoSiteRecord[]) => void): Unsubscribe {
   const path = 'demo_sites';
-  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(100));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const list: DemoSiteRecord[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        return {
-          id: docSnap.id,
-          demoId: String(d.demoId || docSnap.id),
-          submissionId: String(d.submissionId || ''),
-          requestCode: String(d.requestCode || ''),
-          brandName: String(d.brandName || ''),
-          subdomainUrl: String(d.subdomainUrl || ''),
-          fallbackPreviewUrl: String(d.fallbackPreviewUrl || `/preview/${docSnap.id}`),
-          gitBranchName: String(d.gitBranchName || ''),
-          gitBranchUrl: String(d.gitBranchUrl || ''),
-          status:
-            d.status === 'expired' || d.status === 'revoked' ? d.status : 'active',
-          createdAt: timestampToIso(d.createdAt),
-          expiresAt: String(d.expiresAt || ''),
-          blueprint: d.blueprint as CustomDemoBlueprint,
-          source: 'firestore',
-        };
-      });
-      onSites(list);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
-    }
-  );
+  let cancelled = false;
+  let unsub: Unsubscribe | null = null;
+
+  void loadFirestoreRuntime()
+    .then(({ db, fs }) => {
+      if (cancelled) return;
+      const q = fs.query(
+        fs.collection(db, path),
+        fs.orderBy('createdAt', 'desc'),
+        fs.limit(100)
+      );
+      unsub = fs.onSnapshot(
+        q,
+        (snapshot) => {
+          const list: DemoSiteRecord[] = snapshot.docs.map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              demoId: String(d.demoId || docSnap.id),
+              submissionId: String(d.submissionId || ''),
+              requestCode: String(d.requestCode || ''),
+              brandName: String(d.brandName || ''),
+              subdomainUrl: String(d.subdomainUrl || ''),
+              fallbackPreviewUrl: String(d.fallbackPreviewUrl || `/preview/${docSnap.id}`),
+              gitBranchName: String(d.gitBranchName || ''),
+              gitBranchUrl: String(d.gitBranchUrl || ''),
+              status:
+                d.status === 'expired' || d.status === 'revoked' ? d.status : 'active',
+              createdAt: timestampToIso(d.createdAt),
+              expiresAt: String(d.expiresAt || ''),
+              blueprint: d.blueprint as CustomDemoBlueprint,
+              source: 'firestore',
+            };
+          });
+          onSites(list);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, path);
+        }
+      );
+    })
+    .catch((err) => {
+      if (!cancelled) console.warn('Demo sites subscription skipped:', err);
+    });
+
+  return () => {
+    cancelled = true;
+    unsub?.();
+  };
 }
 
 export async function saveDemoSiteToFirestore(
@@ -820,17 +907,18 @@ export async function saveDemoSiteToFirestore(
   }
 
   try {
-    const existingSnap = await getDoc(doc(db, 'demo_sites', safeId));
+    const { db, fs } = await loadFirestoreRuntime();
+    const existingSnap = await fs.getDoc(fs.doc(db, 'demo_sites', safeId));
     if (existingSnap.exists()) {
-      await updateDoc(doc(db, 'demo_sites', safeId), {
+      await fs.updateDoc(fs.doc(db, 'demo_sites', safeId), {
         status: site.status,
         expiresAt: clampString(site.expiresAt, 64),
         gitBranchUrl: clampString(site.gitBranchUrl || '', 300),
         blueprint: site.blueprint,
-        updatedAt: serverTimestamp(),
+        updatedAt: fs.serverTimestamp(),
       });
     } else {
-      await setDoc(doc(db, 'demo_sites', safeId), {
+      await fs.setDoc(fs.doc(db, 'demo_sites', safeId), {
         demoId: safeId,
         submissionId: clampString(site.submissionId, 128),
         requestCode: clampString(site.requestCode, 32),
@@ -842,8 +930,8 @@ export async function saveDemoSiteToFirestore(
         status: site.status,
         blueprint: site.blueprint,
         expiresAt: clampString(site.expiresAt, 64),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt: fs.serverTimestamp(),
+        updatedAt: fs.serverTimestamp(),
         createdBy: clampString(adminUid, 128),
       });
     }
@@ -889,13 +977,16 @@ export async function updateDemoSiteLifecycleInFirestore(
   const patch: Record<string, unknown> = {
     status: updates.status,
     expiresAt: clampString(updates.expiresAt, 64),
-    updatedAt: serverTimestamp(),
   };
   if (typeof updates.gitBranchUrl === 'string') {
     patch.gitBranchUrl = clampString(updates.gitBranchUrl, 300);
   }
   try {
-    await updateDoc(doc(db, 'demo_sites', safeId), patch);
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.updateDoc(fs.doc(db, 'demo_sites', safeId), {
+      ...patch,
+      updatedAt: fs.serverTimestamp(),
+    });
   } catch (error) {
     if (!cfUpdated) {
       handleFirestoreError(error, OperationType.UPDATE, path);
@@ -914,7 +1005,8 @@ export async function deleteDemoSiteFromFirestore(demoId: string): Promise<void>
     // Fallback
   }
   try {
-    await deleteDoc(doc(db, 'demo_sites', safeId));
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.deleteDoc(fs.doc(db, 'demo_sites', safeId));
   } catch (error) {
     if (!cfDeleted) {
       handleFirestoreError(error, OperationType.DELETE, path);
@@ -954,7 +1046,8 @@ export async function createDemoFeedbackInFirestore(payload: {
     // Fallback
   }
   try {
-    await setDoc(doc(db, 'demo_feedback', fbId), {
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.setDoc(fs.doc(db, 'demo_feedback', fbId), {
       demoId: safeDemoId,
       requestCode: clampString(payload.requestCode, 32),
       brandName: clampString(payload.brandName, 160),
@@ -963,7 +1056,7 @@ export async function createDemoFeedbackInFirestore(payload: {
       preferredTime: clampString(payload.preferredTime, 120),
       selectedPackage: clampString(payload.selectedPackage, 160),
       message: clampString(payload.message, 2000),
-      createdAt: serverTimestamp(),
+      createdAt: fs.serverTimestamp(),
     });
     return fbId;
   } catch (error) {
@@ -976,35 +1069,54 @@ export function subscribeDemoFeedback(
   onItems: (items: DemoFeedbackRecord[]) => void
 ): Unsubscribe {
   const path = 'demo_feedback';
-  const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(150));
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const list: DemoFeedbackRecord[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        return {
-          id: docSnap.id,
-          demoId: String(d.demoId || ''),
-          requestCode: String(d.requestCode || ''),
-          brandName: String(d.brandName || ''),
-          actionType:
-            d.actionType === 'request_revision' || d.actionType === 'request_extend'
-              ? d.actionType
-              : 'request_proposal',
-          contactChannel: String(d.contactChannel || ''),
-          preferredTime: String(d.preferredTime || ''),
-          selectedPackage: String(d.selectedPackage || ''),
-          message: String(d.message || ''),
-          createdAt: timestampToIso(d.createdAt),
-          source: 'firestore',
-        };
-      });
-      onItems(list);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
-    }
-  );
+  let cancelled = false;
+  let unsub: Unsubscribe | null = null;
+
+  void loadFirestoreRuntime()
+    .then(({ db, fs }) => {
+      if (cancelled) return;
+      const q = fs.query(
+        fs.collection(db, path),
+        fs.orderBy('createdAt', 'desc'),
+        fs.limit(150)
+      );
+      unsub = fs.onSnapshot(
+        q,
+        (snapshot) => {
+          const list: DemoFeedbackRecord[] = snapshot.docs.map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              demoId: String(d.demoId || ''),
+              requestCode: String(d.requestCode || ''),
+              brandName: String(d.brandName || ''),
+              actionType:
+                d.actionType === 'request_revision' || d.actionType === 'request_extend'
+                  ? d.actionType
+                  : 'request_proposal',
+              contactChannel: String(d.contactChannel || ''),
+              preferredTime: String(d.preferredTime || ''),
+              selectedPackage: String(d.selectedPackage || ''),
+              message: String(d.message || ''),
+              createdAt: timestampToIso(d.createdAt),
+              source: 'firestore',
+            };
+          });
+          onItems(list);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, path);
+        }
+      );
+    })
+    .catch((err) => {
+      if (!cancelled) console.warn('Demo feedback subscription skipped:', err);
+    });
+
+  return () => {
+    cancelled = true;
+    unsub?.();
+  };
 }
 
 export async function deleteDemoFeedbackFromFirestore(feedbackId: string): Promise<void> {
@@ -1017,7 +1129,8 @@ export async function deleteDemoFeedbackFromFirestore(feedbackId: string): Promi
     // Fallback
   }
   try {
-    await deleteDoc(doc(db, 'demo_feedback', feedbackId));
+    const { db, fs } = await loadFirestoreRuntime();
+    await fs.deleteDoc(fs.doc(db, 'demo_feedback', feedbackId));
   } catch (error) {
     if (!cfDeleted) {
       handleFirestoreError(error, OperationType.DELETE, path);

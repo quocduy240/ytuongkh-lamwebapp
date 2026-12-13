@@ -12,7 +12,7 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useAppContext } from '../../context/AppContext';
 import {
   ALL_DEMO_TEMPLATE_IDS,
@@ -613,7 +613,7 @@ export function InteractiveShowcaseGallery({
           className="p-3.5 sm:p-6 touch-pan-y"
         >
           <AnimatePresence mode="wait">
-            <motion.div
+            <m.div
               key={`${activeCategory}-${safeSlide}-${expandLevel}`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -713,7 +713,7 @@ export function InteractiveShowcaseGallery({
                   </article>
                 );
               })}
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </div>
 

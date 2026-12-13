@@ -1,4 +1,5 @@
 import type { FrontendCmsConfig } from '../types/ideaForm';
+import { PUBLIC_IMAGE_ASSETS } from '../utils/responsiveImages';
 
 export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
   sectionVisibility: {
@@ -36,7 +37,7 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
       captionEn: 'Bespoke Fullstack Architecture · Unlimited Integrations · 24–48h Demo',
       quoteVi: '“Lắng nghe sâu sắc để biến mọi ý tưởng thành sản phẩm vận hành thực tế vượt kỳ vọng.”',
       quoteEn: '“Deep listening that turns ambitious ideas into durable products beyond expectation.”',
-      image: '/src/assets/images/hero_slide_infinite_build_1796448073080.jpg',
+      image: PUBLIC_IMAGE_ASSETS.heroInfiniteBuild.src,
       altVi: 'Không gian thiết kế và phát triển Webapp đa ngành chuẩn Fullstack với sơ đồ luồng người dùng',
       altEn: 'Daylight Fullstack studio with modular multi-industry webapp platform and userflow sketches',
       solutionNeed: 'new_custom_webapp',
@@ -64,7 +65,7 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
       captionEn: 'SEO URL Preservation · Multi-Device Mobile UX · Zero-Downtime Migration',
       quoteVi: '“Giữ lại toàn bộ giá trị thương hiệu tích luỹ, nâng tầm tốc độ và bảo mật lên chuẩn mới.”',
       quoteEn: '“Preserve every ounce of brand equity while elevating speed and security.”',
-      image: '/src/assets/images/hero_slide_upgrade_modern_1796448074749.jpg',
+      image: PUBLIC_IMAGE_ASSETS.heroUpgradeModern.src,
       altVi: 'Website doanh nghiệp được nâng cấp hiện đại hiển thị sắc nét trên laptop và điện thoại',
       altEn: 'Modernized business website displayed crisply across laptop and smartphone',
       solutionNeed: 'upgrade_existing',
@@ -92,7 +93,7 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
       captionEn: 'Pre-Engineered Architecture · Natural Language Control · Senior Oversight',
       quoteVi: '“Trao quyền sáng tạo trực tiếp vào tay chủ doanh nghiệp trên nền tảng kỹ thuật vững chắc.”',
       quoteEn: '“Empowering founders to shape live software directly in plain natural language.”',
-      image: '/src/assets/images/hero_slide_ai_coding_studio_1796448076085.jpg',
+      image: PUBLIC_IMAGE_ASSETS.heroAiCodingStudio.src,
       altVi: 'Chủ doanh nghiệp tự thiết kế giao diện bằng ngôn ngữ tự nhiên trong môi trường AI-Coding chuyên nghiệp',
       altEn: 'Founder shaping a live website in natural language inside a clean split-screen AI-Coding studio',
       solutionNeed: 'ai_coding_workspace',

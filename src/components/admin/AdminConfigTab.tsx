@@ -19,7 +19,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
-import { DEFAULT_ADMIN_SETTINGS, DEFAULT_SITE_SETTINGS } from '../../data/defaultConfig';
+import { DEFAULT_ADMIN_SETTINGS } from '../../data/adminDefaultConfig';
+import { DEFAULT_SITE_SETTINGS } from '../../data/defaultConfig';
 import { DEFAULT_FRONTEND_CMS_CONFIG } from '../../data/frontendCmsDefaults';
 import { syncSeasonalConfigToEdge } from '../../services/edgeApiService';
 import { saveAdminSettingsDoc, savePublicConfigDoc } from '../../services/firestoreService';

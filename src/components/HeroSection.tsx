@@ -13,11 +13,12 @@ import {
   TerminalSquare,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useAppContext } from '../context/AppContext';
 import { DEFAULT_FRONTEND_CMS_CONFIG } from '../data/frontendCmsDefaults';
 import { trackHeroCtaClick } from '../services/analyticsService';
 import { APP_DOMAIN, type FrontendHeroSlideConfig } from '../types/ideaForm';
+import { resolveOptimizedImage } from '../utils/responsiveImages';
 
 export type SolutionNeedId = 'upgrade_existing' | 'new_custom_webapp' | 'ai_coding_workspace';
 
@@ -128,6 +129,8 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
 
   const safeActiveIdx = activeIdx >= slides.length ? 0 : activeIdx;
   const activeSlide = slides[safeActiveIdx];
+  const activeImage = resolveOptimizedImage(activeSlide.image);
+  const isFirstHeroSlide = safeActiveIdx === 0;
 
   useEffect(() => {
     if (activeIdx >= slides.length) {
@@ -142,6 +145,24 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
     }, SLIDE_DURATION_MS);
     return () => window.clearInterval(timer);
   }, [isPlaying, isHovered, prefersReducedMotion, slides.length]);
+
+  // Preload ONLY the next slide image shortly before transition (never during initial hero LCP window)
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    const nextSlide = slides[(safeActiveIdx + 1) % slides.length];
+    if (!nextSlide?.image) return;
+    const delayMs = safeActiveIdx === 0 ? Math.max(2500, SLIDE_DURATION_MS - 1500) : 900;
+    const preloadTimer = window.setTimeout(() => {
+      const nextImgMeta = resolveOptimizedImage(nextSlide.image);
+      const preloader = new Image();
+      if (nextImgMeta.srcSet) {
+        preloader.sizes = '(max-width: 1024px) 100vw, 50vw';
+        preloader.srcset = nextImgMeta.srcSet;
+      }
+      preloader.src = nextImgMeta.src;
+    }, delayMs);
+    return () => window.clearTimeout(preloadTimer);
+  }, [safeActiveIdx, slides]);
 
   // Keep active slide tab centered inside horizontal mobile tab strip without moving vertical page scroll
   useEffect(() => {
@@ -258,7 +279,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
               </div>
 
               <AnimatePresence mode="wait">
-                <motion.div
+                <m.div
                   key={activeSlide.id}
                   initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -318,7 +339,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
                       {isEn ? 'See Real Live Projects' : 'Xem dự án thật đã triển khai'}
                     </a>
                   </div>
-                </motion.div>
+                </m.div>
               </AnimatePresence>
             </div>
 
@@ -366,17 +387,24 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
           <div className="lg:col-span-6">
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-100 shadow-sm touch-pan-y lg:aspect-auto lg:h-full lg:min-h-[420px]">
               <AnimatePresence mode="wait">
-                <motion.div
+                <m.div
                   key={activeSlide.id}
-                  initial={prefersReducedMotion ? false : { opacity: 0.25 }}
+                  initial={prefersReducedMotion || isFirstHeroSlide ? false : { opacity: 0.25 }}
                   animate={{ opacity: 1 }}
                   exit={prefersReducedMotion ? undefined : { opacity: 0.15 }}
                   transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute inset-0"
                 >
                   {!brokenImages[activeSlide.id] ? (
-                    <motion.img
-                      src={activeSlide.image}
+                    <m.img
+                      src={activeImage.src}
+                      srcSet={activeImage.srcSet}
+                      sizes="(max-width: 1024px) 100vw, 50vw"
+                      width={activeImage.width}
+                      height={activeImage.height}
+                      loading={isFirstHeroSlide ? 'eager' : 'lazy'}
+                      decoding="async"
+                      fetchPriority={isFirstHeroSlide ? 'high' : 'auto'}
                       alt={isEn ? activeSlide.altEn : activeSlide.altVi}
                       referrerPolicy="no-referrer"
                       onError={() =>
@@ -398,7 +426,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
                       </p>
                     </div>
                   )}
-                </motion.div>
+                </m.div>
               </AnimatePresence>
 
               {/* Measured Scrim Caption Overlay */}
@@ -466,7 +494,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
 
                 {/* Live Compositor Progress Rail on Active Slide */}
                 {isActive && isPlaying && !isHovered && !prefersReducedMotion && (
-                  <motion.span
+                  <m.span
                     key={`progress-${slide.id}-${activeIdx}`}
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: 1 }}
