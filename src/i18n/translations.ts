@@ -14,8 +14,8 @@ export const UI_COPY = {
       kicker: 'Studio Thiết kế Website & Webapp · Chuẩn Fullstack & DevOps',
       headline: 'Thiết kế Website chuyên nghiệp — nhanh gọn, nhận bản Demo chạy thật hoàn toàn 0đ.',
       subhead:
-        'Chỉ cần 2 phút mô tả nhu cầu, đội ngũ kỹ sư Fullstack sẽ dựng bản Demo tương tác gửi qua Zalo trong 24–48 giờ. Bạn trực tiếp bấm thử, hài lòng mới chốt triển khai — cam kết trách nhiệm cao từ hoàn thiện đến bảo trì, nâng cấp dài lâu.',
-      cta: 'Nhận bản Demo miễn phí',
+        'Chỉ cần 2 phút mô tả nhu cầu, đội ngũ kỹ sư Fullstack sẽ dựng bản Demo tương tác gửi qua Zalo hoặc email trong 24–48 giờ. Bạn trực tiếp bấm thử, hài lòng mới chốt triển khai — cam kết trách nhiệm cao từ hoàn thiện đến bảo trì, nâng cấp dài lâu.',
+      cta: 'Nhận Demo 0đ — chỉ 2 phút',
       helperNote: '0đ đến khi có bản Demo · Không đặt cọc · Tự động lưu nháp trên mọi thiết bị',
     },
     formCard: {
@@ -182,7 +182,7 @@ export const UI_COPY = {
         {
           value: '24–48 giờ',
           label: 'Bàn giao bản Demo sống',
-          detail: 'Nhanh gọn — gửi link bấm thử mượt trên cả điện thoại và máy tính qua Zalo',
+          detail: 'Nhanh gọn — gửi link bấm thử mượt trên cả điện thoại và máy tính qua Zalo hoặc email',
         },
         {
           value: '6 giai đoạn',
@@ -206,7 +206,7 @@ export const UI_COPY = {
         {
           num: '02.',
           title: 'Dựng bản Demo tương tác sau 24–48h',
-          body: 'Không bán ý tưởng trên giấy — gửi ngay bản Demo sống chuẩn Mobile & Desktop qua Zalo để bạn trải nghiệm thực tế mà chưa tốn bất kỳ chi phí nào.',
+          body: 'Không bán ý tưởng trên giấy — gửi ngay bản Demo sống chuẩn Mobile & Desktop qua Zalo hoặc email để bạn trải nghiệm thực tế mà chưa tốn bất kỳ chi phí nào.',
         },
         {
           num: '03.',
@@ -221,7 +221,7 @@ export const UI_COPY = {
       faqs: [
         {
           q: 'Có thật là hoàn toàn 0đ cho đến khi tôi xem được bản Demo chạy thật không?',
-          a: 'Đúng 100%. Bạn gửi mô tả qua biểu mẫu, đội ngũ dựng bản Demo tương tác gửi link qua Zalo để bạn bấm thử trên điện thoại và máy tính. Chỉ khi bạn hài lòng với chất lượng giao diện và giải pháp, hai bên mới thống nhất chi phí và triển khai chính thức.',
+          a: 'Đúng 100%. Bạn gửi mô tả qua biểu mẫu, đội ngũ dựng bản Demo tương tác gửi link qua Zalo hoặc email để bạn bấm thử trên điện thoại và máy tính. Chỉ khi bạn hài lòng với chất lượng giao diện và giải pháp, hai bên mới thống nhất chi phí và triển khai chính thức.',
         },
         {
           q: 'Tôi không rành kỹ thuật hay chưa có sẵn nội dung, hình ảnh thì có làm được không?',
@@ -314,8 +314,8 @@ export const UI_COPY = {
       kicker: 'Fullstack Web Design & DevOps Studio',
       headline: 'Professional websites engineered fast — pay $0 until you test your live Demo.',
       subhead:
-        'Share your vision in 2 minutes. Our Fullstack engineers craft a tappable mobile & desktop Demo within 24–48 hours with zero upfront fee — backed by accountable two-way collaboration, DevOps reliability, and long-term maintenance.',
-      cta: 'Request Your Free Demo',
+        'Share your vision in 2 minutes. Our Fullstack engineers craft a tappable mobile & desktop Demo sent via Zalo or email within 24–48 hours with zero upfront fee — backed by accountable two-way collaboration, DevOps reliability, and long-term maintenance.',
+      cta: 'Get a free demo — 2 minutes',
       helperNote: '$0 until Demo approval · Zero deposit · Auto-saved on every device',
     },
     formCard: {
@@ -481,7 +481,7 @@ export const UI_COPY = {
         {
           value: '24–48h',
           label: 'Live Interactive Demo',
-          detail: 'Delivered directly via Zalo or phone for mobile & desktop inspection',
+          detail: 'Delivered directly via Zalo or email for mobile & desktop inspection',
         },
         {
           value: '6 Stages',

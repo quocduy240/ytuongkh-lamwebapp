@@ -263,7 +263,7 @@ export function Step1BasicInfo({
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 sm:gap-5 sm:grid-cols-2">
-          <div className="sm:col-span-2">
+          <div data-field="brandName" className="sm:col-span-2">
             <label htmlFor="brandName" className="block text-sm font-semibold text-[#0B192C]">
               {t.step1.brandLabel}{' '}
               <span className="font-normal text-slate-400">{t.step1.optionalTag}</span>
@@ -337,7 +337,7 @@ export function Step1BasicInfo({
       </div>
 
       {/* Section 2: Website / Webapp Type */}
-      <div id="websiteTypeGroup" tabIndex={-1} className="focus:outline-none">
+      <div id="websiteTypeGroup" data-field="websiteType" tabIndex={-1} className="focus:outline-none">
         <div className="flex items-center gap-2 pb-3.5 border-b border-slate-200">
           <h2 className="font-display text-lg font-bold text-[#0B192C] sm:text-xl">
             {t.step1.sec2Title} <span className="text-[#C8102E]">*</span>
@@ -357,7 +357,7 @@ export function Step1BasicInfo({
 
         {/* Contextual Similar Website URL Input */}
         {selectedTypeObj && (
-          <div className="mt-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4">
+          <div data-field="templateReferenceUrl" className="mt-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <label
                 htmlFor="templateReferenceUrl"
@@ -412,7 +412,7 @@ export function Step1BasicInfo({
         </div>
 
         <div className="mt-5 space-y-5">
-          <div>
+          <div data-field="industry">
             <label htmlFor="industry" className="block text-sm font-semibold text-[#0B192C]">
               {t.step1.industryLabel} <span className="text-[#C8102E]">*</span>
             </label>

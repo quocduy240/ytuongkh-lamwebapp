@@ -17,6 +17,12 @@ import type {
   StudioMasterPack,
 } from '../types/ideaForm.ts';
 import { runModularAiAgent } from './aiOrchestrator.ts';
+import { syncMediaManifestToD1 } from './adminCmsMediaSync.ts';
+import {
+  buildCmsMediaMapFromItems,
+  buildR2ImageUrl,
+  type MediaManifestEntry,
+} from '../utils/resolveCmsMedia.ts';
 import {
   decryptSensitiveValue,
   encryptSensitiveValue,
@@ -561,6 +567,11 @@ async function invalidateCoreCaches(
   const kv = resolveCoreKv(env);
   const { kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
   if (kv) {
+    try {
+      await kv.delete?.('cms:posts:published:v1');
+    } catch {
+      // Non-fatal
+    }
     try {
       const vars = await listGlobalVariablesD1(db);
       EDGE_GLOBAL_VARS_MEM_CACHE = { items: vars, expiresAt: Date.now() + 120_000 };
@@ -2974,8 +2985,16 @@ export async function handleEdgeApiRequest(
     const adminCheck = authHeader
       ? await verifyFirebaseAdminBearer(authHeader, projectId)
       : { ok: false as const, error: '' };
-    const posts = await listCoreCmsPostsD1(db, adminCheck.ok);
-    return jsonResponse({ ok: true, dbMode: mode, posts }, 200, corsHeaders);
+    const [rawPosts, mediaList] = await Promise.all([
+      listCoreCmsPostsD1(db, adminCheck.ok),
+      listCmsMediaD1(db),
+    ]);
+    const mediaMap = buildCmsMediaMapFromItems(mediaList);
+    const posts = rawPosts.map((p) => {
+      const meta = p.coverMediaKey ? mediaMap[p.coverMediaKey] : undefined;
+      return meta?.version_ts ? { ...p, coverVersionTs: meta.version_ts } : p;
+    });
+    return jsonResponse({ ok: true, dbMode: mode, posts, mediaMap }, 200, corsHeaders);
   }
 
   if (pathname === '/api/core/cms' && (request.method === 'POST' || request.method === 'PUT')) {
@@ -5088,6 +5107,7 @@ export async function handleEdgeApiRequest(
       submissionId?: string;
       fullName?: string;
       brandName?: string;
+      email?: string;
       industry?: string;
       websiteType?: string;
       contactChannel?: string;
@@ -5099,8 +5119,12 @@ export async function handleEdgeApiRequest(
 
     const requestCode = String(body?.requestCode || '').trim().slice(0, 64);
     const brandName = String(body?.brandName || body?.fullName || '').trim().slice(0, 140);
+    const optionalEmail = String(body?.email || '').trim().slice(0, 160);
     if (!requestCode || !brandName) {
       return jsonResponse({ error: 'Missing requestCode or brandName.' }, 400, corsHeaders);
+    }
+    if (optionalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(optionalEmail)) {
+      return jsonResponse({ error: 'Invalid email format.' }, 400, corsHeaders);
     }
 
     const portalAccessToken = generateSecurePortalToken();
@@ -5111,6 +5135,7 @@ export async function handleEdgeApiRequest(
         dealToken: portalAccessToken,
         clientName: String(body?.fullName || brandName).trim().slice(0, 120),
         brandName,
+        ...(optionalEmail ? { email: optionalEmail } : {}),
         industry: String(body?.industry || '').trim().slice(0, 120),
         contactChannel: String(body?.contactChannel || 'zalo').trim().slice(0, 40),
         leadSource: 'Form Website',
@@ -6356,6 +6381,46 @@ export async function handleEdgeApiRequest(
     );
   }
 
+  // ROUTE 70B: POST /api/admin/cms/media/sync-manifest — Admin Bulk Sync of Media Manifest (SHA-256, version_ts, cover_media_key)
+  if (
+    (pathname === '/api/admin/cms/media/sync-manifest' ||
+      pathname === '/api/core/media/sync-manifest') &&
+    method === 'POST'
+  ) {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
+    }
+    const { db, mode } = resolveCoreD1(env);
+    if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+
+    const body = await safeReadJson<{ media?: MediaManifestEntry[] } | MediaManifestEntry[]>(request);
+    const entries = Array.isArray(body) ? body : Array.isArray(body?.media) ? body.media : null;
+    if (!entries || entries.length === 0) {
+      return jsonResponse(
+        { ok: false, error: 'Manifest media rỗng hoặc sai định dạng.' },
+        400,
+        corsHeaders
+      );
+    }
+
+    const result = await syncMediaManifestToD1(db, entries);
+    await invalidateCoreCaches(db, env);
+    return jsonResponse(
+      {
+        ...result,
+        dbMode: mode,
+      },
+      result.ok ? 200 : 400,
+      corsHeaders
+    );
+  }
+
   // ROUTE 71: POST /api/core/cms/batch-import — Batch JSON Import (20-post waves) with Auto Token Extraction
   if (pathname === '/api/core/cms/batch-import' && method === 'POST') {
     const kv = resolveCoreKv(env);
@@ -6584,8 +6649,10 @@ export async function handleEdgeApiRequest(
     return jsonResponse({ ok: true, dbMode: mode, audit }, 200, corsHeaders);
   }
 
-  // ROUTE 73: GET /api/core/cms/by-slug/:slug — Dynamic SSOT Article Endpoint with Resolved Tokens, Blocks, Cover & Nav
-  const cmsSlugMatch = pathname.match(/^\/api\/core\/cms\/by-slug\/([a-zA-Z0-9_-]{2,140})$/);
+  // ROUTE 73: GET /api/core/cms/by-slug/:slug (& alias /api/cms/posts/:slug) — Dynamic SSOT Article Endpoint with Resolved Tokens, Blocks, Cover, MediaMap & Nav
+  const cmsSlugMatch =
+    pathname.match(/^\/api\/core\/cms\/by-slug\/([a-zA-Z0-9_-]{2,140})$/) ||
+    pathname.match(/^\/api\/cms\/posts\/([a-zA-Z0-9_-]{2,140})$/);
   if (cmsSlugMatch && method === 'GET') {
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
@@ -6654,8 +6721,16 @@ export async function handleEdgeApiRequest(
           }
         : null);
 
+    const postMediaItems = ctx.mediaList.filter(
+      (m) =>
+        m.postSlug === post.slug ||
+        m.r2Key === post.coverMediaKey ||
+        fallbackRelated.some((r) => r.coverMediaKey === m.r2Key)
+    );
+    const mediaMap = buildCmsMediaMapFromItems(postMediaItems);
+
     const payload: CmsResolvedPostResponse = {
-      post,
+      post: coverMedia?.versionTs ? { ...post, coverVersionTs: coverMedia.versionTs } : post,
       resolvedTitle: resolved.resolvedTitle,
       resolvedExcerpt: resolved.resolvedExcerpt,
       resolvedContent: resolved.resolvedContent,
@@ -6663,6 +6738,7 @@ export async function handleEdgeApiRequest(
       resolvedBlocks: resolved.resolvedBlocks,
       missingTokens: resolved.missingTokens,
       coverMedia,
+      mediaMap,
       prevPost: prevFound
         ? {
             slug: prevFound.slug,
@@ -6686,6 +6762,7 @@ export async function handleEdgeApiRequest(
         phase: r.phase,
         seriesOrder: r.seriesOrder,
         coverMediaKey: r.coverMediaKey,
+        coverVersionTs: r.coverMediaKey ? mediaMap[r.coverMediaKey]?.version_ts : undefined,
         category: r.category,
       })),
       globalVars: ctx.variables,
@@ -6921,9 +6998,9 @@ export async function resolveArticleFirstByteSeo(
     const cleanOrigin = origin.replace(/\/+$/, '');
     const canonicalUrl = `${cleanOrigin}/bai-viet/${encodeURIComponent(post.slug)}`;
     const ogImage = uploadedCover
-      ? `${cleanOrigin}/api/files/${uploadedCover.r2Key}?v=${uploadedCover.versionTs}`
+      ? `${cleanOrigin}${buildR2ImageUrl(uploadedCover.r2Key, undefined, uploadedCover.versionTs)}`
       : coverBlueprint
-        ? `${cleanOrigin}/api/files/${coverBlueprint.r2Key}`
+        ? `${cleanOrigin}${buildR2ImageUrl(coverBlueprint.r2Key)}`
         : `${cleanOrigin}/og-preview.jpg`;
     const ogImageAlt = uploadedCover?.altText || coverBlueprint?.altText || resolved.resolvedTitle;
 

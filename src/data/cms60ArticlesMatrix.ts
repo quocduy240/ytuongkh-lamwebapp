@@ -977,7 +977,7 @@ export const CMS_60_ARTICLE_MATRIX: readonly CmsArticleMatrixEntry[] = [
     order: 43,
     phase: 3,
     slug: 'lo-trinh-6-giai-doan-thiet-ke-web-khep-kin',
-    title: 'Lộ trình 6 Giai đoạn Khép kín: Từ lúc gửi ý tưởng 30 giây đến khi bàn giao & bảo hành',
+    title: 'Lộ trình 6 Giai đoạn Khép kín: Từ lúc gửi ý tưởng 2 phút đến khi bàn giao & bảo hành',
     topicCluster: 'edge-speed',
     ctaPreset: 'corporate',
     category: 'Quy trình & Cam kết',

@@ -687,7 +687,7 @@ export const DEFAULT_PUBLIC_PLAYBOOK: PublicPlaybookConfig = {
         en: 'Step 3 Guide · Final Notes & Confirmation',
       },
       intro: {
-        vi: 'Kiểm tra nhanh các lựa chọn trước khi gửi. Sau khi gửi thành công, bạn có thể tải file tóm tắt về máy và chúng tôi sẽ gửi link Demo qua Zalo/SĐT.',
+        vi: 'Kiểm tra nhanh các lựa chọn trước khi gửi. Sau khi gửi thành công, bạn có thể tải file tóm tắt về máy và chúng tôi sẽ gửi link Demo qua Zalo hoặc email.',
         en: 'Review your summary before submitting. You can download a clean .txt summary right away while we prepare your Demo link.',
       },
       entries: [
@@ -723,8 +723,8 @@ export const DEFAULT_PUBLIC_PLAYBOOK: PublicPlaybookConfig = {
           id: 'ty-next',
           title: { vi: 'Nhận link bản Demo trong 24–48 giờ', en: 'Interactive Demo within 24–48 hours' },
           quickSummary: {
-            vi: 'Chúng tôi sẽ gửi đường link xem thử trực tiếp qua Zalo/SĐT bạn đã đăng ký để bạn bấm trải nghiệm ngay trên điện thoại.',
-            en: 'We will reach out via your provided phone/Zalo with a live interactive link you can test on mobile and desktop.',
+            vi: 'Chúng tôi sẽ gửi đường link xem thử trực tiếp qua Zalo hoặc email bạn đã đăng ký để bạn bấm trải nghiệm ngay trên điện thoại.',
+            en: 'We will reach out via Zalo or email with a live interactive link you can test on mobile and desktop.',
           },
           example: {
             vi: 'Bạn có thể lưu lại Mã hồ sơ hoặc bấm "Tải bản tóm tắt yêu cầu" để tiện đối chiếu khi trao đổi.',

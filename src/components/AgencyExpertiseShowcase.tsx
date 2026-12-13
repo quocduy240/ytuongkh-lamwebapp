@@ -220,9 +220,9 @@ const WORKFLOW_STAGES: WorkflowStage[] = [
     mindsetVi: 'Chứng minh năng lực bằng sản phẩm bấm thử được trên tay',
     mindsetEn: 'Prove craftsmanship through a live interactive prototype first',
     summaryVi:
-      'Bạn nhận đường link Demo trực tiếp qua Zalo để tự tay bấm lướt trên điện thoại và máy tính. Không đặt cọc, không áp lực — chỉ khi hài lòng với chất lượng thực tế mới quyết định triển khai.',
+      'Bạn nhận đường link Demo trực tiếp qua Zalo hoặc email để tự tay bấm lướt trên điện thoại và máy tính. Không đặt cọc, không áp lực — chỉ khi hài lòng với chất lượng thực tế mới quyết định triển khai.',
     summaryEn:
-      'Receive a live preview URL via Zalo to tap through on your own phone and desktop. Zero deposit, zero obligation — move forward only when genuinely satisfied.',
+      'Receive a live preview URL via Zalo or email to tap through on your own phone and desktop. Zero deposit, zero obligation — move forward only when genuinely satisfied.',
     deliverablesVi: [
       'Link bản Demo trực tuyến chạy mượt trên iOS, Android và trình duyệt máy tính',
       'Thể hiện đúng tinh thần thương hiệu, bố cục sáng tạo vượt mong đợi ban đầu',

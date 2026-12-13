@@ -24,6 +24,10 @@ import type {
   CoreProduct,
 } from '../../types/corePlatform';
 import type { CompletedWebProject } from '../../types/ideaForm';
+import {
+  buildR2ImageUrl,
+  FIRST10_34_MEDIA_MAP,
+} from '../../utils/resolveCmsMedia';
 
 export interface TocHeading {
   id: string;
@@ -147,6 +151,9 @@ export function resolveCmsPostLocallyFallback(
   const coverBp = localPost.coverMediaKey
     ? lookupCms210MediaBlueprint(localPost.coverMediaKey)
     : null;
+  const coverFirst10Meta = localPost.coverMediaKey
+    ? FIRST10_34_MEDIA_MAP[localPost.coverMediaKey]
+    : undefined;
   const coverMedia: CoreCmsMediaItem | null = coverBp
     ? {
         id: `bp-${coverBp.index}`,
@@ -155,15 +162,15 @@ export function resolveCmsPostLocallyFallback(
         phase: coverBp.phase,
         role: 'cover',
         sha256Hash: '',
-        mimeType: 'image/svg+xml',
-        width: coverBp.width,
-        height: coverBp.height,
+        mimeType: coverFirst10Meta ? 'image/webp' : 'image/svg+xml',
+        width: coverFirst10Meta?.width || coverBp.width,
+        height: coverFirst10Meta?.height || coverBp.height,
         sizeBytes: 0,
-        altText: coverBp.altText,
-        caption: coverBp.caption,
+        altText: coverFirst10Meta?.alt_text || coverBp.altText,
+        caption: coverFirst10Meta?.caption || coverBp.caption,
         watermarked: true,
         watermarkLabel: 'DemoWeb0đ',
-        versionTs: 1,
+        versionTs: localPost.coverVersionTs || coverFirst10Meta?.version_ts || 1,
         createdAt: localPost.createdAt,
         updatedAt: localPost.updatedAt,
       }
@@ -176,14 +183,14 @@ export function resolveCmsPostLocallyFallback(
           role: 'cover',
           sha256Hash: '',
           mimeType: 'image/webp',
-          width: 1200,
-          height: 630,
+          width: coverFirst10Meta?.width || 1200,
+          height: coverFirst10Meta?.height || 630,
           sizeBytes: 0,
-          altText: dynamic.resolvedTitle,
-          caption: dynamic.resolvedExcerpt,
+          altText: coverFirst10Meta?.alt_text || dynamic.resolvedTitle,
+          caption: coverFirst10Meta?.caption || dynamic.resolvedExcerpt,
           watermarked: true,
           watermarkLabel: 'DemoWeb0đ',
-          versionTs: 1,
+          versionTs: localPost.coverVersionTs || coverFirst10Meta?.version_ts || 1,
           createdAt: localPost.createdAt,
           updatedAt: localPost.updatedAt,
         }
@@ -361,8 +368,8 @@ export function DynamicEmbedBlockView({
     const media = block.media;
     const key = media?.r2Key || block.attrs.key || '';
     if (!key) return null;
-    const versionSuffix = media?.versionTs ? `?v=${media.versionTs}` : '';
-    const src = `/api/files/${key}${versionSuffix}`;
+    const src = buildR2ImageUrl(key, undefined, media?.versionTs);
+    if (!src) return null;
     return (
       <CmsR2Figure
         src={src}

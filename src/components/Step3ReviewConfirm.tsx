@@ -449,7 +449,7 @@ export function Step3ReviewConfirm({
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
+          <div data-field="fullName">
             <label htmlFor="fullName" className="block text-sm font-semibold text-[#0B192C]">
               {t.step1.fullNameLabel} <span className="text-[#C8102E]">*</span>
             </label>
@@ -484,16 +484,16 @@ export function Step3ReviewConfirm({
             )}
           </div>
 
-          <div>
+          <div data-field="email">
             <label htmlFor="email" className="block text-sm font-semibold text-[#0B192C]">
-              {t.step1.emailLabel} <span className="text-[#C8102E]">*</span>
+              {t.step1.emailLabel}{' '}
+              <span className="font-normal text-slate-400">{t.step1.optionalTag}</span>
             </label>
             <div className="relative mt-1.5">
               <input
                 id="email"
                 type="email"
                 inputMode="email"
-                required
                 autoComplete="email"
                 value={data.email}
                 onChange={(e) => onChange('email', e.target.value)}
@@ -514,14 +514,20 @@ export function Step3ReviewConfirm({
                 />
               )}
             </div>
-            {errors.email && (
+            {errors.email ? (
               <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
                 {errors.email}
+              </p>
+            ) : (
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                {isEn
+                  ? 'Add email to receive your tracking link'
+                  : 'Thêm email để nhận link theo dõi tiến độ'}
               </p>
             )}
           </div>
 
-          <div className="sm:col-span-2">
+          <div data-field="phoneZalo" className="sm:col-span-2">
             <label htmlFor="phoneZalo" className="block text-sm font-semibold text-[#0B192C]">
               {t.step1.phoneLabel} <span className="text-[#C8102E]">*</span>
             </label>

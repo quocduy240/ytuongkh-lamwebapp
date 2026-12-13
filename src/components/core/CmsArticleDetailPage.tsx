@@ -29,6 +29,7 @@ import {
   extractTocHeadings,
   resolveCmsPostLocallyFallback,
 } from './CmsArticleRichContent';
+import { buildR2ImageUrl } from '../../utils/resolveCmsMedia';
 
 interface CmsArticleDetailPageProps {
   slug: string | null;
@@ -285,7 +286,7 @@ export function CmsArticleDetailPage({
                         {post.coverMediaKey ? (
                           <div className="relative aspect-[1200/630] bg-slate-100 overflow-hidden">
                             <img
-                              src={`/api/files/${post.coverMediaKey}`}
+                              src={buildR2ImageUrl(post.coverMediaKey, undefined, post.coverVersionTs)}
                               alt={cleanCardText(post.title)}
                               loading="lazy"
                               className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
@@ -442,8 +443,12 @@ export function CmsArticleDetailPage({
             {resolved.coverMedia && (
               <div className="pt-2">
                 <CmsR2Figure
-                  src={`/api/files/${resolved.coverMedia.r2Key}?v=${resolved.coverMedia.versionTs}`}
-                  alt={resolved.coverMedia.altText}
+                  src={buildR2ImageUrl(
+                    resolved.coverMedia.r2Key,
+                    resolved.mediaMap,
+                    resolved.coverMedia.versionTs,
+                  )}
+                  alt={resolved.coverMedia.altText || resolvedTitle}
                   caption={resolved.coverMedia.caption}
                   width={resolved.coverMedia.width}
                   height={resolved.coverMedia.height}
@@ -571,7 +576,11 @@ export function CmsArticleDetailPage({
                       {rel.coverMediaKey && (
                         <div className="aspect-[1200/630] w-full overflow-hidden bg-slate-100">
                           <img
-                            src={`/api/files/${rel.coverMediaKey}`}
+                            src={buildR2ImageUrl(
+                              rel.coverMediaKey,
+                              resolved.mediaMap,
+                              rel.coverVersionTs,
+                            )}
                             alt={cleanCmsPreviewText(rel.title)}
                             loading="lazy"
                             className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"

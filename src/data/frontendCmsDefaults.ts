@@ -30,8 +30,8 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
         'Tích hợp mọi tính năng đặc thù: bán hàng QR, đặt lịch, CRM, cổng khách hàng. Chúng tôi tư vấn kỹ cả 7 phần chìm về bảo mật, luồng dữ liệu, tự động hóa — gửi bản Demo chạy thật sau 24–48h hoàn toàn 0đ.',
       subheadEn:
         'Any workflow, any integration, zero template limits. We engineer the full 7/10 operational foundation — security, dataflow, automation — and deliver a live interactive Demo in 24–48h for $0 upfront.',
-      ctaVi: 'Tạo bản nháp 30 giây (0đ)',
-      ctaEn: 'Create 30s Draft ($0)',
+      ctaVi: 'Nhận Demo 0đ — chỉ 2 phút',
+      ctaEn: 'Get a free demo — 2 minutes',
       captionVi: 'Kiến trúc Fullstack tùy biến · Tích hợp không giới hạn · Demo 24–48h',
       captionEn: 'Bespoke Fullstack Architecture · Unlimited Integrations · 24–48h Demo',
       quoteVi: '“Lắng nghe sâu sắc để biến mọi ý tưởng thành sản phẩm vận hành thực tế vượt kỳ vọng.”',
@@ -58,8 +58,8 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
         'Web cũ mở chậm trên điện thoại, khó tự cập nhật hay thiếu bảo mật? Chúng tôi tái thiết toàn diện trên hạ tầng Cloudflare Edge, giữ nguyên thứ hạng tìm kiếm và bứt phá tỷ lệ chuyển đổi.',
       subheadEn:
         'Slow on phones, dated layout, or painful to edit? We rebuild on Cloudflare Edge while preserving search authority and lifting mobile conversions.',
-      ctaVi: 'Tạo bản nháp 30 giây (0đ)',
-      ctaEn: 'Create 30s Draft ($0)',
+      ctaVi: 'Nhận Demo 0đ — chỉ 2 phút',
+      ctaEn: 'Get a free demo — 2 minutes',
       captionVi: 'Bảo toàn URL & SEO cũ · Tối ưu mọi smartphone · Nâng cấp không gián đoạn',
       captionEn: 'SEO URL Preservation · Multi-Device Mobile UX · Zero-Downtime Migration',
       quoteVi: '“Giữ lại toàn bộ giá trị thương hiệu tích luỹ, nâng tầm tốc độ và bảo mật lên chuẩn mới.”',
@@ -86,8 +86,8 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
         'Thiết lập sẵn bộ khung kiến trúc sạch, bảo mật và quy trình triển khai để chính bạn tự mô tả ý tưởng bằng tiếng Việt tự nhiên, chủ động tinh chỉnh giao diện với sự đồng hành của kỹ sư Fullstack.',
       subheadEn:
         'Pre-wired Clean Architecture, security rules, and one-click deploy so you can direct changes in plain natural language backed by senior engineers.',
-      ctaVi: 'Tạo bản nháp 30 giây (0đ)',
-      ctaEn: 'Create 30s Draft ($0)',
+      ctaVi: 'Nhận Demo 0đ — chỉ 2 phút',
+      ctaEn: 'Get a free demo — 2 minutes',
       captionVi: 'Kiến trúc chuẩn sẵn sàng · Điều khiển ngôn ngữ tự nhiên · Chuyên gia kèm cặp',
       captionEn: 'Pre-Engineered Architecture · Natural Language Control · Senior Oversight',
       quoteVi: '“Trao quyền sáng tạo trực tiếp vào tay chủ doanh nghiệp trên nền tảng kỹ thuật vững chắc.”',
@@ -315,8 +315,8 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
       value: '24–48 giờ',
       labelVi: 'Bàn giao bản Demo sống',
       labelEn: 'Live Interactive Demo',
-      detailVi: 'Nhanh gọn — gửi link bấm thử mượt trên cả điện thoại và máy tính qua Zalo',
-      detailEn: 'Delivered directly via Zalo or phone for mobile & desktop inspection',
+      detailVi: 'Nhanh gọn — gửi link bấm thử mượt trên cả điện thoại và máy tính qua Zalo hoặc email',
+      detailEn: 'Delivered directly via Zalo or email for mobile & desktop inspection',
     },
     {
       id: 'metric-03',
@@ -340,7 +340,7 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
       id: 'faq-01',
       qVi: 'Có thật là hoàn toàn 0đ cho đến khi tôi xem được bản Demo chạy thật không?',
       qEn: 'Is it truly $0 until I review a live, interactive Demo?',
-      aVi: 'Đúng 100%. Bạn gửi mô tả qua biểu mẫu, đội ngũ dựng bản Demo tương tác gửi link qua Zalo để bạn bấm thử trên điện thoại và máy tính. Chỉ khi bạn hài lòng với chất lượng giao diện và giải pháp, hai bên mới thống nhất chi phí và triển khai chính thức.',
+      aVi: 'Đúng 100%. Bạn gửi mô tả qua biểu mẫu, đội ngũ dựng bản Demo tương tác gửi link qua Zalo hoặc email để bạn bấm thử trên điện thoại và máy tính. Chỉ khi bạn hài lòng với chất lượng giao diện và giải pháp, hai bên mới thống nhất chi phí và triển khai chính thức.',
       aEn: 'Yes, 100%. Submit your brief and we build a working Demo link you can test on both phone and desktop. You only commit financially once you are genuinely satisfied with the direction.',
     },
     {
@@ -395,7 +395,17 @@ export function mergeFrontendCmsConfig(
       ...(remote.sectionVisibility || {}),
     },
     heroSlides: Array.isArray(remote.heroSlides)
-      ? remote.heroSlides
+      ? remote.heroSlides.map((slide) => ({
+          ...slide,
+          ctaVi:
+            slide.ctaVi === 'Tạo bản nháp 30 giây (0đ)'
+              ? 'Nhận Demo 0đ — chỉ 2 phút'
+              : slide.ctaVi,
+          ctaEn:
+            slide.ctaEn === 'Create 30s Draft ($0)'
+              ? 'Get a free demo — 2 minutes'
+              : slide.ctaEn,
+        }))
       : DEFAULT_FRONTEND_CMS_CONFIG.heroSlides,
     icebergHeader: {
       ...DEFAULT_FRONTEND_CMS_CONFIG.icebergHeader,

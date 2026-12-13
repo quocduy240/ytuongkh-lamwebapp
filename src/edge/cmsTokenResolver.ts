@@ -28,6 +28,7 @@ import type {
 } from '../types/corePlatform.ts';
 import type { CompletedWebProject } from '../types/ideaForm.ts';
 import { lookupCms210MediaBlueprint } from '../data/cms60ArticlesMatrix.ts';
+import { FIRST10_34_MEDIA_MAP } from '../utils/resolveCmsMedia.ts';
 
 export interface PortfolioSnapshotItem {
   id: string;
@@ -324,6 +325,7 @@ export function resolveCmsPostDynamic(
       const r2Key = (attrs.key || '').trim();
       tokensUsed.add(`img:r2:${r2Key}`);
       const uploadedMedia = r2Key ? ctx.mediaByKey[r2Key] || null : null;
+      const first10Meta = !uploadedMedia && r2Key ? FIRST10_34_MEDIA_MAP[r2Key] || null : null;
       const blueprint = !uploadedMedia && r2Key ? lookupCms210MediaBlueprint(r2Key) : null;
       const media: CoreCmsMediaItem | null =
         uploadedMedia ||
@@ -335,15 +337,15 @@ export function resolveCmsPostDynamic(
               phase: blueprint.phase,
               role: blueprint.role,
               sha256Hash: '',
-              mimeType: 'image/svg+xml',
-              width: blueprint.width,
-              height: blueprint.height,
+              mimeType: first10Meta ? 'image/webp' : 'image/svg+xml',
+              width: first10Meta?.width || blueprint.width,
+              height: first10Meta?.height || blueprint.height,
               sizeBytes: 0,
-              altText: attrs.alt || blueprint.altText,
-              caption: attrs.caption || blueprint.caption,
+              altText: attrs.alt || first10Meta?.alt_text || blueprint.altText,
+              caption: attrs.caption || first10Meta?.caption || blueprint.caption,
               watermarked: true,
               watermarkLabel: 'DemoWeb0đ',
-              versionTs: 1,
+              versionTs: first10Meta?.version_ts || 1,
               createdAt: '',
               updatedAt: '',
             }

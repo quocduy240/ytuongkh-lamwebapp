@@ -57,6 +57,7 @@ export interface CoreCmsPost {
   relatedSlugs?: string[];
   ctaPreset?: string;
   coverMediaKey?: string;
+  coverVersionTs?: number;
   faqItems?: CoreCmsFaqItem[];
   tokensUsed?: string[];
   scheduledAt?: string | null;
@@ -128,9 +129,25 @@ export interface CmsResolvedPostResponse {
   resolvedBlocks: CmsDynamicBlockPayload[];
   missingTokens: string[];
   coverMedia: CoreCmsMediaItem | null;
+  mediaMap?: Record<
+    string,
+    {
+      r2_key: string;
+      width: number;
+      height: number;
+      alt_text: string;
+      caption: string;
+      version_ts: number;
+    }
+  >;
   prevPost: Pick<CoreCmsPost, 'slug' | 'title' | 'phase' | 'seriesOrder'> | null;
   nextPost: Pick<CoreCmsPost, 'slug' | 'title' | 'phase' | 'seriesOrder'> | null;
-  relatedPosts: Array<Pick<CoreCmsPost, 'slug' | 'title' | 'excerpt' | 'phase' | 'seriesOrder' | 'coverMediaKey' | 'category'>>;
+  relatedPosts: Array<
+    Pick<
+      CoreCmsPost,
+      'slug' | 'title' | 'excerpt' | 'phase' | 'seriesOrder' | 'coverMediaKey' | 'coverVersionTs' | 'category'
+    >
+  >;
   globalVars: Record<string, CoreGlobalVariable>;
 }
 

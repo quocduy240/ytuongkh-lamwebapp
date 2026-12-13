@@ -328,3 +328,38 @@ export async function seedCms60MatrixApi(options?: {
   return data;
 }
 
+export interface SyncCmsMediaManifestResult {
+  ok: boolean;
+  synced: number;
+  coversUpdated: number;
+  skipped: number;
+  errors: Array<{ index: number; r2_key?: string; error: string }>;
+  dbMode?: string;
+}
+
+export async function syncCmsMediaManifestApi(
+  media: ReadonlyArray<Record<string, unknown>>,
+): Promise<SyncCmsMediaManifestResult> {
+  const headers = await getAdminHeaders(true);
+  const res = await fetch('/api/admin/cms/media/sync-manifest', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ media }),
+  });
+  const data = (await res.json().catch(() => ({}))) as Partial<SyncCmsMediaManifestResult> & {
+    error?: string;
+  };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || `Đồng bộ manifest media thất bại (${res.status})`);
+  }
+  return {
+    ok: true,
+    synced: Number(data.synced || 0),
+    coversUpdated: Number(data.coversUpdated || 0),
+    skipped: Number(data.skipped || 0),
+    errors: Array.isArray(data.errors) ? data.errors : [],
+    dbMode: data.dbMode,
+  };
+}
+
+

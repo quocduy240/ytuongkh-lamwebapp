@@ -86,6 +86,7 @@ import type { AiIntakeAutofillFields } from './types/refinement';
 import { ALL_DEMO_TEMPLATE_IDS, DEMO_TEMPLATE_REGISTRY } from './data/demoTemplates';
 import { computeInstantPackageEstimate } from './utils/packageEstimator';
 import { generateAIStudioPrompt, generateRequestCode } from './utils/promptGenerator';
+import { scrollToFirstError } from './utils/scrollToFirstError';
 import { hasErrors, validateStep1, validateStep2, validateStep3 } from './utils/validation';
 
 const DRAFT_STORAGE_KEY = 'ytuongkh_duyvo_win_draft_v2';
@@ -347,6 +348,8 @@ export default function App() {
   );
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
+  const [isFormInView, setIsFormInView] = useState(false);
+
   const formCardRef = useRef<HTMLDivElement>(null);
   const lastTrackedPageRef = useRef<string>('');
 
@@ -422,6 +425,45 @@ export default function App() {
     }, intervalMs);
     return () => window.clearInterval(timer);
   }, [isAdmin, cooldownRemainingMs]);
+
+  // Track whether the intake form section is visible in viewport for context-aware mobile sticky bar
+  useEffect(() => {
+    const el = formCardRef.current;
+    if (!el || submittedRecord) {
+      setIsFormInView(false);
+      return;
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      setIsFormInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsFormInView(entry.isIntersecting);
+        }
+      },
+      {
+        threshold: 0.15,
+        rootMargin: '0px 0px -20% 0px',
+      }
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+  }, [
+    submittedRecord,
+    isAdminView,
+    activeCoreTab,
+    standaloneDemoStyle,
+    activeCustomDemoId,
+    activeClientPortalToken,
+    activeDealRoomToken,
+    articleRoute.active,
+    siteSettings.frontendCms?.sectionVisibility?.showIdeaForm,
+  ]);
 
   // Sync browser Back/Forward for /bai-viet and /bai-viet/:slug
   useEffect(() => {
@@ -645,37 +687,8 @@ export default function App() {
     );
   };
 
-  const focusFirstErrorField = (errObj: ValidationErrors) => {
-    const fieldOrder: Array<{ key: keyof ValidationErrors; domId: string }> = [
-      { key: 'fullName', domId: 'fullName' },
-      { key: 'email', domId: 'email' },
-      { key: 'phoneZalo', domId: 'phoneZalo' },
-      { key: 'brandName', domId: 'brandName' },
-      { key: 'websiteType', domId: 'websiteTypeGroup' },
-      { key: 'industry', domId: 'industry' },
-      { key: 'templateReferenceUrl', domId: 'templateReferenceUrl' },
-      { key: 'existingDomain', domId: 'existingDomain' },
-      { key: 'referenceLinks', domId: 'referenceLinks' },
-    ];
-    window.setTimeout(() => {
-      for (const item of fieldOrder) {
-        if (errObj[item.key]) {
-          const el = document.getElementById(item.domId);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            if (
-              el instanceof HTMLInputElement ||
-              el instanceof HTMLTextAreaElement ||
-              el instanceof HTMLSelectElement
-            ) {
-              el.focus({ preventScroll: true });
-            }
-            return;
-          }
-        }
-      }
-      scrollToFormTop();
-    }, 60);
+  const focusFirstErrorField = (errObj: ValidationErrors, step: FormStep = currentStep) => {
+    scrollToFirstError(errObj, step, scrollToFormTop);
   };
 
   const handleApplyQuickPreset = (patch: Partial<IdeaFormData>, label: string) => {
@@ -768,7 +781,7 @@ export default function App() {
       const step1Errors = validateStep1(formData, lang);
       if (hasErrors(step1Errors)) {
         setErrors(step1Errors);
-        focusFirstErrorField(step1Errors);
+        focusFirstErrorField(step1Errors, 1);
         return;
       }
       setErrors({});
@@ -781,7 +794,7 @@ export default function App() {
       const step2Errors = validateStep2(formData, lang);
       if (hasErrors(step2Errors)) {
         setErrors(step2Errors);
-        focusFirstErrorField(step2Errors);
+        focusFirstErrorField(step2Errors, 2);
         return;
       }
       setErrors({});
@@ -805,7 +818,7 @@ export default function App() {
         const step1Errors = validateStep1(formData, lang);
         if (hasErrors(step1Errors)) {
           setErrors(step1Errors);
-          focusFirstErrorField(step1Errors);
+          focusFirstErrorField(step1Errors, 1);
           return;
         }
       }
@@ -817,10 +830,10 @@ export default function App() {
           setErrors(combined);
           if (hasErrors(step1Errors)) {
             setCurrentStep(1);
-            focusFirstErrorField(step1Errors);
+            focusFirstErrorField(step1Errors, 1);
           } else {
             setCurrentStep(2);
-            focusFirstErrorField(step2Errors);
+            focusFirstErrorField(step2Errors, 2);
           }
           return;
         }
@@ -947,7 +960,7 @@ export default function App() {
     if (hasErrors(step1Errors)) {
       setErrors(step1Errors);
       setCurrentStep(1);
-      focusFirstErrorField(step1Errors);
+      focusFirstErrorField(step1Errors, 1);
       return;
     }
 
@@ -955,7 +968,7 @@ export default function App() {
     if (hasErrors(step2Errors)) {
       setErrors(step2Errors);
       setCurrentStep(2);
-      focusFirstErrorField(step2Errors);
+      focusFirstErrorField(step2Errors, 2);
       return;
     }
 
@@ -963,7 +976,7 @@ export default function App() {
     if (hasErrors(step3Errors)) {
       setErrors(step3Errors);
       setCurrentStep(3);
-      focusFirstErrorField(step3Errors);
+      focusFirstErrorField(step3Errors, 3);
       return;
     }
 
@@ -2087,80 +2100,127 @@ export default function App() {
         onOpenDemo={(sid) => setModalDemoStyle(sid)}
       />
 
-      {/* Smartphone Thumb-Zone Sticky Action Bar (Compact, zero text overflow, <= 15% mobile height cap) */}
+      {/* Smartphone Thumb-Zone Sticky Action Bar (Context-aware CTA outside form, step navigation inside form) */}
       {!submittedRecord && (
         <div
           className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_-8px_24px_-12px_rgba(11,25,44,0.14)] md:hidden"
           role="region"
-          aria-label={lang === 'en' ? 'Form step actions' : 'Điều hướng bước biểu mẫu'}
+          aria-label={
+            isFormInView
+              ? lang === 'en'
+                ? 'Form step actions'
+                : 'Điều hướng bước biểu mẫu'
+              : lang === 'en'
+                ? 'Get free demo shortcut'
+                : 'Lối tắt nhận Demo 0đ'
+          }
         >
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3 py-2">
-            {currentStep > 1 ? (
-              <button
-                type="button"
-                onClick={handlePrevStep}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold text-[#0B192C] active:bg-slate-100 whitespace-nowrap shrink-0"
-              >
-                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t.formCard.backBtn}</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5 pl-1 shrink-0">
-                <div className="flex items-center gap-1" aria-hidden="true">
-                  {[1, 2, 3].map((dot) => (
-                    <span
-                      key={dot}
-                      className={`h-1.5 rounded-full transition-all ${
-                        dot === currentStep ? 'w-4 bg-[#C8102E]' : 'w-1.5 bg-slate-300'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <span className="font-mono text-[11px] font-bold text-slate-600 tabular-nums whitespace-nowrap">
-                  {currentStep}/3
-                </span>
-              </div>
-            )}
+          <div className="mx-auto grid max-w-4xl px-3 py-2">
+            {/* Outside Form State: Free Demo CTA */}
+            <div
+              aria-hidden={isFormInView}
+              className={`col-start-1 row-start-1 flex min-h-[44px] items-center justify-between gap-2 transition-opacity duration-150 ${
+                isFormInView ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'
+              }`}
+            >
+              <span className="pl-1 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                {lang === 'en' ? 'Free · Demo in 24–48h' : '0đ · Demo 24–48h'}
+              </span>
 
-            {currentStep < 3 ? (
               <button
                 type="button"
-                onClick={handleNextStep}
-                className="inline-flex min-h-[44px] flex-1 max-w-[220px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
+                tabIndex={isFormInView ? -1 : 0}
+                onClick={scrollToFormTop}
+                className="inline-flex min-h-[44px] flex-1 max-w-[210px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
               >
                 <span className="truncate">
-                  {lang === 'en'
-                    ? currentStep === 1
-                      ? 'Next: Details'
-                      : 'Next: Confirm'
-                    : currentStep === 1
-                      ? 'Bước 2 · Mở rộng'
-                      : 'Bước 3 · Xác nhận'}
+                  {lang === 'en' ? 'Get free demo' : 'Nhận Demo 0đ'}
                 </span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
-            ) : (
-              <button
-                type="button"
-                disabled={isSubmitting || (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0)}
-                onClick={() => void handleSubmit()}
-                className="inline-flex min-h-[44px] flex-1 max-w-[230px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
-                    <span className="truncate">{lang === 'en' ? 'Sending...' : 'Đang gửi...'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">
-                      {lang === 'en' ? 'Send & Get Demo' : 'Gửi & Nhận Demo'}
-                    </span>
-                  </>
-                )}
-              </button>
-            )}
+            </div>
+
+            {/* Inside Form State: Step Navigation */}
+            <div
+              aria-hidden={!isFormInView}
+              className={`col-start-1 row-start-1 flex min-h-[44px] items-center justify-between gap-2 transition-opacity duration-150 ${
+                isFormInView ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+              }`}
+            >
+              {currentStep > 1 ? (
+                <button
+                  type="button"
+                  tabIndex={isFormInView ? 0 : -1}
+                  onClick={handlePrevStep}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold text-[#0B192C] active:bg-slate-100 whitespace-nowrap shrink-0"
+                >
+                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{t.formCard.backBtn}</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-1.5 pl-1 shrink-0">
+                  <div className="flex items-center gap-1" aria-hidden="true">
+                    {[1, 2, 3].map((dot) => (
+                      <span
+                        key={dot}
+                        className={`h-1.5 rounded-full transition-all ${
+                          dot === currentStep ? 'w-4 bg-[#C8102E]' : 'w-1.5 bg-slate-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="font-mono text-[11px] font-bold text-slate-600 tabular-nums whitespace-nowrap">
+                    {currentStep}/3
+                  </span>
+                </div>
+              )}
+
+              {currentStep < 3 ? (
+                <button
+                  type="button"
+                  tabIndex={isFormInView ? 0 : -1}
+                  onClick={handleNextStep}
+                  className="inline-flex min-h-[44px] flex-1 max-w-[220px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
+                >
+                  <span className="truncate">
+                    {lang === 'en'
+                      ? currentStep === 1
+                        ? 'Next: Details'
+                        : 'Next: Confirm'
+                      : currentStep === 1
+                        ? 'Bước 2 · Mở rộng'
+                        : 'Bước 3 · Xác nhận'}
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  tabIndex={isFormInView ? 0 : -1}
+                  disabled={
+                    isSubmitting || (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0)
+                  }
+                  onClick={() => void handleSubmit()}
+                  className="inline-flex min-h-[44px] flex-1 max-w-[230px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {lang === 'en' ? 'Sending...' : 'Đang gửi...'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {lang === 'en' ? 'Send & Get Demo' : 'Gửi & Nhận Demo'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

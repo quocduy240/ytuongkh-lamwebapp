@@ -27,6 +27,10 @@ import {
   buildAll60CmsArticles,
   VERIFIED_190_MEDIA_MANIFEST,
 } from '../data/cms60ArticlesMatrix.ts';
+import {
+  FIRST10_34_MEDIA_MANIFEST,
+  FIRST10_34_MEDIA_VERSION_TS,
+} from '../utils/resolveCmsMedia.ts';
 
 export type CloudflareDbEngineMode =
   | 'cloudflare-d1-binding'
@@ -522,6 +526,67 @@ export async function ensureCoreD1Schema(db: D1DatabaseLike): Promise<void> {
             nowIso
           )
           .run();
+      }
+    }
+
+    // Idempotent sync for the 34 verified WebP metadata records of Articles 01-10 (?v=1796820360).
+    // Strictly upgrades rows whose version_ts < FIRST10_34_MEDIA_VERSION_TS so newer Admin uploads are never overwritten.
+    const syncedFirst10Row = await db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM core_cms_media WHERE phase = 1 AND version_ts >= ?`
+      )
+      .bind(FIRST10_34_MEDIA_VERSION_TS)
+      .first<{ cnt?: number }>();
+    if (Number(syncedFirst10Row?.cnt || 0) < FIRST10_34_MEDIA_MANIFEST.length) {
+      for (const item of FIRST10_34_MEDIA_MANIFEST) {
+        await db
+          .prepare(
+            `INSERT INTO core_cms_media (
+              id, r2_key, post_slug, phase, role, sha256_hash, mime_type,
+              width, height, size_bytes, alt_text, caption, watermarked,
+              watermark_label, version_ts, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'DemoWeb0đ', ?, ?, ?)
+            ON CONFLICT(r2_key) DO UPDATE SET
+              sha256_hash = excluded.sha256_hash,
+              mime_type = excluded.mime_type,
+              width = excluded.width,
+              height = excluded.height,
+              size_bytes = excluded.size_bytes,
+              alt_text = excluded.alt_text,
+              caption = excluded.caption,
+              watermarked = 1,
+              watermark_label = 'DemoWeb0đ',
+              version_ts = excluded.version_ts,
+              updated_at = excluded.updated_at
+            WHERE core_cms_media.version_ts < excluded.version_ts`
+          )
+          .bind(
+            item.id,
+            item.r2_key,
+            item.post_slug,
+            item.phase,
+            item.role,
+            item.sha256_hash,
+            item.mime_type,
+            item.width,
+            item.height,
+            item.size_bytes,
+            item.alt_text,
+            item.caption,
+            item.version_ts,
+            nowIso,
+            nowIso
+          )
+          .run();
+
+        if (item.role === 'cover') {
+          await db
+            .prepare(
+              `UPDATE core_cms_posts SET cover_media_key = ?, updated_at = ? WHERE slug = ? AND (cover_media_key = '' OR cover_media_key != ?)`
+            )
+            .bind(item.r2_key, nowIso, item.post_slug, item.r2_key)
+            .run();
+        }
       }
     }
   } catch {
@@ -1486,6 +1551,20 @@ export async function upsertCmsMediaD1(
     )
     .run();
   return { ...item, updatedAt: now };
+}
+
+export async function updateCoreCmsPostCoverKeyD1(
+  db: D1DatabaseLike,
+  postSlug: string,
+  coverMediaKey: string
+): Promise<boolean> {
+  await ensureCoreD1Schema(db);
+  const now = new Date().toISOString();
+  const res = await db
+    .prepare(`UPDATE core_cms_posts SET cover_media_key = ?, updated_at = ? WHERE slug = ?`)
+    .bind(coverMediaKey.slice(0, 240), now, postSlug.trim().toLowerCase().slice(0, 140))
+    .run();
+  return Number((res.meta as { changes?: number } | undefined)?.changes ?? 0) > 0;
 }
 
 export async function deleteCmsMediaD1(db: D1DatabaseLike, id: string): Promise<void> {

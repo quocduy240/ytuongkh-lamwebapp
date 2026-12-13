@@ -107,11 +107,8 @@ export function validateStep3(data: IdeaFormData, lang: Language = 'vi'): Valida
       : 'Số điện thoại chưa đúng định dạng (ví dụ: 0908 123 456).';
   }
 
-  if (!data.email.trim()) {
-    errors.email = isEn
-      ? 'Email is required to verify your request and send your private Demo link.'
-      : 'Vui lòng nhập Email (bắt buộc để gửi link bản Demo & link theo dõi tiến độ).';
-  } else if (!EMAIL_REGEX.test(data.email.trim())) {
+  const trimmedEmail = data.email.trim();
+  if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
     errors.email = isEn
       ? 'Please enter a valid email address (e.g., hello@company.com).'
       : 'Địa chỉ email chưa hợp lệ (ví dụ: ten@congty.vn).';

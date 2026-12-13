@@ -47,6 +47,7 @@ import {
   resolveCmsPostLocallyFallback,
 } from './CmsArticleRichContent';
 import { RetentionUtilityHub } from './RetentionUtilityHub';
+import { buildR2ImageUrl } from '../../utils/resolveCmsMedia';
 
 export type CoreWorkspaceTab = 'commerce' | 'cms' | 'orders' | 'modules';
 
@@ -819,7 +820,7 @@ export function CoreLiveWorkspacePage({
                     {post.coverMediaKey ? (
                       <div className="relative aspect-[1200/630] w-full overflow-hidden bg-slate-100">
                         <img
-                          src={`/api/files/${post.coverMediaKey}`}
+                          src={buildR2ImageUrl(post.coverMediaKey, undefined, post.coverVersionTs)}
                           alt={cleanTitle}
                           loading="lazy"
                           className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
@@ -1583,8 +1584,12 @@ export function CoreLiveWorkspacePage({
               {/* Cover Media (1200x630 R2 / DemoWeb0đ Watermark) */}
               {resolvedReadingPost.coverMedia && (
                 <CmsR2Figure
-                  src={`/api/files/${resolvedReadingPost.coverMedia.r2Key}?v=${resolvedReadingPost.coverMedia.versionTs}`}
-                  alt={resolvedReadingPost.coverMedia.altText}
+                  src={buildR2ImageUrl(
+                    resolvedReadingPost.coverMedia.r2Key,
+                    resolvedReadingPost.mediaMap,
+                    resolvedReadingPost.coverMedia.versionTs,
+                  )}
+                  alt={resolvedReadingPost.coverMedia.altText || resolvedReadingPost.resolvedTitle}
                   caption={resolvedReadingPost.coverMedia.caption}
                   width={resolvedReadingPost.coverMedia.width}
                   height={resolvedReadingPost.coverMedia.height}

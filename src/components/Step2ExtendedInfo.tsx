@@ -1,4 +1,4 @@
-import { ChangeEvent, DragEvent, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -78,6 +78,18 @@ export function Step2ExtendedInfo({
       data.domainStatus === 'have_domain'
     );
   });
+
+  useEffect(() => {
+    if (errors.referenceLinks && Object.keys(errors.referenceLinks).length > 0) {
+      setOpenRefsSection(true);
+    }
+  }, [errors.referenceLinks]);
+
+  useEffect(() => {
+    if (errors.existingDomain) {
+      setOpenInfraSection(true);
+    }
+  }, [errors.existingDomain]);
 
   const compressionCfg = siteSettings.compression;
   const maxUploadFiles = Math.max(1, Math.min(10, compressionCfg?.maxFiles || 5));
@@ -701,7 +713,7 @@ export function Step2ExtendedInfo({
 
         {openRefsSection && (
           <div className="border-t border-slate-200 px-4 py-5 sm:px-5 space-y-5">
-            <div className="space-y-4">
+            <div data-field="referenceLinks" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <p className="text-sm font-semibold text-[#0B192C]">
@@ -1050,7 +1062,7 @@ export function Step2ExtendedInfo({
               </div>
 
               {data.domainStatus === 'have_domain' && (
-                <div className="mt-3 max-w-md">
+                <div data-field="existingDomain" className="mt-3 max-w-md">
                   <label
                     htmlFor="existingDomain"
                     className="block text-xs font-medium text-slate-600"

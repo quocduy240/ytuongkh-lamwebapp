@@ -3,13 +3,13 @@ import {
   AlertTriangle,
   CheckCircle2,
   Copy,
+  FileJson,
   Image as ImageIcon,
   Layers,
   Loader2,
   RefreshCw,
   Replace,
   Search,
-  ShieldCheck,
   Sparkles,
   Trash2,
   UploadCloud,
@@ -18,9 +18,14 @@ import {
   deleteCmsMediaFromR2,
   fetchCmsMediaList,
   replaceCmsMediaInPlace,
+  syncCmsMediaManifestApi,
   uploadCmsMediaToR2,
 } from '../../services/cmsDynamicService';
 import type { CoreCmsMediaItem, CoreCmsMediaRole, CoreCmsPost } from '../../types/corePlatform';
+import {
+  FIRST10_34_MEDIA_MANIFEST,
+  FIRST10_34_MEDIA_VERSION_TS,
+} from '../../utils/resolveCmsMedia';
 import {
   processCmsImageWithWatermark,
   type WatermarkedImageResult,
@@ -91,9 +96,12 @@ export function AdminCmsMediaLibraryPanel({
     r2Key: string;
     slugs: string[];
   } | null>(null);
+  const [syncingManifest, setSyncingManifest] = useState(false);
+  const [manifestSyncStatus, setManifestSyncStatus] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
+  const manifestInputRef = useRef<HTMLInputElement | null>(null);
   const replaceTargetRef = useRef<CoreCmsMediaItem | null>(null);
 
   const loadMedia = async () => {
@@ -340,6 +348,66 @@ export function AdminCmsMediaLibraryPanel({
     onSelectShortcodeForEditor?.(code, item);
   };
 
+  const first10SyncedCount = useMemo(
+    () =>
+      mediaList.filter(
+        (m) => m.phase === 1 && m.versionTs >= FIRST10_34_MEDIA_VERSION_TS,
+      ).length,
+    [mediaList],
+  );
+
+  const runManifestSyncEntries = async (
+    entries: ReadonlyArray<Record<string, unknown>>,
+    sourceLabel: string,
+  ) => {
+    setSyncingManifest(true);
+    setError(null);
+    setManifestSyncStatus(null);
+    try {
+      const res = await syncCmsMediaManifestApi(entries);
+      await loadMedia();
+      const summary = `Đã đồng bộ ${res.synced} ảnh & ${res.coversUpdated} ảnh bìa từ ${sourceLabel} (cache KV đã tự làm mới).`;
+      setManifestSyncStatus(summary);
+      onNotify?.(summary);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Đồng bộ Manifest Media thất bại.');
+    } finally {
+      setSyncingManifest(false);
+    }
+  };
+
+  const handleManifestFileSelected = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const file = fileList[0];
+    try {
+      const rawText = await file.text();
+      const parsed = JSON.parse(rawText) as
+        | { media?: Record<string, unknown>[] }
+        | Record<string, unknown>[];
+      const entries = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.media)
+          ? parsed.media
+          : null;
+      if (!entries || entries.length === 0) {
+        setError('File JSON không chứa mảng "media" hợp lệ.');
+        return;
+      }
+      await runManifestSyncEntries(entries, file.name);
+    } catch (err) {
+      setError(err instanceof Error ? `Lỗi đọc file JSON: ${err.message}` : 'File JSON không hợp lệ.');
+    } finally {
+      if (manifestInputRef.current) manifestInputRef.current.value = '';
+    }
+  };
+
+  const handleSyncFirst10BuiltIn = async () => {
+    await runManifestSyncEntries(
+      FIRST10_34_MEDIA_MANIFEST as unknown as Record<string, unknown>[],
+      `gói chuẩn 34 ảnh Bài 01–10 (?v=${FIRST10_34_MEDIA_VERSION_TS})`,
+    );
+  };
+
   return (
     <div className="space-y-5">
       {/* Hidden input for In-Place Replace */}
@@ -349,6 +417,14 @@ export function AdminCmsMediaLibraryPanel({
         accept="image/webp,image/png,image/jpeg"
         className="hidden"
         onChange={(e) => void handleReplaceFileSelected(e.target.files)}
+      />
+      {/* Hidden input for JSON Media Manifest Sync */}
+      <input
+        ref={manifestInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => void handleManifestFileSelected(e.target.files)}
       />
 
       {/* Upload & Auto-Watermark Station */}
@@ -402,6 +478,53 @@ export function AdminCmsMediaLibraryPanel({
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               Làm mới
+            </button>
+          </div>
+        </div>
+
+        {/* 1-Click Manifest Sync Bar (POST /api/admin/cms/media/sync-manifest) */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#0B192C]">
+              <FileJson className="h-4 w-4 text-indigo-600" />
+              <span>Đồng bộ Manifest Ảnh R2 → Cloudflare D1 (Chống cache cũ theo ?v=version_ts)</span>
+              <span className="rounded-md bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                Bài 01–10: {Math.min(first10SyncedCount, 34)}/34 (?v={FIRST10_34_MEDIA_VERSION_TS})
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-600">
+              Nạp trực tiếp file <code className="font-mono text-indigo-800">manifest_34_media_first10.json</code> hoặc đồng bộ 1-Click metadata SHA-256, kích thước, alt/caption &amp; tự xóa cache KV.
+            </p>
+            {manifestSyncStatus && (
+              <p className="mt-1 text-[11px] font-semibold text-emerald-700">{manifestSyncStatus}</p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={syncingManifest}
+              onClick={() => manifestInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-900 hover:bg-indigo-50 disabled:opacity-60"
+            >
+              {syncingManifest ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileJson className="h-3.5 w-3.5" />
+              )}
+              Nhập Manifest JSON
+            </button>
+            <button
+              type="button"
+              disabled={syncingManifest}
+              onClick={() => void handleSyncFirst10BuiltIn()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B192C] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#162a47] disabled:opacity-60"
+            >
+              {syncingManifest ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              )}
+              Đồng bộ 34 ảnh Bài 01–10
             </button>
           </div>
         </div>
