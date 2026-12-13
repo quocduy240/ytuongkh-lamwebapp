@@ -767,11 +767,56 @@ export interface FrontendFooterLinkConfig {
   href: string;
 }
 
+export interface FrontendTrustStripConfig {
+  projectCountOverride?: number | null;
+  projectLabelVi?: string;
+  projectLabelEn?: string;
+  demoEtaVi?: string;
+  demoEtaEn?: string;
+  noDepositVi?: string;
+  noDepositEn?: string;
+  ownershipVi?: string;
+  ownershipEn?: string;
+  clientNames?: string[];
+}
+
+export interface FrontendPricingTierConfig {
+  id: string;
+  websiteType: string;
+  nameVi: string;
+  nameEn: string;
+  priceLabelVi: string;
+  priceLabelEn: string;
+  timelineVi: string;
+  timelineEn: string;
+  featuresVi: string[];
+  featuresEn: string[];
+  highlighted?: boolean;
+  enabled: boolean;
+}
+
+export interface FrontendTestimonialItemConfig {
+  id: string;
+  clientName: string;
+  roleOrCompanyVi: string;
+  roleOrCompanyEn: string;
+  quoteVi: string;
+  quoteEn: string;
+  avatarUrl?: string;
+  projectUrl?: string;
+  projectLabel?: string;
+  zaloScreenshotUrl?: string;
+  enabled: boolean;
+}
+
 export interface FrontendSectionVisibility {
   showHero: boolean;
+  showTrustStrip?: boolean;
   showCompletedProjects: boolean;
   showIceberg: boolean;
   showIdeaForm: boolean;
+  showPricing?: boolean;
+  showTestimonials?: boolean;
   showMetricsStrip: boolean;
   showDemoGallery: boolean;
   showExpertiseShowcase: boolean;
@@ -783,6 +828,9 @@ export interface FrontendSectionVisibility {
 export interface FrontendCmsConfig {
   sectionVisibility: FrontendSectionVisibility;
   heroSlides: FrontendHeroSlideConfig[];
+  trustStrip?: FrontendTrustStripConfig;
+  pricingTiers?: FrontendPricingTierConfig[];
+  testimonials?: FrontendTestimonialItemConfig[];
   icebergHeader: {
     kickerVi: string;
     kickerEn: string;

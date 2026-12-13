@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { resolveSeoForUrl } from '../edge/seoEngine';
-import type { Language, PublicSeoConfig } from '../types/ideaForm';
+import type { FrontendFaqItemConfig, Language, PublicSeoConfig } from '../types/ideaForm';
 
 export type SeoActiveView =
   | 'home'
@@ -17,6 +17,8 @@ interface SeoHeadManagerProps {
   activeView: SeoActiveView;
   demoId?: string | null;
   coreTab?: string | null;
+  faqItems?: FrontendFaqItemConfig[];
+  showFaq?: boolean;
 }
 
 function upsertMeta(attrName: 'name' | 'property', key: string, content: string): void {
@@ -91,6 +93,8 @@ export function useSeoHead({
   activeView,
   demoId,
   coreTab,
+  faqItems,
+  showFaq = true,
 }: SeoHeadManagerProps): void {
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -155,8 +159,51 @@ export function useSeoHead({
     upsertMeta('name', 'google-site-verification', resolved.googleSiteVerification || '');
     upsertMeta('name', 'msvalidate.01', resolved.bingSiteVerification || '');
 
-    syncJsonLdScript(resolved.jsonLdGraph);
-  }, [seoConfig, lang, activeView, demoId, coreTab]);
+    let finalJsonLd = resolved.jsonLdGraph;
+    if (activeView === 'home' && showFaq !== false && Array.isArray(faqItems) && faqItems.length > 0) {
+      const isEn = lang === 'en';
+      const answeredFaqs = faqItems
+        .map((item) => ({
+          q: (isEn ? item.qEn || item.qVi : item.qVi || item.qEn).trim(),
+          a: (isEn ? item.aEn : item.aVi).trim(),
+        }))
+        .filter((item) => item.q.length > 0 && item.a.length > 0);
+
+      if (answeredFaqs.length > 0) {
+        const faqNode = {
+          '@type': 'FAQPage',
+          '@id': `${resolved.canonicalUrl}#faq`,
+          mainEntity: answeredFaqs.map((item) => ({
+            '@type': 'Question',
+            name: item.q,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: item.a,
+            },
+          })),
+        };
+
+        if (finalJsonLd && Array.isArray(finalJsonLd['@graph'])) {
+          finalJsonLd = {
+            ...finalJsonLd,
+            '@graph': [...(finalJsonLd['@graph'] as unknown[]), faqNode],
+          };
+        } else if (finalJsonLd) {
+          finalJsonLd = {
+            '@context': 'https://schema.org',
+            '@graph': [finalJsonLd, faqNode],
+          };
+        } else {
+          finalJsonLd = {
+            '@context': 'https://schema.org',
+            '@graph': [faqNode],
+          };
+        }
+      }
+    }
+
+    syncJsonLdScript(finalJsonLd);
+  }, [seoConfig, lang, activeView, demoId, coreTab, faqItems, showFaq]);
 }
 
 export function SeoHeadManager(props: SeoHeadManagerProps) {

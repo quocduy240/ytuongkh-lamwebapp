@@ -4,9 +4,12 @@ import { PUBLIC_IMAGE_ASSETS } from '../utils/responsiveImages';
 export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
   sectionVisibility: {
     showHero: true,
+    showTrustStrip: true,
     showCompletedProjects: true,
     showIceberg: true,
     showIdeaForm: true,
+    showPricing: true,
+    showTestimonials: true,
     showMetricsStrip: true,
     showDemoGallery: true,
     showExpertiseShowcase: true,
@@ -14,32 +17,45 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
     showPublicCaseStudies: true,
     showCustomBlocks: true,
   },
+  trustStrip: {
+    projectCountOverride: null,
+    projectLabelVi: 'dự án đang chạy',
+    projectLabelEn: 'live projects running',
+    demoEtaVi: 'Demo 24–48h',
+    demoEtaEn: 'Demo in 24–48h',
+    noDepositVi: 'Không đặt cọc',
+    noDepositEn: 'No deposit upfront',
+    ownershipVi: 'Bàn giao 100% mã nguồn',
+    ownershipEn: '100% source code ownership',
+    clientNames: [],
+  },
+  pricingTiers: [],
+  testimonials: [],
   heroSlides: [
     {
       id: 'slide-infinite-build',
       tabVi: 'Webapp mới 100%',
       tabEn: '100% New Webapp',
-      kickerVi: '3/10 Giao diện đẹp · 7/10 Vận hành & Bảo mật · 0đ Demo 24–48h',
-      kickerEn: '3/10 Visual UI · 7/10 Operations & Security · $0 Demo 24–48h',
-      headlineBeforeVi: 'Build bất kỳ Webapp nào — ',
-      headlineAccentVi: 'thấu hiểu trọn ý tưởng',
-      headlineAfterVi: ' & vận hành bền vững.',
-      headlineBeforeEn: 'Build any Webapp or feature — ',
-      headlineAccentEn: 'deeply understood',
-      headlineAfterEn: ' and engineered to last.',
-      subheadVi:
-        'Tích hợp mọi tính năng đặc thù: bán hàng QR, đặt lịch, CRM, cổng khách hàng. Chúng tôi tư vấn kỹ cả 7 phần chìm về bảo mật, luồng dữ liệu, tự động hóa — gửi bản Demo chạy thật sau 24–48h hoàn toàn 0đ.',
+      kickerVi: '',
+      kickerEn: '',
+      headlineBeforeVi: 'Làm website & app riêng cho bạn — ',
+      headlineAccentVi: 'xem Demo chạy thật trước, 0đ',
+      headlineAfterVi: '',
+      headlineBeforeEn: 'Your own website or app — ',
+      headlineAccentEn: 'see a working demo first, free',
+      headlineAfterEn: '',
+      subheadVi: 'Mô tả nhu cầu 2 phút. Nhận Demo qua Zalo trong 24–48h. Ưng mới làm.',
       subheadEn:
-        'Any workflow, any integration, zero template limits. We engineer the full 7/10 operational foundation — security, dataflow, automation — and deliver a live interactive Demo in 24–48h for $0 upfront.',
+        'Describe your needs in 2 minutes. Get a working Demo via Zalo in 24–48h. Pay only if you love it.',
       ctaVi: 'Nhận Demo 0đ — chỉ 2 phút',
       ctaEn: 'Get a free demo — 2 minutes',
-      captionVi: 'Kiến trúc Fullstack tùy biến · Tích hợp không giới hạn · Demo 24–48h',
-      captionEn: 'Bespoke Fullstack Architecture · Unlimited Integrations · 24–48h Demo',
-      quoteVi: '“Lắng nghe sâu sắc để biến mọi ý tưởng thành sản phẩm vận hành thực tế vượt kỳ vọng.”',
-      quoteEn: '“Deep listening that turns ambitious ideas into durable products beyond expectation.”',
+      captionVi: 'Thiết kế riêng theo nhu cầu · Demo chạy thật 24–48h · Không đặt cọc',
+      captionEn: 'Tailored to your business · Working Demo in 24–48h · Zero deposit',
+      quoteVi: '“Xem trước bản chạy thật trên điện thoại và máy tính, ưng mới triển khai.”',
+      quoteEn: '“Inspect a live working demo on phone and desktop before committing.”',
       image: PUBLIC_IMAGE_ASSETS.heroInfiniteBuild.src,
-      altVi: 'Không gian thiết kế và phát triển Webapp đa ngành chuẩn Fullstack với sơ đồ luồng người dùng',
-      altEn: 'Daylight Fullstack studio with modular multi-industry webapp platform and userflow sketches',
+      altVi: 'Không gian thiết kế và phát triển website & ứng dụng web riêng cho doanh nghiệp',
+      altEn: 'Daylight studio designing bespoke websites and business web apps',
       solutionNeed: 'new_custom_webapp',
       enabled: true,
     },
@@ -338,32 +354,46 @@ export const DEFAULT_FRONTEND_CMS_CONFIG: FrontendCmsConfig = {
   ],
   faqs: [
     {
-      id: 'faq-01',
-      qVi: 'Có thật là hoàn toàn 0đ cho đến khi tôi xem được bản Demo chạy thật không?',
-      qEn: 'Is it truly $0 until I review a live, interactive Demo?',
-      aVi: 'Đúng 100%. Bạn gửi mô tả qua biểu mẫu, đội ngũ dựng bản Demo tương tác gửi link qua Zalo hoặc email để bạn bấm thử trên điện thoại và máy tính. Chỉ khi bạn hài lòng với chất lượng giao diện và giải pháp, hai bên mới thống nhất chi phí và triển khai chính thức.',
-      aEn: 'Yes, 100%. Submit your brief and we build a working Demo link you can test on both phone and desktop. You only commit financially once you are genuinely satisfied with the direction.',
+      id: 'faq-demo-terms',
+      qVi: 'Demo 0đ có ràng buộc gì không?',
+      qEn: 'Is the free $0 Demo binding in any way?',
+      aVi: '',
+      aEn: '',
     },
     {
-      id: 'faq-02',
-      qVi: 'Tôi không rành kỹ thuật hay chưa có sẵn nội dung, hình ảnh thì có làm được không?',
-      qEn: 'Can I submit a brief even without technical knowledge or final copy?',
-      aVi: 'Hoàn toàn được. Bạn chỉ cần điền họ tên, kênh liên hệ và ngành nghề ở Bước 1. Đội ngũ chuyên gia sẽ tư vấn cấu trúc trang, đề xuất tính năng chuẩn ngành và biên tập khung nội dung mẫu ngay trên bản Demo.',
-      aEn: 'Absolutely. Only your contact details, category, and industry are required in Step 1. Our specialists recommend site structure, industry features, and starter copy directly inside your Demo.',
+      id: 'faq-cost',
+      qVi: 'Sau khi xem Demo, chi phí làm thật khoảng bao nhiêu?',
+      qEn: 'After reviewing the Demo, how much does the full build cost?',
+      aVi: '',
+      aEn: '',
     },
     {
-      id: 'faq-03',
-      qVi: 'Trong quá trình làm web, tôi có thể góp ý chỉnh sửa trực tiếp không?',
-      qEn: 'How does two-way feedback work while building the full website?',
-      aVi: 'Có. Chúng tôi làm việc theo mô hình tương tác 2 chiều — bạn có thể xem bản cập nhật trực tuyến, phản hồi từng chi tiết giao diện hoặc tính năng qua Zalo và thấy kết quả tinh chỉnh nhanh chóng.',
-      aEn: 'You review live staging updates continuously, point out adjustments over Zalo or visual review links, and see fast, accountable iterations until every detail matches your standards.',
+      id: 'faq-ownership',
+      qVi: 'Tôi có sở hữu tên miền và mã nguồn không?',
+      qEn: 'Do I own my domain name and source code?',
+      aVi: '',
+      aEn: '',
     },
     {
-      id: 'faq-04',
-      qVi: 'Sau khi bàn giao website hoàn chỉnh, chế độ bảo trì, bảo dưỡng và hậu mãi ra sao?',
-      qEn: 'What maintenance, upgrades, and after-sales care do you provide after launch?',
-      aVi: 'Mỗi dự án được cấu hình vận hành chuẩn DevOps với giám sát uptime, chứng chỉ bảo mật SSL tự động và sao lưu dữ liệu định kỳ. Đội ngũ hỗ trợ kỹ thuật trực tiếp 1:1, xử lý sự cố nhanh và sẵn sàng nâng cấp thêm tính năng khi doanh nghiệp mở rộng.',
-      aEn: 'Every launch includes DevOps uptime monitoring, automatic SSL & edge security, scheduled backups, and direct 1:1 engineering support for future upgrades as your business grows.',
+      id: 'faq-maintenance',
+      qVi: 'Phí duy trì hằng năm gồm những gì?',
+      qEn: 'What does the annual maintenance fee cover?',
+      aVi: '',
+      aEn: '',
+    },
+    {
+      id: 'faq-timeline',
+      qVi: 'Bao lâu thì web chạy chính thức?',
+      qEn: 'How long until the website goes live?',
+      aVi: '',
+      aEn: '',
+    },
+    {
+      id: 'faq-upgrade',
+      qVi: 'Tôi đã có web cũ, có nâng cấp được không?',
+      qEn: 'I already have an existing website — can you upgrade it?',
+      aVi: '',
+      aEn: '',
     },
   ],
   customBlocks: [],
@@ -390,23 +420,53 @@ export function mergeFrontendCmsConfig(
   remote?: Partial<FrontendCmsConfig> | null
 ): FrontendCmsConfig {
   if (!remote) return DEFAULT_FRONTEND_CMS_CONFIG;
+  const defaultSlide0 = DEFAULT_FRONTEND_CMS_CONFIG.heroSlides[0];
   return {
     sectionVisibility: {
       ...DEFAULT_FRONTEND_CMS_CONFIG.sectionVisibility,
       ...(remote.sectionVisibility || {}),
     },
+    trustStrip: {
+      ...DEFAULT_FRONTEND_CMS_CONFIG.trustStrip,
+      ...(remote.trustStrip || {}),
+      clientNames: Array.isArray(remote.trustStrip?.clientNames)
+        ? remote.trustStrip!.clientNames
+        : DEFAULT_FRONTEND_CMS_CONFIG.trustStrip?.clientNames || [],
+    },
+    pricingTiers: Array.isArray(remote.pricingTiers) ? remote.pricingTiers : [],
+    testimonials: Array.isArray(remote.testimonials) ? remote.testimonials : [],
     heroSlides: Array.isArray(remote.heroSlides)
-      ? remote.heroSlides.map((slide) => ({
-          ...slide,
-          ctaVi:
-            slide.ctaVi === 'Tạo bản nháp 30 giây (0đ)'
-              ? 'Nhận Demo 0đ — chỉ 2 phút'
-              : slide.ctaVi,
-          ctaEn:
-            slide.ctaEn === 'Create 30s Draft ($0)'
-              ? 'Get a free demo — 2 minutes'
-              : slide.ctaEn,
-        }))
+      ? remote.heroSlides.map((slide, idx) => {
+          const isLegacySlide0 =
+            idx === 0 &&
+            (slide.headlineBeforeVi === 'Build bất kỳ Webapp nào — ' ||
+              slide.kickerVi === '3/10 Giao diện đẹp · 7/10 Vận hành & Bảo mật · 0đ Demo 24–48h');
+          return {
+            ...slide,
+            ...(isLegacySlide0
+              ? {
+                  kickerVi: defaultSlide0.kickerVi,
+                  kickerEn: defaultSlide0.kickerEn,
+                  headlineBeforeVi: defaultSlide0.headlineBeforeVi,
+                  headlineAccentVi: defaultSlide0.headlineAccentVi,
+                  headlineAfterVi: defaultSlide0.headlineAfterVi,
+                  headlineBeforeEn: defaultSlide0.headlineBeforeEn,
+                  headlineAccentEn: defaultSlide0.headlineAccentEn,
+                  headlineAfterEn: defaultSlide0.headlineAfterEn,
+                  subheadVi: defaultSlide0.subheadVi,
+                  subheadEn: defaultSlide0.subheadEn,
+                }
+              : {}),
+            ctaVi:
+              slide.ctaVi === 'Tạo bản nháp 30 giây (0đ)'
+                ? 'Nhận Demo 0đ — chỉ 2 phút'
+                : slide.ctaVi,
+            ctaEn:
+              slide.ctaEn === 'Create 30s Draft ($0)'
+                ? 'Get a free demo — 2 minutes'
+                : slide.ctaEn,
+          };
+        })
       : DEFAULT_FRONTEND_CMS_CONFIG.heroSlides,
     icebergHeader: {
       ...DEFAULT_FRONTEND_CMS_CONFIG.icebergHeader,

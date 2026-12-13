@@ -1,5 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { useAppContext } from '../context/AppContext';
 import type { DemoTemplateDefinition, DemoTemplateId } from '../types/demoSandbox';
 import type { SolutionNeedId } from './HeroSection';
@@ -31,7 +30,6 @@ export function MetricStripAndProcess({
 }: MetricStripAndProcessProps) {
   const { lang, t, siteSettings } = useAppContext();
   const isEn = lang === 'en';
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const cms = siteSettings.frontendCms;
   const vis = cms?.sectionVisibility;
@@ -44,15 +42,6 @@ export function MetricStripAndProcess({
           detail: isEn ? m.detailEn || m.detailVi : m.detailVi || m.detailEn,
         }))
       : t.metricsAndProcess.metrics.map((m, i) => ({ ...m, id: `m-${i}` }));
-
-  const liveFaqs =
-    cms?.faqs && cms.faqs.length > 0
-      ? cms.faqs.map((f) => ({
-          id: f.id,
-          q: isEn ? f.qEn || f.qVi : f.qVi || f.qEn,
-          a: isEn ? f.aEn || f.aVi : f.aVi || f.aEn,
-        }))
-      : t.metricsAndProcess.faqs.map((f, i) => ({ ...f, id: `f-${i}` }));
 
   return (
     <div className="no-print">
@@ -108,60 +97,6 @@ export function MetricStripAndProcess({
             />
           </Suspense>
         </ViewportDeferredSection>
-      )}
-
-      {/* Support / Transparent FAQ Section */}
-      {vis?.showFaq !== false && liveFaqs.length > 0 && (
-        <section
-          id="ho-tro"
-          aria-label={t.metricsAndProcess.faqKicker}
-          className="mx-auto mt-14 sm:mt-20 max-w-6xl px-3.5 pb-14 sm:px-6 sm:pb-20 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
-        >
-          <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-4">
-              <p className="text-xs font-semibold tracking-wide text-[#C8102E]">
-                {t.metricsAndProcess.faqKicker}
-              </p>
-              <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#0B192C] text-balance">
-                {t.metricsAndProcess.faqHeading}
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                {t.metricsAndProcess.faqSub}
-              </p>
-            </div>
-
-            <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white lg:col-span-8">
-              {liveFaqs.map((item, idx) => {
-                const isOpen = openFaq === idx;
-                return (
-                  <div key={item.id}>
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaq(isOpen ? null : idx)}
-                      className="flex min-h-[56px] w-full items-center justify-between gap-4 px-4 py-4 sm:px-6 sm:py-5 text-left"
-                    >
-                      <span className="font-display text-sm font-bold text-[#0B192C] sm:text-base">
-                        {item.q}
-                      </span>
-                      <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${
-                          isOpen ? 'rotate-180 text-[#C8102E]' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                    {isOpen && (
-                      <div className="px-4 pb-5 sm:px-6 text-sm leading-relaxed text-slate-600">
-                        {item.a}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
       )}
     </div>
   );

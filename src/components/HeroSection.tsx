@@ -120,6 +120,9 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [isHovered, setIsHovered] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const touchStartXRef = useRef<number | null>(null);
@@ -131,6 +134,16 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
   const activeSlide = slides[safeActiveIdx];
   const activeImage = resolveOptimizedImage(activeSlide.image);
   const isFirstHeroSlide = safeActiveIdx === 0;
+  const activeKicker = (isEn ? activeSlide.kickerEn : activeSlide.kickerVi).trim();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mql = window.matchMedia('(min-width: 768px)');
+    const sync = () => setIsDesktop(mql.matches);
+    sync();
+    mql.addEventListener('change', sync);
+    return () => mql.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
     if (activeIdx >= slides.length) {
@@ -139,12 +152,12 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
   }, [activeIdx, slides.length]);
 
   useEffect(() => {
-    if (!isPlaying || isHovered || prefersReducedMotion || slides.length <= 1) return;
+    if (!isDesktop || !isPlaying || isHovered || prefersReducedMotion || slides.length <= 1) return;
     const timer = window.setInterval(() => {
       setActiveIdx((prev) => (prev + 1) % slides.length);
     }, SLIDE_DURATION_MS);
     return () => window.clearInterval(timer);
-  }, [isPlaying, isHovered, prefersReducedMotion, slides.length]);
+  }, [isDesktop, isPlaying, isHovered, prefersReducedMotion, slides.length]);
 
   // Preload ONLY the next slide image shortly before transition (never during initial hero LCP window)
   useEffect(() => {
@@ -241,7 +254,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
                   </span>
                 </p>
 
-                {/* Touch-Friendly Slide Controls (>= 44px on mobile) */}
+                {/* Touch-Friendly Slide Controls (>= 44px on mobile; Play/Pause desktop-only) */}
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
@@ -255,9 +268,9 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
                           ? 'Play slideshow'
                           : 'Tiếp tục trình chiếu'
                     }
-                    className="inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 active:bg-slate-100 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
+                    className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 active:bg-slate-100 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
                   >
-                    {isPlaying ? <Pause className="h-4 w-4 sm:h-3.5 sm:w-3.5" /> : <Play className="h-4 w-4 sm:h-3.5 sm:w-3.5" />}
+                    {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                   </button>
                   <button
                     type="button"
@@ -287,11 +300,17 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
                   transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                   className="mt-3.5 sm:mt-4"
                 >
-                  <p className="text-[11px] sm:text-xs font-semibold tracking-wide text-[#C8102E]">
-                    {isEn ? activeSlide.kickerEn : activeSlide.kickerVi}
-                  </p>
+                  {activeKicker.length > 0 && (
+                    <p className="text-[11px] sm:text-xs font-semibold tracking-wide text-[#C8102E]">
+                      {activeKicker}
+                    </p>
+                  )}
 
-                  <h1 className="mt-2 font-display text-[clamp(1.5rem,5.4vw,3.15rem)] font-extrabold leading-[1.16] tracking-tight text-[#0B192C] text-balance">
+                  <h1
+                    className={`${
+                      activeKicker.length > 0 ? 'mt-2' : 'mt-1'
+                    } font-display text-[clamp(1.5rem,5.4vw,3.15rem)] font-extrabold leading-[1.16] tracking-tight text-[#0B192C] text-balance`}
+                  >
                     {isEn ? (
                       <>
                         {activeSlide.headlineBeforeEn}
@@ -317,7 +336,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
                     )}
                   </h1>
 
-                  <p className="mt-3.5 sm:mt-4 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base sm:leading-relaxed">
+                  <p className="mt-3 sm:mt-4 max-w-xl text-sm leading-relaxed text-slate-600 line-clamp-2 sm:line-clamp-none sm:text-base sm:leading-relaxed">
                     {isEn ? activeSlide.subheadEn : activeSlide.subheadVi}
                   </p>
 

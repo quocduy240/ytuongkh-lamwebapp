@@ -2,12 +2,14 @@ import { ChangeEvent, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  BadgeDollarSign,
   Eye,
   HelpCircle,
   Layers,
   LayoutGrid,
   Link2,
   Loader2,
+  MessageSquareQuote,
   Plus,
   RotateCcw,
   Save,
@@ -26,7 +28,9 @@ import type {
   FrontendHeroSlideConfig,
   FrontendIcebergLayerConfig,
   FrontendMetricItemConfig,
+  FrontendPricingTierConfig,
   FrontendSectionVisibility,
+  FrontendTestimonialItemConfig,
   Language,
 } from '../../types/ideaForm';
 
@@ -39,7 +43,15 @@ interface FrontendCmsEditorPanelProps {
   onNotify: (msg: string) => void;
 }
 
-type EditorTab = 'visibility' | 'hero' | 'iceberg' | 'metrics_faq' | 'blocks' | 'footer';
+type EditorTab =
+  | 'visibility'
+  | 'hero'
+  | 'trust_pricing'
+  | 'testimonials'
+  | 'iceberg'
+  | 'metrics_faq'
+  | 'blocks'
+  | 'footer';
 
 const VISIBILITY_ITEMS: Array<{
   key: keyof FrontendSectionVisibility;
@@ -47,13 +59,16 @@ const VISIBILITY_ITEMS: Array<{
   en: string;
 }> = [
   { key: 'showHero', vi: 'Banner Hero Slideshow đầu trang', en: 'Hero Slideshow Banner' },
+  { key: 'showTrustStrip', vi: 'Dải lòng tin ngắn ngay sau Hero', en: 'Short Trust Strip (After Hero)' },
   { key: 'showCompletedProjects', vi: 'Dự án thật đã triển khai & Trước/Sau', en: 'Completed Projects & Before/After' },
-  { key: 'showIceberg', vi: 'Mô hình Tảng băng 3/10 – 7/10', en: '3/10 – 7/10 Iceberg Architecture' },
-  { key: 'showIdeaForm', vi: 'Biểu mẫu Tiếp nhận Ý tưởng 3 bước', en: '3-Step Project Brief Form' },
+  { key: 'showIdeaForm', vi: 'Biểu mẫu Tiếp nhận Ý tưởng (#bieu-mau)', en: 'Project Brief Form (#bieu-mau)' },
+  { key: 'showPricing', vi: 'Khoảng giá tham khảo theo loại hình', en: 'Reference Pricing Guide' },
+  { key: 'showTestimonials', vi: 'Lời khách hàng thực tế', en: 'Client Testimonials' },
   { key: 'showMetricsStrip', vi: 'Thanh 4 chỉ số cam kết (KPI Strip)', en: '4-Column KPI Metrics Strip' },
   { key: 'showDemoGallery', vi: 'Kho Mẫu Demo tương tác', en: 'Interactive Demo Showcase Gallery' },
   { key: 'showExpertiseShowcase', vi: '3 Giải pháp + Quy trình 6 giai đoạn', en: '3 Solutions & 6-Stage Process' },
-  { key: 'showFaq', vi: 'Mục Hỏi đáp minh bạch (FAQ)', en: 'Transparent FAQ Section' },
+  { key: 'showIceberg', vi: 'Mô hình Tảng băng 3/10 – 7/10 (thu gọn)', en: '3/10 – 7/10 Iceberg (Collapsed)' },
+  { key: 'showFaq', vi: 'Mục Hỏi đáp minh bạch (FAQ + JSON-LD)', en: 'Transparent FAQ & JSON-LD' },
   { key: 'showPublicCaseStudies', vi: 'Case Studies & Đánh giá thực tế', en: 'Public Case Studies Strip' },
   { key: 'showCustomBlocks', vi: 'Các khối nội dung tùy biến thêm mới', en: 'Custom Homepage Blocks' },
 ];
@@ -69,9 +84,193 @@ export function FrontendCmsEditorPanel({
   const isEn = lang === 'en';
   const [tab, setTab] = useState<EditorTab>('visibility');
   const [uploadingSlideId, setUploadingSlideId] = useState<string | null>(null);
+  const [uploadingTestimonialKey, setUploadingTestimonialKey] = useState<string | null>(null);
 
   const patchCms = (patch: Partial<FrontendCmsConfig>) => {
     onChange({ ...value, ...patch });
+  };
+
+  const pricingTiers = value.pricingTiers || [];
+  const testimonials = value.testimonials || [];
+  const trustStrip = value.trustStrip || DEFAULT_FRONTEND_CMS_CONFIG.trustStrip!;
+
+  const handleUploadTestimonialImage = async (
+    itemId: string,
+    field: 'avatarUrl' | 'zaloScreenshotUrl',
+    e: ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const uploadKey = `${itemId}:${field}`;
+    setUploadingTestimonialKey(uploadKey);
+    try {
+      const compressed = await compressImage(file, {
+        enabled: true,
+        aiVisionOptimize: false,
+        maxDimensionPx: field === 'avatarUrl' ? 400 : 1400,
+        jpegQuality: 0.85,
+      });
+      const res = await uploadCompressedImageToR2(compressed);
+      if (res.ok && res.fileUrl) {
+        patchCms({
+          testimonials: testimonials.map((item) =>
+            item.id === itemId ? { ...item, [field]: res.fileUrl! } : item
+          ),
+        });
+        onNotify(
+          isEn
+            ? 'Uploaded image to Cloudflare R2. Click Save to publish.'
+            : 'Đã tải ảnh lên Cloudflare R2. Bấm Lưu để áp dụng.'
+        );
+      } else {
+        onNotify(res.error || (isEn ? 'Image upload failed.' : 'Tải ảnh thất bại.'));
+      }
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? 'Image upload failed.'
+            : 'Tải ảnh thất bại.'
+      );
+    } finally {
+      setUploadingTestimonialKey(null);
+    }
+  };
+
+  const addPricingTier = () => {
+    const next: FrontendPricingTierConfig = {
+      id: `tier-${Date.now().toString(36)}`,
+      websiteType: 'company_profile',
+      nameVi: 'Web doanh nghiệp',
+      nameEn: 'Business Website',
+      priceLabelVi: '',
+      priceLabelEn: '',
+      timelineVi: '',
+      timelineEn: '',
+      featuresVi: [],
+      featuresEn: [],
+      highlighted: false,
+      enabled: true,
+    };
+    patchCms({ pricingTiers: [...pricingTiers, next] });
+  };
+
+  const seedPricingSkeletons = () => {
+    const templates: FrontendPricingTierConfig[] = [
+      {
+        id: `tier-landing-${Date.now().toString(36)}`,
+        websiteType: 'landing_page',
+        nameVi: 'Landing page',
+        nameEn: 'Landing Page',
+        priceLabelVi: '',
+        priceLabelEn: '',
+        timelineVi: '3–5 ngày',
+        timelineEn: '3–5 days',
+        featuresVi: [
+          'Thiết kế 1 trang tập trung chốt khách',
+          'Nút gọi / nhắn Zalo & biểu mẫu nhận yêu cầu',
+          'Tối ưu tốc độ mở nhanh trên điện thoại',
+        ],
+        featuresEn: [
+          'Single conversion-focused page',
+          'Zalo / call CTA and lead capture form',
+          'Fast mobile load speed',
+        ],
+        highlighted: false,
+        enabled: true,
+      },
+      {
+        id: `tier-corp-${Date.now().toString(36)}`,
+        websiteType: 'company_profile',
+        nameVi: 'Web doanh nghiệp',
+        nameEn: 'Business Website',
+        priceLabelVi: '',
+        priceLabelEn: '',
+        timelineVi: '7–10 ngày',
+        timelineEn: '7–10 days',
+        featuresVi: [
+          'Trang giới thiệu, dịch vụ, dự án & tin tức',
+          'Trang quản trị tự sửa bài viết, hình ảnh',
+          'Chuẩn SEO Google & tên miền riêng',
+        ],
+        featuresEn: [
+          'Company, services, portfolio & news pages',
+          'Self-service admin to update copy & photos',
+          'Technical Google SEO & custom domain',
+        ],
+        highlighted: true,
+        enabled: true,
+      },
+      {
+        id: `tier-ecom-${Date.now().toString(36)}`,
+        websiteType: 'ecommerce',
+        nameVi: 'Web bán hàng',
+        nameEn: 'Online Store',
+        priceLabelVi: '',
+        priceLabelEn: '',
+        timelineVi: '10–14 ngày',
+        timelineEn: '10–14 days',
+        featuresVi: [
+          'Danh mục sản phẩm, giỏ hàng & đặt đơn nhanh',
+          'Thanh toán chuyển khoản QR & báo đơn về Zalo',
+          'Quản lý đơn hàng, giá bán & khuyến mãi',
+        ],
+        featuresEn: [
+          'Product catalog, cart & fast checkout',
+          'QR transfer & instant order notifications',
+          'Order, pricing & promotion management',
+        ],
+        highlighted: false,
+        enabled: true,
+      },
+      {
+        id: `tier-app-${Date.now().toString(36)}`,
+        websiteType: 'custom_webapp',
+        nameVi: 'Webapp riêng',
+        nameEn: 'Custom Webapp',
+        priceLabelVi: '',
+        priceLabelEn: '',
+        timelineVi: '2–4 tuần',
+        timelineEn: '2–4 weeks',
+        featuresVi: [
+          'Lập trình đúng quy trình vận hành thực tế',
+          'Phân quyền khách hàng, nhân viên & quản trị',
+          'Bàn giao 100% mã nguồn & tài liệu sử dụng',
+        ],
+        featuresEn: [
+          'Engineered around your exact workflow',
+          'Customer, staff & admin role permissions',
+          '100% source code & handover documentation',
+        ],
+        highlighted: false,
+        enabled: true,
+      },
+    ];
+    patchCms({ pricingTiers: [...pricingTiers, ...templates] });
+    onNotify(
+      isEn
+        ? 'Added 4 category skeletons. Enter your real prices and click Save.'
+        : 'Đã thêm 4 khung loại hình. Nhập khoảng giá thực tế của bạn rồi bấm Lưu.'
+    );
+  };
+
+  const addTestimonial = () => {
+    const next: FrontendTestimonialItemConfig = {
+      id: `testi-${Date.now().toString(36)}`,
+      clientName: '',
+      roleOrCompanyVi: '',
+      roleOrCompanyEn: '',
+      quoteVi: '',
+      quoteEn: '',
+      avatarUrl: '',
+      projectUrl: '',
+      projectLabel: '',
+      zaloScreenshotUrl: '',
+      enabled: true,
+    };
+    patchCms({ testimonials: [next, ...testimonials] });
   };
 
   const handleUploadSlideImage = async (slideId: string, e: ChangeEvent<HTMLInputElement>) => {
@@ -190,8 +389,8 @@ export function FrontendCmsEditorPanel({
       id: `faq-${Date.now().toString(36)}`,
       qVi: 'Câu hỏi mới từ khách hàng?',
       qEn: 'New frequently asked question?',
-      aVi: 'Câu trả lời rõ ràng, minh bạch giúp khách hàng an tâm.',
-      aEn: 'Clear and transparent answer building client confidence.',
+      aVi: '',
+      aEn: '',
     };
     patchCms({ faqs: [...value.faqs, next] });
   };
@@ -283,6 +482,18 @@ export function FrontendCmsEditorPanel({
           [
             { id: 'visibility', icon: Eye, vi: 'Bật/Tắt Mục Trang chủ', en: 'Section Visibility' },
             { id: 'hero', icon: Sliders, vi: `Hero Slides (${value.heroSlides.length})`, en: `Hero Slides (${value.heroSlides.length})` },
+            {
+              id: 'trust_pricing',
+              icon: BadgeDollarSign,
+              vi: `Lòng tin & Bảng giá (${pricingTiers.length})`,
+              en: `Trust & Pricing (${pricingTiers.length})`,
+            },
+            {
+              id: 'testimonials',
+              icon: MessageSquareQuote,
+              vi: `Lời khách hàng (${testimonials.length})`,
+              en: `Testimonials (${testimonials.length})`,
+            },
             { id: 'iceberg', icon: Layers, vi: `Tảng băng 3/7 (${value.icebergLayers.length})`, en: `Iceberg (${value.icebergLayers.length})` },
             { id: 'metrics_faq', icon: HelpCircle, vi: `KPI (${value.metrics.length}) & FAQ (${value.faqs.length})`, en: `KPI & FAQ` },
             { id: 'blocks', icon: LayoutGrid, vi: `Khối Tùy biến (${value.customBlocks.length})`, en: `Custom Blocks (${value.customBlocks.length})` },
@@ -659,6 +870,555 @@ export function FrontendCmsEditorPanel({
         </div>
       )}
 
+      {/* TAB 2B: TRUST STRIP & REFERENCE PRICING GUIDE */}
+      {tab === 'trust_pricing' && (
+        <div className="space-y-6 text-xs">
+          {/* Trust Strip Config */}
+          <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 space-y-3">
+            <div>
+              <h4 className="font-display text-sm font-bold text-[#0B192C]">
+                {isEn ? 'Short Trust Strip (Right After Hero)' : 'Dải lòng tin ngắn (ngay dưới Hero)'}
+              </h4>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                {isEn
+                  ? 'Leave project count blank to automatically count live published projects.'
+                  : 'Để trống ô số dự án để hệ thống tự đếm đúng số dự án đang xuất bản trong mục Dự án đã làm.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500">
+                  {isEn ? 'Project Count Override (optional)' : 'Số dự án hiển thị (để trống = tự đếm)'}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={trustStrip.projectCountOverride ?? ''}
+                  onChange={(e) => {
+                    const raw = e.target.value.trim();
+                    const parsed = raw === '' ? null : Math.max(0, Number(raw) || 0);
+                    patchCms({ trustStrip: { ...trustStrip, projectCountOverride: parsed } });
+                  }}
+                  placeholder={isEn ? 'Auto from portfolio' : 'Tự đếm từ danh sách dự án'}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500">Nhãn dự án (VI)</label>
+                <input
+                  type="text"
+                  value={trustStrip.projectLabelVi || ''}
+                  onChange={(e) =>
+                    patchCms({ trustStrip: { ...trustStrip, projectLabelVi: e.target.value } })
+                  }
+                  placeholder="dự án đang chạy"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500">Thời gian Demo (VI)</label>
+                <input
+                  type="text"
+                  value={trustStrip.demoEtaVi || ''}
+                  onChange={(e) =>
+                    patchCms({ trustStrip: { ...trustStrip, demoEtaVi: e.target.value } })
+                  }
+                  placeholder="Demo 24–48h"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500">Cam kết đặt cọc (VI)</label>
+                <input
+                  type="text"
+                  value={trustStrip.noDepositVi || ''}
+                  onChange={(e) =>
+                    patchCms({ trustStrip: { ...trustStrip, noDepositVi: e.target.value } })
+                  }
+                  placeholder="Không đặt cọc"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500">Quyền sở hữu (VI)</label>
+                <input
+                  type="text"
+                  value={trustStrip.ownershipVi || ''}
+                  onChange={(e) =>
+                    patchCms({ trustStrip: { ...trustStrip, ownershipVi: e.target.value } })
+                  }
+                  placeholder="Bàn giao 100% mã nguồn"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500">
+                  {isEn ? 'Real Client Names (comma-separated)' : 'Tên khách hàng thật (ngăn cách dấu phẩy)'}
+                </label>
+                <input
+                  type="text"
+                  value={(trustStrip.clientNames || []).join(', ')}
+                  onChange={(e) =>
+                    patchCms({
+                      trustStrip: {
+                        ...trustStrip,
+                        clientNames: e.target.value
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      },
+                    })
+                  }
+                  placeholder="Để trống nếu chưa muốn hiện"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Reference Pricing Tiers CRUD */}
+          <div className="space-y-3 border-t border-slate-200 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-display text-sm font-bold text-[#0B192C]">
+                  {isEn ? 'Reference Pricing Cards (#bang-gia)' : 'Khoảng giá tham khảo (#bang-gia)'}
+                </h4>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {isEn
+                    ? 'Only tiers with a price label appear publicly. If empty, the pricing section stays hidden.'
+                    : 'Chỉ thẻ đã nhập khoảng giá (vd: "Từ 4,9 triệu") mới hiển thị công khai. Nếu để trống toàn bộ, mục Khoảng giá tự động ẩn.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {pricingTiers.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={seedPricingSkeletons}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[#C8102E]" />
+                    <span>{isEn ? 'Add 4 Category Skeletons' : 'Tạo sẵn 4 khung loại hình'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={addPricingTier}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#0B192C] px-3 py-1.5 font-semibold text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{isEn ? 'Add Tier' : 'Thêm thẻ giá'}</span>
+                </button>
+              </div>
+            </div>
+
+            {pricingTiers.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] p-5 text-center text-slate-500">
+                {isEn
+                  ? 'No reference pricing tiers configured yet — the Pricing section is currently hidden on the homepage.'
+                  : 'Chưa cấu hình khoảng giá nào — mục Khoảng giá tham khảo đang tự ẩn trên trang chủ.'}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {pricingTiers.map((tier) => (
+                  <div
+                    key={tier.id}
+                    className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={tier.websiteType}
+                          onChange={(e) =>
+                            patchCms({
+                              pricingTiers: pricingTiers.map((tItem) =>
+                                tItem.id === tier.id
+                                  ? { ...tItem, websiteType: e.target.value }
+                                  : tItem
+                              ),
+                            })
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold"
+                        >
+                          <option value="landing_page">Landing page</option>
+                          <option value="company_profile">Web doanh nghiệp</option>
+                          <option value="ecommerce">Web bán hàng</option>
+                          <option value="custom_webapp">Webapp riêng</option>
+                          <option value="booking_service">Web đặt lịch dịch vụ</option>
+                          <option value="nail_spa">Web Nail & Spa</option>
+                        </select>
+                        <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(tier.highlighted)}
+                            onChange={(e) =>
+                              patchCms({
+                                pricingTiers: pricingTiers.map((tItem) =>
+                                  tItem.id === tier.id
+                                    ? { ...tItem, highlighted: e.target.checked }
+                                    : tItem
+                                ),
+                              })
+                            }
+                          />
+                          <span>{isEn ? 'Popular' : 'Nổi bật'}</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={tier.enabled !== false}
+                            onChange={(e) =>
+                              patchCms({
+                                pricingTiers: pricingTiers.map((tItem) =>
+                                  tItem.id === tier.id
+                                    ? { ...tItem, enabled: e.target.checked }
+                                    : tItem
+                                ),
+                              })
+                            }
+                          />
+                          <span>{isEn ? 'Visible' : 'Hiển thị'}</span>
+                        </label>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchCms({
+                            pricingTiers: pricingTiers.filter((tItem) => tItem.id !== tier.id),
+                          })
+                        }
+                        className="rounded border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50"
+                        aria-label="Delete pricing tier"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                      <input
+                        type="text"
+                        value={tier.nameVi}
+                        onChange={(e) =>
+                          patchCms({
+                            pricingTiers: pricingTiers.map((tItem) =>
+                              tItem.id === tier.id ? { ...tItem, nameVi: e.target.value } : tItem
+                            ),
+                          })
+                        }
+                        placeholder="Tên loại hình (VI)"
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={tier.priceLabelVi}
+                        onChange={(e) =>
+                          patchCms({
+                            pricingTiers: pricingTiers.map((tItem) =>
+                              tItem.id === tier.id
+                                ? { ...tItem, priceLabelVi: e.target.value }
+                                : tItem
+                            ),
+                          })
+                        }
+                        placeholder='Khoảng giá VI (vd: Từ 4,9 triệu)'
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-[#C8102E]"
+                      />
+                      <input
+                        type="text"
+                        value={tier.timelineVi}
+                        onChange={(e) =>
+                          patchCms({
+                            pricingTiers: pricingTiers.map((tItem) =>
+                              tItem.id === tier.id
+                                ? { ...tItem, timelineVi: e.target.value }
+                                : tItem
+                            ),
+                          })
+                        }
+                        placeholder="Thời gian (vd: 7–10 ngày)"
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                      />
+                      <input
+                        type="text"
+                        value={tier.priceLabelEn}
+                        onChange={(e) =>
+                          patchCms({
+                            pricingTiers: pricingTiers.map((tItem) =>
+                              tItem.id === tier.id
+                                ? { ...tItem, priceLabelEn: e.target.value }
+                                : tItem
+                            ),
+                          })
+                        }
+                        placeholder='Price EN (e.g. From $199)'
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={tier.featuresVi.join(' | ')}
+                        onChange={(e) =>
+                          patchCms({
+                            pricingTiers: pricingTiers.map((tItem) =>
+                              tItem.id === tier.id
+                                ? {
+                                    ...tItem,
+                                    featuresVi: e.target.value
+                                      .split('|')
+                                      .map((x) => x.trim())
+                                      .filter(Boolean),
+                                  }
+                                : tItem
+                            ),
+                          })
+                        }
+                        placeholder="3 mục bao gồm (VI), ngăn cách bằng dấu |"
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                      />
+                      <input
+                        type="text"
+                        value={tier.featuresEn.join(' | ')}
+                        onChange={(e) =>
+                          patchCms({
+                            pricingTiers: pricingTiers.map((tItem) =>
+                              tItem.id === tier.id
+                                ? {
+                                    ...tItem,
+                                    featuresEn: e.target.value
+                                      .split('|')
+                                      .map((x) => x.trim())
+                                      .filter(Boolean),
+                                  }
+                                : tItem
+                            ),
+                          })
+                        }
+                        placeholder="3 included items (EN), separated by |"
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2C: CLIENT TESTIMONIALS CRUD */}
+      {tab === 'testimonials' && (
+        <div className="space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="font-display text-sm font-bold text-[#0B192C]">
+                {isEn ? 'Client Testimonials (#khach-hang-noi-gi)' : 'Lời khách hàng thực tế'}
+              </h4>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                {isEn
+                  ? 'Only admin-entered testimonials appear publicly. Redact phone numbers/personal info before uploading Zalo screenshots.'
+                  : 'Chỉ hiển thị lời nhận xét thật bạn nhập tại đây (không có dữ liệu mẫu). Nhớ che SĐT/thông tin riêng tư trước khi tải ảnh tin nhắn Zalo.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={addTestimonial}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-2 font-semibold text-white hover:bg-[#162C46]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{isEn ? 'Add Testimonial' : 'Thêm lời khách hàng'}</span>
+            </button>
+          </div>
+
+          {testimonials.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] p-6 text-center text-slate-500">
+              {isEn
+                ? 'No testimonials yet — the Testimonials section is automatically hidden on the public homepage.'
+                : 'Chưa có lời khách hàng nào — mục Lời khách hàng đang tự ẩn trên trang chủ.'}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {testimonials.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#0B192C]">
+                      {item.clientName || (isEn ? 'New Testimonial' : 'Nhận xét mới')}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={item.enabled !== false}
+                          onChange={(e) =>
+                            patchCms({
+                              testimonials: testimonials.map((x) =>
+                                x.id === item.id ? { ...x, enabled: e.target.checked } : x
+                              ),
+                            })
+                          }
+                        />
+                        <span>{isEn ? 'Visible' : 'Hiển thị'}</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchCms({
+                            testimonials: testimonials.filter((x) => x.id !== item.id),
+                          })
+                        }
+                        className="rounded border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50"
+                        aria-label="Delete testimonial"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <input
+                      type="text"
+                      value={item.clientName}
+                      onChange={(e) =>
+                        patchCms({
+                          testimonials: testimonials.map((x) =>
+                            x.id === item.id ? { ...x, clientName: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Tên khách hàng (vd: Anh Minh)"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold"
+                    />
+                    <input
+                      type="text"
+                      value={item.roleOrCompanyVi}
+                      onChange={(e) =>
+                        patchCms({
+                          testimonials: testimonials.map((x) =>
+                            x.id === item.id ? { ...x, roleOrCompanyVi: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Đơn vị / Vai trò (VI)"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                    />
+                    <input
+                      type="text"
+                      value={item.projectUrl || ''}
+                      onChange={(e) =>
+                        patchCms({
+                          testimonials: testimonials.map((x) =>
+                            x.id === item.id ? { ...x, projectUrl: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Link dự án thật (https://...)"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <textarea
+                      rows={2}
+                      value={item.quoteVi}
+                      onChange={(e) =>
+                        patchCms({
+                          testimonials: testimonials.map((x) =>
+                            x.id === item.id ? { ...x, quoteVi: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Câu nhận xét của khách (VI)"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                    />
+                    <textarea
+                      rows={2}
+                      value={item.quoteEn}
+                      onChange={(e) =>
+                        patchCms({
+                          testimonials: testimonials.map((x) =>
+                            x.id === item.id ? { ...x, quoteEn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Client quote (EN, optional)"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={item.avatarUrl || ''}
+                        onChange={(e) =>
+                          patchCms({
+                            testimonials: testimonials.map((x) =>
+                              x.id === item.id ? { ...x, avatarUrl: e.target.value } : x
+                            ),
+                          })
+                        }
+                        placeholder="URL ảnh đại diện (tùy chọn)"
+                        className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-[11px]"
+                      />
+                      <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-[#0B192C] hover:border-[#0B192C] shrink-0">
+                        {uploadingTestimonialKey === `${item.id}:avatarUrl` ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5 text-[#C8102E]" />
+                        )}
+                        <span>Avatar R2</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => void handleUploadTestimonialImage(item.id, 'avatarUrl', e)}
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={item.zaloScreenshotUrl || ''}
+                        onChange={(e) =>
+                          patchCms({
+                            testimonials: testimonials.map((x) =>
+                              x.id === item.id ? { ...x, zaloScreenshotUrl: e.target.value } : x
+                            ),
+                          })
+                        }
+                        placeholder="URL ảnh chụp Zalo đã che thông tin (tùy chọn)"
+                        className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-[11px]"
+                      />
+                      <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-[#0B192C] hover:border-[#0B192C] shrink-0">
+                        {uploadingTestimonialKey === `${item.id}:zaloScreenshotUrl` ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5 text-[#C8102E]" />
+                        )}
+                        <span>Zalo R2</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            void handleUploadTestimonialImage(item.id, 'zaloScreenshotUrl', e)
+                          }
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB 3: ICEBERG 3/7 EDITOR */}
       {tab === 'iceberg' && (
         <div className="space-y-5 text-xs">
@@ -970,10 +1730,17 @@ export function FrontendCmsEditorPanel({
 
           {/* FAQs */}
           <div className="space-y-3 border-t border-slate-200 pt-5">
-            <div className="flex items-center justify-between">
-              <h4 className="font-display text-sm font-bold text-[#0B192C]">
-                {isEn ? 'FAQ Questions & Answers' : 'Danh sách Hỏi đáp (FAQ)'}
-              </h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-display text-sm font-bold text-[#0B192C]">
+                  {isEn ? 'FAQ Questions & Answers (FAQPage JSON-LD)' : 'Danh sách Hỏi đáp (FAQ + JSON-LD)'}
+                </h4>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {isEn
+                    ? 'Only questions with a non-empty answer are shown publicly and included in FAQPage structured data.'
+                    : 'Chỉ các câu đã điền câu trả lời mới hiển thị trên trang chủ và xuất ra JSON-LD FAQPage.'}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={addFaq}

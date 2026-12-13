@@ -11,10 +11,9 @@ export const UI_COPY = {
       startNow: 'Nhận Demo 0đ',
     },
     hero: {
-      kicker: 'Studio Thiết kế Website & Webapp · Chuẩn Fullstack & DevOps',
-      headline: 'Thiết kế Website chuyên nghiệp — nhanh gọn, nhận bản Demo chạy thật hoàn toàn 0đ.',
-      subhead:
-        'Chỉ cần 2 phút mô tả nhu cầu, đội ngũ kỹ sư Fullstack sẽ dựng bản Demo tương tác gửi qua Zalo hoặc email trong 24–48 giờ. Bạn trực tiếp bấm thử, hài lòng mới chốt triển khai — cam kết trách nhiệm cao từ hoàn thiện đến bảo trì, nâng cấp dài lâu.',
+      kicker: '',
+      headline: 'Làm website & app riêng cho bạn — xem Demo chạy thật trước, 0đ',
+      subhead: 'Mô tả nhu cầu 2 phút. Nhận Demo qua Zalo trong 24–48h. Ưng mới làm.',
       cta: 'Nhận Demo 0đ — chỉ 2 phút',
       helperNote: '0đ đến khi có bản Demo · Không đặt cọc · Tự động lưu nháp trên mọi thiết bị',
     },
@@ -311,10 +310,9 @@ export const UI_COPY = {
       startNow: 'Free Demo',
     },
     hero: {
-      kicker: 'Fullstack Web Design & DevOps Studio',
-      headline: 'Professional websites engineered fast — pay $0 until you test your live Demo.',
-      subhead:
-        'Share your vision in 2 minutes. Our Fullstack engineers craft a tappable mobile & desktop Demo sent via Zalo or email within 24–48 hours with zero upfront fee — backed by accountable two-way collaboration, DevOps reliability, and long-term maintenance.',
+      kicker: '',
+      headline: 'Your own website or app — see a working demo first, free',
+      subhead: 'Describe your needs in 2 minutes. Get a working Demo via Zalo in 24–48h. Pay only if you love it.',
       cta: 'Get a free demo — 2 minutes',
       helperNote: '$0 until Demo approval · Zero deposit · Auto-saved on every device',
     },

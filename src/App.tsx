@@ -19,6 +19,7 @@ import { QuickIntakeForm } from './components/QuickIntakeForm';
 import { SeasonalAtmosphereCanvas } from './components/SeasonalAtmosphereCanvas';
 import { type SeoActiveView, useSeoHead } from './components/SeoHeadManager';
 import { Step1BasicInfo } from './components/Step1BasicInfo';
+import { TrustStrip } from './components/TrustStrip';
 import { ViewportDeferredSection } from './components/ViewportDeferredSection';
 import { submitToWebhook } from './config/webhook';
 import { useAppContext } from './context/AppContext';
@@ -99,6 +100,21 @@ const MetricStripAndProcess = lazy(() =>
 const PublicCaseStudiesStrip = lazy(() =>
   import('./components/PublicCaseStudiesStrip').then((mod) => ({
     default: mod.PublicCaseStudiesStrip,
+  }))
+);
+const PricingGuide = lazy(() =>
+  import('./components/PricingGuide').then((mod) => ({
+    default: mod.PricingGuide,
+  }))
+);
+const TestimonialsSection = lazy(() =>
+  import('./components/TestimonialsSection').then((mod) => ({
+    default: mod.TestimonialsSection,
+  }))
+);
+const FaqSection = lazy(() =>
+  import('./components/FaqSection').then((mod) => ({
+    default: mod.FaqSection,
   }))
 );
 const Step2ExtendedInfo = lazy(() =>
@@ -495,6 +511,8 @@ export default function App() {
     activeView: activeSeoView,
     demoId: standaloneDemoStyle,
     coreTab: activeCoreTab,
+    faqItems: siteSettings.frontendCms?.faqs,
+    showFaq: siteSettings.frontendCms?.sectionVisibility?.showFaq !== false,
   });
 
   // Privacy-first automatic page view tracking across public views & intake steps
@@ -932,6 +950,39 @@ export default function App() {
     setSubmittedRecord(null);
     setCurrentStep(1);
     showToast(lang === 'en' ? selected.toastEn : selected.toastVi);
+    window.setTimeout(scrollToFormTop, 80);
+  };
+
+  const handleSelectPricingTier = (websiteType: string, tierName: string) => {
+    const tagLine =
+      lang === 'en'
+        ? `[Interested in Pricing Category: ${tierName}]`
+        : `[Quan tâm khoảng giá: ${tierName}]`;
+    setFormData((prev) => {
+      const existingNotes = (prev.freeformNotes || '').trim();
+      const nextNotes = existingNotes.includes(tagLine)
+        ? existingNotes
+        : existingNotes
+          ? `${existingNotes}\n${tagLine}`
+          : tagLine;
+      return {
+        ...prev,
+        websiteType,
+        freeformNotes: nextNotes,
+      };
+    });
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.websiteType;
+      return next;
+    });
+    setSubmittedRecord(null);
+    setCurrentStep(1);
+    showToast(
+      lang === 'en'
+        ? `Selected "${tierName}" — fill in your brief below to receive a free working Demo!`
+        : `Đã chọn "${tierName}" — điền thông tin bên dưới để nhận bản Demo chạy thật 0đ!`
+    );
     window.setTimeout(scrollToFormTop, 80);
   };
 
@@ -1931,37 +1982,21 @@ export default function App() {
 
           <FrontendCustomBlocks placement="after_hero" onFallbackAction={scrollToFormTop} />
 
-          {/* Phase 1.1: Build Immediate Visual Trust BEFORE Intake Form (Deferred near viewport) */}
+          {/* Compact Trust Strip right after Hero */}
+          {siteSettings.frontendCms?.sectionVisibility?.showTrustStrip !== false && <TrustStrip />}
+
+          {/* Live Completed Projects BEFORE Intake Form */}
           {siteSettings.frontendCms?.sectionVisibility?.showCompletedProjects !== false && (
-            <>
-              <ViewportDeferredSection minHeight={640} anchorIds={['du-an-da-lam', 'du-an']}>
-                <Suspense fallback={<div style={{ minHeight: '640px' }} aria-hidden="true" />}>
-                  <CompletedProjectsSection
-                    onAdoptProjectForBrief={handleAdoptCompletedProjectForBrief}
-                  />
-                </Suspense>
-              </ViewportDeferredSection>
-
-              <ViewportDeferredSection minHeight={520} anchorIds={['so-sanh-nang-cap']}>
-                <Suspense fallback={<div style={{ minHeight: '520px' }} aria-hidden="true" />}>
-                  <BeforeAfterSlider
-                    onActionClick={() => handleSelectSolutionNeed('upgrade_existing')}
-                  />
-                </Suspense>
-              </ViewportDeferredSection>
-            </>
-          )}
-
-          <FrontendCustomBlocks placement="after_projects" onFallbackAction={scrollToFormTop} />
-
-          {/* 3/7 Iceberg Architecture: Show 7/10 Operational Depth Behind 3/10 UI */}
-          {siteSettings.frontendCms?.sectionVisibility?.showIceberg !== false && (
-            <ViewportDeferredSection minHeight={580} anchorIds={['tang-bang-kien-truc']}>
-              <Suspense fallback={<div style={{ minHeight: '580px' }} aria-hidden="true" />}>
-                <IcebergArchitectureSection onStartForm={scrollToFormTop} />
+            <ViewportDeferredSection minHeight={520} anchorIds={['du-an-da-lam', 'du-an']}>
+              <Suspense fallback={<div style={{ minHeight: '520px' }} aria-hidden="true" />}>
+                <CompletedProjectsSection
+                  onAdoptProjectForBrief={handleAdoptCompletedProjectForBrief}
+                />
               </Suspense>
             </ViewportDeferredSection>
           )}
+
+          <FrontendCustomBlocks placement="after_projects" onFallbackAction={scrollToFormTop} />
 
           {/* Crisp Bright Studio Intake Card */}
           {siteSettings.frontendCms?.sectionVisibility?.showIdeaForm !== false && (
@@ -2445,9 +2480,39 @@ export default function App() {
         </section>
           )}
 
+        {/* Reference Pricing Guide (Self-hides when unconfigured in CMS) */}
+        {siteSettings.frontendCms?.sectionVisibility?.showPricing !== false && (
+          <ViewportDeferredSection minHeight={0} anchorIds={['bang-gia']}>
+            <Suspense fallback={null}>
+              <PricingGuide onSelectPricingTier={handleSelectPricingTier} />
+            </Suspense>
+          </ViewportDeferredSection>
+        )}
+
+        {/* Real Client Testimonials (Self-hides when unconfigured in CMS) */}
+        {siteSettings.frontendCms?.sectionVisibility?.showTestimonials !== false && (
+          <ViewportDeferredSection minHeight={0} anchorIds={['khach-hang-noi-gi']}>
+            <Suspense fallback={null}>
+              <TestimonialsSection />
+            </Suspense>
+          </ViewportDeferredSection>
+        )}
+
+        {/* Before / After Comparison Slider */}
+        {siteSettings.frontendCms?.sectionVisibility?.showCompletedProjects !== false && (
+          <ViewportDeferredSection minHeight={520} anchorIds={['so-sanh-nang-cap']}>
+            <Suspense fallback={<div style={{ minHeight: '520px' }} aria-hidden="true" />}>
+              <BeforeAfterSlider
+                onActionClick={() => handleSelectSolutionNeed('upgrade_existing')}
+              />
+            </Suspense>
+          </ViewportDeferredSection>
+        )}
+
+        {/* Quantitative Strip, Demo Gallery & 6-Stage Process */}
         <ViewportDeferredSection
           minHeight={960}
-          anchorIds={['thong-ke', 'kho-mau', 'quy-trinh', 'ho-tro']}
+          anchorIds={['thong-ke', 'kho-mau', 'quy-trinh']}
         >
           <Suspense fallback={<div style={{ minHeight: '960px' }} aria-hidden="true" />}>
             <MetricStripAndProcess
@@ -2463,6 +2528,24 @@ export default function App() {
             />
           </Suspense>
         </ViewportDeferredSection>
+
+        {/* Collapsed-by-default Iceberg Architecture */}
+        {siteSettings.frontendCms?.sectionVisibility?.showIceberg !== false && (
+          <ViewportDeferredSection minHeight={260} anchorIds={['tang-bang-kien-truc', 'tang-bang-3-7']}>
+            <Suspense fallback={<div style={{ minHeight: '260px' }} aria-hidden="true" />}>
+              <IcebergArchitectureSection onStartForm={scrollToFormTop} />
+            </Suspense>
+          </ViewportDeferredSection>
+        )}
+
+        {/* Transparent FAQ Accordion + FAQPage JSON-LD (Self-hides when no answered items) */}
+        {siteSettings.frontendCms?.sectionVisibility?.showFaq !== false && (
+          <ViewportDeferredSection minHeight={0} anchorIds={['ho-tro']}>
+            <Suspense fallback={null}>
+              <FaqSection />
+            </Suspense>
+          </ViewportDeferredSection>
+        )}
 
         {siteSettings.frontendCms?.sectionVisibility?.showPublicCaseStudies !== false && (
           <ViewportDeferredSection minHeight={440} anchorIds={['case-study', 'du-an-thuc-te']}>
