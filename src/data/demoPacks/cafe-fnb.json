@@ -1,0 +1,335 @@
+{
+  "slug": "cafe-fnb",
+  "industry": {
+    "vi": "Quán cà phê & F&B",
+    "en": "Cafe & F&B"
+  },
+  "brandName": "Hẻm Rang Specialty Coffee",
+  "tagline": {
+    "vi": "Rang mộc mỗi sáng · Gọi món bằng mã QR ngay tại bàn, tích điểm thành viên",
+    "en": "Fresh morning roasts · Instant QR table ordering & member rewards"
+  },
+  "recommendedThemes": ["friendly_creative", "minimal_modern", "luxury_premium"],
+  "suggestedWebsiteType": "ecommerce",
+  "features": [
+    "Menu QR gọi món tại bàn kèm ghi chú ít đá / ít đường",
+    "Giỏ món tính tổng tự động & gửi đơn qua Zalo",
+    "Thẻ tích điểm thành viên tra cứu bằng số điện thoại"
+  ],
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Quán Cà Phê & F&B — Hẻm Rang Specialty Coffee",
+      "en": "Cafe & F&B Demo — Hem Rang Specialty Coffee"
+    },
+    "description": {
+      "vi": "Trải nghiệm menu QR gọi món tại bàn, giỏ món tự động và thẻ tích điểm dành cho quán cà phê, trà sữa, tiệm bánh.",
+      "en": "Interactive QR table menu, instant order cart, and loyalty card demo for cafes and F&B shops."
+    },
+    "ogImage": "/assets/demo/studio-craft.webp"
+  },
+  "status": "published",
+  "version": 1,
+  "blocks": [
+    {
+      "id": "hero-cafe",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Cà phê rang mộc · Menu QR tại bàn",
+          "en": "Small-batch roastery · QR table menu"
+        },
+        "headline": {
+          "vi": "Chạm mã QR tại bàn, chọn ly cà phê đúng gu trong 15 giây",
+          "en": "Scan at your table, order your exact cup in 15 seconds"
+        },
+        "subheadline": {
+          "vi": "Hẻm Rang phục vụ cà phê Arabica Cầu Đất, Cold Brew ủ lạnh 18 giờ và bánh nướng thủ công. Chọn món, ghi chú độ ngọt và tích điểm ngay trên điện thoại.",
+          "en": "Cau Dat Arabica pours, 18-hour cold brew, and artisan pastries. Customize ice and sugar right from your phone."
+        },
+        "primaryCta": {
+          "vi": "Mở menu gọi món",
+          "en": "Open QR menu"
+        },
+        "secondaryCta": {
+          "vi": "Xem thẻ tích điểm",
+          "en": "Check loyalty card"
+        },
+        "imageUrl": "/assets/demo/studio-craft.webp",
+        "imageAlt": {
+          "vi": "Không gian quán Hẻm Rang Specialty Coffee minh họa",
+          "en": "Hem Rang Specialty Coffee interior preview"
+        },
+        "highlights": [
+          { "vi": "Rang mới mỗi 48 giờ", "en": "Roasted every 48h" },
+          { "vi": "Gọi món QR không cần tải app", "en": "No-app QR ordering" },
+          { "vi": "Tích 10 ly tặng 1 ly bất kỳ", "en": "10 cups = 1 free drink" }
+        ]
+      }
+    },
+    {
+      "id": "stats-cafe",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "15 giây",
+            "label": { "vi": "Thời gian chọn món QR", "en": "Average QR order time" }
+          },
+          {
+            "value": "100%",
+            "label": { "vi": "Hạt Arabica & Fine Robusta", "en": "Single-origin beans" }
+          },
+          {
+            "value": "4.9/5",
+            "label": { "vi": "Đánh giá khách quen", "en": "Regular guest rating" }
+          },
+          {
+            "value": "07:00–22:00",
+            "label": { "vi": "Mở cửa mỗi ngày", "en": "Open daily" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "qrmenu-cafe",
+      "type": "qrMenu",
+      "variant": "mobile",
+      "data": {
+        "heading": {
+          "vi": "Menu gọi món trực tiếp",
+          "en": "Interactive Table Menu"
+        },
+        "subheading": {
+          "vi": "Chọn danh mục, thêm ghi chú ít đá/ít đường và mở Giỏ món để thử gửi đơn qua Zalo.",
+          "en": "Pick a category, add custom notes, and open Order to test Zalo checkout."
+        },
+        "tableLabel": {
+          "vi": "Bàn 06 · Khu sân vườn (Demo)",
+          "en": "Table 06 · Garden Patio (Demo)"
+        },
+        "zaloDisplay": "0900 000 101",
+        "callWaiterLabel": {
+          "vi": "Gọi phục vụ tới bàn",
+          "en": "Call staff to table"
+        },
+        "categories": [
+          { "id": "coffee", "label": { "vi": "Cà phê đặc sản", "en": "Specialty Coffee" } },
+          { "id": "tea", "label": { "vi": "Trà trái cây", "en": "Fruit Teas" } },
+          { "id": "pastry", "label": { "vi": "Bánh nướng", "en": "Pastries" } }
+        ],
+        "items": [
+          {
+            "id": "cafe-muoi",
+            "categoryId": "coffee",
+            "name": { "vi": "Cà phê muối kem béo", "en": "Salted Cream Coffee" },
+            "priceVnd": 45000,
+            "priceLabel": "45.000₫",
+            "description": {
+              "vi": "Phin Robusta đậm vị kết hợp lớp kem muối biển đánh mịn.",
+              "en": "Bold Vietnamese phin roast topped with whipped sea-salt cream."
+            },
+            "tag": { "vi": "Bán chạy", "en": "Best seller" },
+            "imageUrl": "/assets/demo/studio-craft.webp"
+          },
+          {
+            "id": "cold-brew-cam",
+            "categoryId": "coffee",
+            "name": { "vi": "Cold Brew cam vàng", "en": "Citrus Cold Brew" },
+            "priceVnd": 55000,
+            "priceLabel": "55.000₫",
+            "description": {
+              "vi": "Ủ lạnh 18 giờ từ Arabica Cầu Đất, kèm lát cam tươi thanh mát.",
+              "en": "18-hour Cau Dat Arabica cold brew infused with fresh orange."
+            },
+            "tag": { "vi": "Mới", "en": "New" },
+            "imageUrl": "/assets/demo/organic-harvest.webp"
+          },
+          {
+            "id": "latte-yen-mach",
+            "categoryId": "coffee",
+            "name": { "vi": "Latte sữa yến mạch", "en": "Oat Milk Latte" },
+            "priceVnd": 59000,
+            "priceLabel": "59.000₫",
+            "description": {
+              "vi": "Espresso rang vừa hòa cùng sữa yến mạch hữu cơ ít đường.",
+              "en": "Medium-roast espresso paired with organic oat milk."
+            },
+            "imageUrl": "/assets/demo/studio-craft.webp"
+          },
+          {
+            "id": "tra-dao-sao",
+            "categoryId": "tea",
+            "name": { "vi": "Trà ô long đào chín", "en": "Oolong Peach Tea" },
+            "priceVnd": 49000,
+            "priceLabel": "49.000₫",
+            "description": {
+              "vi": "Trà ô long Bảo Lộc ủ tươi, đào ngâm giòn tự làm.",
+              "en": "Freshly brewed Bao Loc oolong with crisp house-poached peach."
+            },
+            "tag": { "vi": "Giải nhiệt", "en": "Refreshing" },
+            "imageUrl": "/assets/demo/organic-hero.webp"
+          },
+          {
+            "id": "tra-oi-hong",
+            "categoryId": "tea",
+            "name": { "vi": "Trà ổi hồng hạt chia", "en": "Pink Guava Chia Tea" },
+            "priceVnd": 48000,
+            "priceLabel": "48.000₫",
+            "description": {
+              "vi": "Vị ổi hồng thơm dịu, ít đường, kèm hạt chia hữu cơ.",
+              "en": "Lightly sweetened pink guava infusion with organic chia seeds."
+            },
+            "imageUrl": "/assets/demo/organic-harvest.webp"
+          },
+          {
+            "id": "croissant-bo",
+            "categoryId": "pastry",
+            "name": { "vi": "Croissant bơ Pháp nướng nóng", "en": "Warm Butter Croissant" },
+            "priceVnd": 42000,
+            "priceLabel": "42.000₫",
+            "description": {
+              "vi": "Nướng mới 3 khung giờ mỗi ngày, vỏ giòn ngàn lớp.",
+              "en": "Baked fresh 3 times daily with flaky laminated crust."
+            },
+            "tag": { "vi": "Nướng nóng", "en": "Freshly baked" },
+            "imageUrl": "/assets/demo/studio-craft.webp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "loyalty-cafe",
+      "type": "loyalty",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Thẻ tích điểm Hẻm Rang Member",
+          "en": "Hem Rang Member Rewards"
+        },
+        "subheading": {
+          "vi": "Nhập số điện thoại mẫu bên dưới để xem số tem đã tích và quà đổi thưởng.",
+          "en": "Enter a sample phone number below to preview member stamps and rewards."
+        },
+        "programName": {
+          "vi": "Tích tem đổi ly",
+          "en": "Cup Stamp Club"
+        },
+        "unitLabel": {
+          "vi": "tem",
+          "en": "stamps"
+        },
+        "targetPoints": 10,
+        "rewardLabel": {
+          "vi": "Tặng 1 ly đồ uống bất kỳ size L",
+          "en": "1 free large beverage of choice"
+        },
+        "samplePhones": ["0900 000 101", "0900 000 888"],
+        "tiers": [
+          {
+            "name": { "vi": "Bạn Mới", "en": "Starter" },
+            "minPoints": 0,
+            "perk": { "vi": "Tích 1 tem cho mỗi ly từ 35.000₫", "en": "1 stamp per cup over 35k VND" }
+          },
+          {
+            "name": { "vi": "Khách Quen", "en": "Regular" },
+            "minPoints": 5,
+            "perk": { "vi": "Miễn phí nâng size vào thứ 4 hàng tuần", "en": "Free size upgrade every Wednesday" }
+          },
+          {
+            "name": { "vi": "Tri Kỷ Rang Mộc", "en": "Roastery VIP" },
+            "minPoints": 10,
+            "perk": { "vi": "Tặng 1 ly bất kỳ + giảm 15% cà phê hạt mang về", "en": "1 free drink + 15% off whole beans" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery-cafe",
+      "type": "gallery",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Góc quán & mẻ rang trong tuần",
+          "en": "Space & weekly roast batch"
+        },
+        "items": [
+          {
+            "imageUrl": "/assets/demo/studio-craft.webp",
+            "alt": { "vi": "Quầy pha chế thủ công minh họa", "en": "Craft pour-over bar preview" },
+            "caption": { "vi": "Quầy Pour-over ánh sáng tự nhiên", "en": "Sunlit pour-over bar" },
+            "tag": { "vi": "Không gian", "en": "Space" }
+          },
+          {
+            "imageUrl": "/assets/demo/organic-harvest.webp",
+            "alt": { "vi": "Nguyên liệu nông sản tươi minh họa", "en": "Fresh farm ingredients preview" },
+            "caption": { "vi": "Trái cây tươi nhập mỗi sáng", "en": "Fresh fruit delivered daily" },
+            "tag": { "vi": "Nguyên liệu", "en": "Ingredients" }
+          },
+          {
+            "imageUrl": "/assets/demo/organic-hero.webp",
+            "alt": { "vi": "Góc thưởng trà và cà phê minh họa", "en": "Tea and coffee tasting corner" },
+            "caption": { "vi": "Khu làm việc yên tĩnh có ổ cắm", "en": "Quiet work corner with power outlets" },
+            "tag": { "vi": "Làm việc", "en": "Work-friendly" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-cafe",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Khách quen nói gì về Hẻm Rang",
+          "en": "What regulars say"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Sáng bận chỉ cần quét QR gọi cà phê muối ít ngọt, 3 phút sau mang ra bàn đúng ý, không cần đứng xếp hàng.",
+              "en": "Busy mornings are effortless—I scan the QR, note less sugar, and my drink arrives in 3 minutes."
+            },
+            "author": "Hoàng Minh (Khách minh họa)",
+            "role": { "vi": "Nhân viên văn phòng", "en": "Office worker" }
+          },
+          {
+            "quote": {
+              "vi": "Thích nhất là tra điểm bằng số điện thoại ngay trên web, không phải giữ thẻ giấy hay cài thêm ứng dụng.",
+              "en": "Love checking loyalty stamps by phone right in the browser—no paper punch cards or extra apps."
+            },
+            "author": "Lan Phương (Khách minh họa)",
+            "role": { "vi": "Freelancer thiết kế", "en": "Freelance designer" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-cafe",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Ghé Hẻm Rang hoặc đặt mang đi",
+          "en": "Visit Hem Rang or order takeaway"
+        },
+        "address": {
+          "vi": "Số 18 Hẻm Minh Họa, Quận Mẫu, TP. Hồ Chí Minh (Địa chỉ hư cấu)",
+          "en": "18 Sample Alley, Demo District, Ho Chi Minh City (Fictional address)"
+        },
+        "hours": {
+          "vi": "Thứ 2 – Chủ Nhật: 07:00 – 22:00",
+          "en": "Mon – Sun: 07:00 – 22:00"
+        },
+        "phoneDisplay": "0900 000 101",
+        "zaloDisplay": "0900 000 101",
+        "emailDisplay": "demo-cafe@example.invalid",
+        "ctaLabel": {
+          "vi": "Đặt bàn nhóm trên Zalo",
+          "en": "Reserve group table"
+        }
+      }
+    }
+  ]
+}

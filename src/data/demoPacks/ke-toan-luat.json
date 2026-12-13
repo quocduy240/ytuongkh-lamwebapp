@@ -1,0 +1,293 @@
+{
+  "slug": "ke-toan-luat",
+  "industry": {
+    "vi": "Dịch vụ Kế toán & Pháp lý",
+    "en": "Accounting & Legal Services"
+  },
+  "brandName": "Minh Bạch Advisory & Tax",
+  "tagline": {
+    "vi": "Kế toán thuế trọn gói & pháp lý doanh nghiệp · Nhận bảng phí theo quy mô trong 3 bước",
+    "en": "Full-service tax & corporate legal advisory · Instant 3-step fee estimate"
+  },
+  "recommendedThemes": ["corporate_pro", "minimal_modern", "luxury_premium"],
+  "suggestedWebsiteType": "company_profile",
+  "features": [
+    "Trình hướng dẫn chọn nhu cầu 3 bước trả về tóm tắt gói dịch vụ",
+    "Danh mục dịch vụ kế toán thuế, thành lập công ty và rà soát hợp đồng",
+    "Câu hỏi thường gặp về chứng từ, hóa đơn điện tử và bảo mật số liệu"
+  ],
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Kế Toán & Luật Doanh Nghiệp — Minh Bạch Advisory",
+      "en": "Accounting & Legal Demo — Minh Bach Advisory"
+    },
+    "description": {
+      "vi": "Mẫu website công ty dịch vụ kế toán, đại lý thuế và tư vấn pháp lý doanh nghiệp tích hợp form báo giá 3 bước.",
+      "en": "Corporate accounting, tax, and legal advisory website demo featuring a 3-step guided quote wizard."
+    },
+    "ogImage": "/assets/demo/edtech-hero.webp"
+  },
+  "status": "published",
+  "version": 1,
+  "blocks": [
+    {
+      "id": "hero-legal",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Kế toán thuế · Pháp lý doanh nghiệp vừa & nhỏ",
+          "en": "Tax Compliance · SME Corporate Law"
+        },
+        "headline": {
+          "vi": "An tâm phát triển kinh doanh, sổ sách thuế và hợp đồng luôn chuẩn hạn",
+          "en": "Focus on growing your business while tax filings and contracts stay spotless"
+        },
+        "subheadline": {
+          "vi": "Minh Bạch Advisory đồng hành cùng hộ kinh doanh và doanh nghiệp SME với quy trình đối soát chứng từ hàng tháng, nhắc hạn nộp tờ khai tự động và hợp đồng cam kết trách nhiệm.",
+          "en": "Monthly bookkeeping reconciliation, automated filing reminders, and clear SLA-backed advisory for SMEs."
+        },
+        "primaryCta": { "vi": "Nhận báo giá 3 bước", "en": "Start 3-step quote" },
+        "secondaryCta": { "vi": "Xem dịch vụ trọn gói", "en": "Explore services" },
+        "imageUrl": "/assets/demo/edtech-hero.webp",
+        "imageAlt": {
+          "vi": "Văn phòng tư vấn kế toán & pháp lý minh họa",
+          "en": "Accounting & legal advisory office preview"
+        },
+        "highlights": [
+          { "vi": "Báo cáo lãi lỗ định kỳ mỗi tháng", "en": "Monthly P&L management reports" },
+          { "vi": "Ký cam kết bảo mật số liệu NDA", "en": "Strict NDA data confidentiality" },
+          { "vi": "1 chuyên viên phụ trách xuyên suốt", "en": "Dedicated account advisor" }
+        ]
+      }
+    },
+    {
+      "id": "stats-legal",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          { "value": "240+", "label": { "vi": "Doanh nghiệp đang đồng hành", "en": "Active SME clients" } },
+          { "value": "100%", "label": { "vi": "Tờ khai nộp đúng hạn", "en": "On-time tax filings" } },
+          { "value": "2 giờ", "label": { "vi": "Phản hồi thắc mắc trong ngày", "en": "Same-day response SLA" } },
+          { "value": "9 năm", "label": { "vi": "Kinh nghiệm quyết toán thuế", "en": "Audit defense experience" } }
+        ]
+      }
+    },
+    {
+      "id": "services-legal",
+      "type": "services",
+      "variant": "numbered",
+      "data": {
+        "heading": { "vi": "Giải pháp trọng tâm cho doanh nghiệp", "en": "Core Advisory Services" },
+        "items": [
+          {
+            "title": { "vi": "Kế toán thuế trọn gói theo tháng / quý", "en": "Monthly & Quarterly Tax Bookkeeping" },
+            "description": {
+              "vi": "Kiểm tra tính hợp lệ hóa đơn đầu vào/ra, kê khai GTGT, TNCN, tạm tính TNDN và lập báo cáo tài chính cuối năm.",
+              "en": "Invoice validation, VAT/PIT/CIT declarations, and year-end financial statements."
+            },
+            "priceLabel": "Từ 1.200.000₫/tháng"
+          },
+          {
+            "title": { "vi": "Thành lập doanh nghiệp & thay đổi ĐKKD", "en": "Company Incorporation & Licensing" },
+            "description": {
+              "vi": "Tư vấn loại hình, vốn điều lệ, đăng ký con dấu, chữ ký số, tài khoản ngân hàng và khai thuế ban đầu.",
+              "en": "Entity setup, business license registration, e-signature, and initial tax onboarding."
+            },
+            "priceLabel": "Trọn gói 2.800.000₫"
+          },
+          {
+            "title": { "vi": "Rà soát hợp đồng & pháp chế thuê ngoài", "en": "Contract Review & Retainer Legal" },
+            "description": {
+              "vi": "Soạn thảo hợp đồng lao động, hợp đồng hợp tác cổ đông, bảo hộ nhãn hiệu và xử lý tranh chấp thương mại.",
+              "en": "Employment agreements, shareholder contracts, trademark filings, and commercial counsel."
+            },
+            "priceLabel": "Từ 2.500.000₫/tháng"
+          }
+        ]
+      }
+    },
+    {
+      "id": "quote-legal",
+      "type": "multiStepQuote",
+      "variant": "wizard",
+      "data": {
+        "heading": {
+          "vi": "Ước tính gói dịch vụ phù hợp trong 3 bước",
+          "en": "3-Step Tailored Fee Assessment"
+        },
+        "subheading": {
+          "vi": "Chọn mô hình, số lượng hóa đơn và nhu cầu hỗ trợ để nhận tóm tắt gói đề xuất ngay.",
+          "en": "Select your entity type, invoice volume, and priority scope for an instant summary."
+        },
+        "steps": [
+          {
+            "id": "entity-type",
+            "title": { "vi": "Loại hình", "en": "Entity" },
+            "prompt": {
+              "vi": "1. Đơn vị của bạn đang hoạt động theo mô hình nào?",
+              "en": "1. What is your business structure?"
+            },
+            "options": [
+              {
+                "id": "hkd",
+                "label": { "vi": "Hộ kinh doanh cá thể", "en": "Household Business" },
+                "detail": { "vi": "Cửa hàng, quán ăn, kinh doanh online", "en": "Retail shops & solo sellers" },
+                "estimateHint": "Từ 800k/tháng"
+              },
+              {
+                "id": "tnhh-moi",
+                "label": { "vi": "Công ty TNHH / Cổ phần mới thành lập", "en": "Newly Formed LLC / JSC" },
+                "detail": { "vi": "Dưới 12 tháng, cần thiết lập sổ sách chuẩn từ đầu", "en": "Under 12 months old" },
+                "estimateHint": "Từ 1,2tr/tháng"
+              },
+              {
+                "id": "sme-tang-truong",
+                "label": { "vi": "Doanh nghiệp SME đang vận hành", "en": "Operating SME" },
+                "detail": { "vi": "Có nhân sự, đóng BHXH và phát sinh hóa đơn đều", "en": "Active payroll & invoicing" },
+                "estimateHint": "Từ 2,2tr/tháng"
+              },
+              {
+                "id": "fdi-thuong-mai",
+                "label": { "vi": "Thương mại XNK / Sản xuất", "en": "Import-Export / Manufacturing" },
+                "detail": { "vi": "Có định mức kho, tờ khai hải quan & công nợ", "en": "Inventory, customs & payables" },
+                "estimateHint": "Từ 3,8tr/tháng"
+              }
+            ]
+          },
+          {
+            "id": "invoice-volume",
+            "title": { "vi": "Số hóa đơn", "en": "Volume" },
+            "prompt": {
+              "vi": "2. Số lượng hóa đơn đầu vào + đầu ra trung bình mỗi tháng?",
+              "en": "2. Average combined monthly invoices?"
+            },
+            "options": [
+              {
+                "id": "under-20",
+                "label": { "vi": "Dưới 20 hóa đơn / tháng", "en": "Under 20 invoices / mo" },
+                "detail": { "vi": "Gọn nhẹ, kê khai theo quý", "en": "Streamlined quarterly filing" }
+              },
+              {
+                "id": "20-80",
+                "label": { "vi": "20 – 80 hóa đơn / tháng", "en": "20 – 80 invoices / mo" },
+                "detail": { "vi": "Đối soát công nợ & bảng lương hàng tháng", "en": "Monthly reconciliation & payroll" }
+              },
+              {
+                "id": "over-80",
+                "label": { "vi": "Trên 80 hóa đơn / tháng", "en": "Over 80 invoices / mo" },
+                "detail": { "vi": "Có kế toán trưởng rà soát chéo định kỳ", "en": "Includes Chief Accountant review" }
+              }
+            ]
+          },
+          {
+            "id": "service-scope",
+            "title": { "vi": "Phạm vi", "en": "Scope" },
+            "prompt": {
+              "vi": "3. Bạn muốn ưu tiên hỗ trợ thêm hạng mục nào?",
+              "en": "3. Which additional advisory scope do you need?"
+            },
+            "options": [
+              {
+                "id": "tax-only",
+                "label": { "vi": "Kế toán thuế trọn gói tiêu chuẩn", "en": "Standard Tax & Bookkeeping" },
+                "detail": { "vi": "Kê khai định kỳ, sổ sách & BCTC cuối năm", "en": "Filings, ledgers & annual reports" }
+              },
+              {
+                "id": "tax-plus-hr",
+                "label": { "vi": "Kế toán thuế + Bảng lương & BHXH", "en": "Tax + Payroll & Social Insurance" },
+                "detail": { "vi": "Trọn gói thủ tục nhân sự & quyết toán TNCN", "en": "Payroll, insurance & PIT filing" }
+              },
+              {
+                "id": "tax-plus-legal",
+                "label": { "vi": "Kế toán thuế + Pháp chế hợp đồng", "en": "Tax + Contract Legal Retainer" },
+                "detail": { "vi": "Rà soát hợp đồng khách hàng & đối tác hàng tháng", "en": "Monthly commercial contract review" }
+              }
+            ]
+          }
+        ],
+        "ctaLabel": {
+          "vi": "Gửi yêu cầu nhận bảng phí chi tiết",
+          "en": "Request detailed fee proposal"
+        },
+        "note": {
+          "vi": "Chuyên viên sẽ gửi bảng công việc chi tiết và checklist chứng từ trong vòng 2 giờ làm việc.",
+          "en": "An advisor sends a full scope breakdown and document checklist within 2 business hours."
+        }
+      }
+    },
+    {
+      "id": "testimonials-legal",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": { "vi": "Khách hàng doanh nghiệp đánh giá", "en": "Client Testimonials" },
+        "items": [
+          {
+            "quote": {
+              "vi": "Từ ngày bàn giao sổ sách cho Minh Bạch, mỗi đầu tháng mình đều có báo cáo doanh thu - chi phí gọn trong 1 trang để ra quyết định nhanh.",
+              "en": "Since switching, I get a clean one-page monthly P&L summary that makes business decisions effortless."
+            },
+            "author": "Anh Thành Đạt (Khách minh họa)",
+            "role": { "vi": "Giám đốc công ty thương mại", "en": "Trading Company Director" }
+          },
+          {
+            "quote": {
+              "vi": "Đội ngũ nhắc hạn hóa đơn rất kỹ và giải thích các quy định thuế mới bằng ngôn ngữ dễ hiểu cho chủ doanh nghiệp.",
+              "en": "They explain tax updates in plain language and never miss a filing deadline."
+            },
+            "author": "Chị Mai Chi (Khách minh họa)",
+            "role": { "vi": "Chủ chuỗi cửa hàng bán lẻ", "en": "Retail Chain Founder" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq-legal",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": { "vi": "Câu hỏi thường gặp", "en": "Frequently Asked Questions" },
+        "items": [
+          {
+            "question": {
+              "vi": "Chứng từ và hóa đơn được bàn giao bằng cách nào?",
+              "en": "How do we share invoices and receipts?"
+            },
+            "answer": {
+              "vi": "Hóa đơn điện tử đồng bộ tự động qua phần mềm; chứng từ giấy chỉ cần chụp gửi qua thư mục riêng hoặc Zalo nhóm dự án.",
+              "en": "E-invoices sync automatically; paper receipts can be snapped into your private client folder."
+            }
+          },
+          {
+            "question": {
+              "vi": "Công ty có chịu trách nhiệm khi cơ quan thuế kiểm tra không?",
+              "en": "Do you support us during a tax audit?"
+            },
+            "answer": {
+              "vi": "Có. Hợp đồng dịch vụ nêu rõ trách nhiệm giải trình số liệu trong giai đoạn Minh Bạch Advisory phụ trách.",
+              "en": "Yes, our SLA includes full audit representation for every period we manage."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-legal",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": { "vi": "Đặt lịch trao đổi cùng chuyên viên", "en": "Speak With an Advisor" },
+        "address": {
+          "vi": "Tầng 6, Tòa nhà Minh Họa, Quận Mẫu, TP. Hồ Chí Minh (Địa chỉ hư cấu)",
+          "en": "Floor 6, Sample Business Tower, Demo District, Ho Chi Minh City (Fictional)"
+        },
+        "hours": { "vi": "Thứ 2 – Thứ 6: 08:30 – 17:30 · Thứ 7: 08:30 – 12:00", "en": "Mon–Fri 08:30–17:30 · Sat morning" },
+        "phoneDisplay": "0900 000 105",
+        "zaloDisplay": "0900 000 105",
+        "emailDisplay": "demo-legal@example.invalid"
+      }
+    }
+  ]
+}

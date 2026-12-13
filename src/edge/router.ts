@@ -5770,6 +5770,7 @@ export async function handleEdgeApiRequest(
       'form_submit_error',
       'contact_zalo_click',
       'hero_cta_click',
+      'demo_interaction',
     ]);
     const rawEventType = String(body.record.eventType || '').trim();
     if (!allowedEventTypes.has(rawEventType)) {

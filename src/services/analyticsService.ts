@@ -40,6 +40,7 @@ const VALID_EVENT_TYPES: readonly AnalyticsEventType[] = [
   'form_submit_error',
   'contact_zalo_click',
   'hero_cta_click',
+  'demo_interaction',
 ];
 
 export const TRACKED_DEMO_STYLE_IDS: readonly DemoStyleId[] = [
@@ -680,6 +681,41 @@ export function trackHeroCtaClick(ctaId: string, language: Language = 'vi'): voi
     language,
     source: 'app',
     meta: { reason: ctaId },
+  });
+}
+
+/**
+ * Tracks PII-free interactions inside interactive demo blocks (/mau/:slug).
+ * Encodes strictly `<slug>:<blockType>:<action>` (<= 60 chars) in meta.reason.
+ */
+export function trackDemoInteraction(
+  slug: string,
+  blockType: string,
+  action: string,
+  styleId: DemoStyleId | '' = '',
+  language: Language = 'vi',
+  viewport?: AnalyticsViewport
+): void {
+  const safeSlug = String(slug || 'demo')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+    .slice(0, 26);
+  const safeBlock = String(blockType || 'block')
+    .replace(/[^a-zA-Z0-9_]/g, '')
+    .slice(0, 16);
+  const safeAction = String(action || 'click')
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 16);
+  const reason = `${safeSlug}:${safeBlock}:${safeAction}`.slice(0, 60);
+
+  trackEvent({
+    eventType: 'demo_interaction',
+    pagePath: `/mau/${safeSlug || 'demo'}`,
+    styleId,
+    viewport,
+    language,
+    source: 'standalone',
+    meta: { reason },
   });
 }
 

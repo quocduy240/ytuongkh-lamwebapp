@@ -1,0 +1,323 @@
+{
+  "slug": "nha-khoa",
+  "industry": {
+    "vi": "Phòng khám nha khoa",
+    "en": "Dental Clinic"
+  },
+  "brandName": "Nha Khoa Nụ Cười An Nhiên",
+  "tagline": {
+    "vi": "Thăm khám nhẹ nhàng · Đặt lịch chọn đúng bác sĩ, không chờ đợi",
+    "en": "Gentle dental care · Book your preferred dentist with zero wait"
+  },
+  "recommendedThemes": ["minimal_modern", "corporate_pro", "luxury_premium"],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Đặt lịch khám chọn dịch vụ, chọn bác sĩ, ngày và khung giờ trống",
+    "Bảng giá dịch vụ nha khoa minh bạch theo từng hạng mục",
+    "Giải đáp thắc mắc thường gặp về niềng răng & chăm sóc định kỳ"
+  ],
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Phòng Khám Nha Khoa — Nụ Cười An Nhiên",
+      "en": "Dental Clinic Demo — An Nhien Dental"
+    },
+    "description": {
+      "vi": "Trải nghiệm đặt lịch nha khoa chọn bác sĩ, chọn ngày 14 ngày tới và khung giờ trống theo thời gian thực.",
+      "en": "Interactive dental booking demo with doctor selection, 14-day calendar, and real-time slot availability."
+    },
+    "ogImage": "/assets/demo/clinic-hero.webp"
+  },
+  "status": "published",
+  "version": 1,
+  "blocks": [
+    {
+      "id": "hero-dental",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Nha khoa gia đình & chỉnh nha chuẩn vô trùng",
+          "en": "Family dentistry & gentle orthodontics"
+        },
+        "headline": {
+          "vi": "Chăm sóc răng miệng nhẹ nhàng, minh bạch chi phí trước khi làm",
+          "en": "Gentle dental care with clear pricing before every treatment"
+        },
+        "subheadline": {
+          "vi": "Đặt lịch trước trực tuyến để chọn đúng bác sĩ phụ trách và khung giờ thuận tiện. Phòng khám cam kết báo giá trọn gói ngay sau khi chụp phim kiểm tra.",
+          "en": "Reserve online with your preferred doctor and time slot. Transparent treatment plan right after your scan."
+        },
+        "primaryCta": {
+          "vi": "Đặt lịch khám ngay",
+          "en": "Book appointment"
+        },
+        "secondaryCta": {
+          "vi": "Xem dịch vụ & bảng giá",
+          "en": "View services"
+        },
+        "imageUrl": "/assets/demo/clinic-hero.webp",
+        "imageAlt": {
+          "vi": "Không gian phòng khám nha khoa minh họa",
+          "en": "Dental clinic interior preview"
+        },
+        "highlights": [
+          { "vi": "Phòng vô trùng khép kín 1 chiều", "en": "Single-flow sterilization room" },
+          { "vi": "Chọn đúng bác sĩ khi đặt lịch", "en": "Choose your dentist online" },
+          { "vi": "Nhắc lịch tái khám tự động qua Zalo", "en": "Automated Zalo reminders" }
+        ]
+      }
+    },
+    {
+      "id": "stats-dental",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "12+ năm",
+            "label": { "vi": "Kinh nghiệm lâm sàng", "en": "Clinical experience" }
+          },
+          {
+            "value": "0 phút",
+            "label": { "vi": "Chờ khi đặt lịch trước", "en": "Wait time with booking" }
+          },
+          {
+            "value": "4.9/5",
+            "label": { "vi": "Hài lòng từ gia đình", "en": "Family satisfaction" }
+          },
+          {
+            "value": "3 bác sĩ",
+            "label": { "vi": "Chuyên khoa Răng Hàm Mặt", "en": "Dental specialists" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "services-dental",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Dịch vụ nha khoa trọng tâm",
+          "en": "Core Dental Services"
+        },
+        "subheading": {
+          "vi": "Mọi dịch vụ đều có bác sĩ giải thích rõ tình trạng trên phim chụp trước khi thực hiện.",
+          "en": "Every visit includes a clear walkthrough of your scan before any procedure."
+        },
+        "items": [
+          {
+            "title": { "vi": "Cạo vôi răng & đánh bóng siêu âm", "en": "Ultrasonic Scaling & Polishing" },
+            "description": {
+              "vi": "Làm sạch mảng bám êm dịu, kiểm tra tổng quát sâu răng và sức khỏe nướu định kỳ 6 tháng.",
+              "en": "Gentle ultrasonic plaque removal with full gum and cavity checkup."
+            },
+            "priceLabel": "250.000₫",
+            "duration": "30 phút",
+            "imageUrl": "/assets/demo/clinic-care.webp"
+          },
+          {
+            "title": { "vi": "Tẩy trắng răng đèn lạnh", "en": "Cold-Light Teeth Whitening" },
+            "description": {
+              "vi": "Nâng 2–3 tông màu tự nhiên, sử dụng gel giảm ê buốt bảo vệ men răng.",
+              "en": "Lift 2–3 natural shades with sensitivity-protecting enamel gel."
+            },
+            "priceLabel": "1.600.000₫",
+            "duration": "60 phút",
+            "imageUrl": "/assets/demo/clinic-hero.webp"
+          },
+          {
+            "title": { "vi": "Tư vấn niềng răng trong suốt / mắc cài", "en": "Clear Aligner & Braces Consult" },
+            "description": {
+              "vi": "Scan dấu răng 3D, mô phỏng lộ trình dịch chuyển răng và chia nhỏ kế hoạch trả góp.",
+              "en": "3D intraoral scan, projected movement plan, and flexible installments."
+            },
+            "priceLabel": "Miễn phí tư vấn",
+            "duration": "45 phút",
+            "imageUrl": "/assets/demo/clinic-care.webp"
+          },
+          {
+            "title": { "vi": "Trám răng thẩm mỹ công nghệ Laser", "en": "Composite Aesthetic Filling" },
+            "description": {
+              "vi": "Màu vật liệu trùng khớp răng thật, ăn nhai thoải mái ngay sau khi trám.",
+              "en": "Shade-matched composite restoration ready for normal chewing right away."
+            },
+            "priceLabel": "350.000₫ / răng",
+            "duration": "30 phút",
+            "imageUrl": "/assets/demo/clinic-hero.webp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "booking-dental",
+      "type": "booking",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Đặt lịch khám trực tuyến",
+          "en": "Book Your Dental Visit"
+        },
+        "subheading": {
+          "vi": "Chọn dịch vụ, bác sĩ phụ trách, ngày khám và khung giờ còn trống để nhận mã giữ lịch ngay.",
+          "en": "Pick a service, preferred dentist, date, and open time slot for instant confirmation."
+        },
+        "staffLabel": {
+          "vi": "Chọn bác sĩ phụ trách",
+          "en": "Choose your dentist"
+        },
+        "staff": [
+          {
+            "id": "bs-minh",
+            "name": { "vi": "BS. Nguyễn Hoàng Minh", "en": "Dr. Nguyen Hoang Minh" },
+            "role": { "vi": "Tổng quát & phục hình", "en": "General & Restorative" }
+          },
+          {
+            "id": "bs-thao",
+            "name": { "vi": "BS. Trần Thanh Thảo", "en": "Dr. Tran Thanh Thao" },
+            "role": { "vi": "Chỉnh nha & thẩm mỹ", "en": "Orthodontics" }
+          },
+          {
+            "id": "bs-khanh",
+            "name": { "vi": "BS. Lê Quốc Khánh", "en": "Dr. Le Quoc Khanh" },
+            "role": { "vi": "Nha khoa trẻ em", "en": "Pediatric Dentistry" }
+          }
+        ],
+        "services": [
+          {
+            "id": "cao-voi",
+            "name": { "vi": "Cạo vôi & kiểm tra tổng quát", "en": "Scaling & Checkup" },
+            "price": "250.000₫",
+            "duration": "30 phút"
+          },
+          {
+            "id": "tay-trang",
+            "name": { "vi": "Tẩy trắng răng đèn lạnh", "en": "Cold-Light Whitening" },
+            "price": "1.600.000₫",
+            "duration": "60 phút"
+          },
+          {
+            "id": "tu-van-nieng",
+            "name": { "vi": "Scan 3D & tư vấn niềng răng", "en": "3D Scan & Braces Consult" },
+            "price": "Miễn phí",
+            "duration": "45 phút"
+          },
+          {
+            "id": "tram-rang",
+            "name": { "vi": "Trám răng thẩm mỹ", "en": "Aesthetic Filling" },
+            "price": "350.000₫",
+            "duration": "30 phút"
+          }
+        ],
+        "slots": ["08:30", "09:30", "10:30", "14:00", "15:30", "17:00", "18:30"],
+        "daysAhead": 14,
+        "ctaLabel": {
+          "vi": "Xác nhận đặt lịch khám",
+          "en": "Confirm dental booking"
+        },
+        "note": {
+          "vi": "Phòng khám giữ lịch trong 15 phút và nhắc hẹn trước 2 giờ qua Zalo.",
+          "en": "Appointments are held for 15 minutes with a Zalo reminder 2 hours prior."
+        }
+      }
+    },
+    {
+      "id": "testimonials-dental",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Cảm nhận của khách hàng",
+          "en": "Patient Feedback"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Đặt trước lịch với BS. Thảo trên web rất tiện, tới nơi vào phòng ngay. Bác sĩ làm nhẹ tay và giải thích từng bước.",
+              "en": "Booking Dr. Thao online was effortless—no waiting room delay, and every step was explained gently."
+            },
+            "author": "Chị Ngọc Hân (Khách minh họa)",
+            "role": { "vi": "Khách niềng răng tháng thứ 8", "en": "Orthodontic patient" }
+          },
+          {
+            "quote": {
+              "vi": "Bé nhà mình trước rất sợ nha sĩ nhưng BS. Khánh nói chuyện rất tâm lý, cạo vôi xong bé còn hào hứng hẹn lần sau.",
+              "en": "My child used to dread dentists, yet Dr. Khanh made the visit calm and fun."
+            },
+            "author": "Anh Quốc Việt (Khách minh họa)",
+            "role": { "vi": "Phụ huynh đưa bé khám định kỳ", "en": "Parent of pediatric patient" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq-dental",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp",
+          "en": "Frequently Asked Questions"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Đặt lịch trước có mất phí đặt cọc không?",
+              "en": "Is a deposit required when booking online?"
+            },
+            "answer": {
+              "vi": "Không. Bạn chỉ cần chọn dịch vụ và khung giờ mong muốn; mọi chi phí được tư vấn minh bạch tại phòng khám trước khi điều trị.",
+              "en": "No deposit is required. You choose your slot online and review all fees before treatment."
+            }
+          },
+          {
+            "question": {
+              "vi": "Có thể đổi giờ khám nếu đột xuất bận việc không?",
+              "en": "Can I reschedule if my plans change?"
+            },
+            "answer": {
+              "vi": "Bạn có thể báo đổi lịch miễn phí trước giờ hẹn ít nhất 2 tiếng qua Zalo hoặc hotline phòng khám.",
+              "en": "Yes, free rescheduling is available up to 2 hours before your appointment."
+            }
+          },
+          {
+            "question": {
+              "vi": "Phòng khám có làm việc cuối tuần không?",
+              "en": "Are you open on weekends?"
+            },
+            "answer": {
+              "vi": "Có. Phòng khám mở cửa Thứ 2 đến Chủ Nhật, từ 08:00 đến 20:00 để tiện cho khách đi làm.",
+              "en": "Yes, we are open Monday through Sunday from 08:00 to 20:00."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-dental",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Thông tin phòng khám",
+          "en": "Clinic Location & Hours"
+        },
+        "address": {
+          "vi": "Số 42 Đường An Nhiên Minh Họa, Quận Mẫu, TP. Hồ Chí Minh (Địa chỉ hư cấu)",
+          "en": "42 Sample Wellness Rd, Demo District, Ho Chi Minh City (Fictional address)"
+        },
+        "hours": {
+          "vi": "Thứ 2 – Chủ Nhật: 08:00 – 20:00",
+          "en": "Mon – Sun: 08:00 – 20:00"
+        },
+        "phoneDisplay": "0900 000 102",
+        "zaloDisplay": "0900 000 102",
+        "emailDisplay": "demo-dental@example.invalid",
+        "ctaLabel": {
+          "vi": "Nhắn Zalo hỏi bác sĩ",
+          "en": "Ask a dentist on Zalo"
+        }
+      }
+    }
+  ]
+}

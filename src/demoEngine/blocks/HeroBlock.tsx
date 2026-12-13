@@ -1,6 +1,7 @@
 import { ArrowRight, Check } from 'lucide-react';
 import {
   pickLocalizedText,
+  type DemoBlockType,
   type DemoViewportMode,
   type HeroBlockData,
 } from '../../types/demoEngine';
@@ -14,7 +15,9 @@ export interface DemoBlockProps<T> {
   interactive: boolean;
   lang: Language;
   brandName: string;
+  slug?: string;
   onAction?: (actionLabel: string) => void;
+  onTrackInteraction?: (blockType: DemoBlockType, action: string) => void;
 }
 
 export function HeroBlock({

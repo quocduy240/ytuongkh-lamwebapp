@@ -5,6 +5,14 @@ export const SEED_DEMO_PACK_SLUGS = [
   'medical-clinic',
   'edtech-academy',
   'organic-store',
+  'cafe-fnb',
+  'nha-khoa',
+  'gym-yoga',
+  'garage-oto',
+  'ke-toan-luat',
+  'noi-that-xay-dung',
+  'nong-san-thuc-duong',
+  'tiec-cuoi-su-kien',
 ] as const;
 
 export type SeedDemoPackSlug = (typeof SEED_DEMO_PACK_SLUGS)[number];
@@ -22,6 +30,22 @@ const SLUG_ALIAS_MAP: Record<string, SeedDemoPackSlug> = {
   edtech_academy: 'edtech-academy',
   'organic-store': 'organic-store',
   organic_store: 'organic-store',
+  'cafe-fnb': 'cafe-fnb',
+  cafe_fnb: 'cafe-fnb',
+  'nha-khoa': 'nha-khoa',
+  nha_khoa: 'nha-khoa',
+  'gym-yoga': 'gym-yoga',
+  gym_yoga: 'gym-yoga',
+  'garage-oto': 'garage-oto',
+  garage_oto: 'garage-oto',
+  'ke-toan-luat': 'ke-toan-luat',
+  ke_toan_luat: 'ke-toan-luat',
+  'noi-that-xay-dung': 'noi-that-xay-dung',
+  noi_that_xay_dung: 'noi-that-xay-dung',
+  'nong-san-thuc-duong': 'nong-san-thuc-duong',
+  nong_san_thuc_duong: 'nong-san-thuc-duong',
+  'tiec-cuoi-su-kien': 'tiec-cuoi-su-kien',
+  tiec_cuoi_su_kien: 'tiec-cuoi-su-kien',
 };
 
 const SEED_PACK_LOADERS: Record<SeedDemoPackSlug, () => Promise<{ default: unknown }>> = {
@@ -29,6 +53,14 @@ const SEED_PACK_LOADERS: Record<SeedDemoPackSlug, () => Promise<{ default: unkno
   'medical-clinic': () => import('./medical-clinic.json'),
   'edtech-academy': () => import('./edtech-academy.json'),
   'organic-store': () => import('./organic-store.json'),
+  'cafe-fnb': () => import('./cafe-fnb.json'),
+  'nha-khoa': () => import('./nha-khoa.json'),
+  'gym-yoga': () => import('./gym-yoga.json'),
+  'garage-oto': () => import('./garage-oto.json'),
+  'ke-toan-luat': () => import('./ke-toan-luat.json'),
+  'noi-that-xay-dung': () => import('./noi-that-xay-dung.json'),
+  'nong-san-thuc-duong': () => import('./nong-san-thuc-duong.json'),
+  'tiec-cuoi-su-kien': () => import('./tiec-cuoi-su-kien.json'),
 };
 
 export function normalizeSeedPackSlug(rawSlug: string): string {

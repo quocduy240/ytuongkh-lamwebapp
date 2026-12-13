@@ -1,0 +1,291 @@
+{
+  "slug": "gym-yoga",
+  "industry": {
+    "vi": "Phòng tập Gym & Yoga",
+    "en": "Gym & Yoga Studio"
+  },
+  "brandName": "Pulse & Flow Fitness Studio",
+  "tagline": {
+    "vi": "Tập khỏe bền bỉ · Đăng ký buổi tập thử 0đ & chọn HLV trực tuyến",
+    "en": "Train sustainably · Book a free trial session & track member rewards"
+  },
+  "recommendedThemes": ["tech_dark", "minimal_modern", "friendly_creative"],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Bảng gói tập rõ quyền lợi theo tháng & theo gói PT 1-1",
+    "Đăng ký buổi tập thử miễn phí chọn HLV và khung giờ",
+    "Tra cứu điểm tích lũy hội viên ngay trên điện thoại"
+  ],
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Gym & Yoga — Pulse & Flow Fitness Studio",
+      "en": "Gym & Yoga Demo — Pulse & Flow Fitness Studio"
+    },
+    "description": {
+      "vi": "Mẫu website phòng tập Gym, Yoga, Pilates có bảng gói hội viên, đăng ký tập thử và thẻ tích điểm.",
+      "en": "Interactive Gym & Yoga demo featuring membership pricing, trial class booking, and member loyalty points."
+    },
+    "ogImage": "/assets/demo/edtech-hero.webp"
+  },
+  "status": "published",
+  "version": 1,
+  "blocks": [
+    {
+      "id": "hero-gym",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Gym · Yoga · Pilates phục hồi",
+          "en": "Strength · Yoga · Mobility"
+        },
+        "headline": {
+          "vi": "Phòng tập giới hạn sĩ số, lịch lớp linh hoạt cho người bận rộn",
+          "en": "Capped-capacity studio with flexible schedules for busy people"
+        },
+        "subheadline": {
+          "vi": "Trải nghiệm 1 buổi tập thử 0đ kèm đo chỉ số InBody và lộ trình tập cá nhân hóa từ huấn luyện viên tại Pulse & Flow.",
+          "en": "Book a complimentary trial session including an InBody scan and tailored workout roadmap."
+        },
+        "primaryCta": {
+          "vi": "Đăng ký tập thử 0đ",
+          "en": "Book free trial"
+        },
+        "secondaryCta": {
+          "vi": "Xem bảng gói hội viên",
+          "en": "View memberships"
+        },
+        "imageUrl": "/assets/demo/edtech-hero.webp",
+        "imageAlt": {
+          "vi": "Không gian tập luyện Pulse & Flow minh họa",
+          "en": "Pulse & Flow training studio preview"
+        },
+        "highlights": [
+          { "vi": "Miễn phí đo InBody buổi đầu", "en": "Free InBody scan on trial" },
+          { "vi": "Lớp Yoga tối đa 14 học viên", "en": "Yoga capped at 14 guests" },
+          { "vi": "Tủ đồ & phòng tắm nóng lạnh miễn phí", "en": "Complimentary lockers & showers" }
+        ]
+      }
+    },
+    {
+      "id": "stats-gym",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          { "value": "35+", "label": { "vi": "Lớp Yoga & Pilates / tuần", "en": "Weekly classes" } },
+          { "value": "14 người", "label": { "vi": "Sĩ số tối đa mỗi lớp", "en": "Max class size" } },
+          { "value": "05:30–21:30", "label": { "vi": "Giờ mở cửa linh hoạt", "en": "Daily studio hours" } },
+          { "value": "94%", "label": { "vi": "Hội viên duy trì trên 6 tháng", "en": "6-month retention" } }
+        ]
+      }
+    },
+    {
+      "id": "pricing-gym",
+      "type": "pricing",
+      "variant": "tiers",
+      "data": {
+        "heading": {
+          "vi": "Gói hội viên minh bạch, không phí ẩn",
+          "en": "Simple, Transparent Memberships"
+        },
+        "subheading": {
+          "vi": "Bảo lưu tối đa 30 ngày miễn phí khi đi công tác hoặc nghỉ lễ.",
+          "en": "Pause up to 30 days at no extra cost whenever you travel."
+        },
+        "tiers": [
+          {
+            "name": { "vi": "Gói Linh Hoạt", "en": "Flex Monthly" },
+            "price": "690.000₫",
+            "period": { "vi": "/ tháng", "en": "/ month" },
+            "description": { "vi": "Phù hợp người mới bắt đầu tập đều 3 buổi/tuần.", "en": "Ideal for 3 workouts a week." },
+            "features": [
+              { "vi": "Tập không giới hạn khu máy Gym", "en": "Unlimited gym floor access" },
+              { "vi": "4 buổi lớp Yoga hoặc Mobility / tháng", "en": "4 Yoga / Mobility classes monthly" },
+              { "vi": "Đo InBody định kỳ mỗi tháng", "en": "Monthly InBody progress check" }
+            ],
+            "ctaLabel": { "vi": "Chọn gói Linh Hoạt", "en": "Choose Flex" }
+          },
+          {
+            "name": { "vi": "All-Access Studio", "en": "All-Access Studio" },
+            "price": "1.090.000₫",
+            "period": { "vi": "/ tháng", "en": "/ month" },
+            "description": { "vi": "Tập full Gym + không giới hạn Yoga & Pilates nhóm.", "en": "Unlimited Gym, Yoga, and group Pilates." },
+            "highlighted": true,
+            "features": [
+              { "vi": "Không giới hạn Gym + 35 lớp nhóm / tuần", "en": "Unlimited Gym + 35 weekly classes" },
+              { "vi": "2 buổi kèm PT 1-1 chỉnh kỹ thuật", "en": "2 personal coaching sessions" },
+              { "vi": "Miễn phí khăn tập & tủ đồ cá nhân", "en": "Free towels & personal locker" }
+            ],
+            "ctaLabel": { "vi": "Đăng ký All-Access", "en": "Choose All-Access" }
+          },
+          {
+            "name": { "vi": "PT 1-1 Chuyển Hóa", "en": "1-on-1 Coaching" },
+            "price": "4.200.000₫",
+            "period": { "vi": "/ 12 buổi", "en": "/ 12 sessions" },
+            "description": { "vi": "Kèm sát kỹ thuật, dinh dưỡng và phục hồi chấn thương nhẹ.", "en": "Dedicated coaching, nutrition, and posture care." },
+            "features": [
+              { "vi": "12 buổi PT 1-1 thiết kế giáo án riêng", "en": "12 tailored 1-on-1 sessions" },
+              { "vi": "Thực đơn gợi ý theo lịch làm việc", "en": "Practical meal guidance" },
+              { "vi": "Tặng kèm quyền tập khu Gym tự do", "en": "Includes full gym access" }
+            ],
+            "ctaLabel": { "vi": "Nhận lịch PT thử", "en": "Book PT consult" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "booking-gym",
+      "type": "booking",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Đăng ký buổi tập thử 0đ",
+          "en": "Book Your Free Trial Class"
+        },
+        "subheading": {
+          "vi": "Chọn bộ môn muốn thử, huấn luyện viên và khung giờ rảnh trong 14 ngày tới.",
+          "en": "Pick your class type, preferred coach, and any open slot over the next 14 days."
+        },
+        "staffLabel": {
+          "vi": "Chọn huấn luyện viên",
+          "en": "Select coach"
+        },
+        "staff": [
+          {
+            "id": "hlv-tuan",
+            "name": { "vi": "Coach Đức Tuấn", "en": "Coach Duc Tuan" },
+            "role": { "vi": "Strength & Giảm mỡ", "en": "Strength & Fat Loss" }
+          },
+          {
+            "id": "hlv-linh",
+            "name": { "vi": "Coach Mỹ Linh", "en": "Coach My Linh" },
+            "role": { "vi": "Yoga trị liệu cổ vai gáy", "en": "Restorative Yoga" }
+          },
+          {
+            "id": "hlv-nam",
+            "name": { "vi": "Coach Hải Nam", "en": "Coach Hai Nam" },
+            "role": { "vi": "Pilates & Core", "en": "Pilates & Core" }
+          }
+        ],
+        "services": [
+          {
+            "id": "trial-gym",
+            "name": { "vi": "Tập thử Gym + Đo InBody", "en": "Gym Trial + InBody Scan" },
+            "price": "0₫ (Thử)",
+            "duration": "60 phút"
+          },
+          {
+            "id": "trial-yoga",
+            "name": { "vi": "Lớp Yoga giãn cơ cổ vai gáy", "en": "Neck & Shoulder Yoga" },
+            "price": "0₫ (Thử)",
+            "duration": "60 phút"
+          },
+          {
+            "id": "trial-pilates",
+            "name": { "vi": "Trải nghiệm Pilates nhóm nhỏ", "en": "Small-Group Pilates" },
+            "price": "0₫ (Thử)",
+            "duration": "50 phút"
+          },
+          {
+            "id": "trial-pt",
+            "name": { "vi": "1 buổi đánh giá thể lực PT 1-1", "en": "1-on-1 Fitness Assessment" },
+            "price": "0₫ (Thử)",
+            "duration": "45 phút"
+          }
+        ],
+        "slots": ["06:30", "08:00", "12:00", "17:30", "18:45", "19:45"],
+        "daysAhead": 14,
+        "ctaLabel": {
+          "vi": "Giữ suất tập thử 0đ",
+          "en": "Reserve free trial"
+        },
+        "note": {
+          "vi": "Studio chuẩn bị sẵn thảm tập và nước lọc. Chỉ cần mang giày thể thao sạch.",
+          "en": "Mats and filtered water are provided—just bring clean athletic shoes."
+        }
+      }
+    },
+    {
+      "id": "loyalty-gym",
+      "type": "loyalty",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Tích điểm Check-in Hội viên",
+          "en": "Check-in Member Rewards"
+        },
+        "subheading": {
+          "vi": "Mỗi buổi tập check-in cộng 10 điểm để đổi buổi PT 1-1 hoặc bình nước thể thao.",
+          "en": "Earn 10 points per studio check-in toward free PT sessions or gear."
+        },
+        "programName": { "vi": "Pulse Active Club", "en": "Pulse Active Club" },
+        "unitLabel": { "vi": "điểm", "en": "pts" },
+        "targetPoints": 200,
+        "rewardLabel": {
+          "vi": "Đổi 1 buổi PT 1-1 trị giá 400.000₫",
+          "en": "1 complimentary 1-on-1 PT session"
+        },
+        "samplePhones": ["0900 000 103", "0900 000 303"],
+        "tiers": [
+          {
+            "name": { "vi": "Active", "en": "Active" },
+            "minPoints": 0,
+            "perk": { "vi": "Tích 10 điểm mỗi buổi check-in", "en": "10 points per workout check-in" }
+          },
+          {
+            "name": { "vi": "Consistent", "en": "Consistent" },
+            "minPoints": 100,
+            "perk": { "vi": "Tặng 1 thẻ tập cho bạn bè mỗi tháng", "en": "1 monthly guest pass" }
+          },
+          {
+            "name": { "vi": "Ambassador", "en": "Ambassador" },
+            "minPoints": 200,
+            "perk": { "vi": "Giảm 10% gia hạn + 1 buổi PT miễn phí", "en": "10% renewal discount + 1 free PT" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery-gym",
+      "type": "gallery",
+      "variant": "grid",
+      "data": {
+        "heading": { "vi": "Không gian tập luyện", "en": "Inside the Studio" },
+        "items": [
+          {
+            "imageUrl": "/assets/demo/edtech-hero.webp",
+            "alt": { "vi": "Phòng tập sáng thoáng minh họa", "en": "Bright training floor preview" },
+            "caption": { "vi": "Khu tập chức năng rộng rãi", "en": "Spacious functional training zone" }
+          },
+          {
+            "imageUrl": "/assets/demo/edtech-class.webp",
+            "alt": { "vi": "Lớp học nhóm nhỏ minh họa", "en": "Small-group class preview" },
+            "caption": { "vi": "Lớp nhóm có HLV chỉnh từng động tác", "en": "Coach-guided small group sessions" }
+          },
+          {
+            "imageUrl": "/assets/demo/studio-craft.webp",
+            "alt": { "vi": "Khu thư giãn sau tập minh họa", "en": "Post-workout recovery lounge" },
+            "caption": { "vi": "Quầy nước điện giải & nghỉ ngơi", "en": "Recovery & hydration bar" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-gym",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": { "vi": "Ghé studio tập thử", "en": "Visit Pulse & Flow" },
+        "address": {
+          "vi": "Tầng 3, Số 75 Đường Vận Động Minh Họa, Quận Mẫu, TP. Hồ Chí Minh (Địa chỉ hư cấu)",
+          "en": "Floor 3, 75 Sample Fitness Ave, Demo District, Ho Chi Minh City (Fictional)"
+        },
+        "hours": { "vi": "Thứ 2 – Chủ Nhật: 05:30 – 21:30", "en": "Mon – Sun: 05:30 – 21:30" },
+        "phoneDisplay": "0900 000 103",
+        "zaloDisplay": "0900 000 103",
+        "emailDisplay": "demo-gym@example.invalid"
+      }
+    }
+  ]
+}

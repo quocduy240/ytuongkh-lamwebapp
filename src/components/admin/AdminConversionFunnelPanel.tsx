@@ -9,6 +9,7 @@ import {
   MousePointerClick,
   RefreshCw,
   Smartphone,
+  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import {
@@ -146,6 +147,34 @@ export function AdminConversionFunnelPanel() {
     const zaloSourceMap = new Map<string, number>();
     const heroCtaMap = new Map<string, number>();
     const submitErrorMap = new Map<string, number>();
+    const demoSlugStats = new Map<
+      string,
+      {
+        slug: string;
+        interactions: number;
+        sessions: Set<string>;
+        usePackClicks: number;
+        usePackSessions: Set<string>;
+      }
+    >();
+    const allDemoSessions = new Set<string>();
+    const allUsePackSessions = new Set<string>();
+    let totalDemoInteractions = 0;
+
+    const getDemoStat = (slug: string) => {
+      let existing = demoSlugStats.get(slug);
+      if (!existing) {
+        existing = {
+          slug,
+          interactions: 0,
+          sessions: new Set(),
+          usePackClicks: 0,
+          usePackSessions: new Set(),
+        };
+        demoSlugStats.set(slug, existing);
+      }
+      return existing;
+    };
 
     let totalValidationErrors = 0;
     let totalZaloClicks = 0;
@@ -159,6 +188,33 @@ export function AdminConversionFunnelPanel() {
       if (evt.eventType === 'page_view') {
         stageSessions.page_view.add(sessionKey);
         stageCounts.page_view += 1;
+        if (evt.pagePath.startsWith('/mau/')) {
+          const slug = evt.pagePath.replace(/^\/mau\//, '').split('/')[0] || '';
+          if (slug) {
+            allDemoSessions.add(sessionKey);
+            getDemoStat(slug).sessions.add(sessionKey);
+          }
+        }
+      } else if (evt.eventType === 'demo_interaction') {
+        totalDemoInteractions += 1;
+        const reasonParts = String(evt.meta?.reason || '').split(':');
+        const slugFromReason = reasonParts[0]?.trim();
+        const actionFromReason = reasonParts[2]?.trim();
+        const slugFromPath = evt.pagePath.startsWith('/mau/')
+          ? evt.pagePath.replace(/^\/mau\//, '').split('/')[0]
+          : '';
+        const slug = slugFromReason || slugFromPath || 'demo';
+        const stat = getDemoStat(slug);
+        stat.interactions += 1;
+        stat.sessions.add(sessionKey);
+        allDemoSessions.add(sessionKey);
+        if (actionFromReason === 'use_pack') {
+          stat.usePackClicks += 1;
+          stat.usePackSessions.add(sessionKey);
+          allUsePackSessions.add(sessionKey);
+        }
+      } else if (evt.eventType === 'demo_style_apply') {
+        allUsePackSessions.add(sessionKey);
       } else if (evt.eventType === 'form_view') {
         stageSessions.form_view.add(sessionKey);
         stageCounts.form_view += 1;
@@ -320,6 +376,28 @@ export function AdminConversionFunnelPanel() {
       }))
       .sort((a, b) => b.count - a.count);
 
+    const topInteractiveDemos = Array.from(demoSlugStats.values())
+      .map((entry) => ({
+        slug: entry.slug,
+        interactions: entry.interactions,
+        sessions: entry.sessions.size,
+        usePackClicks: entry.usePackClicks,
+        usePackRatePct:
+          entry.sessions.size > 0
+            ? Math.min(100, Math.round((entry.usePackSessions.size / entry.sessions.size) * 100))
+            : 0,
+      }))
+      .sort((a, b) => {
+        if (b.interactions !== a.interactions) return b.interactions - a.interactions;
+        return b.sessions - a.sessions;
+      })
+      .slice(0, 10);
+
+    const demoToUsePackRatePct =
+      allDemoSessions.size > 0
+        ? Math.min(100, Math.round((allUsePackSessions.size / allDemoSessions.size) * 100))
+        : 0;
+
     return {
       stages,
       overallConversionPct,
@@ -333,12 +411,18 @@ export function AdminConversionFunnelPanel() {
       totalSubmitAttempts,
       totalSubmitErrors,
       submitErrorBreakdown,
+      totalDemoInteractions,
+      demoSessionsCount: allDemoSessions.size,
+      demoUsePackSessionsCount: allUsePackSessions.size,
+      demoToUsePackRatePct,
+      topInteractiveDemos,
     };
   }, [filteredEvents, isEn]);
 
   const hasAnyFunnelData = metrics.stages.some((s) => s.sessions > 0) ||
     metrics.totalZaloClicks > 0 ||
-    metrics.totalHeroClicks > 0;
+    metrics.totalHeroClicks > 0 ||
+    metrics.totalDemoInteractions > 0;
 
   return (
     <section className="rounded-xl border border-slate-200/80 bg-white overflow-hidden">
@@ -710,6 +794,85 @@ export function AdminConversionFunnelPanel() {
               </div>
             </div>
           )}
+
+          {/* Interactive Demo Engagement: Top 10 Demos + Demo -> Use Template Conversion */}
+          <div className="rounded-lg border border-slate-200/80 bg-[#FAFBFD] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#C8102E] shrink-0" aria-hidden="true" />
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B192C]">
+                  {isEn
+                    ? 'Top 10 Most Interacted Demos'
+                    : 'Top 10 demo được tương tác nhiều nhất'}
+                </h4>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <span className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-600 tabular-nums">
+                  {isEn ? 'Demo → Use template:' : 'Tỷ lệ demo → bấm Dùng mẫu này:'}{' '}
+                  <strong className="font-mono text-[#C8102E]">
+                    {metrics.demoToUsePackRatePct}%
+                  </strong>{' '}
+                  <span className="font-mono text-[11px] text-slate-400">
+                    ({metrics.demoUsePackSessionsCount}/{metrics.demoSessionsCount})
+                  </span>
+                </span>
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                  {metrics.totalDemoInteractions} {isEn ? 'interactions' : 'tương tác'}
+                </span>
+              </div>
+            </div>
+
+            {metrics.topInteractiveDemos.length === 0 ? (
+              <p className="mt-3 text-xs text-slate-500">
+                {isEn
+                  ? 'No interactive demo clicks recorded yet in this window. Visit any /mau/:slug template and test booking, cart, or estimator.'
+                  : 'Chưa ghi nhận tương tác demo nào trong khoảng thời gian này. Số liệu sẽ tự cập nhật khi khách bấm thử đặt lịch, giỏ hàng hoặc dự toán tại /mau/:slug.'}
+              </p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                      <th className="py-2 pr-3">#</th>
+                      <th className="py-2 pr-3">{isEn ? 'Demo Slug' : 'Mã mẫu demo'}</th>
+                      <th className="py-2 pr-3 text-right">
+                        {isEn ? 'Interactions' : 'Lượt tương tác'}
+                      </th>
+                      <th className="py-2 pr-3 text-right">{isEn ? 'Sessions' : 'Phiên'}</th>
+                      <th className="py-2 pr-3 text-right">
+                        {isEn ? 'Use template' : 'Dùng mẫu này'}
+                      </th>
+                      <th className="py-2 text-right">{isEn ? 'Rate' : 'Tỷ lệ'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70">
+                    {metrics.topInteractiveDemos.map((row, idx) => (
+                      <tr key={row.slug} className="hover:bg-white/80">
+                        <td className="py-2 pr-3 font-mono text-slate-400 tabular-nums">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2 pr-3 font-mono font-bold text-[#0B192C]">
+                          /mau/{row.slug}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono font-bold text-[#0B192C] tabular-nums">
+                          {row.interactions}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono text-slate-600 tabular-nums">
+                          {row.sessions}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono font-semibold text-emerald-700 tabular-nums">
+                          {row.usePackClicks}
+                        </td>
+                        <td className="py-2 text-right font-mono font-bold text-[#C8102E] tabular-nums">
+                          {row.usePackRatePct}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </section>

@@ -13,6 +13,7 @@ import { DEMO_THEME_LIST } from './themes';
 import { resolveBlueprint } from './resolveBlueprint';
 import { DemoRenderer } from './DemoRenderer';
 import { loadSeedDemoPack } from '../data/demoPacks';
+import { trackDemoInteraction } from '../services/analyticsService';
 
 export interface DemoRouteUsePackPayload {
   pack: DemoIndustryPack;
@@ -142,6 +143,7 @@ export default function DemoRoute({
 
   const handleUseThisPack = () => {
     if (!pack || !resolved) return;
+    trackDemoInteraction(pack.slug, 'toolbar', 'use_pack', resolved.theme.id, lang, viewport);
     onUsePack({
       pack,
       themeId: resolved.theme.id,
@@ -284,6 +286,9 @@ export default function DemoRoute({
             interactive={true}
             lang={lang}
             onAction={handlePreviewAction}
+            onTrackInteraction={(blockType, action) =>
+              trackDemoInteraction(resolved.slug, blockType, action, resolved.theme.id, lang, viewport)
+            }
           />
         )}
       </main>

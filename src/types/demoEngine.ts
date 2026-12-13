@@ -54,6 +54,11 @@ export const DEMO_BLOCK_TYPES = [
   'booking',
   'productGrid',
   'contact',
+  'qrMenu',
+  'estimator',
+  'multiStepQuote',
+  'availability',
+  'loyalty',
 ] as const;
 
 export type DemoBlockType = (typeof DEMO_BLOCK_TYPES)[number];
@@ -173,11 +178,20 @@ export interface BookingServiceOption {
   duration?: string;
 }
 
+export interface BookingStaffOption {
+  id: string;
+  name: LocalizedText;
+  role?: LocalizedText;
+}
+
 export interface BookingBlockData {
   heading: LocalizedText;
   subheading?: LocalizedText;
   services: BookingServiceOption[];
+  staffLabel?: LocalizedText;
+  staff?: BookingStaffOption[];
   slots: string[];
+  daysAhead?: number;
   ctaLabel: LocalizedText;
   note?: LocalizedText;
 }
@@ -187,16 +201,140 @@ export interface ProductGridItem {
   name: LocalizedText;
   category?: LocalizedText;
   price: string;
+  priceVnd?: number;
   unit?: LocalizedText;
   imageUrl?: string;
   imageAlt?: LocalizedText;
   summary?: LocalizedText;
 }
 
+export interface ProductGridVietQrDemo {
+  bankLabel: string;
+  accountLabel: string;
+  accountName: string;
+  memoPrefix: string;
+}
+
 export interface ProductGridBlockData {
   heading: LocalizedText;
   subheading?: LocalizedText;
+  checkoutMode?: 'zalo' | 'vietqr';
+  zaloDisplay?: string;
+  shippingFreeOverVnd?: number;
+  vietqrDemo?: ProductGridVietQrDemo;
   products: ProductGridItem[];
+}
+
+export interface QrMenuCategory {
+  id: string;
+  label: LocalizedText;
+}
+
+export interface QrMenuItem {
+  id: string;
+  categoryId: string;
+  name: LocalizedText;
+  priceVnd: number;
+  priceLabel?: string;
+  description?: LocalizedText;
+  tag?: LocalizedText;
+  imageUrl?: string;
+}
+
+export interface QrMenuBlockData {
+  heading: LocalizedText;
+  subheading?: LocalizedText;
+  tableLabel?: LocalizedText;
+  categories: QrMenuCategory[];
+  items: QrMenuItem[];
+  zaloDisplay?: string;
+  callWaiterLabel?: LocalizedText;
+}
+
+export interface EstimatorCategoryOption {
+  id: string;
+  label: LocalizedText;
+  baseRatePerSqmVnd: number;
+  description?: LocalizedText;
+}
+
+export interface EstimatorFinishOption {
+  id: string;
+  label: LocalizedText;
+  multiplier: number;
+  description?: LocalizedText;
+}
+
+export interface EstimatorBlockData {
+  heading: LocalizedText;
+  subheading?: LocalizedText;
+  areaLabel: LocalizedText;
+  unitLabel?: LocalizedText;
+  minArea: number;
+  maxArea: number;
+  defaultArea: number;
+  stepArea?: number;
+  categories: EstimatorCategoryOption[];
+  finishes: EstimatorFinishOption[];
+  variancePct?: number;
+  ctaLabel: LocalizedText;
+  note?: LocalizedText;
+}
+
+export interface MultiStepQuoteOption {
+  id: string;
+  label: LocalizedText;
+  detail?: LocalizedText;
+  estimateHint?: string;
+}
+
+export interface MultiStepQuoteStep {
+  id: string;
+  title: LocalizedText;
+  prompt: LocalizedText;
+  options: MultiStepQuoteOption[];
+}
+
+export interface MultiStepQuoteBlockData {
+  heading: LocalizedText;
+  subheading?: LocalizedText;
+  steps: MultiStepQuoteStep[];
+  ctaLabel: LocalizedText;
+  note?: LocalizedText;
+}
+
+export interface AvailabilityPackageOption {
+  id: string;
+  name: LocalizedText;
+  priceLabel: string;
+  capacityLabel?: LocalizedText;
+  highlights?: LocalizedText[];
+}
+
+export interface AvailabilityBlockData {
+  heading: LocalizedText;
+  subheading?: LocalizedText;
+  packages: AvailabilityPackageOption[];
+  ctaLabel: LocalizedText;
+  note?: LocalizedText;
+}
+
+export interface LoyaltyTierItem {
+  name: LocalizedText;
+  minPoints: number;
+  perk: LocalizedText;
+}
+
+export interface LoyaltyBlockData {
+  heading: LocalizedText;
+  subheading?: LocalizedText;
+  programName: LocalizedText;
+  unitLabel: LocalizedText;
+  targetPoints: number;
+  rewardLabel: LocalizedText;
+  tiers: LoyaltyTierItem[];
+  samplePhones?: string[];
+  note?: LocalizedText;
 }
 
 export interface ContactBlockData {
@@ -269,8 +407,43 @@ export interface BookingDemoBlock {
 export interface ProductGridDemoBlock {
   id: string;
   type: 'productGrid';
-  variant?: 'grid' | 'featured';
+  variant?: 'grid' | 'featured' | 'zalo' | 'vietqr';
   data: ProductGridBlockData;
+}
+
+export interface QrMenuDemoBlock {
+  id: string;
+  type: 'qrMenu';
+  variant?: 'mobile' | 'compact';
+  data: QrMenuBlockData;
+}
+
+export interface EstimatorDemoBlock {
+  id: string;
+  type: 'estimator';
+  variant?: 'split' | 'card';
+  data: EstimatorBlockData;
+}
+
+export interface MultiStepQuoteDemoBlock {
+  id: string;
+  type: 'multiStepQuote';
+  variant?: 'wizard' | 'compact';
+  data: MultiStepQuoteBlockData;
+}
+
+export interface AvailabilityDemoBlock {
+  id: string;
+  type: 'availability';
+  variant?: 'calendar' | 'split';
+  data: AvailabilityBlockData;
+}
+
+export interface LoyaltyDemoBlock {
+  id: string;
+  type: 'loyalty';
+  variant?: 'card' | 'strip';
+  data: LoyaltyBlockData;
 }
 
 export interface ContactDemoBlock {
@@ -290,6 +463,11 @@ export type DemoBlock =
   | FaqDemoBlock
   | BookingDemoBlock
   | ProductGridDemoBlock
+  | QrMenuDemoBlock
+  | EstimatorDemoBlock
+  | MultiStepQuoteDemoBlock
+  | AvailabilityDemoBlock
+  | LoyaltyDemoBlock
   | ContactDemoBlock;
 
 export interface DemoPackSeo {
@@ -400,7 +578,12 @@ export function isSafeDemoImageUrl(url: unknown): url is string {
   if (trimmed.startsWith('https://')) {
     try {
       const parsed = new URL(trimmed);
-      return parsed.protocol === 'https:' && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+      return (
+        parsed.protocol === 'https:' &&
+        Boolean(parsed.hostname) &&
+        !parsed.username &&
+        !parsed.password
+      );
     } catch {
       return false;
     }
@@ -459,6 +642,18 @@ function validateOptionalString(
   }
 }
 
+function validatePositiveNumber(
+  value: unknown,
+  fieldPath: string,
+  minVal: number,
+  maxVal: number,
+  errors: string[]
+): void {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < minVal || value > maxVal) {
+    errors.push(`${fieldPath}: phải là số hợp lệ trong khoảng ${minVal}–${maxVal}`);
+  }
+}
+
 function validateLocalizedText(
   value: unknown,
   fieldPath: string,
@@ -491,7 +686,9 @@ function validateOptionalImageUrl(value: unknown, fieldPath: string, errors: str
 
 function validateRequiredImageUrl(value: unknown, fieldPath: string, errors: string[]): void {
   if (!isSafeDemoImageUrl(value)) {
-    errors.push(`${fieldPath}: URL ảnh bắt buộc và chỉ chấp nhận https://, /assets/ hoặc /api/files/`);
+    errors.push(
+      `${fieldPath}: URL ảnh bắt buộc và chỉ chấp nhận https://, /assets/ hoặc /api/files/`
+    );
   }
 }
 
@@ -576,7 +773,13 @@ function validateBlock(raw: unknown, index: number, errors: string[]): void {
           validateOptionalString(item.priceLabel, `${path}.data.items[${i}].priceLabel`, 60, errors);
           validateOptionalString(item.duration, `${path}.data.items[${i}].duration`, 40, errors);
           validateOptionalImageUrl(item.imageUrl, `${path}.data.items[${i}].imageUrl`, errors);
-          validateLocalizedText(item.imageAlt, `${path}.data.items[${i}].imageAlt`, 160, false, errors);
+          validateLocalizedText(
+            item.imageAlt,
+            `${path}.data.items[${i}].imageAlt`,
+            160,
+            false,
+            errors
+          );
         });
       }
       break;
@@ -602,12 +805,24 @@ function validateBlock(raw: unknown, index: number, errors: string[]): void {
             false,
             errors
           );
-          validateLocalizedText(tier.ctaLabel, `${path}.data.tiers[${i}].ctaLabel`, 80, true, errors);
+          validateLocalizedText(
+            tier.ctaLabel,
+            `${path}.data.tiers[${i}].ctaLabel`,
+            80,
+            true,
+            errors
+          );
           if (!Array.isArray(tier.features) || tier.features.length < 1 || tier.features.length > 10) {
             errors.push(`${path}.data.tiers[${i}].features: cần 1–10 hạng mục`);
           } else {
             tier.features.forEach((f, fi) =>
-              validateLocalizedText(f, `${path}.data.tiers[${i}].features[${fi}]`, 140, true, errors)
+              validateLocalizedText(
+                f,
+                `${path}.data.tiers[${i}].features[${fi}]`,
+                140,
+                true,
+                errors
+              )
             );
           }
         });
@@ -627,7 +842,13 @@ function validateBlock(raw: unknown, index: number, errors: string[]): void {
           }
           validateRequiredImageUrl(item.imageUrl, `${path}.data.items[${i}].imageUrl`, errors);
           validateLocalizedText(item.alt, `${path}.data.items[${i}].alt`, 160, true, errors);
-          validateLocalizedText(item.caption, `${path}.data.items[${i}].caption`, 180, false, errors);
+          validateLocalizedText(
+            item.caption,
+            `${path}.data.items[${i}].caption`,
+            180,
+            false,
+            errors
+          );
           validateLocalizedText(item.tag, `${path}.data.items[${i}].tag`, 60, false, errors);
         });
       }
@@ -662,7 +883,13 @@ function validateBlock(raw: unknown, index: number, errors: string[]): void {
             errors.push(`${path}.data.items[${i}]: phải là object`);
             return;
           }
-          validateLocalizedText(item.question, `${path}.data.items[${i}].question`, 200, true, errors);
+          validateLocalizedText(
+            item.question,
+            `${path}.data.items[${i}].question`,
+            200,
+            true,
+            errors
+          );
           validateLocalizedText(item.answer, `${path}.data.items[${i}].answer`, 500, true, errors);
         });
       }
@@ -671,8 +898,12 @@ function validateBlock(raw: unknown, index: number, errors: string[]): void {
     case 'booking': {
       validateLocalizedText(data.heading, `${path}.data.heading`, 160, true, errors);
       validateLocalizedText(data.subheading, `${path}.data.subheading`, 300, false, errors);
+      validateLocalizedText(data.staffLabel, `${path}.data.staffLabel`, 100, false, errors);
       validateLocalizedText(data.ctaLabel, `${path}.data.ctaLabel`, 80, true, errors);
       validateLocalizedText(data.note, `${path}.data.note`, 220, false, errors);
+      if (data.daysAhead !== undefined) {
+        validatePositiveNumber(data.daysAhead, `${path}.data.daysAhead`, 3, 30, errors);
+      }
       if (!Array.isArray(data.services) || data.services.length < 1 || data.services.length > 12) {
         errors.push(`${path}.data.services: cần 1–12 dịch vụ đặt lịch`);
       } else {
@@ -687,6 +918,21 @@ function validateBlock(raw: unknown, index: number, errors: string[]): void {
           validateOptionalString(svc.duration, `${path}.data.services[${i}].duration`, 40, errors);
         });
       }
+      if (data.staff !== undefined) {
+        if (!Array.isArray(data.staff) || data.staff.length > 12) {
+          errors.push(`${path}.data.staff: mảng tối đa 12 mục`);
+        } else {
+          data.staff.forEach((st, i) => {
+            if (!isPlainObject(st)) {
+              errors.push(`${path}.data.staff[${i}]: phải là object`);
+              return;
+            }
+            validateNonEmptyString(st.id, `${path}.data.staff[${i}].id`, 60, errors);
+            validateLocalizedText(st.name, `${path}.data.staff[${i}].name`, 120, true, errors);
+            validateLocalizedText(st.role, `${path}.data.staff[${i}].role`, 120, false, errors);
+          });
+        }
+      }
       if (!Array.isArray(data.slots) || data.slots.length < 1 || data.slots.length > 16) {
         errors.push(`${path}.data.slots: cần 1–16 khung giờ`);
       } else {
@@ -699,6 +945,53 @@ function validateBlock(raw: unknown, index: number, errors: string[]): void {
     case 'productGrid': {
       validateLocalizedText(data.heading, `${path}.data.heading`, 160, true, errors);
       validateLocalizedText(data.subheading, `${path}.data.subheading`, 300, false, errors);
+      if (
+        data.checkoutMode !== undefined &&
+        data.checkoutMode !== 'zalo' &&
+        data.checkoutMode !== 'vietqr'
+      ) {
+        errors.push(`${path}.data.checkoutMode: chỉ nhận "zalo" hoặc "vietqr"`);
+      }
+      validateOptionalString(data.zaloDisplay, `${path}.data.zaloDisplay`, 60, errors);
+      if (data.shippingFreeOverVnd !== undefined) {
+        validatePositiveNumber(
+          data.shippingFreeOverVnd,
+          `${path}.data.shippingFreeOverVnd`,
+          0,
+          100_000_000,
+          errors
+        );
+      }
+      if (data.vietqrDemo !== undefined) {
+        if (!isPlainObject(data.vietqrDemo)) {
+          errors.push(`${path}.data.vietqrDemo: phải là object`);
+        } else {
+          validateNonEmptyString(
+            data.vietqrDemo.bankLabel,
+            `${path}.data.vietqrDemo.bankLabel`,
+            80,
+            errors
+          );
+          validateNonEmptyString(
+            data.vietqrDemo.accountLabel,
+            `${path}.data.vietqrDemo.accountLabel`,
+            60,
+            errors
+          );
+          validateNonEmptyString(
+            data.vietqrDemo.accountName,
+            `${path}.data.vietqrDemo.accountName`,
+            80,
+            errors
+          );
+          validateNonEmptyString(
+            data.vietqrDemo.memoPrefix,
+            `${path}.data.vietqrDemo.memoPrefix`,
+            30,
+            errors
+          );
+        }
+      }
       if (!Array.isArray(data.products) || data.products.length < 1 || data.products.length > 16) {
         errors.push(`${path}.data.products: cần 1–16 sản phẩm`);
       } else {
@@ -709,12 +1002,352 @@ function validateBlock(raw: unknown, index: number, errors: string[]): void {
           }
           validateNonEmptyString(prod.id, `${path}.data.products[${i}].id`, 60, errors);
           validateLocalizedText(prod.name, `${path}.data.products[${i}].name`, 120, true, errors);
-          validateLocalizedText(prod.category, `${path}.data.products[${i}].category`, 60, false, errors);
+          validateLocalizedText(
+            prod.category,
+            `${path}.data.products[${i}].category`,
+            60,
+            false,
+            errors
+          );
           validateNonEmptyString(prod.price, `${path}.data.products[${i}].price`, 60, errors);
+          if (prod.priceVnd !== undefined) {
+            validatePositiveNumber(
+              prod.priceVnd,
+              `${path}.data.products[${i}].priceVnd`,
+              0,
+              500_000_000,
+              errors
+            );
+          }
           validateLocalizedText(prod.unit, `${path}.data.products[${i}].unit`, 40, false, errors);
-          validateOptionalImageUrl(prod.imageUrl, `${path}.data.products[${i}].imageUrl`, errors);
-          validateLocalizedText(prod.imageAlt, `${path}.data.products[${i}].imageAlt`, 160, false, errors);
-          validateLocalizedText(prod.summary, `${path}.data.products[${i}].summary`, 220, false, errors);
+          validateOptionalImageUrl(
+            prod.imageUrl,
+            `${path}.data.products[${i}].imageUrl`,
+            errors
+          );
+          validateLocalizedText(
+            prod.imageAlt,
+            `${path}.data.products[${i}].imageAlt`,
+            160,
+            false,
+            errors
+          );
+          validateLocalizedText(
+            prod.summary,
+            `${path}.data.products[${i}].summary`,
+            220,
+            false,
+            errors
+          );
+        });
+      }
+      break;
+    }
+    case 'qrMenu': {
+      validateLocalizedText(data.heading, `${path}.data.heading`, 160, true, errors);
+      validateLocalizedText(data.subheading, `${path}.data.subheading`, 300, false, errors);
+      validateLocalizedText(data.tableLabel, `${path}.data.tableLabel`, 80, false, errors);
+      validateOptionalString(data.zaloDisplay, `${path}.data.zaloDisplay`, 60, errors);
+      validateLocalizedText(
+        data.callWaiterLabel,
+        `${path}.data.callWaiterLabel`,
+        80,
+        false,
+        errors
+      );
+      if (
+        !Array.isArray(data.categories) ||
+        data.categories.length < 1 ||
+        data.categories.length > 8
+      ) {
+        errors.push(`${path}.data.categories: cần 1–8 danh mục`);
+      } else {
+        data.categories.forEach((cat, i) => {
+          if (!isPlainObject(cat)) {
+            errors.push(`${path}.data.categories[${i}]: phải là object`);
+            return;
+          }
+          validateNonEmptyString(cat.id, `${path}.data.categories[${i}].id`, 40, errors);
+          validateLocalizedText(
+            cat.label,
+            `${path}.data.categories[${i}].label`,
+            80,
+            true,
+            errors
+          );
+        });
+      }
+      if (!Array.isArray(data.items) || data.items.length < 1 || data.items.length > 24) {
+        errors.push(`${path}.data.items: cần 1–24 món`);
+      } else {
+        data.items.forEach((item, i) => {
+          if (!isPlainObject(item)) {
+            errors.push(`${path}.data.items[${i}]: phải là object`);
+            return;
+          }
+          validateNonEmptyString(item.id, `${path}.data.items[${i}].id`, 60, errors);
+          validateNonEmptyString(
+            item.categoryId,
+            `${path}.data.items[${i}].categoryId`,
+            40,
+            errors
+          );
+          validateLocalizedText(item.name, `${path}.data.items[${i}].name`, 120, true, errors);
+          validatePositiveNumber(
+            item.priceVnd,
+            `${path}.data.items[${i}].priceVnd`,
+            1000,
+            50_000_000,
+            errors
+          );
+          validateOptionalString(item.priceLabel, `${path}.data.items[${i}].priceLabel`, 40, errors);
+          validateLocalizedText(
+            item.description,
+            `${path}.data.items[${i}].description`,
+            200,
+            false,
+            errors
+          );
+          validateLocalizedText(item.tag, `${path}.data.items[${i}].tag`, 40, false, errors);
+          validateOptionalImageUrl(item.imageUrl, `${path}.data.items[${i}].imageUrl`, errors);
+        });
+      }
+      break;
+    }
+    case 'estimator': {
+      validateLocalizedText(data.heading, `${path}.data.heading`, 160, true, errors);
+      validateLocalizedText(data.subheading, `${path}.data.subheading`, 300, false, errors);
+      validateLocalizedText(data.areaLabel, `${path}.data.areaLabel`, 100, true, errors);
+      validateLocalizedText(data.unitLabel, `${path}.data.unitLabel`, 30, false, errors);
+      validatePositiveNumber(data.minArea, `${path}.data.minArea`, 1, 10_000, errors);
+      validatePositiveNumber(data.maxArea, `${path}.data.maxArea`, 2, 100_000, errors);
+      validatePositiveNumber(data.defaultArea, `${path}.data.defaultArea`, 1, 100_000, errors);
+      if (data.stepArea !== undefined) {
+        validatePositiveNumber(data.stepArea, `${path}.data.stepArea`, 1, 1000, errors);
+      }
+      if (data.variancePct !== undefined) {
+        validatePositiveNumber(data.variancePct, `${path}.data.variancePct`, 0, 50, errors);
+      }
+      validateLocalizedText(data.ctaLabel, `${path}.data.ctaLabel`, 80, true, errors);
+      validateLocalizedText(data.note, `${path}.data.note`, 240, false, errors);
+      if (
+        !Array.isArray(data.categories) ||
+        data.categories.length < 1 ||
+        data.categories.length > 8
+      ) {
+        errors.push(`${path}.data.categories: cần 1–8 hạng mục`);
+      } else {
+        data.categories.forEach((cat, i) => {
+          if (!isPlainObject(cat)) {
+            errors.push(`${path}.data.categories[${i}]: phải là object`);
+            return;
+          }
+          validateNonEmptyString(cat.id, `${path}.data.categories[${i}].id`, 60, errors);
+          validateLocalizedText(
+            cat.label,
+            `${path}.data.categories[${i}].label`,
+            120,
+            true,
+            errors
+          );
+          validatePositiveNumber(
+            cat.baseRatePerSqmVnd,
+            `${path}.data.categories[${i}].baseRatePerSqmVnd`,
+            10_000,
+            500_000_000,
+            errors
+          );
+          validateLocalizedText(
+            cat.description,
+            `${path}.data.categories[${i}].description`,
+            200,
+            false,
+            errors
+          );
+        });
+      }
+      if (!Array.isArray(data.finishes) || data.finishes.length < 1 || data.finishes.length > 6) {
+        errors.push(`${path}.data.finishes: cần 1–6 mức hoàn thiện`);
+      } else {
+        data.finishes.forEach((fin, i) => {
+          if (!isPlainObject(fin)) {
+            errors.push(`${path}.data.finishes[${i}]: phải là object`);
+            return;
+          }
+          validateNonEmptyString(fin.id, `${path}.data.finishes[${i}].id`, 60, errors);
+          validateLocalizedText(fin.label, `${path}.data.finishes[${i}].label`, 100, true, errors);
+          validatePositiveNumber(
+            fin.multiplier,
+            `${path}.data.finishes[${i}].multiplier`,
+            0.2,
+            10,
+            errors
+          );
+          validateLocalizedText(
+            fin.description,
+            `${path}.data.finishes[${i}].description`,
+            180,
+            false,
+            errors
+          );
+        });
+      }
+      break;
+    }
+    case 'multiStepQuote': {
+      validateLocalizedText(data.heading, `${path}.data.heading`, 160, true, errors);
+      validateLocalizedText(data.subheading, `${path}.data.subheading`, 300, false, errors);
+      validateLocalizedText(data.ctaLabel, `${path}.data.ctaLabel`, 80, true, errors);
+      validateLocalizedText(data.note, `${path}.data.note`, 240, false, errors);
+      if (!Array.isArray(data.steps) || data.steps.length < 2 || data.steps.length > 5) {
+        errors.push(`${path}.data.steps: cần 2–5 bước hỏi`);
+      } else {
+        data.steps.forEach((step, i) => {
+          if (!isPlainObject(step)) {
+            errors.push(`${path}.data.steps[${i}]: phải là object`);
+            return;
+          }
+          validateNonEmptyString(step.id, `${path}.data.steps[${i}].id`, 60, errors);
+          validateLocalizedText(
+            step.title,
+            `${path}.data.steps[${i}].title`,
+            100,
+            true,
+            errors
+          );
+          validateLocalizedText(
+            step.prompt,
+            `${path}.data.steps[${i}].prompt`,
+            200,
+            true,
+            errors
+          );
+          if (
+            !Array.isArray(step.options) ||
+            step.options.length < 2 ||
+            step.options.length > 8
+          ) {
+            errors.push(`${path}.data.steps[${i}].options: cần 2–8 lựa chọn`);
+          } else {
+            step.options.forEach((opt, oi) => {
+              if (!isPlainObject(opt)) {
+                errors.push(`${path}.data.steps[${i}].options[${oi}]: phải là object`);
+                return;
+              }
+              validateNonEmptyString(
+                opt.id,
+                `${path}.data.steps[${i}].options[${oi}].id`,
+                60,
+                errors
+              );
+              validateLocalizedText(
+                opt.label,
+                `${path}.data.steps[${i}].options[${oi}].label`,
+                120,
+                true,
+                errors
+              );
+              validateLocalizedText(
+                opt.detail,
+                `${path}.data.steps[${i}].options[${oi}].detail`,
+                180,
+                false,
+                errors
+              );
+              validateOptionalString(
+                opt.estimateHint,
+                `${path}.data.steps[${i}].options[${oi}].estimateHint`,
+                80,
+                errors
+              );
+            });
+          }
+        });
+      }
+      break;
+    }
+    case 'availability': {
+      validateLocalizedText(data.heading, `${path}.data.heading`, 160, true, errors);
+      validateLocalizedText(data.subheading, `${path}.data.subheading`, 300, false, errors);
+      validateLocalizedText(data.ctaLabel, `${path}.data.ctaLabel`, 80, true, errors);
+      validateLocalizedText(data.note, `${path}.data.note`, 240, false, errors);
+      if (
+        !Array.isArray(data.packages) ||
+        data.packages.length < 1 ||
+        data.packages.length > 6
+      ) {
+        errors.push(`${path}.data.packages: cần 1–6 gói`);
+      } else {
+        data.packages.forEach((pkg, i) => {
+          if (!isPlainObject(pkg)) {
+            errors.push(`${path}.data.packages[${i}]: phải là object`);
+            return;
+          }
+          validateNonEmptyString(pkg.id, `${path}.data.packages[${i}].id`, 60, errors);
+          validateLocalizedText(
+            pkg.name,
+            `${path}.data.packages[${i}].name`,
+            120,
+            true,
+            errors
+          );
+          validateNonEmptyString(
+            pkg.priceLabel,
+            `${path}.data.packages[${i}].priceLabel`,
+            60,
+            errors
+          );
+          validateLocalizedText(
+            pkg.capacityLabel,
+            `${path}.data.packages[${i}].capacityLabel`,
+            80,
+            false,
+            errors
+          );
+          if (pkg.highlights !== undefined) {
+            if (!Array.isArray(pkg.highlights) || pkg.highlights.length > 6) {
+              errors.push(`${path}.data.packages[${i}].highlights: tối đa 6 mục`);
+            } else {
+              pkg.highlights.forEach((hl, hi) =>
+                validateLocalizedText(
+                  hl,
+                  `${path}.data.packages[${i}].highlights[${hi}]`,
+                  120,
+                  true,
+                  errors
+                )
+              );
+            }
+          }
+        });
+      }
+      break;
+    }
+    case 'loyalty': {
+      validateLocalizedText(data.heading, `${path}.data.heading`, 160, true, errors);
+      validateLocalizedText(data.subheading, `${path}.data.subheading`, 300, false, errors);
+      validateLocalizedText(data.programName, `${path}.data.programName`, 100, true, errors);
+      validateLocalizedText(data.unitLabel, `${path}.data.unitLabel`, 40, true, errors);
+      validatePositiveNumber(data.targetPoints, `${path}.data.targetPoints`, 5, 100_000, errors);
+      validateLocalizedText(data.rewardLabel, `${path}.data.rewardLabel`, 160, true, errors);
+      validateLocalizedText(data.note, `${path}.data.note`, 240, false, errors);
+      if (!Array.isArray(data.tiers) || data.tiers.length < 1 || data.tiers.length > 5) {
+        errors.push(`${path}.data.tiers: cần 1–5 hạng thành viên`);
+      } else {
+        data.tiers.forEach((tier, i) => {
+          if (!isPlainObject(tier)) {
+            errors.push(`${path}.data.tiers[${i}]: phải là object`);
+            return;
+          }
+          validateLocalizedText(tier.name, `${path}.data.tiers[${i}].name`, 80, true, errors);
+          validatePositiveNumber(
+            tier.minPoints,
+            `${path}.data.tiers[${i}].minPoints`,
+            0,
+            100_000,
+            errors
+          );
+          validateLocalizedText(tier.perk, `${path}.data.tiers[${i}].perk`, 160, true, errors);
         });
       }
       break;

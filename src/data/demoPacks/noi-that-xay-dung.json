@@ -1,0 +1,267 @@
+{
+  "slug": "noi-that-xay-dung",
+  "industry": {
+    "vi": "Thiết kế Nội thất & Xây dựng",
+    "en": "Interior Design & Construction"
+  },
+  "brandName": "Mộc & Khối Architecture Studio",
+  "tagline": {
+    "vi": "Thiết kế thi công trọn gói · Tự tính dự toán theo m² ngay trên trang",
+    "en": "Turnkey interior & build · Instant per-sqm budget estimator on page"
+  },
+  "recommendedThemes": ["luxury_premium", "minimal_modern", "corporate_pro"],
+  "suggestedWebsiteType": "company_profile",
+  "features": [
+    "Công cụ tính dự toán chi phí theo m², hạng mục và gói vật liệu hoàn thiện",
+    "Bộ sưu tập công trình căn hộ, nhà phố và văn phòng đã bàn giao",
+    "Quy trình báo giá bóc tách khối lượng rõ ràng, hạn chế phát sinh"
+  ],
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Nội Thất & Xây Dựng — Mộc & Khối Studio",
+      "en": "Interior & Construction Demo — Moc & Khoi Studio"
+    },
+    "description": {
+      "vi": "Mẫu website công ty thiết kế nội thất và xây dựng tích hợp công cụ dự toán chi phí theo m² trực tiếp.",
+      "en": "Interior design & architecture website demo featuring an interactive per-sqm cost estimator."
+    },
+    "ogImage": "/assets/demo/studio-craft.webp"
+  },
+  "status": "published",
+  "version": 1,
+  "blocks": [
+    {
+      "id": "hero-interior",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Thiết kế 3D · Thi công trọn gói xưởng trực tiếp",
+          "en": "3D Interior Design · Direct Workshop Build"
+        },
+        "headline": {
+          "vi": "Biết trước khoảng ngân sách theo từng m² trước khi đặt bút ký thiết kế",
+          "en": "Know your realistic budget per square meter before signing a contract"
+        },
+        "subheadline": {
+          "vi": "Mộc & Khối sở hữu xưởng gỗ trực tiếp giúp kiểm soát chất lượng ván, phụ kiện và tiến độ bàn giao cho căn hộ chung cư, nhà phố và cửa hàng.",
+          "en": "Our in-house millwork workshop keeps material quality, joinery finishes, and handover dates predictable."
+        },
+        "primaryCta": { "vi": "Tính dự toán theo m²", "en": "Open cost estimator" },
+        "secondaryCta": { "vi": "Xem công trình thực tế", "en": "View portfolio" },
+        "imageUrl": "/assets/demo/studio-craft.webp",
+        "imageAlt": {
+          "vi": "Không gian nội thất hiện đại Mộc & Khối minh họa",
+          "en": "Modern interior space by Moc & Khoi preview"
+        },
+        "highlights": [
+          { "vi": "Bóc tách khối lượng từng món đồ", "en": "Itemized BOQ transparency" },
+          { "vi": "Bảo hành kết cấu & phụ kiện 24 tháng", "en": "24-month workmanship warranty" },
+          { "vi": "Cam kết không phát sinh ngoài hợp đồng", "en": "Fixed-contract price protection" }
+        ]
+      }
+    },
+    {
+      "id": "stats-interior",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          { "value": "160+", "label": { "vi": "Căn hộ & nhà phố bàn giao", "en": "Completed residences" } },
+          { "value": "1.200 m²", "label": { "vi": "Xưởng sản xuất gỗ trực tiếp", "en": "In-house millwork factory" } },
+          { "value": "98%", "label": { "vi": "Bàn giao đúng tiến độ cam kết", "en": "On-schedule handovers" } },
+          { "value": "24 tháng", "label": { "vi": "Bảo hành kỹ thuật tận nơi", "en": "On-site warranty" } }
+        ]
+      }
+    },
+    {
+      "id": "estimator-interior",
+      "type": "estimator",
+      "variant": "split",
+      "data": {
+        "heading": {
+          "vi": "Dự toán nhanh chi phí thiết kế & thi công",
+          "en": "Instant Interior & Build Cost Estimator"
+        },
+        "subheading": {
+          "vi": "Nhập diện tích sàn, chọn hạng mục và gói vật liệu để xem khoảng đầu tư tham khảo ngay lập tức.",
+          "en": "Adjust floor area, project scope, and finish level to see an immediate investment range."
+        },
+        "areaLabel": { "vi": "Diện tích sàn", "en": "Floor area" },
+        "unitLabel": { "vi": "m²", "en": "m²" },
+        "minArea": 25,
+        "maxArea": 400,
+        "defaultArea": 75,
+        "stepArea": 5,
+        "variancePct": 10,
+        "categories": [
+          {
+            "id": "noi-that-can-ho",
+            "label": { "vi": "Nội thất căn hộ trọn gói", "en": "Turnkey Apartment Interior" },
+            "baseRatePerSqmVnd": 3200000,
+            "description": {
+              "vi": "Phòng khách, bếp, phòng ngủ, trần thạch cao & hệ đèn.",
+              "en": "Living, kitchen cabinetry, bedrooms, ceiling & lighting."
+            }
+          },
+          {
+            "id": "cai-tao-nha-pho",
+            "label": { "vi": "Cải tạo & hoàn thiện nhà phố", "en": "Townhouse Renovation" },
+            "baseRatePerSqmVnd": 4500000,
+            "description": {
+              "vi": "Tháo dỡ, ốp lát, điện nước M&E và nội thất liền tường.",
+              "en": "Demolition, tiling, M&E rewiring & built-in furniture."
+            }
+          },
+          {
+            "id": "xay-moi-tron-goi",
+            "label": { "vi": "Xây mới chìa khóa trao tay", "en": "Ground-Up Turnkey Build" },
+            "baseRatePerSqmVnd": 6800000,
+            "description": {
+              "vi": "Phần thô kết cấu, nhân công hoàn thiện và vật tư cơ bản.",
+              "en": "Structural shell, finishing labor & standard materials."
+            }
+          },
+          {
+            "id": "shop-van-phong",
+            "label": { "vi": "Thi công cửa hàng / Văn phòng", "en": "Retail Shop / Office Fit-out" },
+            "baseRatePerSqmVnd": 2900000,
+            "description": {
+              "vi": "Quầy kệ trưng bày, vách ngăn kính, bảng hiệu & ánh sáng.",
+              "en": "Display fixtures, glass partitions, signage & lighting."
+            }
+          }
+        ],
+        "finishes": [
+          {
+            "id": "tieu-chuan",
+            "label": { "vi": "Tiêu chuẩn", "en": "Standard" },
+            "multiplier": 1,
+            "description": { "vi": "MDF chống ẩm Melamine, phụ kiện cơ bản", "en": "Moisture-resistant MDF Melamine" }
+          },
+          {
+            "id": "nang-cao",
+            "label": { "vi": "Nâng cao", "en": "Plus" },
+            "multiplier": 1.25,
+            "description": { "vi": "An Cường phủ Laminate/Acrylic, ray giảm chấn", "en": "Laminate/Acrylic + soft-close hardware" }
+          },
+          {
+            "id": "cao-cap",
+            "label": { "vi": "Cao cấp", "en": "Signature" },
+            "multiplier": 1.55,
+            "description": { "vi": "Gỗ tự nhiên / Veneer óc chó, đá thạch anh", "en": "Natural walnut veneer & quartz stone" }
+          }
+        ],
+        "ctaLabel": {
+          "vi": "Nhận báo giá chi tiết",
+          "en": "Get detailed BOQ quote"
+        },
+        "note": {
+          "vi": "Khoảng giá tham khảo chưa bao gồm thiết bị điện tử rời (tivi, tủ lạnh, máy giặt). KTS sẽ khảo sát đo đạc miễn phí trước khi chốt báo giá.",
+          "en": "Estimate excludes loose appliances. Free on-site measurement is provided before final BOQ."
+        }
+      }
+    },
+    {
+      "id": "gallery-interior",
+      "type": "gallery",
+      "variant": "grid",
+      "data": {
+        "heading": { "vi": "Công trình tiêu biểu", "en": "Featured Projects" },
+        "items": [
+          {
+            "imageUrl": "/assets/demo/studio-craft.webp",
+            "alt": { "vi": "Căn hộ 2 phòng ngủ phong cách Japandi minh họa", "en": "Japandi 2BR apartment preview" },
+            "caption": { "vi": "Căn hộ 78m² · Phong cách Japandi ấm áp", "en": "78m² Warm Japandi Residence" },
+            "tag": { "vi": "Căn hộ", "en": "Apartment" }
+          },
+          {
+            "imageUrl": "/assets/demo/nail-spa-hero.webp",
+            "alt": { "vi": "Showroom và không gian tiếp khách minh họa", "en": "Boutique showroom interior preview" },
+            "caption": { "vi": "Showroom thương hiệu 95m² · Tối giản", "en": "95m² Minimalist Brand Showroom" },
+            "tag": { "vi": "Thương mại", "en": "Commercial" }
+          },
+          {
+            "imageUrl": "/assets/demo/clinic-hero.webp",
+            "alt": { "vi": "Văn phòng làm việc ánh sáng tự nhiên minh họa", "en": "Daylit studio office preview" },
+            "caption": { "vi": "Văn phòng sáng tạo 140m² · Mở rộng không gian", "en": "140m² Open Creative Office" },
+            "tag": { "vi": "Văn phòng", "en": "Office" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "services-interior",
+      "type": "services",
+      "variant": "numbered",
+      "data": {
+        "heading": { "vi": "Quy trình 4 bước từ ý tưởng đến chìa khóa", "en": "4-Step Design-Build Process" },
+        "items": [
+          {
+            "title": { "vi": "Khảo sát hiện trạng & chốt mặt bằng công năng", "en": "Site Survey & Space Planning" },
+            "description": {
+              "vi": "Đo đạc thực tế, lắng nghe thói quen sinh hoạt của từng thành viên và đề xuất 2 phương án bố trí.",
+              "en": "Laser measurement and 2 layout options tailored to daily routines."
+            }
+          },
+          {
+            "title": { "vi": "Thiết kế phối cảnh 3D & trình mẫu vật liệu thật", "en": "3D Visuals & Real Material Board" },
+            "description": {
+              "vi": "Cầm tận tay mẫu gỗ, đá, vải rèm trước khi sản xuất để đảm bảo thi công giống phối cảnh trên 95%.",
+              "en": "Touch physical wood, stone, and fabric samples before workshop production."
+            }
+          },
+          {
+            "title": { "vi": "Sản xuất tại xưởng & lắp đặt đúng tiến độ", "en": "Workshop Production & Installation" },
+            "description": {
+              "vi": "Cập nhật ảnh tiến độ mỗi tuần qua Zalo nhóm, nghiệm thu từng hạng mục cùng gia chủ.",
+              "en": "Weekly photo updates on Zalo and milestone quality sign-offs."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-interior",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": { "vi": "Gia chủ chia sẻ sau khi nhận nhà", "en": "Homeowner Reviews" },
+        "items": [
+          {
+            "quote": {
+              "vi": "Tự bấm dự toán trên web ra 260 triệu, lúc bóc tách chi tiết và hoàn thiện thực tế chỉ chênh chưa tới 4%. Rất yên tâm.",
+              "en": "The online estimator projected 260M VND, and our final handover bill landed within 4%."
+            },
+            "author": "Anh Gia Bảo (Khách minh họa)",
+            "role": { "vi": "Chủ căn hộ 82m²", "en": "82m² Apartment Owner" }
+          },
+          {
+            "quote": {
+              "vi": "Đội thợ giữ vệ sinh công trình sạch sẽ, đường chỉ tủ bếp sắc nét và giao nhà đúng lịch nhập trạch.",
+              "en": "Clean job site, crisp cabinetry joints, and delivered right on our move-in date."
+            },
+            "author": "Chị Bảo Ngọc (Khách minh họa)",
+            "role": { "vi": "Chủ nhà phố 3 tầng", "en": "Townhouse Homeowner" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-interior",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": { "vi": "Đặt lịch khảo sát & xem xưởng mẫu", "en": "Book a Site Survey or Factory Visit" },
+        "address": {
+          "vi": "Số 29 Đường Kiến Trúc Minh Họa, Quận Mẫu, TP. Hồ Chí Minh (Địa chỉ hư cấu)",
+          "en": "29 Sample Architecture St, Demo District, Ho Chi Minh City (Fictional)"
+        },
+        "hours": { "vi": "Thứ 2 – Thứ 7: 08:30 – 18:00", "en": "Mon – Sat: 08:30 – 18:00" },
+        "phoneDisplay": "0900 000 106",
+        "zaloDisplay": "0900 000 106",
+        "emailDisplay": "demo-interior@example.invalid"
+      }
+    }
+  ]
+}

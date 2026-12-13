@@ -1,7 +1,8 @@
-import { useEffect, type CSSProperties } from 'react';
+import { Suspense, lazy, useEffect, type CSSProperties } from 'react';
 import {
   pickLocalizedText,
   type DemoBlock,
+  type DemoBlockType,
   type DemoViewportMode,
   type ResolvedDemo,
 } from '../types/demoEngine';
@@ -14,9 +15,30 @@ import { PricingBlock } from './blocks/PricingBlock';
 import { GalleryBlock } from './blocks/GalleryBlock';
 import { TestimonialsBlock } from './blocks/TestimonialsBlock';
 import { FaqBlock } from './blocks/FaqBlock';
-import { BookingBlock } from './blocks/BookingBlock';
-import { ProductGridBlock } from './blocks/ProductGridBlock';
 import { ContactBlock } from './blocks/ContactBlock';
+
+// All 7 interactive blocks are code-split via React.lazy so unused blocks are never downloaded.
+const BookingBlock = lazy(() =>
+  import('./blocks/BookingBlock').then((m) => ({ default: m.BookingBlock }))
+);
+const ProductGridBlock = lazy(() =>
+  import('./blocks/ProductGridBlock').then((m) => ({ default: m.ProductGridBlock }))
+);
+const QrMenuBlock = lazy(() =>
+  import('./blocks/QrMenuBlock').then((m) => ({ default: m.QrMenuBlock }))
+);
+const EstimatorBlock = lazy(() =>
+  import('./blocks/EstimatorBlock').then((m) => ({ default: m.EstimatorBlock }))
+);
+const MultiStepQuoteBlock = lazy(() =>
+  import('./blocks/MultiStepQuoteBlock').then((m) => ({ default: m.MultiStepQuoteBlock }))
+);
+const AvailabilityBlock = lazy(() =>
+  import('./blocks/AvailabilityBlock').then((m) => ({ default: m.AvailabilityBlock }))
+);
+const LoyaltyBlock = lazy(() =>
+  import('./blocks/LoyaltyBlock').then((m) => ({ default: m.LoyaltyBlock }))
+);
 
 export interface DemoRendererProps {
   resolved: ResolvedDemo;
@@ -24,6 +46,21 @@ export interface DemoRendererProps {
   interactive: boolean;
   lang?: Language;
   onAction?: (actionLabel: string) => void;
+  onTrackInteraction?: (blockType: DemoBlockType, action: string) => void;
+}
+
+function InteractiveBlockFallback() {
+  return (
+    <div
+      aria-hidden="true"
+      className="border-b border-[var(--demo-border)] bg-[var(--demo-surface)] px-6 py-12"
+    >
+      <div className="mx-auto max-w-6xl space-y-3">
+        <div className="h-5 w-48 animate-pulse rounded bg-[var(--demo-border)]" />
+        <div className="h-32 w-full animate-pulse rounded-[var(--demo-radius)] bg-[var(--demo-bg)]" />
+      </div>
+    </div>
+  );
 }
 
 function renderDemoBlock(
@@ -32,138 +69,79 @@ function renderDemoBlock(
   interactive: boolean,
   lang: Language,
   brandName: string,
-  onAction?: (actionLabel: string) => void
+  slug: string,
+  onAction?: (actionLabel: string) => void,
+  onTrackInteraction?: (blockType: DemoBlockType, action: string) => void
 ) {
+  const shared = {
+    variant: block.variant,
+    viewport,
+    interactive,
+    lang,
+    brandName,
+    slug,
+    onAction,
+    onTrackInteraction,
+  };
+
   switch (block.type) {
     case 'hero':
-      return (
-        <HeroBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
-      );
+      return <HeroBlock key={block.id} data={block.data} {...shared} />;
     case 'stats':
-      return (
-        <StatsBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
-      );
+      return <StatsBlock key={block.id} data={block.data} {...shared} />;
     case 'services':
-      return (
-        <ServicesBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
-      );
+      return <ServicesBlock key={block.id} data={block.data} {...shared} />;
     case 'pricing':
-      return (
-        <PricingBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
-      );
+      return <PricingBlock key={block.id} data={block.data} {...shared} />;
     case 'gallery':
-      return (
-        <GalleryBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
-      );
+      return <GalleryBlock key={block.id} data={block.data} {...shared} />;
     case 'testimonials':
-      return (
-        <TestimonialsBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
-      );
+      return <TestimonialsBlock key={block.id} data={block.data} {...shared} />;
     case 'faq':
-      return (
-        <FaqBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
-      );
+      return <FaqBlock key={block.id} data={block.data} {...shared} />;
+    case 'contact':
+      return <ContactBlock key={block.id} data={block.data} {...shared} />;
     case 'booking':
       return (
-        <BookingBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
+        <Suspense key={block.id} fallback={<InteractiveBlockFallback />}>
+          <BookingBlock data={block.data} {...shared} />
+        </Suspense>
       );
     case 'productGrid':
       return (
-        <ProductGridBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
+        <Suspense key={block.id} fallback={<InteractiveBlockFallback />}>
+          <ProductGridBlock data={block.data} {...shared} />
+        </Suspense>
       );
-    case 'contact':
+    case 'qrMenu':
       return (
-        <ContactBlock
-          key={block.id}
-          data={block.data}
-          variant={block.variant}
-          viewport={viewport}
-          interactive={interactive}
-          lang={lang}
-          brandName={brandName}
-          onAction={onAction}
-        />
+        <Suspense key={block.id} fallback={<InteractiveBlockFallback />}>
+          <QrMenuBlock data={block.data} {...shared} />
+        </Suspense>
+      );
+    case 'estimator':
+      return (
+        <Suspense key={block.id} fallback={<InteractiveBlockFallback />}>
+          <EstimatorBlock data={block.data} {...shared} />
+        </Suspense>
+      );
+    case 'multiStepQuote':
+      return (
+        <Suspense key={block.id} fallback={<InteractiveBlockFallback />}>
+          <MultiStepQuoteBlock data={block.data} {...shared} />
+        </Suspense>
+      );
+    case 'availability':
+      return (
+        <Suspense key={block.id} fallback={<InteractiveBlockFallback />}>
+          <AvailabilityBlock data={block.data} {...shared} />
+        </Suspense>
+      );
+    case 'loyalty':
+      return (
+        <Suspense key={block.id} fallback={<InteractiveBlockFallback />}>
+          <LoyaltyBlock data={block.data} {...shared} />
+        </Suspense>
       );
     default: {
       if (import.meta.env?.DEV) {
@@ -180,6 +158,7 @@ export function DemoRenderer({
   interactive,
   lang = 'vi',
   onAction,
+  onTrackInteraction,
 }: DemoRendererProps) {
   useEffect(() => {
     if (import.meta.env?.DEV && resolved.ignoredBlockTypes.length > 0) {
@@ -217,7 +196,7 @@ export function DemoRenderer({
             isMobile ? 'px-4 py-3' : 'px-6 py-4 sm:px-8'
           }`}
         >
-          <span className="text-sm font-extrabold tracking-tight text-[var(--demo-text)] [font-family:var(--demo-font-display)] truncate">
+          <span className="truncate text-sm font-extrabold tracking-tight text-[var(--demo-text)] [font-family:var(--demo-font-display)]">
             {resolved.brandName}
           </span>
           <span
@@ -232,7 +211,16 @@ export function DemoRenderer({
       {/* Rendered Blocks */}
       <div>
         {resolved.blocks.map((block) =>
-          renderDemoBlock(block, viewport, interactive, lang, resolved.brandName, onAction)
+          renderDemoBlock(
+            block,
+            viewport,
+            interactive,
+            lang,
+            resolved.brandName,
+            resolved.slug,
+            onAction,
+            onTrackInteraction
+          )
         )}
       </div>
 

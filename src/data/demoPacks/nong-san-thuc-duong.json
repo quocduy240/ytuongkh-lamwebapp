@@ -1,0 +1,272 @@
+{
+  "slug": "nong-san-thuc-duong",
+  "industry": {
+    "vi": "Cửa hàng Nông sản & Thực dưỡng",
+    "en": "Farm Produce & Whole Foods Store"
+  },
+  "brandName": "Vườn Lành Thực Dưỡng",
+  "tagline": {
+    "vi": "Nông sản đặc sản vùng miền · Giỏ hàng tự động & thanh toán VietQR minh họa",
+    "en": "Traceable Vietnamese farm foods · Instant cart & VietQR demo checkout"
+  },
+  "recommendedThemes": ["friendly_creative", "minimal_modern", "luxury_premium"],
+  "suggestedWebsiteType": "ecommerce",
+  "features": [
+    "Lọc sản phẩm theo danh mục (Hạt dinh dưỡng, Trà thảo mộc, Mật ong & Gạo)",
+    "Giỏ hàng tăng/giảm số lượng, tự tính miễn phí vận chuyển từ 300.000₫",
+    "Màn hình thanh toán mã QR minh họa (DEMO) kèm số tiền và nội dung chuyển khoản"
+  ],
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Nông Sản & Thực Dưỡng — Vườn Lành",
+      "en": "Farm Produce & Whole Foods Demo — Vuon Lanh"
+    },
+    "description": {
+      "vi": "Mẫu cửa hàng bán nông sản sạch và thực phẩm thực dưỡng có giỏ hàng tự tính tổng và thanh toán VietQR minh họa.",
+      "en": "Online whole-foods & farm produce store demo with shopping cart and simulated VietQR checkout."
+    },
+    "ogImage": "/assets/demo/organic-hero.webp"
+  },
+  "status": "published",
+  "version": 1,
+  "blocks": [
+    {
+      "id": "hero-farm",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Thu hoạch theo mùa · Đóng gói mới mỗi tuần",
+          "en": "Seasonal Harvest · Packed Fresh Weekly"
+        },
+        "headline": {
+          "vi": "Nông sản canh tác lành từ cao nguyên, giao tận bếp trong 2 giờ",
+          "en": "Clean highland farm produce delivered straight to your kitchen"
+        },
+        "subheadline": {
+          "vi": "Chọn gạo lứt nảy mầm, hạt macca Đắk Lắk, mật ong hoa cà phê và trà thảo mộc không chất bảo quản. Thử thêm vào giỏ và trải nghiệm bước thanh toán VietQR ngay trên trang.",
+          "en": "Shop sprouted brown rice, Dak Lak macadamia, wildflower honey, and herbal teas. Add items to cart to preview instant VietQR checkout."
+        },
+        "primaryCta": { "vi": "Chọn mua nông sản", "en": "Shop produce" },
+        "secondaryCta": { "vi": "Xem quy trình canh tác", "en": "Our sourcing" },
+        "imageUrl": "/assets/demo/organic-hero.webp",
+        "imageAlt": {
+          "vi": "Giỏ nông sản sạch Vườn Lành minh họa",
+          "en": "Vuon Lanh farm produce basket preview"
+        },
+        "highlights": [
+          { "vi": "Miễn phí giao hàng cho đơn từ 300.000₫", "en": "Free delivery over 300,000₫" },
+          { "vi": "Đổi trả 1-1 nếu sản phẩm không đạt độ tươi", "en": "1-to-1 freshness guarantee" },
+          { "vi": "Truy xuất ngày thu hoạch trên từng hũ", "en": "Harvest date on every jar" }
+        ]
+      }
+    },
+    {
+      "id": "stats-farm",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          { "value": "14 nhà vườn", "label": { "vi": "Liên kết canh tác trực tiếp", "en": "Partner farms" } },
+          { "value": "0%", "label": { "vi": "Chất bảo quản & hương liệu", "en": "Preservatives added" } },
+          { "value": "2 giờ", "label": { "vi": "Giao nhanh nội thành", "en": "Same-day city delivery" } },
+          { "value": "300k₫", "label": { "vi": "Miễn phí vận chuyển từ", "en": "Free shipping threshold" } }
+        ]
+      }
+    },
+    {
+      "id": "products-farm",
+      "type": "productGrid",
+      "variant": "vietqr",
+      "data": {
+        "heading": {
+          "vi": "Đặc sản thực dưỡng bán chạy tuần này",
+          "en": "Weekly Farm & Whole-Foods Picks"
+        },
+        "subheading": {
+          "vi": "Bấm 'Thêm giỏ' vào 2 sản phẩm bất kỳ rồi mở Giỏ hàng để thử tính tổng và xem màn hình VietQR minh họa.",
+          "en": "Add any 2 items and open Cart to test live totals and the demo VietQR checkout screen."
+        },
+        "checkoutMode": "vietqr",
+        "shippingFreeOverVnd": 300000,
+        "vietqrDemo": {
+          "bankLabel": "Ngân hàng Minh Họa (DEMO)",
+          "accountLabel": "DEMO-0000-0000",
+          "accountName": "VUON LANH THUC DUONG DEMO",
+          "memoPrefix": "VLTD"
+        },
+        "products": [
+          {
+            "id": "gao-lut-tim",
+            "name": { "vi": "Gạo lứt tím than Sóc Trăng", "en": "Soc Trang Purple Brown Rice" },
+            "category": { "vi": "Gạo & Ngũ cốc", "en": "Grains" },
+            "price": "115.000₫",
+            "priceVnd": 115000,
+            "unit": { "vi": "túi 2kg", "en": "2kg bag" },
+            "imageUrl": "/assets/demo/organic-harvest.webp",
+            "summary": {
+              "vi": "Hạt dẻo thơm tự nhiên, giàu anthocyanin, hút chân không giữ trọn lớp cám.",
+              "en": "Naturally fragrant, antioxidant-rich whole grain rice, vacuum-sealed."
+            }
+          },
+          {
+            "id": "macca-daklak",
+            "name": { "vi": "Hạt Macca nứt vỏ Đắk Lắk", "en": "Dak Lak Cracked Macadamia" },
+            "category": { "vi": "Hạt dinh dưỡng", "en": "Nuts" },
+            "price": "185.000₫",
+            "priceVnd": 185000,
+            "unit": { "vi": "hũ 500g", "en": "500g jar" },
+            "imageUrl": "/assets/demo/organic-hero.webp",
+            "summary": {
+              "vi": "Sấy lạnh giữ vị béo thanh, tặng kèm dụng cụ tách vỏ tiện lợi.",
+              "en": "Cold-dried for crisp buttery crunch, shell opener included."
+            }
+          },
+          {
+            "id": "mat-ong-cafe",
+            "name": { "vi": "Mật ong hoa cà phê nguyên chất", "en": "Raw Coffee-Blossom Honey" },
+            "category": { "vi": "Mật & Trà", "en": "Honey & Tea" },
+            "price": "210.000₫",
+            "priceVnd": 210000,
+            "unit": { "vi": "chai 500ml", "en": "500ml bottle" },
+            "imageUrl": "/assets/demo/organic-harvest.webp",
+            "summary": {
+              "vi": "Thu hoạch vụ hoa tháng 3 tại Gia Lai, vị ngọt thanh không gắt cổ.",
+              "en": "March highland harvest from Gia Lai with delicate floral sweetness."
+            }
+          },
+          {
+            "id": "tra-gao-lut-dau-den",
+            "name": { "vi": "Trà gạo lứt đậu đen xanh lòng", "en": "Roasted Rice & Black Bean Tea" },
+            "category": { "vi": "Mật & Trà", "en": "Honey & Tea" },
+            "price": "95.000₫",
+            "priceVnd": 95000,
+            "unit": { "vi": "hũ 400g", "en": "400g jar" },
+            "imageUrl": "/assets/demo/organic-hero.webp",
+            "summary": {
+              "vi": "Rang tay lửa nhỏ cùng lá dứa, hỗ trợ thanh lọc và ngủ ngon mỗi tối.",
+              "en": "Slow-roasted with pandan leaf for a soothing caffeine-free infusion."
+            }
+          },
+          {
+            "id": "granola-hat",
+            "name": { "vi": "Granola siêu hạt không đường tinh luyện", "en": "Super-Nut Unrefined Granola" },
+            "category": { "vi": "Hạt dinh dưỡng", "en": "Nuts" },
+            "price": "165.000₫",
+            "priceVnd": 165000,
+            "unit": { "vi": "hũ 500g", "en": "500g jar" },
+            "imageUrl": "/assets/demo/organic-harvest.webp",
+            "summary": {
+              "vi": "60% hạt óc chó, hạnh nhân, bí xanh nướng mật ong nhẹ cho bữa sáng 3 phút.",
+              "en": "60% walnuts, almonds & pumpkin seeds lightly baked with raw honey."
+            }
+          },
+          {
+            "id": "bot-san-day",
+            "name": { "vi": "Bột sắn dây ta lọc thủ công", "en": "Artisan Kudzu Root Starch" },
+            "category": { "vi": "Gạo & Ngũ cốc", "en": "Grains" },
+            "price": "130.000₫",
+            "priceVnd": 130000,
+            "unit": { "vi": "hũ 500g", "en": "500g jar" },
+            "imageUrl": "/assets/demo/organic-hero.webp",
+            "summary": {
+              "vi": "Phơi nắng tự nhiên 12 nước lọc tinh khiết, vị mát lành dễ pha.",
+              "en": "Sun-dried traditional starch washed 12 times for clean texture."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery-farm",
+      "type": "gallery",
+      "variant": "grid",
+      "data": {
+        "heading": { "vi": "Từ nông trại đến căn bếp", "en": "Farm to Kitchen" },
+        "items": [
+          {
+            "imageUrl": "/assets/demo/organic-hero.webp",
+            "alt": { "vi": "Thu hoạch nông sản theo mùa minh họa", "en": "Seasonal harvest preview" },
+            "caption": { "vi": "Tuyển chọn từng lô hàng ngay tại vườn", "en": "Batch-selected at partner farms" }
+          },
+          {
+            "imageUrl": "/assets/demo/organic-harvest.webp",
+            "alt": { "vi": "Đóng gói hũ thủy tinh bảo vệ môi trường minh họa", "en": "Eco packaging preview" },
+            "caption": { "vi": "Hũ thủy tinh & túi giấy hạn chế nhựa", "en": "Low-plastic glass & kraft packaging" }
+          },
+          {
+            "imageUrl": "/assets/demo/studio-craft.webp",
+            "alt": { "vi": "Góc trưng bày cửa hàng Vườn Lành minh họa", "en": "Vuon Lanh retail counter preview" },
+            "caption": { "vi": "Cửa hàng thử trà & nếm hạt miễn phí", "en": "Complimentary tasting bar in-store" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-farm",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": { "vi": "Gia đình tin chọn Vườn Lành", "en": "Customer Reviews" },
+        "items": [
+          {
+            "quote": {
+              "vi": "Đặt mua gạo lứt và hạt macca rất nhanh, giỏ hàng tự cộng freeship rõ ràng và quét mã QR xong là nhận xác nhận ngay.",
+              "en": "Super smooth ordering—the cart calculates free shipping automatically and QR checkout takes seconds."
+            },
+            "author": "Chị Thu Trang (Khách minh họa)",
+            "role": { "vi": "Nội trợ tại TP.HCM", "en": "Home cook" }
+          },
+          {
+            "quote": {
+              "vi": "Hạt mới rang giòn rụm, không bị hôi dầu. Mình đặt định kỳ mỗi tháng cho ông bà dùng trà gạo lứt.",
+              "en": "Always fresh and crisp—I reorder the roasted rice tea for my parents every month."
+            },
+            "author": "Anh Minh Khoa (Khách minh họa)",
+            "role": { "vi": "Khách hàng thân thiết", "en": "Repeat buyer" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq-farm",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": { "vi": "Câu hỏi về giao hàng & bảo quản", "en": "Shipping & Storage FAQ" },
+        "items": [
+          {
+            "question": { "vi": "Đơn bao nhiêu được miễn phí giao hàng?", "en": "When do I get free delivery?" },
+            "answer": {
+              "vi": "Miễn phí vận chuyển toàn bộ nội thành cho đơn từ 300.000₫ trở lên. Đơn dưới 300.000₫ phụ thu đồng giá 25.000₫.",
+              "en": "Orders of 300,000₫ or more ship free. Smaller orders have a flat 25,000₫ fee."
+            }
+          },
+          {
+            "question": { "vi": "Hạt dinh dưỡng và trà để được bao lâu?", "en": "What is the shelf life?" },
+            "answer": {
+              "vi": "Sản phẩm không chất bảo quản nên dùng ngon nhất trong 3–4 tháng kể từ ngày rang/đóng gói ghi trên nắp hũ.",
+              "en": "Because we use zero preservatives, products are best enjoyed within 3–4 months of the roast date."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-farm",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": { "vi": "Ghé cửa hàng nếm thử", "en": "Visit Our Tasting Shop" },
+        "address": {
+          "vi": "Số 54 Đường Vườn Lành Minh Họa, Quận Mẫu, TP. Hồ Chí Minh (Địa chỉ hư cấu)",
+          "en": "54 Sample Harvest Rd, Demo District, Ho Chi Minh City (Fictional)"
+        },
+        "hours": { "vi": "Thứ 2 – Chủ Nhật: 08:00 – 20:30", "en": "Mon – Sun: 08:00 – 20:30" },
+        "phoneDisplay": "0900 000 107",
+        "zaloDisplay": "0900 000 107",
+        "emailDisplay": "demo-farm@example.invalid"
+      }
+    }
+  ]
+}

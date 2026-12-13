@@ -1,0 +1,236 @@
+{
+  "slug": "tiec-cuoi-su-kien",
+  "industry": {
+    "vi": "Tiệc cưới & Tổ chức Sự kiện",
+    "en": "Wedding & Events Venue"
+  },
+  "brandName": "Sảnh Hoa Mộc Wedding & Events",
+  "tagline": {
+    "vi": "Không gian sân vườn & sảnh kính · Xem lịch sảnh trống theo tháng và chọn gói tiệc",
+    "en": "Garden & glass-hall celebrations · Check live monthly venue availability"
+  },
+  "recommendedThemes": ["luxury_premium", "nail_spa_beauty", "minimal_modern"],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Lịch kiểm tra ngày trống theo tháng (trống / còn ít suất / đã kín)",
+    "So sánh gói sảnh tiệc cưới sân vườn, sảnh kính và hội nghị doanh nghiệp",
+    "Bộ sưu tập concept trang trí & thực đơn tiệc mẫu"
+  ],
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Tiệc Cưới & Sự Kiện — Sảnh Hoa Mộc",
+      "en": "Wedding & Events Venue Demo — Sanh Hoa Moc"
+    },
+    "description": {
+      "vi": "Mẫu website trung tâm tiệc cưới và tổ chức sự kiện tích hợp lịch kiểm tra ngày trống theo tháng và chọn gói dịch vụ.",
+      "en": "Wedding and events venue website demo with an interactive monthly availability calendar and package picker."
+    },
+    "ogImage": "/assets/demo/nail-spa-hero.webp"
+  },
+  "status": "published",
+  "version": 1,
+  "blocks": [
+    {
+      "id": "hero-wedding",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Tiệc cưới sân vườn · Sự kiện thương hiệu 50–450 khách",
+          "en": "Garden Weddings · Bespoke Events for 50–450 Guests"
+        },
+        "headline": {
+          "vi": "Kiểm tra ngay ngày đẹp còn sảnh trống cho buổi lễ đáng nhớ của bạn",
+          "en": "Check open dates instantly for your unforgettable celebration"
+        },
+        "subheadline": {
+          "vi": "Sảnh Hoa Mộc kết hợp không gian vườn cây xanh mát và nhà kính trần cao đón ánh sáng tự nhiên, đi kèm đội ngũ điều phối trọn gói từ thực đơn đến hoa tươi.",
+          "en": "Sunlit glass conservatory and lush courtyard gardens backed by an in-house culinary and floral planning team."
+        },
+        "primaryCta": { "vi": "Xem lịch ngày trống", "en": "Check venue dates" },
+        "secondaryCta": { "vi": "Xem gói tiệc & bảng giá", "en": "Explore packages" },
+        "imageUrl": "/assets/demo/nail-spa-hero.webp",
+        "imageAlt": {
+          "vi": "Không gian tiệc cưới Sảnh Hoa Mộc minh họa",
+          "en": "Sanh Hoa Moc wedding venue preview"
+        },
+        "highlights": [
+          { "vi": "Giữ tạm ngày đẹp trong 48 giờ miễn phí", "en": "Free 48-hour courtesy date hold" },
+          { "vi": "Thử món trực tiếp cùng bếp trưởng", "en": "Private chef menu tasting" },
+          { "vi": "Âm thanh ánh sáng sân khấu đồng bộ", "en": "Full stage audio & lighting included" }
+        ]
+      }
+    },
+    {
+      "id": "stats-wedding",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          { "value": "3 sảnh", "label": { "vi": "Sân vườn, Nhà kính & Ballroom", "en": "Distinct venue spaces" } },
+          { "value": "50–450", "label": { "vi": "Sức chứa linh hoạt theo bàn", "en": "Flexible guest capacity" } },
+          { "value": "320+", "label": { "vi": "Lễ cưới & gala đã tổ chức", "en": "Celebrations hosted" } },
+          { "value": "48 giờ", "label": { "vi": "Giữ ngày không mất phí", "en": "Courtesy date hold" } }
+        ]
+      }
+    },
+    {
+      "id": "availability-wedding",
+      "type": "availability",
+      "variant": "calendar",
+      "data": {
+        "heading": {
+          "vi": "Lịch sảnh trống & chọn gói tiệc",
+          "en": "Monthly Venue Availability & Packages"
+        },
+        "subheading": {
+          "vi": "Chuyển tháng, chọn ngày còn trống và gói sảnh mong muốn để thử giữ tạm lịch hẹn khảo sát.",
+          "en": "Browse upcoming months, pick an open date and venue package to preview a courtesy hold."
+        },
+        "packages": [
+          {
+            "id": "intimate-garden",
+            "name": { "vi": "Tiệc Sân Vườn Ấm Cúng", "en": "Intimate Garden Wedding" },
+            "priceLabel": "Từ 4.900.000₫/bàn",
+            "capacityLabel": { "vi": "8 – 18 bàn (80–180 khách)", "en": "8–18 tables (80–180 guests)" },
+            "highlights": [
+              { "vi": "Trang trí cổng hoa tươi & lối đi nến", "en": "Fresh floral arch & candlelit aisle" },
+              { "vi": "Thực đơn 6 món Fusion + nước suối, nước ngọt", "en": "6-course fusion menu + beverages" }
+            ]
+          },
+          {
+            "id": "glass-conservatory",
+            "name": { "vi": "Sảnh Kính Hoa Mộc Signature", "en": "Glass Conservatory Signature" },
+            "priceLabel": "Từ 6.200.000₫/bàn",
+            "capacityLabel": { "vi": "20 – 45 bàn (200–450 khách)", "en": "20–45 tables (200–450 guests)" },
+            "highlights": [
+              { "vi": "Màn hình LED P3, âm thanh live band", "en": "Full LED wall & live band audio" },
+              { "vi": "Kịch bản MC & Wedding Coordinator theo sát", "en": "Dedicated wedding coordinator & MC" }
+            ]
+          },
+          {
+            "id": "corporate-gala",
+            "name": { "vi": "Hội Nghị & Year End Party", "en": "Corporate Gala & Launch" },
+            "priceLabel": "Từ 480.000₫/khách",
+            "capacityLabel": { "vi": "60 – 400 khách", "en": "60–400 attendees" },
+            "highlights": [
+              { "vi": "Teabreak đón khách + sảnh check-in riêng", "en": "Welcome tea break & private foyer" },
+              { "vi": "Hỗ trợ xuất hóa đơn VAT & kịch bản kỹ thuật", "en": "VAT invoicing & AV tech crew" }
+            ]
+          }
+        ],
+        "ctaLabel": {
+          "vi": "Giữ tạm ngày & hẹn xem sảnh",
+          "en": "Hold date & book venue tour"
+        },
+        "note": {
+          "vi": "Trạng thái ngày trống cập nhật theo thời gian thực. Đội ngũ tư vấn sẽ xác nhận lịch tham quan sảnh trong 30 phút.",
+          "en": "Availability updates live; our venue planner confirms your private tour within 30 minutes."
+        }
+      }
+    },
+    {
+      "id": "gallery-wedding",
+      "type": "gallery",
+      "variant": "grid",
+      "data": {
+        "heading": { "vi": "Concept trang trí & sảnh tiệc", "en": "Signature Styling Concepts" },
+        "items": [
+          {
+            "imageUrl": "/assets/demo/nail-spa-hero.webp",
+            "alt": { "vi": "Concept hoa trắng và đèn ấm minh họa", "en": "White floral & warm lighting styling" },
+            "caption": { "vi": "Concept Ivory Garden · Tối giản thanh lịch", "en": "Ivory Garden · Refined Minimalism" },
+            "tag": { "vi": "Sân vườn", "en": "Garden" }
+          },
+          {
+            "imageUrl": "/assets/demo/nail-spa-gel.webp",
+            "alt": { "vi": "Bàn tiệc gallery đón khách minh họa", "en": "Welcome reception table styling" },
+            "caption": { "vi": "Bàn Gallery & hoa tươi theo bảng màu riêng", "en": "Custom-palette floral reception table" },
+            "tag": { "vi": "Trang trí", "en": "Decor" }
+          },
+          {
+            "imageUrl": "/assets/demo/studio-craft.webp",
+            "alt": { "vi": "Không gian sảnh nhà kính minh họa", "en": "Glass hall reception preview" },
+            "caption": { "vi": "Sảnh Kính trần cao đón ánh hoàng hôn", "en": "High-ceiling glass hall at dusk" },
+            "tag": { "vi": "Nhà kính", "en": "Glass Hall" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pricing-wedding",
+      "type": "pricing",
+      "variant": "tiers",
+      "data": {
+        "heading": { "vi": "Bảng thực đơn tiệc tham khảo", "en": "Sample Banquet Menus" },
+        "tiers": [
+          {
+            "name": { "vi": "Thực Đơn Thanh Nhã", "en": "Refined 6-Course" },
+            "price": "4.900.000₫",
+            "period": { "vi": "/ bàn 10 khách", "en": "/ table of 10" },
+            "features": [
+              { "vi": "Khai vị 2 món + Súp bào ngư vi cá nấm", "en": "2 appetizers + specialty soup" },
+              { "vi": "3 món chính Á - Âu tùy chọn", "en": "3 customizable Asian-Western mains" },
+              { "vi": "Tráng miệng & nước ngọt suốt tiệc", "en": "Dessert + soft drinks included" }
+            ],
+            "ctaLabel": { "vi": "Nhận thực đơn chi tiết", "en": "Request full menu" }
+          },
+          {
+            "name": { "vi": "Thực Đơn Signature", "en": "Signature 7-Course" },
+            "price": "6.200.000₫",
+            "period": { "vi": "/ bàn 10 khách", "en": "/ table of 10" },
+            "highlighted": true,
+            "features": [
+              { "vi": "Tôm hùm baby / Cá hồi Na Uy áp chảo", "en": "Baby lobster / seared Norwegian salmon" },
+              { "vi": "Miễn phí gói bia & nước ngọt 2,5 giờ", "en": "2.5-hour beverage package included" },
+              { "vi": "Tặng bàn thử món cho 6 người trước tiệc", "en": "Complimentary 6-guest menu tasting" }
+            ],
+            "ctaLabel": { "vi": "Chọn thực đơn Signature", "en": "Choose Signature" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-wedding",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": { "vi": "Cặp đôi & khách hàng chia sẻ", "en": "Couple & Host Stories" },
+        "items": [
+          {
+            "quote": {
+              "vi": "Mình chọn ngày ngay trên lịch web rồi tới xem sảnh cuối tuần đó luôn. Đồ ăn nóng hổi và đội điều phối lo trọn từ đầu đến cuối.",
+              "en": "We spotted an open Saturday on the calendar and booked our tour immediately. Food and coordination were flawless."
+            },
+            "author": "Khánh Vy & Hoàng Nam (Khách minh họa)",
+            "role": { "vi": "Tiệc cưới 220 khách", "en": "220-Guest Wedding" }
+          },
+          {
+            "quote": {
+              "vi": "Công ty mình tổ chức Year End Party tại sảnh kính, âm thanh ánh sáng chuẩn và báo giá rõ ràng không phát sinh.",
+              "en": "Our company Year-End Gala ran seamlessly with great AV and zero surprise charges."
+            },
+            "author": "Chị Phương Anh (Khách minh họa)",
+            "role": { "vi": "Trưởng phòng Nhân sự", "en": "HR Manager" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-wedding",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": { "vi": "Hẹn tham quan sảnh trực tiếp", "en": "Schedule a Private Venue Tour" },
+        "address": {
+          "vi": "Số 88 Đường Ven Sông Minh Họa, Quận Mẫu, TP. Hồ Chí Minh (Địa chỉ hư cấu)",
+          "en": "88 Sample Riverside Blvd, Demo District, Ho Chi Minh City (Fictional)"
+        },
+        "hours": { "vi": "Thứ 2 – Chủ Nhật: 09:00 – 21:00", "en": "Mon – Sun: 09:00 – 21:00" },
+        "phoneDisplay": "0900 000 108",
+        "zaloDisplay": "0900 000 108",
+        "emailDisplay": "demo-events@example.invalid"
+      }
+    }
+  ]
+}

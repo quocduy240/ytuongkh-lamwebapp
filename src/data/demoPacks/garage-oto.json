@@ -1,0 +1,268 @@
+{
+  "slug": "garage-oto",
+  "industry": {
+    "vi": "Garage & Bảo dưỡng ô tô",
+    "en": "Auto Garage & Detailing"
+  },
+  "brandName": "An Tâm Auto Care Garage",
+  "tagline": {
+    "vi": "Bảo dưỡng đúng hạng mục · Đặt lịch trước theo dòng xe, nhận xe đúng hẹn",
+    "en": "Honest maintenance · Book by vehicle type and skip the service queue"
+  },
+  "recommendedThemes": ["tech_dark", "corporate_pro", "minimal_modern"],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Đặt lịch bảo dưỡng chọn dòng xe (Sedan / SUV / Bán tải) và khung giờ",
+    "Bảng giá trọn gói thay nhớt, chăm sóc xe, kiểm tra 24 hạng mục",
+    "Giải đáp bảo hành phụ tùng và thời gian giao xe"
+  ],
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Garage Ô Tô — An Tâm Auto Care",
+      "en": "Auto Garage Demo — An Tam Auto Care"
+    },
+    "description": {
+      "vi": "Mẫu website garage sửa chữa, bảo dưỡng và chăm sóc ô tô với lịch đặt hẹn theo dòng xe và bảng giá minh bạch.",
+      "en": "Interactive auto service & detailing website demo with vehicle-type booking and transparent maintenance tiers."
+    },
+    "ogImage": "/assets/demo/clinic-hero.webp"
+  },
+  "status": "published",
+  "version": 1,
+  "blocks": [
+    {
+      "id": "hero-garage",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Bảo dưỡng định kỳ · Detailing chuẩn xưởng",
+          "en": "Scheduled Maintenance · Pro Detailing"
+        },
+        "headline": {
+          "vi": "Báo giá rõ từng phụ tùng trước khi tháo máy, giao xe đúng giờ hẹn",
+          "en": "Upfront parts quote before any wrench turns—ready on schedule"
+        },
+        "subheadline": {
+          "vi": "Đặt lịch bảo dưỡng cấp 5.000–40.000 km hoặc rửa khoang máy, phủ ceramic theo đúng dòng xe. Kỹ thuật viên quay video tình trạng gầm & má phanh gửi qua Zalo.",
+          "en": "Book 5k–40k km service, engine bay cleaning, or detailing by vehicle class. Receive inspection clips directly via Zalo."
+        },
+        "primaryCta": { "vi": "Đặt lịch bảo dưỡng", "en": "Book service bay" },
+        "secondaryCta": { "vi": "Xem bảng giá gói", "en": "View packages" },
+        "imageUrl": "/assets/demo/studio-craft.webp",
+        "imageAlt": {
+          "vi": "Xưởng chăm sóc xe An Tâm Auto Care minh họa",
+          "en": "An Tam Auto Care workshop preview"
+        },
+        "highlights": [
+          { "vi": "Kiểm tra miễn phí 24 hạng mục an toàn", "en": "Free 24-point safety check" },
+          { "vi": "Phụ tùng chính hãng có tem bảo hành", "en": "Warranted OEM parts" },
+          { "vi": "Phòng chờ máy lạnh có wifi làm việc", "en": "Air-conditioned lounge with Wi-Fi" }
+        ]
+      }
+    },
+    {
+      "id": "stats-garage",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          { "value": "6 cầu nâng", "label": { "vi": "Nhận xe không chờ lâu", "en": "Dedicated service bays" } },
+          { "value": "24 mục", "label": { "vi": "Checklist an toàn miễn phí", "en": "Free safety inspection" } },
+          { "value": "12 tháng", "label": { "vi": "Bảo hành hạng mục sửa chữa", "en": "Service warranty" } },
+          { "value": "45 phút", "label": { "vi": "Bảo dưỡng nhanh tiêu chuẩn", "en": "Express oil service" } }
+        ]
+      }
+    },
+    {
+      "id": "services-garage",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": { "vi": "Dịch vụ xưởng tiêu biểu", "en": "Workshop Services" },
+        "items": [
+          {
+            "title": { "vi": "Bảo dưỡng nhanh 5.000 – 10.000 km", "en": "Express 5k–10k km Service" },
+            "description": {
+              "vi": "Thay nhớt tổng hợp toàn phần, lọc nhớt, vệ sinh lọc gió động cơ & cân chỉnh áp suất lốp.",
+              "en": "Full synthetic oil & filter change, air filter clean, and tire pressure calibration."
+            },
+            "priceLabel": "Từ 950.000₫",
+            "duration": "45 phút"
+          },
+          {
+            "title": { "vi": "Vệ sinh nội thất & khử mùi điều hòa", "en": "Interior Deep Clean & AC Detox" },
+            "description": {
+              "vi": "Hút bụi chi tiết, dưỡng da ghế, nội soi giàn lạnh bằng dung dịch an toàn cho trẻ nhỏ.",
+              "en": "Leather conditioning, steam sanitization, and evaporator deep clean."
+            },
+            "priceLabel": "Từ 890.000₫",
+            "duration": "2 giờ"
+          },
+          {
+            "title": { "vi": "Kiểm tra gầm, phanh & cân bằng động", "en": "Brake, Suspension & Balancing" },
+            "description": {
+              "vi": "Đo độ dày má phanh, kiểm tra rotuyn, giảm xóc và cân bằng động 4 bánh bằng máy laser.",
+              "en": "Brake pad gauge, suspension check, and 4-wheel laser balancing."
+            },
+            "priceLabel": "450.000₫",
+            "duration": "60 phút"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pricing-garage",
+      "type": "pricing",
+      "variant": "tiers",
+      "data": {
+        "heading": { "vi": "Gói bảo dưỡng trọn gói", "en": "Maintenance Packages" },
+        "tiers": [
+          {
+            "name": { "vi": "Gói Nhanh 5.000 km", "en": "5,000 km Express" },
+            "price": "950.000₫",
+            "description": { "vi": "Áp dụng cho xe Sedan 4–5 chỗ.", "en": "For 4–5 seat Sedans." },
+            "features": [
+              { "vi": "4L nhớt tổng hợp + lọc nhớt mới", "en": "4L synthetic oil + new filter" },
+              { "vi": "Kiểm tra 24 điểm an toàn & nước làm mát", "en": "24-point safety & coolant check" },
+              { "vi": "Rửa xe miễn phí trước khi giao", "en": "Complimentary exterior wash" }
+            ],
+            "ctaLabel": { "vi": "Đặt gói 5.000 km", "en": "Book 5k package" }
+          },
+          {
+            "name": { "vi": "Gói Toàn Diện 20.000 km", "en": "20,000 km Full Care" },
+            "price": "2.450.000₫",
+            "highlighted": true,
+            "description": { "vi": "Phù hợp xe đi phố & đường dài định kỳ.", "en": "Ideal for daily commuters & road trips." },
+            "features": [
+              { "vi": "Thay nhớt, lọc nhớt, lọc gió điều hòa", "en": "Oil, oil filter & cabin filter" },
+              { "vi": "Vệ sinh họng ga, bảo dưỡng 4 cụm phanh", "en": "Throttle body & 4-wheel brake service" },
+              { "vi": "Đảo lốp & cân bằng động 4 bánh", "en": "Tire rotation & balancing" }
+            ],
+            "ctaLabel": { "vi": "Đặt gói 20.000 km", "en": "Book 20k package" }
+          },
+          {
+            "name": { "vi": "Chăm Sóc Xe Chuyên Sâu", "en": "Pro Detailing" },
+            "price": "1.850.000₫",
+            "description": { "vi": "Tẩy ố kính, vệ sinh nội thất & phủ bảo vệ sơn.", "en": "Water-spot removal, interior clean & sealant." },
+            "features": [
+              { "vi": "Vệ sinh khoang máy khô an toàn", "en": "Safe dry engine bay detailing" },
+              { "vi": "Dưỡng da ghế & khử mùi Ozone", "en": "Leather care & ozone deodorizing" },
+              { "vi": "Phủ bóng nhanh bảo vệ sơn 3 tháng", "en": "3-month hydrophobic sealant" }
+            ],
+            "ctaLabel": { "vi": "Đặt gói Detailing", "en": "Book Detailing" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "booking-garage",
+      "type": "booking",
+      "variant": "split",
+      "data": {
+        "heading": { "vi": "Đặt lịch xưởng theo dòng xe", "en": "Reserve a Service Bay" },
+        "subheading": {
+          "vi": "Chọn hạng mục, dòng xe của bạn và khung giờ đưa xe tới để xưởng chuẩn bị sẵn cầu nâng.",
+          "en": "Pick your service, vehicle type, and drop-off time so a bay is waiting for you."
+        },
+        "staffLabel": { "vi": "Chọn dòng xe", "en": "Select vehicle type" },
+        "staff": [
+          {
+            "id": "xe-sedan",
+            "name": { "vi": "Sedan / Hatchback", "en": "Sedan / Hatchback" },
+            "role": { "vi": "4–5 chỗ (Vios, Accent, Mazda3...)", "en": "Compact & Midsize" }
+          },
+          {
+            "id": "xe-suv",
+            "name": { "vi": "CUV / SUV 5–7 chỗ", "en": "CUV / 7-Seat SUV" },
+            "role": { "vi": "CX-5, CR-V, Santa Fe, Fortuner...", "en": "Crossovers & SUVs" }
+          },
+          {
+            "id": "xe-bantai",
+            "name": { "vi": "Bán tải / MPV", "en": "Pickup / MPV" },
+            "role": { "vi": "Ranger, Triton, Xpander, Carnival...", "en": "Pickups & Vans" }
+          }
+        ],
+        "services": [
+          {
+            "id": "bao-duong-5k",
+            "name": { "vi": "Bảo dưỡng nhanh 5.000 km", "en": "5,000 km Express Oil Service" },
+            "price": "Từ 950.000₫",
+            "duration": "45 phút"
+          },
+          {
+            "id": "bao-duong-20k",
+            "name": { "vi": "Bảo dưỡng toàn diện 20.000 km", "en": "20,000 km Full Maintenance" },
+            "price": "Từ 2.450.000₫",
+            "duration": "2 giờ"
+          },
+          {
+            "id": "detailing-noi-that",
+            "name": { "vi": "Vệ sinh nội thất & khử mùi", "en": "Interior Deep Clean" },
+            "price": "Từ 890.000₫",
+            "duration": "2 giờ"
+          },
+          {
+            "id": "kiem-tra-gam",
+            "name": { "vi": "Kiểm tra gầm, phanh & cân bằng lốp", "en": "Brake & Suspension Check" },
+            "price": "450.000₫",
+            "duration": "60 phút"
+          }
+        ],
+        "slots": ["08:00", "09:30", "11:00", "13:30", "15:00", "16:30"],
+        "daysAhead": 14,
+        "ctaLabel": { "vi": "Giữ cầu nâng bảo dưỡng", "en": "Confirm bay booking" },
+        "note": {
+          "vi": "Xưởng gửi ảnh báo giá qua Zalo để bạn duyệt trước khi thay bất kỳ phụ tùng phát sinh nào.",
+          "en": "Any additional parts require your Zalo approval with photo proof first."
+        }
+      }
+    },
+    {
+      "id": "faq-garage",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": { "vi": "Câu hỏi thường gặp", "en": "Workshop FAQ" },
+        "items": [
+          {
+            "question": {
+              "vi": "Có báo giá trước nếu phát hiện phụ tùng hao mòn không?",
+              "en": "Will I get a quote before replacing worn parts?"
+            },
+            "answer": {
+              "vi": "Luôn luôn. Kỹ thuật viên chụp ảnh/quay video chi tiết phần hao mòn và gửi bảng giá để chủ xe đồng ý trước khi làm.",
+              "en": "Always. We send photo/video evidence and pricing for your approval before any extra work."
+            }
+          },
+          {
+            "question": {
+              "vi": "Xưởng có xuất hóa đơn VAT cho xe công ty không?",
+              "en": "Do you issue VAT invoices for company vehicles?"
+            },
+            "answer": {
+              "vi": "Có, hỗ trợ xuất hóa đơn điện tử đầy đủ theo bảng kê phụ tùng và nhân công trong ngày.",
+              "en": "Yes, electronic VAT invoices with itemized parts and labor are issued same-day."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-garage",
+      "type": "contact",
+      "variant": "split",
+      "data": {
+        "heading": { "vi": "Liên hệ xưởng dịch vụ", "en": "Workshop Location" },
+        "address": {
+          "vi": "Số 108 Đại lộ Minh Họa, Quận Mẫu, TP. Hồ Chí Minh (Địa chỉ hư cấu)",
+          "en": "108 Sample Motorway, Demo District, Ho Chi Minh City (Fictional)"
+        },
+        "hours": { "vi": "Thứ 2 – Thứ 7: 07:30 – 18:00", "en": "Mon – Sat: 07:30 – 18:00" },
+        "phoneDisplay": "0900 000 104",
+        "zaloDisplay": "0900 000 104",
+        "emailDisplay": "demo-garage@example.invalid"
+      }
+    }
+  ]
+}
