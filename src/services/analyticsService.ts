@@ -636,14 +636,17 @@ export function trackFormSubmitAttempt(language: Language = 'vi'): void {
   });
 }
 
-export function trackFormSubmitSuccess(language: Language = 'vi'): void {
+export function trackFormSubmitSuccess(
+  language: Language = 'vi',
+  mode: 'quick' | 'partial' | 'full' = 'full'
+): void {
   trackEvent({
     eventType: 'form_submit_success',
     pagePath: '/thank-you',
     styleId: '',
     language,
     source: 'app',
-    meta: { step: 3 },
+    meta: { step: 3, reason: mode },
   });
 }
 

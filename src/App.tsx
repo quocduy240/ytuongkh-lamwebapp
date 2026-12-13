@@ -15,6 +15,7 @@ import { Footer } from './components/Footer';
 import { FrontendCustomBlocks } from './components/FrontendCustomBlocks';
 import { Header } from './components/Header';
 import { HeroSection, type SolutionNeedId } from './components/HeroSection';
+import { QuickIntakeForm } from './components/QuickIntakeForm';
 import { SeasonalAtmosphereCanvas } from './components/SeasonalAtmosphereCanvas';
 import { type SeoActiveView, useSeoHead } from './components/SeoHeadManager';
 import { Step1BasicInfo } from './components/Step1BasicInfo';
@@ -134,6 +135,7 @@ import {
   FrontendPlaybookKey,
   IdeaFormData,
   INITIAL_FORM_DATA,
+  IntakeMode,
   SubmittedRecord,
   ValidationErrors,
 } from './types/ideaForm';
@@ -141,7 +143,14 @@ import type { DemoTemplateDefinition, DemoTemplateId } from './types/demoSandbox
 import type { AiIntakeAutofillFields } from './types/refinement';
 import { computeInstantPackageEstimate } from './utils/packageEstimator';
 import { resolveFirstErrorKey, scrollToFirstError } from './utils/scrollToFirstError';
-import { hasErrors, validateStep1, validateStep2, validateStep3 } from './utils/validation';
+import {
+  hasErrors,
+  validatePartialIntake,
+  validateQuickIntake,
+  validateStep1,
+  validateStep2,
+  validateStep3,
+} from './utils/validation';
 
 const DRAFT_STORAGE_KEY = 'ytuongkh_duyvo_win_draft_v2';
 const COOLDOWN_STORAGE_KEY = 'ytuongkh_duyvo_win_cooldown_v1';
@@ -190,14 +199,18 @@ const VALID_DEMO_TEMPLATES: DemoTemplateId[] = Object.keys(
   DEMO_TEMPLATE_BASE_STYLE_MAP
 ) as DemoTemplateId[];
 
+type FormUiMode = 'quick' | 'full';
+
 function loadDraftFromStorage(): IdeaFormData {
   try {
     const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
     if (!raw) return INITIAL_FORM_DATA;
-    const parsed = JSON.parse(raw) as Partial<IdeaFormData>;
+    const parsed = JSON.parse(raw) as Partial<IdeaFormData> & { _intakeMode?: unknown };
+    const { _intakeMode: _ignoredMode, ...rest } = parsed;
+    void _ignoredMode;
     return {
       ...INITIAL_FORM_DATA,
-      ...parsed,
+      ...rest,
       referenceLinks:
         Array.isArray(parsed.referenceLinks) && parsed.referenceLinks.length > 0
           ? parsed.referenceLinks
@@ -210,6 +223,24 @@ function loadDraftFromStorage(): IdeaFormData {
   } catch {
     return INITIAL_FORM_DATA;
   }
+}
+
+function loadInitialIntakeMode(): FormUiMode {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { _intakeMode?: unknown };
+      if (parsed._intakeMode === 'quick' || parsed._intakeMode === 'full') {
+        return parsed._intakeMode;
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  if (typeof window !== 'undefined' && window.innerWidth < 768) {
+    return 'quick';
+  }
+  return 'full';
 }
 
 function detectInitialAdminView(): boolean {
@@ -385,6 +416,7 @@ export default function App() {
     const urlRef = detectInitialReferralCode();
     return urlRef ? { ...draft, referralCode: urlRef } : draft;
   });
+  const [intakeMode, setIntakeMode] = useState<FormUiMode>(() => loadInitialIntakeMode());
   const [currentStep, setCurrentStep] = useState<FormStep>(1);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -498,12 +530,12 @@ export default function App() {
     lang,
   ]);
 
-  // Warm up Firebase SDK quietly when visitor reaches Step 3 (before clicking Submit)
+  // Warm up Firebase SDK quietly when visitor reaches Step 3 or scrolls into Quick Intake
   useEffect(() => {
-    if (currentStep === 3 && !submittedRecord) {
+    if (!submittedRecord && (currentStep === 3 || (intakeMode === 'quick' && isFormInView))) {
       prefetchFirebase();
     }
-  }, [currentStep, submittedRecord]);
+  }, [currentStep, intakeMode, isFormInView, submittedRecord]);
 
   // Ensure Firebase Auth is initialized when entering Admin / Core / Client / Deal views
   useEffect(() => {
@@ -645,26 +677,27 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Auto-save local draft seamlessly without losing progress on language switch
+  // Auto-save local draft seamlessly (including selected intakeMode) without losing progress
   useEffect(() => {
     try {
       const compactAssets = formData.uploadedAssets.filter((a) => !a.isOversized);
-      const payloadToPersist: IdeaFormData = {
+      const payloadToPersist = {
         ...formData,
         uploadedAssets: compactAssets,
+        _intakeMode: intakeMode,
       };
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payloadToPersist));
     } catch {
       try {
         localStorage.setItem(
           DRAFT_STORAGE_KEY,
-          JSON.stringify({ ...formData, uploadedAssets: [] })
+          JSON.stringify({ ...formData, uploadedAssets: [], _intakeMode: intakeMode })
         );
       } catch {
         // Ignore storage unavailable errors
       }
     }
-  }, [formData]);
+  }, [formData, intakeMode]);
 
   const showToast = (message: string) => {
     setToastMessage(message);
@@ -1107,36 +1140,77 @@ export default function App() {
     window.setTimeout(scrollToFormTop, 100);
   };
 
-  const handleSubmit = async () => {
-    const step1Errors = validateStep1(formData, lang);
-    if (hasErrors(step1Errors)) {
-      setErrors(step1Errors);
-      const firstKey = resolveFirstErrorKey(step1Errors, 1);
-      if (firstKey) trackFormValidationError(1, firstKey, lang);
-      setCurrentStep(1);
-      focusFirstErrorField(step1Errors, 1);
-      return;
+  const handleSubmit = async (options?: { mode?: IntakeMode; lastStep?: FormStep }) => {
+    const effectiveMode: IntakeMode =
+      options?.mode || (intakeMode === 'quick' ? 'quick' : 'full');
+    const effectiveLastStep: FormStep | undefined =
+      effectiveMode === 'partial'
+        ? options?.lastStep || currentStep
+        : effectiveMode === 'full'
+          ? 3
+          : undefined;
+
+    if (effectiveMode === 'quick') {
+      const quickErrors = validateQuickIntake(formData, lang);
+      if (hasErrors(quickErrors)) {
+        setErrors(quickErrors);
+        const firstKey = resolveFirstErrorKey(quickErrors);
+        if (firstKey) trackFormValidationError(1, firstKey, lang);
+        scrollToFirstError(quickErrors, undefined, scrollToFormTop);
+        return;
+      }
+    } else if (effectiveMode === 'partial') {
+      const partialErrors = validatePartialIntake(formData, lang);
+      if (hasErrors(partialErrors)) {
+        setErrors(partialErrors);
+        const firstKey = resolveFirstErrorKey(partialErrors, 3);
+        if (firstKey) trackFormValidationError(effectiveLastStep || currentStep, firstKey, lang);
+        scrollToFirstError(partialErrors, 3, scrollToFormTop);
+        return;
+      }
+    } else {
+      const step1Errors = validateStep1(formData, lang);
+      if (hasErrors(step1Errors)) {
+        setErrors(step1Errors);
+        const firstKey = resolveFirstErrorKey(step1Errors, 1);
+        if (firstKey) trackFormValidationError(1, firstKey, lang);
+        setCurrentStep(1);
+        focusFirstErrorField(step1Errors, 1);
+        return;
+      }
+
+      const step2Errors = validateStep2(formData, lang);
+      if (hasErrors(step2Errors)) {
+        setErrors(step2Errors);
+        const firstKey = resolveFirstErrorKey(step2Errors, 2);
+        if (firstKey) trackFormValidationError(2, firstKey, lang);
+        setCurrentStep(2);
+        focusFirstErrorField(step2Errors, 2);
+        return;
+      }
+
+      const step3Errors = validateStep3(formData, lang);
+      if (hasErrors(step3Errors)) {
+        setErrors(step3Errors);
+        const firstKey = resolveFirstErrorKey(step3Errors, 3);
+        if (firstKey) trackFormValidationError(3, firstKey, lang);
+        setCurrentStep(3);
+        focusFirstErrorField(step3Errors, 3);
+        return;
+      }
     }
 
-    const step2Errors = validateStep2(formData, lang);
-    if (hasErrors(step2Errors)) {
-      setErrors(step2Errors);
-      const firstKey = resolveFirstErrorKey(step2Errors, 2);
-      if (firstKey) trackFormValidationError(2, firstKey, lang);
-      setCurrentStep(2);
-      focusFirstErrorField(step2Errors, 2);
-      return;
-    }
-
-    const step3Errors = validateStep3(formData, lang);
-    if (hasErrors(step3Errors)) {
-      setErrors(step3Errors);
-      const firstKey = resolveFirstErrorKey(step3Errors, 3);
-      if (firstKey) trackFormValidationError(3, firstKey, lang);
-      setCurrentStep(3);
-      focusFirstErrorField(step3Errors, 3);
-      return;
-    }
+    const effectiveFormData: IdeaFormData =
+      effectiveMode === 'quick' || effectiveMode === 'partial'
+        ? {
+            ...formData,
+            websiteType: formData.websiteType || 'unsure',
+            brandName: formData.brandName.trim() || formData.fullName.trim(),
+            industry:
+              formData.industry.trim() ||
+              (lang === 'en' ? 'Not specified / Need advice' : 'Chưa rõ / Nhờ tư vấn'),
+          }
+        : formData;
 
     setSubmitError(null);
     trackFormSubmitAttempt(lang);
@@ -1200,7 +1274,7 @@ export default function App() {
     const { generateAIStudioPrompt, generateRequestCode } = await import('./utils/promptGenerator');
     const requestCode = generateRequestCode();
     const submittedAt = new Date().toISOString();
-    const uploadedAssetsMeta = formData.uploadedAssets.map((a) => ({
+    const uploadedAssetsMeta = effectiveFormData.uploadedAssets.map((a) => ({
       name: a.name,
       size: a.size,
       sizeKB: a.sizeKB || Math.max(1, Math.round(a.size / 1024)),
@@ -1216,7 +1290,7 @@ export default function App() {
         : {}),
     }));
     const markdownPrd = generateAIStudioPrompt(
-      formData,
+      effectiveFormData,
       catalog,
       adminSettings.defaultPrdLanguage || 'bilingual',
       requestCode,
@@ -1234,16 +1308,16 @@ export default function App() {
         }
       | undefined;
 
-    const instantEst = computeInstantPackageEstimate(formData, lang);
+    const instantEst = computeInstantPackageEstimate(effectiveFormData, lang);
     const briefSummaryParts = [
-      formData.businessSummary?.trim(),
-      formData.freeformNotes?.trim(),
+      effectiveFormData.businessSummary?.trim(),
+      effectiveFormData.freeformNotes?.trim(),
     ].filter(Boolean);
 
     try {
       const edgePrep = await prepareSubmissionAtEdge({
-        phoneZalo: formData.phoneZalo,
-        email: formData.email,
+        phoneZalo: effectiveFormData.phoneZalo,
+        email: effectiveFormData.email,
         enablePiiEncryption: Boolean(sec?.enablePiiEncryption),
         honeypotValue,
         elapsedSeconds,
@@ -1254,14 +1328,14 @@ export default function App() {
         cooldownHours,
         intakeBrief: {
           requestCode,
-          fullName: formData.fullName,
-          brandName: formData.brandName,
-          industry: formData.industry,
-          websiteType: formData.websiteType,
-          contactChannel: formData.contactChannel || 'zalo',
+          fullName: effectiveFormData.fullName,
+          brandName: effectiveFormData.brandName,
+          industry: effectiveFormData.industry,
+          websiteType: effectiveFormData.websiteType,
+          contactChannel: effectiveFormData.contactChannel || 'zalo',
           packageScope: `${instantEst.tierName} (${instantEst.priceRangeLabel})`,
           clientVisionSummary: briefSummaryParts.join(' · ').slice(0, 1200),
-          existingDomain: formData.existingDomain || '',
+          existingDomain: effectiveFormData.existingDomain || '',
         },
       });
       encryptionEnvelope = {
@@ -1314,7 +1388,7 @@ export default function App() {
     // Layer 2: Dispatch PRD2 Google Apps Script Webhook (Direct text/plain or Cloudflare Edge Secret Proxy)
     const activeWebhookUrl = isAdmin ? adminSettings.webhookUrl : '';
     const webhookRes = await submitToWebhook({
-      formData,
+      formData: effectiveFormData,
       catalog,
       submittedLanguage: lang,
       markdownPrd,
@@ -1343,8 +1417,12 @@ export default function App() {
       firestoreDocId = await fsService.createSubmissionInFirestore(
         requestCode,
         lang,
-        formData,
-        encryptionEnvelope
+        effectiveFormData,
+        encryptionEnvelope,
+        {
+          intakeMode: effectiveMode,
+          lastStep: effectiveLastStep,
+        }
       );
     } catch (err) {
       console.error('Firestore submission fallback:', err);
@@ -1360,15 +1438,17 @@ export default function App() {
         body: JSON.stringify({
           requestCode,
           submissionId: firestoreDocId,
-          fullName: formData.fullName.trim(),
-          brandName: (formData.brandName || formData.fullName).trim(),
-          industry: formData.industry.trim(),
-          websiteType: formData.websiteType,
-          contactChannel: formData.contactChannel || 'zalo',
+          intakeMode: effectiveMode,
+          ...(effectiveLastStep ? { lastStep: effectiveLastStep } : {}),
+          fullName: effectiveFormData.fullName.trim(),
+          brandName: (effectiveFormData.brandName || effectiveFormData.fullName).trim(),
+          industry: effectiveFormData.industry.trim(),
+          websiteType: effectiveFormData.websiteType,
+          contactChannel: effectiveFormData.contactChannel || 'zalo',
           packageScope: `${instantEst.tierName} (${instantEst.priceRangeLabel})`,
           clientVisionSummary: briefSummaryParts.join(' · ').slice(0, 1200),
-          existingDomain: formData.existingDomain || '',
-          timeline: formData.timeline || '',
+          existingDomain: effectiveFormData.existingDomain || '',
+          timeline: effectiveFormData.timeline || '',
         }),
       });
       if (regRes.ok) {
@@ -1386,8 +1466,10 @@ export default function App() {
       requestCode,
       submittedLanguage: lang,
       status: 'new',
+      intakeMode: effectiveMode,
+      ...(effectiveLastStep ? { lastStep: effectiveLastStep } : {}),
       submittedAt,
-      formData,
+      formData: effectiveFormData,
       uploadedAssetsMeta,
       adminNotes: '',
       deliveredDemoUrl: '',
@@ -1416,7 +1498,7 @@ export default function App() {
     setSubmitError(null);
     if (!funnelFiredRef.current.submitSuccess) {
       funnelFiredRef.current.submitSuccess = true;
-      trackFormSubmitSuccess(lang);
+      trackFormSubmitSuccess(lang, effectiveMode);
     }
 
     try {
@@ -1545,6 +1627,7 @@ export default function App() {
       setFormData(getMockIdeaFormData(lang));
       setErrors({});
       setSubmittedRecord(null);
+      setIntakeMode('full');
       setCurrentStep(1);
       setIsAdminView(false);
       syncUrlParams({ admin: false, demo: null });
@@ -1928,9 +2011,13 @@ export default function App() {
                   </p>
                   {!submittedRecord && (
                     <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                      {lang === 'en'
-                        ? 'Auto-saved · Under 2 mins'
-                        : 'Tự lưu nháp · Chỉ ~2 phút'}
+                      {intakeMode === 'quick'
+                        ? lang === 'en'
+                          ? 'Auto-saved · Under 30 sec'
+                          : 'Tự lưu nháp · Chỉ ~30 giây'
+                        : lang === 'en'
+                          ? 'Auto-saved · Under 2 mins'
+                          : 'Tự lưu nháp · Chỉ ~2 phút'}
                     </p>
                   )}
                 </div>
@@ -1981,8 +2068,50 @@ export default function App() {
                 </div>
               </div>
 
-              {/* 3-Step Responsive Stepper: Compact Zero-Overflow Segmented Rail on Smartphone + Editorial Cards on Tablet/Desktop */}
+              {/* Intake Mode Segmented Control: Quick 30s vs Full 2m */}
               {!submittedRecord && (
+                <div
+                  role="group"
+                  aria-label={lang === 'en' ? 'Form mode' : 'Chế độ điền phiếu'}
+                  className="no-print mt-3.5 sm:mt-4 grid grid-cols-2 gap-1 rounded-xl border border-slate-200/90 bg-slate-100/80 p-1"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={intakeMode === 'quick'}
+                    onClick={() => {
+                      setErrors({});
+                      setSubmitError(null);
+                      setIntakeMode('quick');
+                    }}
+                    className={`min-h-[42px] rounded-lg px-2.5 py-2 text-center font-display text-xs sm:text-sm font-bold transition-all ${
+                      intakeMode === 'quick'
+                        ? 'bg-[#0B192C] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-[#0B192C]'
+                    }`}
+                  >
+                    {lang === 'en' ? 'Quick · 30 sec' : 'Gửi nhanh · 30 giây'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={intakeMode === 'full'}
+                    onClick={() => {
+                      setErrors({});
+                      setSubmitError(null);
+                      setIntakeMode('full');
+                    }}
+                    className={`min-h-[42px] rounded-lg px-2.5 py-2 text-center font-display text-xs sm:text-sm font-bold transition-all ${
+                      intakeMode === 'full'
+                        ? 'bg-[#0B192C] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-[#0B192C]'
+                    }`}
+                  >
+                    {lang === 'en' ? 'Detailed brief · 2 min' : 'Phiếu chi tiết · 2 phút'}
+                  </button>
+                </div>
+              )}
+
+              {/* 3-Step Responsive Stepper (Only shown in Detailed 'full' mode) */}
+              {!submittedRecord && intakeMode === 'full' && (
                 <div className="mt-3.5 sm:mt-5">
                   {/* Smartphone Compact Segmented Step Rail (< sm) */}
                   <div className="sm:hidden">
@@ -2166,6 +2295,33 @@ export default function App() {
                       />
                     </Suspense>
                   </m.div>
+                ) : intakeMode === 'quick' ? (
+                  <m.div
+                    key="quick-intake"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <QuickIntakeForm
+                      data={formData}
+                      errors={errors}
+                      isSubmitting={isSubmitting}
+                      submitError={submitError}
+                      cooldownRemainingMs={cooldownRemainingMs}
+                      cooldownHours={cooldownHours}
+                      honeypotValue={honeypotValue}
+                      onHoneypotChange={setHoneypotValue}
+                      onTurnstileToken={setTurnstileToken}
+                      onChange={handleFieldChange}
+                      onSwitchToFull={() => {
+                        setErrors({});
+                        setSubmitError(null);
+                        setIntakeMode('full');
+                      }}
+                      onSubmit={() => void handleSubmit({ mode: 'quick' })}
+                    />
+                  </m.div>
                 ) : (
                   <m.div
                     key={`step-${currentStep}`}
@@ -2184,6 +2340,14 @@ export default function App() {
                         onAiAutofill={handleApplyAiAutofill}
                         onUndoAiAutofill={handleUndoAiAutofill}
                         canUndoAiAutofill={Boolean(aiUndoSnapshot)}
+                        onSubmitPartial={(step) => void handleSubmit({ mode: 'partial', lastStep: step })}
+                        isSubmitting={isSubmitting}
+                        submitError={submitError}
+                        cooldownRemainingMs={cooldownRemainingMs}
+                        cooldownHours={cooldownHours}
+                        honeypotValue={honeypotValue}
+                        onHoneypotChange={setHoneypotValue}
+                        onTurnstileToken={setTurnstileToken}
                       />
                     )}
                     {currentStep === 2 && (
@@ -2200,6 +2364,14 @@ export default function App() {
                           onChange={handleFieldChange}
                           onPreviewDemo={(sid) => setModalDemoStyle(sid)}
                           onNotify={showToast}
+                          onSubmitPartial={(step) => void handleSubmit({ mode: 'partial', lastStep: step })}
+                          isSubmitting={isSubmitting}
+                          submitError={submitError}
+                          cooldownRemainingMs={cooldownRemainingMs}
+                          cooldownHours={cooldownHours}
+                          honeypotValue={honeypotValue}
+                          onHoneypotChange={setHoneypotValue}
+                          onTurnstileToken={setTurnstileToken}
                         />
                       </Suspense>
                     )}
@@ -2228,7 +2400,7 @@ export default function App() {
                             setCurrentStep(step);
                             scrollToFormTop();
                           }}
-                          onSubmit={() => void handleSubmit()}
+                          onSubmit={() => void handleSubmit({ mode: 'full', lastStep: 3 })}
                         />
                       </Suspense>
                     )}
@@ -2236,8 +2408,8 @@ export default function App() {
                 )}
               </AnimatePresence>
 
-              {/* Step Navigation Footer (Desktop / Tablet inline) */}
-              {!submittedRecord && (
+              {/* Step Navigation Footer (Desktop / Tablet inline — only in Detailed 'full' mode) */}
+              {!submittedRecord && intakeMode === 'full' && (
                 <div className="mt-8 hidden md:flex items-center justify-between gap-4 border-t border-slate-200 pt-6">
                   {currentStep > 1 ? (
                     <button
@@ -2380,68 +2552,22 @@ export default function App() {
               </button>
             </div>
 
-            {/* Inside Form State: Step Navigation */}
+            {/* Inside Form State: Quick Submit OR Step Navigation */}
             <div
               aria-hidden={!isFormInView}
               className={`col-start-1 row-start-1 flex min-h-[44px] items-center justify-between gap-2 transition-opacity duration-150 ${
                 isFormInView ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
               }`}
             >
-              {currentStep > 1 ? (
-                <button
-                  type="button"
-                  tabIndex={isFormInView ? 0 : -1}
-                  onClick={handlePrevStep}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold text-[#0B192C] active:bg-slate-100 whitespace-nowrap shrink-0"
-                >
-                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{t.formCard.backBtn}</span>
-                </button>
-              ) : (
-                <div className="flex items-center gap-1.5 pl-1 shrink-0">
-                  <div className="flex items-center gap-1" aria-hidden="true">
-                    {[1, 2, 3].map((dot) => (
-                      <span
-                        key={dot}
-                        className={`h-1.5 rounded-full transition-all ${
-                          dot === currentStep ? 'w-4 bg-[#C8102E]' : 'w-1.5 bg-slate-300'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className="font-mono text-[11px] font-bold text-slate-600 tabular-nums whitespace-nowrap">
-                    {currentStep}/3
-                  </span>
-                </div>
-              )}
-
-              {currentStep < 3 ? (
-                <button
-                  type="button"
-                  tabIndex={isFormInView ? 0 : -1}
-                  onClick={handleNextStep}
-                  className="inline-flex min-h-[44px] flex-1 max-w-[220px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
-                >
-                  <span className="truncate">
-                    {lang === 'en'
-                      ? currentStep === 1
-                        ? 'Next: Details'
-                        : 'Next: Confirm'
-                      : currentStep === 1
-                        ? 'Bước 2 · Mở rộng'
-                        : 'Bước 3 · Xác nhận'}
-                  </span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </button>
-              ) : (
+              {intakeMode === 'quick' ? (
                 <button
                   type="button"
                   tabIndex={isFormInView ? 0 : -1}
                   disabled={
                     isSubmitting || (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0)
                   }
-                  onClick={() => void handleSubmit()}
-                  className="inline-flex min-h-[44px] flex-1 max-w-[230px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                  onClick={() => void handleSubmit({ mode: 'quick' })}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-4 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
                 >
                   {isSubmitting ? (
                     <>
@@ -2459,6 +2585,82 @@ export default function App() {
                     </>
                   )}
                 </button>
+              ) : (
+                <>
+                  {currentStep > 1 ? (
+                    <button
+                      type="button"
+                      tabIndex={isFormInView ? 0 : -1}
+                      onClick={handlePrevStep}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold text-[#0B192C] active:bg-slate-100 whitespace-nowrap shrink-0"
+                    >
+                      <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{t.formCard.backBtn}</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5 pl-1 shrink-0">
+                      <div className="flex items-center gap-1" aria-hidden="true">
+                        {[1, 2, 3].map((dot) => (
+                          <span
+                            key={dot}
+                            className={`h-1.5 rounded-full transition-all ${
+                              dot === currentStep ? 'w-4 bg-[#C8102E]' : 'w-1.5 bg-slate-300'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="font-mono text-[11px] font-bold text-slate-600 tabular-nums whitespace-nowrap">
+                        {currentStep}/3
+                      </span>
+                    </div>
+                  )}
+
+                  {currentStep < 3 ? (
+                    <button
+                      type="button"
+                      tabIndex={isFormInView ? 0 : -1}
+                      onClick={handleNextStep}
+                      className="inline-flex min-h-[44px] flex-1 max-w-[220px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] whitespace-nowrap"
+                    >
+                      <span className="truncate">
+                        {lang === 'en'
+                          ? currentStep === 1
+                            ? 'Next: Details'
+                            : 'Next: Confirm'
+                          : currentStep === 1
+                            ? 'Bước 2 · Mở rộng'
+                            : 'Bước 3 · Xác nhận'}
+                      </span>
+                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      tabIndex={isFormInView ? 0 : -1}
+                      disabled={
+                        isSubmitting || (!isAdmin && cooldownHours > 0 && cooldownRemainingMs > 0)
+                      }
+                      onClick={() => void handleSubmit({ mode: 'full', lastStep: 3 })}
+                      className="inline-flex min-h-[44px] flex-1 max-w-[230px] items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 text-[13px] font-bold text-white shadow-sm active:bg-[#A50D26] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {lang === 'en' ? 'Sending...' : 'Đang gửi...'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {lang === 'en' ? 'Send & Get Demo' : 'Gửi & Nhận Demo'}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>

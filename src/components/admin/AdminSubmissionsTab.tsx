@@ -20,6 +20,7 @@ import {
   Lock,
   LockOpen,
   Mail,
+  MessageCircle,
   MessageSquare,
   QrCode,
   Rocket,
@@ -43,7 +44,10 @@ import { ProposalPrintModal } from './ProposalPrintModal';
 import { upsertAdminDealRoom } from '../../services/dealRoomService';
 import { upsertCrmProject } from '../../services/projectCrmService';
 import { buildDealRoomUrl } from '../../utils/followUpCadence';
-import { computeInstantPackageEstimate } from '../../utils/packageEstimator';
+import {
+  computeInstantPackageEstimate,
+  normalizeZaloDirectUrl,
+} from '../../utils/packageEstimator';
 import { useAppContext } from '../../context/AppContext';
 import {
   buildMockProjectIdentity,
@@ -91,6 +95,7 @@ import {
   DemoSiteRecord,
   DomainAdvancedFeature,
   IdeaFormData,
+  IntakeMode,
   PrdLanguage,
   ProjectIdentity,
   SubmissionStatus,
@@ -165,6 +170,7 @@ export function AdminSubmissionsTab({
   const [statusFilter, setStatusFilter] = useState<'all' | SubmissionStatus>(
     initialStatusFilter || 'all'
   );
+  const [intakeModeFilter, setIntakeModeFilter] = useState<'all' | IntakeMode>('all');
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId || null);
   const [prdLang, setPrdLang] = useState<PrdLanguage>(
     adminSettings.defaultPrdLanguage || 'bilingual'
@@ -329,10 +335,21 @@ export function AdminSubmissionsTab({
     );
   };
 
+  const intakeModeCounts = useMemo(() => {
+    const counts = { all: submissions.length, quick: 0, partial: 0, full: 0 };
+    for (const rec of submissions) {
+      const m: IntakeMode = rec.intakeMode || 'full';
+      counts[m] += 1;
+    }
+    return counts;
+  }, [submissions]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return submissions.filter((rec) => {
       if (statusFilter !== 'all' && rec.status !== statusFilter) return false;
+      const recMode: IntakeMode = rec.intakeMode || 'full';
+      if (intakeModeFilter !== 'all' && recMode !== intakeModeFilter) return false;
       if (!q) return true;
       const dec = decryptedMap[rec.id];
       const phone = dec?.phoneZalo || rec.formData.phoneZalo;
@@ -345,7 +362,33 @@ export function AdminSubmissionsTab({
         (rec.workflowMeta?.projectIdentity?.demoId || '').toLowerCase().includes(q)
       );
     });
-  }, [submissions, search, statusFilter, decryptedMap]);
+  }, [submissions, search, statusFilter, intakeModeFilter, decryptedMap]);
+
+  const renderIntakeModeBadge = (rec: SubmittedRecord) => {
+    const mode: IntakeMode = rec.intakeMode || 'full';
+    if (mode === 'quick') {
+      return (
+        <span className="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-800 whitespace-nowrap">
+          {isEn ? 'Quick' : 'Nhanh'}
+        </span>
+      );
+    }
+    if (mode === 'partial') {
+      const stepLabel = rec.lastStep ? (isEn ? `Step ${rec.lastStep}` : `Bước ${rec.lastStep}`) : '';
+      return (
+        <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-amber-800 whitespace-nowrap">
+          {isEn
+            ? `Partial${stepLabel ? ` (${stepLabel})` : ''}`
+            : `Dở dang${stepLabel ? ` (${stepLabel})` : ''}`}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-600 whitespace-nowrap">
+        {isEn ? 'Full' : 'Đầy đủ'}
+      </span>
+    );
+  };
 
   const selectedRecord: SubmittedRecord | null = useMemo(() => {
     if (filtered.length === 0) return null;
@@ -1786,34 +1829,64 @@ export function AdminSubmissionsTab({
       <WebhookMonitorWidget onNotify={onNotify} defaultExpanded={false} />
 
       {/* Top Filter Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.admin.searchSubmissionsPh}
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
-          />
+      <div className="space-y-2.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t.admin.searchSubmissionsPh}
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['all', 'new', 'demo_sent', 'in_progress', 'completed'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  statusFilter === st
+                    ? 'bg-[#0B192C] text-white'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-400'
+                }`}
+              >
+                {st === 'all' ? t.admin.allStatuses : t.admin.statusLabels[st]}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(['all', 'new', 'demo_sent', 'in_progress', 'completed'] as const).map((st) => (
+        {/* Intake Mode Filter Row (Quick / Partial / Full) */}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="mr-1 text-[11px] font-semibold text-slate-500">
+            {isEn ? 'Intake mode:' : 'Loại phiếu:'}
+          </span>
+          {(
+            [
+              { id: 'all', labelVi: 'Tất cả', labelEn: 'All' },
+              { id: 'quick', labelVi: 'Nhanh', labelEn: 'Quick' },
+              { id: 'partial', labelVi: 'Dở dang', labelEn: 'Partial' },
+              { id: 'full', labelVi: 'Đầy đủ', labelEn: 'Full' },
+            ] as const
+          ).map((opt) => (
             <button
-              key={st}
+              key={opt.id}
               type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                statusFilter === st
-                  ? 'bg-[#0B192C] text-white'
+              onClick={() => setIntakeModeFilter(opt.id)}
+              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                intakeModeFilter === opt.id
+                  ? 'bg-[#0068FF] text-white'
                   : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-400'
               }`}
             >
-              {st === 'all' ? t.admin.allStatuses : t.admin.statusLabels[st]}
+              {isEn ? opt.labelEn : opt.labelVi} ({intakeModeCounts[opt.id]})
             </button>
           ))}
         </div>
@@ -1879,7 +1952,8 @@ export function AdminSubmissionsTab({
                   </p>
 
                   {/* Demo Factory & Conversion Signal Line */}
-                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] tabular-nums">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] tabular-nums">
+                    {renderIntakeModeBadge(rec)}
                     {typeof score === 'number' && (
                       <span
                         className={
@@ -1922,6 +1996,107 @@ export function AdminSubmissionsTab({
           {/* Detail + Demo Factory Workbench + AI Agent Panel + Flexible PRD Generator */}
           {selectedRecord && selectedDisplayFormData && selectedIdentity && (
             <div className="lg:col-span-8 space-y-6">
+              {/* Prominent Quick / Partial Lead Zalo Follow-Up Banner */}
+              {(selectedRecord.intakeMode === 'quick' || selectedRecord.intakeMode === 'partial') && (() => {
+                const isSelectedPiiLocked = Boolean(
+                  selectedRecord.piiEncrypted &&
+                    selectedRecord.source !== 'mock' &&
+                    !decryptedMap[selectedRecord.id]
+                );
+                const clientPhone = selectedDisplayFormData.phoneZalo || '';
+                const clientZaloUrl = !isSelectedPiiLocked && clientPhone.replace(/\D/g, '').length >= 8
+                  ? normalizeZaloDirectUrl(clientPhone)
+                  : '';
+                return (
+                  <div className="rounded-xl border border-[#0068FF]/30 bg-[#0068FF]/[0.05] p-4 sm:p-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {renderIntakeModeBadge(selectedRecord)}
+                          <span className="font-display text-sm font-extrabold text-[#0B192C]">
+                            {selectedRecord.intakeMode === 'quick'
+                              ? isEn
+                                ? 'Quick 30s Lead — Message on Zalo to confirm brief'
+                                : 'Khách Gửi nhanh 30s — Nhắn Zalo trao đổi nhanh'
+                              : isEn
+                                ? `Partial Lead (Step ${selectedRecord.lastStep || 1}) — Reach out on Zalo`
+                                : `Lead dở dang (Bước ${selectedRecord.lastStep || 1}) — Chủ động nhắn Zalo tư vấn`}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          <strong className="text-[#0B192C]">{selectedDisplayFormData.fullName}</strong>
+                          {' · '}
+                          <span className="font-mono tabular-nums text-[#0B192C]">
+                            {resolveContactChannelLabel(selectedDisplayFormData.contactChannel, lang)}:{' '}
+                            {clientPhone || '—'}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {isSelectedPiiLocked && selectedRecord.encryptedPii && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void decryptSubmissionPiiBatch([
+                                {
+                                  id: selectedRecord.id,
+                                  phoneZalo: selectedRecord.encryptedPii?.phoneZalo,
+                                  email: selectedRecord.encryptedPii?.email,
+                                },
+                              ]).then((result) => {
+                                if (Object.keys(result).length > 0) {
+                                  setDecryptedMap((prev) => ({ ...prev, ...result }));
+                                  onNotify(
+                                    isEn
+                                      ? 'Decrypted client contact info.'
+                                      : 'Đã giải mã SĐT/Zalo của khách.'
+                                  );
+                                }
+                              });
+                            }}
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 whitespace-nowrap"
+                          >
+                            <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{isEn ? 'Unlock Phone' : 'Giải mã SĐT'}</span>
+                          </button>
+                        )}
+                        {clientZaloUrl ? (
+                          <a
+                            href={clientZaloUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0068FF] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0057D9] transition-colors whitespace-nowrap"
+                          >
+                            <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>{isEn ? 'Message on Zalo' : 'Nhắn Zalo'}</span>
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (clientPhone) {
+                                void navigator.clipboard.writeText(clientPhone).catch(() => {});
+                                onNotify(
+                                  isEn
+                                    ? `Copied contact: ${clientPhone}`
+                                    : `Đã sao chép liên hệ: ${clientPhone}`
+                                );
+                              }
+                            }}
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0068FF] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#0057D9] transition-colors whitespace-nowrap"
+                          >
+                            <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>{isEn ? 'Copy Contact & Chat Zalo' : 'Chép SĐT · Nhắn Zalo'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* VIP Client Conversion & Feedback Feed (if any client actions exist on demoweb-<id>) */}
               {selectedFeedbacks.length > 0 && (
                 <div className="rounded-xl border border-[#C8102E]/30 bg-white p-5 space-y-3.5">

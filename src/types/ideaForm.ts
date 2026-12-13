@@ -20,6 +20,7 @@ export type EmailProviderMode = 'both' | 'resend' | 'gas_webhook';
 export type DomainStatus = 'have_domain' | 'need_advice' | 'unsure';
 export type ContactChannel = 'zalo' | 'messenger' | 'telegram' | 'whatsapp' | 'phone';
 export type FormStep = 1 | 2 | 3;
+export type IntakeMode = 'quick' | 'partial' | 'full';
 
 export type DemoStyleId =
   | 'minimal_modern'
@@ -547,6 +548,8 @@ export interface SubmittedRecord {
   encryptedPii?: EncryptedPiiEnvelope;
   aiTriageSummary?: string;
   portalAccessToken?: string;
+  intakeMode?: IntakeMode;
+  lastStep?: FormStep;
   workflowMeta?: SubmissionWorkflowMeta;
   studioPack?: StudioMasterPack;
 }

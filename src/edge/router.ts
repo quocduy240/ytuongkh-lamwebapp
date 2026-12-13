@@ -5115,6 +5115,8 @@ export async function handleEdgeApiRequest(
       clientVisionSummary?: string;
       existingDomain?: string;
       timeline?: string;
+      intakeMode?: unknown;
+      lastStep?: unknown;
     }>(request);
 
     const requestCode = String(body?.requestCode || '').trim().slice(0, 64);
@@ -5127,6 +5129,36 @@ export async function handleEdgeApiRequest(
       return jsonResponse({ error: 'Invalid email format.' }, 400, corsHeaders);
     }
 
+    const validatedIntakeMode: 'quick' | 'partial' | 'full' =
+      body?.intakeMode === 'quick' || body?.intakeMode === 'partial' || body?.intakeMode === 'full'
+        ? body.intakeMode
+        : 'full';
+    const validatedLastStep: 1 | 2 | 3 | undefined =
+      typeof body?.lastStep === 'number' &&
+      Number.isInteger(body.lastStep) &&
+      (body.lastStep === 1 || body.lastStep === 2 || body.lastStep === 3)
+        ? body.lastStep
+        : undefined;
+
+    const intakeTags: string[] =
+      validatedIntakeMode === 'quick'
+        ? ['intake:quick']
+        : validatedIntakeMode === 'partial'
+          ? [validatedLastStep ? `intake:partial:step${validatedLastStep}` : 'intake:partial']
+          : ['intake:full'];
+    const leadSourceLabel =
+      validatedIntakeMode === 'quick'
+        ? 'Form Gửi nhanh 30s'
+        : validatedIntakeMode === 'partial'
+          ? `Form Dở dang (Bước ${validatedLastStep || 1})`
+          : 'Form Website';
+    const defaultNextAction =
+      validatedIntakeMode === 'quick'
+        ? 'Nhắn Zalo gọi lại sớm — Lead gửi nhanh 30 giây'
+        : validatedIntakeMode === 'partial'
+          ? `Nhắn Zalo gọi lại sớm — Lead dừng ở Bước ${validatedLastStep || 1}`
+          : 'Lập phương án kiến trúc & dựng bản Demo tương tác 24-48h';
+
     const portalAccessToken = generateSecurePortalToken();
     try {
       const saved = await upsertCrmProjectD1(db, {
@@ -5138,12 +5170,13 @@ export async function handleEdgeApiRequest(
         ...(optionalEmail ? { email: optionalEmail } : {}),
         industry: String(body?.industry || '').trim().slice(0, 120),
         contactChannel: String(body?.contactChannel || 'zalo').trim().slice(0, 40),
-        leadSource: 'Form Website',
+        leadSource: leadSourceLabel,
+        tags: intakeTags,
         stage: 'intake',
         domainName: String(body?.existingDomain || '').trim().slice(0, 140),
         packageScope: String(body?.packageScope || '').trim().slice(0, 240),
         clientVisionSummary: String(body?.clientVisionSummary || '').trim().slice(0, 1200),
-        nextAction: 'Lập phương án kiến trúc & dựng bản Demo tương tác 24-48h',
+        nextAction: defaultNextAction,
         actorName: 'Hệ thống Tiếp nhận',
       });
 
@@ -5156,7 +5189,7 @@ export async function handleEdgeApiRequest(
             {
               taskId: 'lead_triage',
               lang: 'vi',
-              prompt: `Phân loại hồ sơ mới ${requestCode} của ${brandName} (${body?.websiteType || 'web'}, ngành ${body?.industry || 'chưa rõ'}). Mô tả: ${body?.clientVisionSummary || 'Chưa có mô tả chi tiết'}.`,
+              prompt: `Phân loại hồ sơ mới ${requestCode} (${validatedIntakeMode}${validatedLastStep ? ` bước ${validatedLastStep}` : ''}) của ${brandName} (${body?.websiteType || 'web'}, ngành ${body?.industry || 'chưa rõ'}). Mô tả: ${body?.clientVisionSummary || 'Chưa có mô tả chi tiết'}.`,
               context: {
                 requestCode,
                 brandName,
@@ -5164,6 +5197,8 @@ export async function handleEdgeApiRequest(
                 websiteType: body?.websiteType || '',
                 packageScope: body?.packageScope || '',
                 timeline: body?.timeline || '',
+                intakeMode: validatedIntakeMode,
+                ...(validatedLastStep ? { lastStep: validatedLastStep } : {}),
               },
             },
             {
@@ -5207,6 +5242,8 @@ export async function handleEdgeApiRequest(
           trackingUrl: `/client/${finalToken}`,
           projectCode: saved.project.projectCode,
           stage: saved.project.stage,
+          intakeMode: validatedIntakeMode,
+          ...(validatedLastStep ? { lastStep: validatedLastStep } : {}),
         },
         200,
         corsHeaders

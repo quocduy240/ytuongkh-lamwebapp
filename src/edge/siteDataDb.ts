@@ -64,6 +64,8 @@ const SITE_DATA_SCHEMA_STATEMENTS: string[] = [
     request_code TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'new',
     brand_name TEXT NOT NULL DEFAULT '',
+    intake_mode TEXT NOT NULL DEFAULT 'full',
+    last_step INTEGER,
     payload_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -84,10 +86,35 @@ const SITE_DATA_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_cf_app_records_col_token ON cf_app_records (collection_name, lookup_token)`,
 ];
 
+const SITE_DATA_APPEND_MIGRATIONS: string[] = [
+  `ALTER TABLE cf_submissions ADD COLUMN intake_mode TEXT DEFAULT 'full'`,
+  `ALTER TABLE cf_submissions ADD COLUMN last_step INTEGER`,
+  `CREATE INDEX IF NOT EXISTS idx_cf_submissions_intake_mode ON cf_submissions (intake_mode, created_at DESC)`,
+];
+
+function sanitizeIntakeMode(raw: unknown): 'quick' | 'partial' | 'full' {
+  if (raw === 'quick' || raw === 'partial' || raw === 'full') return raw;
+  return 'full';
+}
+
+function sanitizeLastStep(raw: unknown): 1 | 2 | 3 | null {
+  if (typeof raw === 'number' && Number.isInteger(raw) && (raw === 1 || raw === 2 || raw === 3)) {
+    return raw;
+  }
+  return null;
+}
+
 export async function ensureSiteDataD1Schema(db: D1DatabaseLike): Promise<void> {
   if (INITIALIZED_SITE_DBS.has(db)) return;
   for (const sql of SITE_DATA_SCHEMA_STATEMENTS) {
     await db.prepare(sql).run();
+  }
+  for (const sql of SITE_DATA_APPEND_MIGRATIONS) {
+    try {
+      await db.prepare(sql).run();
+    } catch {
+      // Column or index already exists on upgraded databases — safe to ignore
+    }
   }
   INITIALIZED_SITE_DBS.add(db);
 }
@@ -190,18 +217,26 @@ export async function listSubmissionsD1(
   await ensureSiteDataD1Schema(db);
   const safeLimit = Math.max(1, Math.min(300, Math.round(limitRows)));
   const res = await db
-    .prepare(`SELECT id, request_code, status, brand_name, payload_json, created_at, updated_at FROM cf_submissions ORDER BY created_at DESC LIMIT ?`)
+    .prepare(
+      `SELECT id, request_code, status, brand_name, intake_mode, last_step, payload_json, created_at, updated_at FROM cf_submissions ORDER BY created_at DESC LIMIT ?`
+    )
     .bind(safeLimit)
     .all<Record<string, unknown>>();
 
   return res.results.map((row) => {
     const parsed = safeParseJson<Record<string, unknown>>(row.payload_json, {});
+    const intakeMode = sanitizeIntakeMode(row.intake_mode ?? parsed.intakeMode);
+    const lastStep = sanitizeLastStep(
+      row.last_step !== null && row.last_step !== undefined ? Number(row.last_step) : parsed.lastStep
+    );
     return {
       ...parsed,
       id: String(row.id || parsed.id || ''),
       requestCode: String(row.request_code || parsed.requestCode || ''),
       status: String(row.status || parsed.status || 'new'),
       brandName: String(row.brand_name || parsed.brandName || ''),
+      intakeMode,
+      ...(lastStep ? { lastStep } : {}),
       createdAt: String(row.created_at || parsed.createdAt || new Date().toISOString()),
       updatedAt: String(row.updated_at || parsed.updatedAt || new Date().toISOString()),
       source: 'live',
@@ -223,6 +258,8 @@ export async function upsertSubmissionD1(
     ? String(record.status)
     : 'new';
   const brandName = String(record.brandName || '').trim().slice(0, 180);
+  const intakeMode = sanitizeIntakeMode(record.intakeMode);
+  const lastStep = sanitizeLastStep(record.lastStep);
   const createdAt = String(record.createdAt || now).slice(0, 40);
   const cleanRecord: Record<string, unknown> = {
     ...record,
@@ -230,23 +267,40 @@ export async function upsertSubmissionD1(
     requestCode,
     status,
     brandName,
+    intakeMode,
+    ...(lastStep ? { lastStep } : {}),
     createdAt,
     updatedAt: now,
     source: 'live',
   };
+  if (!lastStep) {
+    delete cleanRecord.lastStep;
+  }
 
   await db
     .prepare(
-      `INSERT INTO cf_submissions (id, request_code, status, brand_name, payload_json, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO cf_submissions (id, request_code, status, brand_name, intake_mode, last_step, payload_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          request_code = excluded.request_code,
          status = excluded.status,
          brand_name = excluded.brand_name,
+         intake_mode = excluded.intake_mode,
+         last_step = excluded.last_step,
          payload_json = excluded.payload_json,
          updated_at = excluded.updated_at`
     )
-    .bind(id, requestCode, status, brandName, JSON.stringify(cleanRecord), createdAt, now)
+    .bind(
+      id,
+      requestCode,
+      status,
+      brandName,
+      intakeMode,
+      lastStep,
+      JSON.stringify(cleanRecord),
+      createdAt,
+      now
+    )
     .run();
 
   return cleanRecord;

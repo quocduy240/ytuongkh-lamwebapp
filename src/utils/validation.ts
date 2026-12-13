@@ -73,8 +73,11 @@ export function validateStep2(data: IdeaFormData, lang: Language = 'vi'): Valida
   return errors;
 }
 
-export function validateStep3(data: IdeaFormData, lang: Language = 'vi'): ValidationErrors {
-  const errors: ValidationErrors = {};
+function validateRequiredContact(
+  data: IdeaFormData,
+  lang: Language = 'vi'
+): Pick<ValidationErrors, 'fullName' | 'phoneZalo'> {
+  const errors: Pick<ValidationErrors, 'fullName' | 'phoneZalo'> = {};
   const isEn = lang === 'en';
 
   if (!data.fullName.trim()) {
@@ -107,6 +110,15 @@ export function validateStep3(data: IdeaFormData, lang: Language = 'vi'): Valida
       : 'Số điện thoại chưa đúng định dạng (ví dụ: 0908 123 456).';
   }
 
+  return errors;
+}
+
+export function validateStep3(data: IdeaFormData, lang: Language = 'vi'): ValidationErrors {
+  const errors: ValidationErrors = {
+    ...validateRequiredContact(data, lang),
+  };
+  const isEn = lang === 'en';
+
   const trimmedEmail = data.email.trim();
   if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
     errors.email = isEn
@@ -115,6 +127,26 @@ export function validateStep3(data: IdeaFormData, lang: Language = 'vi'): Valida
   }
 
   return errors;
+}
+
+export function validateQuickIntake(data: IdeaFormData, lang: Language = 'vi'): ValidationErrors {
+  const errors: ValidationErrors = {};
+  const isEn = lang === 'en';
+
+  if (!data.websiteType) {
+    errors.websiteType = isEn
+      ? 'Please pick what you need (or choose "Not sure, advise me").'
+      : 'Vui lòng chọn nhu cầu của bạn (hoặc chọn "Chưa rõ, nhờ tư vấn").';
+  }
+
+  Object.assign(errors, validateRequiredContact(data, lang));
+  return errors;
+}
+
+export function validatePartialIntake(data: IdeaFormData, lang: Language = 'vi'): ValidationErrors {
+  return {
+    ...validateRequiredContact(data, lang),
+  };
 }
 
 export function hasErrors(errors: ValidationErrors): boolean {

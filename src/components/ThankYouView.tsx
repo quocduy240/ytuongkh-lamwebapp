@@ -249,6 +249,47 @@ export function ThankYouView({
         </p>
       </div>
 
+      {/* Optional Brief Enrichment Card for Quick / Partial Submissions */}
+      {/* TODO(intake-enrichment): Add token-scoped PATCH endpoint to append optional brief fields onto an existing quick/partial submission without overwriting unauthenticated records. */}
+      {(record.intakeMode === 'quick' || record.intakeMode === 'partial') && (
+        <section className="no-print rounded-xl border border-sky-200 bg-sky-50/70 p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-sky-800">
+                {isEn ? 'OPTIONAL DETAIL BOOST' : 'TÙY CHỌN MỞ RỘNG'}
+              </p>
+              <h3 className="mt-1 font-display text-sm sm:text-base font-bold text-[#0B192C]">
+                {isEn
+                  ? 'Add more details for a closer Demo (optional)'
+                  : 'Bổ sung chi tiết để Demo sát ý hơn (không bắt buộc)'}
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                {isEn
+                  ? `Want to send your logo, reference websites, or preferred colors? Drop them on Zalo with code ${requestCode} and our designer will attach them right into your Demo.`
+                  : `Nếu có sẵn logo, link web mẫu yêu thích hoặc màu thương hiệu, bạn có thể gửi nhanh qua Zalo kèm mã ${requestCode} để thiết kế dựng Demo sát ý ngay lần đầu.`}
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <a
+                href={zaloDirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  trackContactZaloClick('thank_you', lang);
+                  void handleCopyZaloMessage();
+                }}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-[#0068FF] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0057D9] transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{isEn ? 'Send extras via Zalo' : 'Bổ sung qua Zalo'}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Phase 2.3: Live 24–48h Demo Progress Tracking Link Card */}
       {record.portalAccessToken && publicTrackingUrl && (
         <section className="no-print rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-5">

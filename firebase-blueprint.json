@@ -99,6 +99,8 @@
         "piiEncrypted": { "type": "boolean" },
         "encryptedPii": { "type": "object" },
         "aiTriageSummary": { "type": "string", "maxLength": 600 },
+        "intakeMode": { "type": "string", "enum": ["quick", "partial", "full"], "maxLength": 16 },
+        "lastStep": { "type": "integer", "minimum": 1, "maximum": 3 },
         "workflowMeta": { "type": "object" },
         "studioPack": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" },

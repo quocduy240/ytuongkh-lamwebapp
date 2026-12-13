@@ -20,6 +20,7 @@ import { AI_AUTOMATION_SUBTASKS } from '../data/defaultConfig';
 import {
   DemoStyleId,
   DomainStatus,
+  FormStep,
   IdeaFormData,
   UploadedAsset,
   ValidationErrors,
@@ -27,6 +28,7 @@ import {
 import { compressImage, uploadCompressedImageToR2 } from '../utils/imageCompressor';
 import { computeInstantPackageEstimate } from '../utils/packageEstimator';
 import { InfoTooltip } from './InfoTooltip';
+import { PartialIntakeSaveCard } from './PartialIntakeSaveCard';
 
 interface Step2ExtendedInfoProps {
   data: IdeaFormData;
@@ -34,6 +36,14 @@ interface Step2ExtendedInfoProps {
   onChange: <K extends keyof IdeaFormData>(field: K, value: IdeaFormData[K]) => void;
   onPreviewDemo: (styleId: DemoStyleId) => void;
   onNotify: (msg: string) => void;
+  onSubmitPartial?: (step: FormStep) => void;
+  isSubmitting?: boolean;
+  submitError?: string | null;
+  cooldownRemainingMs?: number;
+  cooldownHours?: number;
+  honeypotValue?: string;
+  onHoneypotChange?: (val: string) => void;
+  onTurnstileToken?: (token: string) => void;
 }
 
 const RECOMMENDED_FEATURES_BY_TYPE: Record<string, string[]> = {
@@ -52,6 +62,14 @@ export function Step2ExtendedInfo({
   onChange,
   onPreviewDemo,
   onNotify,
+  onSubmitPartial,
+  isSubmitting = false,
+  submitError = null,
+  cooldownRemainingMs = 0,
+  cooldownHours = 24,
+  honeypotValue = '',
+  onHoneypotChange,
+  onTurnstileToken,
 }: Step2ExtendedInfoProps) {
   const { lang, t, catalog, siteSettings } = useAppContext();
   const isEn = lang === 'en';
@@ -1149,6 +1167,23 @@ export function Step2ExtendedInfo({
           </div>
         )}
       </section>
+
+      {onSubmitPartial && (
+        <PartialIntakeSaveCard
+          step={2}
+          data={data}
+          errors={errors}
+          isSubmitting={isSubmitting}
+          submitError={submitError}
+          cooldownRemainingMs={cooldownRemainingMs}
+          cooldownHours={cooldownHours}
+          honeypotValue={honeypotValue}
+          onHoneypotChange={onHoneypotChange || (() => {})}
+          onTurnstileToken={onTurnstileToken || (() => {})}
+          onChange={onChange}
+          onSubmitPartial={onSubmitPartial}
+        />
+      )}
     </div>
   );
 }

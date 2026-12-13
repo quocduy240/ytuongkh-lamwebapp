@@ -186,6 +186,8 @@ service cloud.firestore {
           'piiEncrypted',
           'encryptedPii',
           'aiTriageSummary',
+          'intakeMode',
+          'lastStep',
           'workflowMeta',
           'studioPack',
           'createdAt',
@@ -225,6 +227,8 @@ service cloud.firestore {
         && data.piiEncrypted is bool
         && data.encryptedPii is map
         && isBoundedString(data.aiTriageSummary, 0, 600)
+        && (!('intakeMode' in data) || data.intakeMode in ['quick', 'partial', 'full'])
+        && (!('lastStep' in data) || (data.lastStep is int && data.lastStep >= 1 && data.lastStep <= 3))
         && (!('workflowMeta' in data) || data.workflowMeta is map)
         && (!('studioPack' in data) || data.studioPack is map)
         && data.createdAt is timestamp

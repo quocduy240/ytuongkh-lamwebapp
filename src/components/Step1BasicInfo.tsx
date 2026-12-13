@@ -10,10 +10,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { DemoStyleId, IdeaFormData, ValidationErrors } from '../types/ideaForm';
+import { DemoStyleId, FormStep, IdeaFormData, ValidationErrors } from '../types/ideaForm';
 import type { AiIntakeAutofillFields } from '../types/refinement';
 import { AiIntakeAutoFillBar } from './AiIntakeAutoFillBar';
 import { InfoTooltip } from './InfoTooltip';
+import { PartialIntakeSaveCard } from './PartialIntakeSaveCard';
 import { WebsiteTypeVisualSelector } from './WebsiteTypeVisualSelector';
 
 interface Step1BasicInfoProps {
@@ -25,6 +26,14 @@ interface Step1BasicInfoProps {
   onAiAutofill?: (fields: AiIntakeAutofillFields, summary: string) => void;
   onUndoAiAutofill?: () => void;
   canUndoAiAutofill?: boolean;
+  onSubmitPartial?: (step: FormStep) => void;
+  isSubmitting?: boolean;
+  submitError?: string | null;
+  cooldownRemainingMs?: number;
+  cooldownHours?: number;
+  honeypotValue?: string;
+  onHoneypotChange?: (val: string) => void;
+  onTurnstileToken?: (token: string) => void;
 }
 
 interface QuickStartPreset {
@@ -95,6 +104,14 @@ export function Step1BasicInfo({
   onAiAutofill,
   onUndoAiAutofill,
   canUndoAiAutofill = false,
+  onSubmitPartial,
+  isSubmitting = false,
+  submitError = null,
+  cooldownRemainingMs = 0,
+  cooldownHours = 24,
+  honeypotValue = '',
+  onHoneypotChange,
+  onTurnstileToken,
 }: Step1BasicInfoProps) {
   const { lang, t, catalog, siteSettings } = useAppContext();
   const isEn = lang === 'en';
@@ -545,6 +562,23 @@ export function Step1BasicInfo({
           </div>
         </div>
       </div>
+
+      {onSubmitPartial && (
+        <PartialIntakeSaveCard
+          step={1}
+          data={data}
+          errors={errors}
+          isSubmitting={isSubmitting}
+          submitError={submitError}
+          cooldownRemainingMs={cooldownRemainingMs}
+          cooldownHours={cooldownHours}
+          honeypotValue={honeypotValue}
+          onHoneypotChange={onHoneypotChange || (() => {})}
+          onTurnstileToken={onTurnstileToken || (() => {})}
+          onChange={onChange}
+          onSubmitPartial={onSubmitPartial}
+        />
+      )}
     </div>
   );
 }

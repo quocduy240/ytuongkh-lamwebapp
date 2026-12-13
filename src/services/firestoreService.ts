@@ -26,7 +26,9 @@ import {
   DemoFeedbackRecord,
   DemoSiteRecord,
   EncryptedPiiEnvelope,
+  FormStep,
   IdeaFormData,
+  IntakeMode,
   Language,
   PublicPlaybookConfig,
   PublicSiteSettings,
@@ -277,11 +279,20 @@ export function subscribeSubmissions(
               }
             : undefined;
 
+        const intakeMode: IntakeMode =
+          d.intakeMode === 'quick' || d.intakeMode === 'partial' || d.intakeMode === 'full'
+            ? d.intakeMode
+            : 'full';
+        const lastStep: FormStep | undefined =
+          d.lastStep === 1 || d.lastStep === 2 || d.lastStep === 3 ? d.lastStep : undefined;
+
         return {
           id: docSnap.id,
           requestCode,
           submittedLanguage,
           status,
+          intakeMode,
+          ...(lastStep ? { lastStep } : {}),
           submittedAt: timestampToIso(d.createdAt),
           updatedAt: timestampToIso(d.updatedAt),
           formData,
@@ -391,6 +402,10 @@ export async function createSubmissionInFirestore(
     storagePhoneZalo: string;
     storageEmail: string;
     encryptedPii: EncryptedPiiEnvelope;
+  },
+  intakeMeta?: {
+    intakeMode?: IntakeMode;
+    lastStep?: FormStep;
   }
 ): Promise<string> {
   const safeDocId = `${requestCode.replace(/[^a-zA-Z0-9_-]/g, '')}_${Date.now()}`;
@@ -440,18 +455,41 @@ export async function createSubmissionInFirestore(
     ? formData.contactChannel
     : 'zalo';
 
+  const safeIntakeMode: IntakeMode =
+    intakeMeta?.intakeMode === 'quick' ||
+    intakeMeta?.intakeMode === 'partial' ||
+    intakeMeta?.intakeMode === 'full'
+      ? intakeMeta.intakeMode
+      : 'full';
+  const safeLastStep: FormStep | undefined =
+    intakeMeta?.lastStep === 1 || intakeMeta?.lastStep === 2 || intakeMeta?.lastStep === 3
+      ? intakeMeta.lastStep
+      : undefined;
+
+  const safeFullName = clampString(formData.fullName, 120);
+  const safeBrandName =
+    clampString(formData.brandName, 160) ||
+    safeFullName ||
+    (submittedLanguage === 'en' ? 'New Client' : 'Khách hàng mới');
+  const safeWebsiteType = clampString(formData.websiteType, 64) || 'unsure';
+  const safeIndustry =
+    clampString(formData.industry, 160) ||
+    (submittedLanguage === 'en' ? 'Not specified / Need advice' : 'Chưa rõ / Nhờ tư vấn');
+
   const payload = {
     requestCode: clampString(requestCode.toUpperCase(), 32),
     submittedLanguage,
     status: 'new',
-    fullName: clampString(formData.fullName, 120),
+    intakeMode: safeIntakeMode,
+    ...(safeLastStep ? { lastStep: safeLastStep } : {}),
+    fullName: safeFullName,
     contactChannel: safeChannel,
     phoneZalo: storagePhone.length >= 3 ? storagePhone : '000***000',
     email: storageEmail,
-    brandName: clampString(formData.brandName, 160),
-    websiteType: clampString(formData.websiteType, 64),
+    brandName: safeBrandName,
+    websiteType: safeWebsiteType,
     templateReferenceUrl: clampString(formData.templateReferenceUrl, 500),
-    industry: clampString(formData.industry, 160),
+    industry: safeIndustry,
     primaryGoal: clampString(formData.primaryGoal, 160),
     primaryGoalDetail: clampString(formData.primaryGoalDetail, 1000),
     businessSummary: clampString(formData.businessSummary, 2500),
@@ -485,6 +523,8 @@ export async function createSubmissionInFirestore(
     requestCode: payload.requestCode,
     submittedLanguage,
     status: 'new',
+    intakeMode: safeIntakeMode,
+    ...(safeLastStep ? { lastStep: safeLastStep } : {}),
     submittedAt: nowIso,
     updatedAt: nowIso,
     brandName: payload.brandName,
