@@ -24,6 +24,7 @@ import { DEFAULT_SITE_SETTINGS } from '../../data/defaultConfig';
 import { DEFAULT_FRONTEND_CMS_CONFIG } from '../../data/frontendCmsDefaults';
 import { syncSeasonalConfigToEdge } from '../../services/edgeApiService';
 import { saveAdminSettingsDoc, savePublicConfigDoc } from '../../services/firestoreService';
+import { isValidZaloNumber } from '../../utils/packageEstimator';
 import { FrontendCmsEditorPanel } from './FrontendCmsEditorPanel';
 import {
   AdminIntegrationsSettings,
@@ -415,8 +416,20 @@ export function AdminConfigTab({ onNotify }: AdminConfigTabProps) {
               type="text"
               value={draftPublic.contactZalo}
               onChange={(e) => setDraftPublic({ ...draftPublic, contactZalo: e.target.value })}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0B192C] tabular-nums"
+              aria-invalid={!isValidZaloNumber(draftPublic.contactZalo)}
+              className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-[#0B192C] tabular-nums ${
+                !isValidZaloNumber(draftPublic.contactZalo)
+                  ? 'border-[#C8102E] bg-[#C8102E]/[0.03]'
+                  : 'border-slate-300'
+              }`}
             />
+            {!isValidZaloNumber(draftPublic.contactZalo) && (
+              <p role="alert" className="mt-1.5 text-xs font-semibold text-[#C8102E]">
+                {isEn
+                  ? 'Real Zalo number not configured (public Zalo buttons are hidden).'
+                  : 'Chưa cấu hình số Zalo thật (nút Zalo trên trang chủ đang tạm ẩn).'}
+              </p>
+            )}
           </div>
 
           <div>

@@ -21,6 +21,7 @@ import { APP_DOMAIN, ProjectIdentity, SubmittedRecord } from '../types/ideaForm'
 import {
   buildZaloFastTrackMessage,
   computeInstantPackageEstimate,
+  isValidZaloNumber,
   normalizeZaloDirectUrl,
 } from '../utils/packageEstimator';
 import {
@@ -104,9 +105,13 @@ export function ThankYouView({
     () => computeInstantPackageEstimate(formData, lang),
     [formData, lang]
   );
-  const zaloDirectUrl = useMemo(
-    () => normalizeZaloDirectUrl(siteSettings.contactZalo),
+  const hasValidZalo = useMemo(
+    () => isValidZaloNumber(siteSettings.contactZalo),
     [siteSettings.contactZalo]
+  );
+  const zaloDirectUrl = useMemo(
+    () => (hasValidZalo ? normalizeZaloDirectUrl(siteSettings.contactZalo) : ''),
+    [hasValidZalo, siteSettings.contactZalo]
   );
   const zaloFastTrackText = useMemo(
     () => buildZaloFastTrackMessage(record, estimate, lang),
@@ -351,86 +356,88 @@ export function ThankYouView({
       )}
 
       {/* High-Conversion Studio Fast-Track Zalo Card */}
-      <section className="no-print overflow-hidden rounded-xl border border-[#0B192C]/15 bg-[#0B192C] text-white">
-        <div className="grid grid-cols-1 divide-y divide-white/10 md:grid-cols-12 md:divide-y-0 md:divide-x">
-          <div className="p-5 sm:p-6 md:col-span-7 space-y-2.5">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-300">
-              {isEn ? 'PRIORITY STUDIO FAST-TRACK' : 'CHỐT LỊCH ƯU TIÊN TRỰC TIẾP'}
-            </p>
-            <h3 className="font-display text-lg font-bold tracking-tight text-white">
-              {isEn
-                ? 'Want your complimentary Demo even faster?'
-                : 'Nhận bản Demo tương tác sớm hơn qua Zalo Studio'}
-            </h3>
-            <p className="text-xs leading-relaxed text-slate-300">
-              {isEn
-                ? 'Click below to auto-copy your formatted brief code and open Zalo directly with our lead architect — zero need to re-explain your requirements.'
-                : 'Bấm nút bên cạnh để tự động sao chép mã hồ sơ & tóm tắt gói dự kiến, sau đó mở thẳng Zalo trao đổi 1-1 với người thiết kế chính — không cần trình bày lại từ đầu.'}
-            </p>
+      {hasValidZalo && (
+        <section className="no-print overflow-hidden rounded-xl border border-[#0B192C]/15 bg-[#0B192C] text-white">
+          <div className="grid grid-cols-1 divide-y divide-white/10 md:grid-cols-12 md:divide-y-0 md:divide-x">
+            <div className="p-5 sm:p-6 md:col-span-7 space-y-2.5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-slate-300">
+                {isEn ? 'PRIORITY STUDIO FAST-TRACK' : 'CHỐT LỊCH ƯU TIÊN TRỰC TIẾP'}
+              </p>
+              <h3 className="font-display text-lg font-bold tracking-tight text-white">
+                {isEn
+                  ? 'Want your complimentary Demo even faster?'
+                  : 'Nhận bản Demo tương tác sớm hơn qua Zalo Studio'}
+              </h3>
+              <p className="text-xs leading-relaxed text-slate-300">
+                {isEn
+                  ? 'Click below to auto-copy your formatted brief code and open Zalo directly with our lead architect — zero need to re-explain your requirements.'
+                  : 'Bấm nút bên cạnh để tự động sao chép mã hồ sơ & tóm tắt gói dự kiến, sau đó mở thẳng Zalo trao đổi 1-1 với người thiết kế chính — không cần trình bày lại từ đầu.'}
+              </p>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-300 tabular-nums">
-              <span>
-                {isEn ? 'Estimated tier:' : 'Gói dự kiến:'}{' '}
-                <strong className="font-semibold text-white">{estimate.tierName}</strong>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {isEn ? 'Demo ETA:' : 'Mốc Demo:'}{' '}
-                <strong className="font-semibold text-white">{estimate.demoEtaLabel}</strong>
-              </span>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-300 tabular-nums">
+                <span>
+                  {isEn ? 'Estimated tier:' : 'Gói dự kiến:'}{' '}
+                  <strong className="font-semibold text-white">{estimate.tierName}</strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {isEn ? 'Demo ETA:' : 'Mốc Demo:'}{' '}
+                  <strong className="font-semibold text-white">{estimate.demoEtaLabel}</strong>
+                </span>
+              </div>
+            </div>
+
+            <div className="p-5 sm:p-6 md:col-span-5 flex flex-col justify-center gap-2.5 bg-white/[0.03]">
+              <a
+                href={zaloDirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  trackContactZaloClick('thank_you', lang);
+                  void handleCopyZaloMessage();
+                }}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#A50D26] active:scale-[0.99] whitespace-nowrap"
+              >
+                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {isEn ? 'Fast-Track via Zalo Now' : 'Nhắn Zalo ưu tiên ngay'}
+                </span>
+                <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </a>
+
+              <button
+                type="button"
+                onClick={() => void handleCopyZaloMessage()}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors"
+              >
+                {copiedZaloMsg ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <span className="truncate">
+                      {isEn
+                        ? 'Copied brief summary — paste into Zalo!'
+                        : 'Đã chép mã hồ sơ — chỉ cần dán vào Zalo!'}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {isEn
+                        ? `Copy brief summary (${requestCode})`
+                        : `Sao chép tóm tắt gửi Zalo (${requestCode})`}
+                    </span>
+                  </>
+                )}
+              </button>
+
+              <p className="text-center text-[11px] text-slate-400 tabular-nums">
+                Zalo Studio: <strong className="text-slate-200">{siteSettings.contactZalo}</strong>
+              </p>
             </div>
           </div>
-
-          <div className="p-5 sm:p-6 md:col-span-5 flex flex-col justify-center gap-2.5 bg-white/[0.03]">
-            <a
-              href={zaloDirectUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
-                trackContactZaloClick('thank_you', lang);
-                void handleCopyZaloMessage();
-              }}
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#A50D26] active:scale-[0.99] whitespace-nowrap"
-            >
-              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {isEn ? 'Fast-Track via Zalo Now' : 'Nhắn Zalo ưu tiên ngay'}
-              </span>
-              <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </a>
-
-            <button
-              type="button"
-              onClick={() => void handleCopyZaloMessage()}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors"
-            >
-              {copiedZaloMsg ? (
-                <>
-                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                  <span className="truncate">
-                    {isEn
-                      ? 'Copied brief summary — paste into Zalo!'
-                      : 'Đã chép mã hồ sơ — chỉ cần dán vào Zalo!'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">
-                    {isEn
-                      ? `Copy brief summary (${requestCode})`
-                      : `Sao chép tóm tắt gửi Zalo (${requestCode})`}
-                  </span>
-                </>
-              )}
-            </button>
-
-            <p className="text-center text-[11px] text-slate-400 tabular-nums">
-              Zalo Studio: <strong className="text-slate-200">{siteSettings.contactZalo}</strong>
-            </p>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Layer 1 Anti-Spam & Priority Verification Card */}
       {showVerificationCard && (

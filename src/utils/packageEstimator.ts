@@ -173,6 +173,13 @@ export function computeInstantPackageEstimate(
   };
 }
 
+export const PLACEHOLDER_ZALO_DIGITS = '0908000000';
+
+export function isValidZaloNumber(contactZalo?: string | null): boolean {
+  const digits = (contactZalo || '').replace(/\D/g, '');
+  return digits.length >= 9 && digits !== PLACEHOLDER_ZALO_DIGITS;
+}
+
 export function normalizeZaloDirectUrl(contactZalo: string): string {
   const digits = (contactZalo || '').replace(/\D/g, '');
   if (!digits) return 'https://zalo.me/';

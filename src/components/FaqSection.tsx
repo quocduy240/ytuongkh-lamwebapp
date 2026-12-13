@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, MessageCircle } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { trackContactZaloClick } from '../services/analyticsService';
-import { normalizeZaloDirectUrl } from '../utils/packageEstimator';
+import { isValidZaloNumber, normalizeZaloDirectUrl } from '../utils/packageEstimator';
 
 export function FaqSection() {
   const { lang, t, siteSettings } = useAppContext();
@@ -22,7 +22,7 @@ export function FaqSection() {
   if (answeredFaqs.length === 0) return null;
 
   const activeOpenId = openFaqId === null ? answeredFaqs[0]?.id ?? null : openFaqId;
-  const zaloUrl = siteSettings.contactZalo?.trim()
+  const zaloUrl = isValidZaloNumber(siteSettings.contactZalo)
     ? normalizeZaloDirectUrl(siteSettings.contactZalo)
     : '';
 

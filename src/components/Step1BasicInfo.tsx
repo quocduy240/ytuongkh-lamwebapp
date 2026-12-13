@@ -354,13 +354,25 @@ export function Step1BasicInfo({
       </div>
 
       {/* Section 2: Website / Webapp Type */}
-      <div id="websiteTypeGroup" data-field="websiteType" tabIndex={-1} className="focus:outline-none">
+      <div
+        id="websiteTypeGroup"
+        data-field="websiteType"
+        tabIndex={-1}
+        aria-describedby={errors.websiteType ? 'websiteType-error' : undefined}
+        className="focus:outline-none"
+      >
         <div className="flex items-center gap-2 pb-3.5 border-b border-slate-200">
           <h2 className="font-display text-lg font-bold text-[#0B192C] sm:text-xl">
             {t.step1.sec2Title} <span className="text-[#C8102E]">*</span>
           </h2>
           <InfoTooltip guideKey="websiteType" />
         </div>
+
+        {errors.websiteType && (
+          <p id="websiteType-error" role="alert" className="mt-2.5 text-xs font-medium text-[#C8102E]">
+            {errors.websiteType}
+          </p>
+        )}
 
         <WebsiteTypeVisualSelector
           types={activeWebsiteTypes}
@@ -411,12 +423,6 @@ export function Step1BasicInfo({
               </p>
             )}
           </div>
-        )}
-
-        {errors.websiteType && (
-          <p role="alert" className="mt-2 text-xs font-medium text-[#C8102E]">
-            {errors.websiteType}
-          </p>
         )}
       </div>
 

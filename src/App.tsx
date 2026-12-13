@@ -612,8 +612,8 @@ export default function App() {
         }
       },
       {
-        threshold: 0.15,
-        rootMargin: '0px 0px -20% 0px',
+        threshold: 0,
+        rootMargin: '-35% 0px -35% 0px',
       }
     );
     observer.observe(el);
@@ -2296,7 +2296,11 @@ export default function App() {
                   role="alert"
                   className="mb-6 rounded-xl border border-[#C8102E]/30 bg-[#C8102E]/[0.05] px-4 py-3 text-sm font-medium text-[#C8102E]"
                 >
-                  {t.formCard.validationBanner}
+                  {intakeMode === 'quick'
+                    ? lang === 'en'
+                      ? 'Please complete the fields marked in red to send your request.'
+                      : 'Vui lòng hoàn thiện các mục đánh dấu đỏ để gửi yêu cầu.'
+                    : t.formCard.validationBanner}
                 </div>
               )}
 
@@ -2759,7 +2763,11 @@ export default function App() {
 
       {/* Floating Zalo / Call Contact Buttons (hidden while DemoShowcaseModal or PlaybookDrawer is open) */}
       {!modalDemoStyle && !isPlaybookOpen && (
-        <FloatingContactButtons hasMobileBottomBar={!submittedRecord} lang={lang} />
+        <FloatingContactButtons
+          hasMobileBottomBar={!submittedRecord}
+          isFormInView={isFormInView}
+          lang={lang}
+        />
       )}
 
       {/* Non-overlapping Responsive Toast Notification (Full-width balanced on Mobile, Top-Right on Desktop) */}

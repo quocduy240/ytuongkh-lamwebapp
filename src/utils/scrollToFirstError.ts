@@ -5,7 +5,7 @@ type ValidationErrorKey = keyof ValidationErrors;
 const STEP_FIELD_ORDER: Record<FormStep, ValidationErrorKey[]> = {
   1: ['brandName', 'websiteType', 'templateReferenceUrl', 'industry'],
   2: ['referenceLinks', 'existingDomain'],
-  3: ['fullName', 'email', 'phoneZalo'],
+  3: ['fullName', 'phoneZalo', 'email'],
 };
 
 const ALL_FIELD_ORDER: ValidationErrorKey[] = [
@@ -16,8 +16,8 @@ const ALL_FIELD_ORDER: ValidationErrorKey[] = [
   'referenceLinks',
   'existingDomain',
   'fullName',
-  'email',
   'phoneZalo',
+  'email',
 ];
 
 function hasErrorForKey(errors: ValidationErrors, key: ValidationErrorKey): boolean {
@@ -74,7 +74,21 @@ export function scrollToFirstError(
       return;
     }
 
-    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scrollBehavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
+    const rect = targetEl.getBoundingClientRect();
+    if (rect.height > window.innerHeight * 0.6) {
+      const headerEl = document.querySelector<HTMLElement>('header');
+      const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 64;
+      const top = Math.max(0, window.scrollY + rect.top - headerHeight - 12);
+      window.scrollTo({ top, behavior: scrollBehavior });
+    } else {
+      targetEl.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
+    }
 
     if (firstKey === 'referenceLinks' && errors.referenceLinks) {
       const firstBrokenLinkId = Object.keys(errors.referenceLinks)[0];

@@ -448,7 +448,7 @@ export function Step3ReviewConfirm({
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-4 space-y-4">
           <div data-field="fullName">
             <label htmlFor="fullName" className="block text-sm font-semibold text-[#0B192C]">
               {t.step1.fullNameLabel} <span className="text-[#C8102E]">*</span>
@@ -484,50 +484,7 @@ export function Step3ReviewConfirm({
             )}
           </div>
 
-          <div data-field="email">
-            <label htmlFor="email" className="block text-sm font-semibold text-[#0B192C]">
-              {t.step1.emailLabel}{' '}
-              <span className="font-normal text-slate-400">{t.step1.optionalTag}</span>
-            </label>
-            <div className="relative mt-1.5">
-              <input
-                id="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                value={data.email}
-                onChange={(e) => onChange('email', e.target.value)}
-                placeholder={t.step1.emailPh}
-                aria-invalid={Boolean(errors.email)}
-                className={`block min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 pr-9 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 transition-colors focus:border-[#0B192C] focus:outline-none ${
-                  errors.email
-                    ? 'border-[#C8102E] bg-red-50/30'
-                    : isEmailValid
-                      ? 'border-emerald-500/60'
-                      : 'border-slate-300'
-                }`}
-              />
-              {isEmailValid && (
-                <CheckCircle2
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-            {errors.email ? (
-              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
-                {errors.email}
-              </p>
-            ) : (
-              <p className="mt-1.5 text-[11px] text-slate-500">
-                {isEn
-                  ? 'Add email to receive your tracking link'
-                  : 'Thêm email để nhận link theo dõi tiến độ'}
-              </p>
-            )}
-          </div>
-
-          <div data-field="phoneZalo" className="sm:col-span-2">
+          <div data-field="phoneZalo">
             <label htmlFor="phoneZalo" className="block text-sm font-semibold text-[#0B192C]">
               {t.step1.phoneLabel} <span className="text-[#C8102E]">*</span>
             </label>
@@ -591,6 +548,49 @@ export function Step3ReviewConfirm({
             {errors.phoneZalo && (
               <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
                 {errors.phoneZalo}
+              </p>
+            )}
+          </div>
+
+          <div data-field="email">
+            <label htmlFor="email" className="block text-sm font-semibold text-[#0B192C]">
+              {t.step1.emailLabel}{' '}
+              <span className="font-normal text-slate-400">{t.step1.optionalTag}</span>
+            </label>
+            <div className="relative mt-1.5">
+              <input
+                id="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={data.email}
+                onChange={(e) => onChange('email', e.target.value)}
+                placeholder={t.step1.emailPh}
+                aria-invalid={Boolean(errors.email)}
+                className={`block min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 pr-9 text-base sm:text-sm text-[#0B192C] placeholder:text-slate-400 transition-colors focus:border-[#0B192C] focus:outline-none ${
+                  errors.email
+                    ? 'border-[#C8102E] bg-red-50/30'
+                    : isEmailValid
+                      ? 'border-emerald-500/60'
+                      : 'border-slate-300'
+                }`}
+              />
+              {isEmailValid && (
+                <CheckCircle2
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+            {errors.email ? (
+              <p role="alert" className="mt-1.5 text-xs font-medium text-[#C8102E]">
+                {errors.email}
+              </p>
+            ) : (
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                {isEn
+                  ? 'Add email to receive your tracking link'
+                  : 'Thêm email để nhận link theo dõi tiến độ'}
               </p>
             )}
           </div>
