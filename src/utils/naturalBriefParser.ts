@@ -44,6 +44,24 @@ const LIGHTWEIGHT_PACK_META: readonly LightweightPackMeta[] = [
   { slug: 'tiec-cuoi-su-kien', vi: 'Tiệc cưới & Sự kiện', en: 'Wedding & Events', suggestedWebsiteType: 'landing_page' },
   { slug: 'nong-san-thuc-duong', vi: 'Nông sản & Thực dưỡng', en: 'Organic & Macrobiotic Store', suggestedWebsiteType: 'ecommerce' },
   { slug: 'organic-store', vi: 'Cửa hàng thực phẩm sạch', en: 'Fresh Organic Market', suggestedWebsiteType: 'ecommerce' },
+  { slug: 'bat-dong-san', vi: 'Bất động sản & Dự án', en: 'Real Estate & Developments', suggestedWebsiteType: 'company_profile' },
+  { slug: 'khach-san-homestay', vi: 'Khách sạn & Homestay', en: 'Hotel & Boutique Homestay', suggestedWebsiteType: 'booking_service' },
+  { slug: 'du-lich-tour', vi: 'Du lịch & Tour trọn gói', en: 'Travel Agency & Tours', suggestedWebsiteType: 'booking_service' },
+  { slug: 'thu-y-petshop', vi: 'Thú y, Spa & Petshop', en: 'Vet Clinic & Pet Shop', suggestedWebsiteType: 'booking_service' },
+  { slug: 'salon-toc-barber', vi: 'Salon Tóc & Barber Shop', en: 'Hair Salon & Barber', suggestedWebsiteType: 'nail_spa' },
+  { slug: 'thoi-trang-localbrand', vi: 'Thời trang & Local Brand', en: 'Fashion & Local Brand', suggestedWebsiteType: 'ecommerce' },
+  { slug: 'my-pham-skincare', vi: 'Mỹ phẩm & Skincare', en: 'Cosmetics & Skincare', suggestedWebsiteType: 'ecommerce' },
+  { slug: 'nha-thuoc-tpcn', vi: 'Nhà thuốc & TPCN', en: 'Pharmacy & Supplements', suggestedWebsiteType: 'ecommerce' },
+  { slug: 'vat-lieu-xay-dung', vi: 'Vật liệu xây dựng & Vệ sinh', en: 'Building Materials', suggestedWebsiteType: 'ecommerce' },
+  { slug: 'dien-lanh-sua-chua', vi: 'Điện lạnh & Sửa chữa tại nhà', en: 'HVAC & Home Repair', suggestedWebsiteType: 'booking_service' },
+  { slug: 'van-tai-logistics', vi: 'Vận tải & Logistics', en: 'Freight & Logistics', suggestedWebsiteType: 'company_profile' },
+  { slug: 'in-an-bao-bi', vi: 'In ấn & Bao bì', en: 'Printing & Packaging', suggestedWebsiteType: 'company_profile' },
+  { slug: 'studio-chup-anh', vi: 'Studio Chụp ảnh & Quay phim', en: 'Photography & Film Studio', suggestedWebsiteType: 'booking_service' },
+  { slug: 'hoa-tuoi-qua-tang', vi: 'Hoa tươi & Quà tặng', en: 'Florist & Gift Shop', suggestedWebsiteType: 'ecommerce' },
+  { slug: 'nha-hang-lau-nuong', vi: 'Nhà hàng Lẩu nướng & BBQ', en: 'Hotpot & BBQ Restaurant', suggestedWebsiteType: 'booking_service' },
+  { slug: 'tiem-banh-kem', vi: 'Tiệm Bánh kem & Pastry', en: 'Artisan Cake Bakery', suggestedWebsiteType: 'ecommerce' },
+  { slug: 'trung-tam-ngoai-ngu', vi: 'Trung tâm Ngoại ngữ & IELTS', en: 'Language Center & IELTS', suggestedWebsiteType: 'booking_service' },
+  { slug: 'cong-ty-phan-mem-saas', vi: 'Công ty Phần mềm & SaaS', en: 'Software & SaaS Company', suggestedWebsiteType: 'custom_webapp' },
 ];
 
 const LIGHTWEIGHT_PACK_SUMMARIES: readonly DemoIndustryPackSummary[] = LIGHTWEIGHT_PACK_META.map(
@@ -183,7 +201,7 @@ const LEADING_PRONOUN_STRIP_REGEX =
   /^(?:mình|tôi|em|anh|chị|chúng\s+tôi|bên\s+mình|bên\s+em|bên\s+anh|bên\s+chị|hiện\s+tại|đang)\s+(?:đang\s+)?(?:mở|có|làm|kinh\s+doanh|muốn\s+làm\s+web\s+cho|cần\s+làm\s+web\s+cho|quản\s+lý|chủ\s+của|là\s+chủ)?\s*/i;
 
 const ENTITY_PREFIX_REGEX =
-  /\b(tiệm\s+nail|tiệm\s+bánh|tiệm|phòng\s+khám\s+nha\s+khoa|phòng\s+khám\s+đa\s+khoa|phòng\s+khám|nha\s+khoa|quán\s+cà\s+phê|quán\s+cafe|quán\s+trà\s+sữa|quán\s+ăn|quán|nhà\s+hàng\s+tiệc\s+cưới|nhà\s+hàng|cửa\s+hàng|trung\s+tâm\s+anh\s+ngữ|trung\s+tâm|học\s+viện|công\s+ty\s+luật|công\s+ty|văn\s+phòng\s+luật|văn\s+phòng|garage|gara|studio|spa|salon|phòng\s+tập|shop)\s+([^\d,.;!?]{2,55})/i;
+  /\b(tiệm\s+nail|tiệm\s+bánh\s+kem|tiệm\s+bánh|tiệm\s+hoa|tiệm\s+tóc|tiệm|phòng\s+khám\s+nha\s+khoa|phòng\s+khám\s+đa\s+khoa|phòng\s+khám\s+thú\s+y|phòng\s+khám|bệnh\s+viện\s+thú\s+y|nha\s+khoa|nhà\s+thuốc|quán\s+cà\s+phê|quán\s+cafe|quán\s+trà\s+sữa|quán\s+lẩu\s+nướng|quán\s+nướng|quán\s+lẩu|quán\s+ăn|quán|nhà\s+hàng\s+tiệc\s+cưới|nhà\s+hàng\s+lẩu\s+nướng|nhà\s+hàng|khách\s+sạn|homestay|resort|cửa\s+hàng|tổng\s+kho|xưởng\s+in|trung\s+tâm\s+ngoại\s+ngữ|trung\s+tâm\s+anh\s+ngữ|trung\s+tâm|học\s+viện|công\s+ty\s+phần\s+mềm|công\s+ty\s+luật|công\s+ty\s+du\s+lịch|công\s+ty\s+vận\s+tải|công\s+ty|văn\s+phòng\s+luật|văn\s+phòng|điện\s+lạnh|sàn\s+bất\s+động\s+sản|bất\s+động\s+sản|garage|gara|studio|spa|salon\s+tóc|salon|barber|petshop|phòng\s+tập|shop\s+hoa|shop\s+thời\s+trang|shop\s+mỹ\s+phẩm|shop)\s+([^\d,.;!?]{2,55})/i;
 
 const EXPLICIT_NAME_REGEX =
   /\b(?:tên\s+là|tên|thương\s+hiệu|hiệu)\s+([^\d,.;!?]{2,55})/i;

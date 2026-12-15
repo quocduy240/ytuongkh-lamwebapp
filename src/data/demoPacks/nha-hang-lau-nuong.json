@@ -1,0 +1,395 @@
+{
+  "slug": "nha-hang-lau-nuong",
+  "industry": {
+    "vi": "Nhà hàng Lẩu nướng & Ẩm thực",
+    "en": "Hotpot, BBQ & Fine Dining Restaurant"
+  },
+  "brandName": "Bếp Khói & Lẩu Vương",
+  "tagline": {
+    "vi": "Nướng than hoa không khói & Lẩu collagen hầm 12 giờ — Xem thực đơn QR tại bàn & Đặt bàn giữ phòng VIP",
+    "en": "Smokeless charcoal BBQ & 12-hour collagen hotpot — Interactive QR menu & instant VIP table booking"
+  },
+  "recommendedThemes": [
+    "streetwear_bold",
+    "luxury_premium",
+    "friendly_creative"
+  ],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Thực đơn QR gọi món theo nhóm & tính tạm bill ngay trên điện thoại",
+    "Đặt bàn online chọn khu vực phòng VIP / nhóm đông liên hoan",
+    "Combo Buffet & A-la-carte hiển thị rõ giá công khai",
+    "Ưu đãi đặt bàn trước tặng khay thịt thượng hạng hoặc bánh sinh nhật"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Nhà hàng Lẩu nướng, BBQ & Đặt bàn | DemoWeb0đ",
+      "en": "BBQ & Hotpot Restaurant Demo Website | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website nhà hàng lẩu nướng tích hợp thực đơn QR chọn món tạm tính và đặt bàn giữ chỗ online.",
+      "en": "BBQ & hotpot restaurant demo featuring interactive QR menu ordering and instant table reservations."
+    },
+    "ogImage": "/assets/demo/organic-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "bbq-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "Nướng Than Hoa Không Khói · Lẩu Hầm 12 Giờ · Phòng VIP 8–30 Khách",
+          "en": "Smokeless Charcoal BBQ · 12h Broth Hotpot · Private Dining Rooms"
+        },
+        "headline": {
+          "vi": "Thịt bò Mỹ cắt tươi mỗi ngày — Đặt bàn trước nhận ngay ưu đãi nhóm 15%",
+          "en": "Freshly hand-cut US prime beef — Reserve online for 15% group dining perks"
+        },
+        "subheadline": {
+          "vi": "Hệ thống hút khói âm bàn chuẩn Nhật không bám mùi quần áo, 4 vị nước lẩu đặc trưng và sốt chấm pha chế độc quyền. Phù hợp liên hoan công ty, sinh nhật và họp mặt gia đình.",
+          "en": "Japanese downdraft smokeless grills, 4 signature broths, and house-crafted dipping sauces for family dinners and corporate parties."
+        },
+        "primaryCta": {
+          "vi": "Đặt bàn giữ chỗ ngay",
+          "en": "Reserve a Table"
+        },
+        "secondaryCta": {
+          "vi": "Xem thực đơn & tính thử bill",
+          "en": "Explore Menu & Estimate Bill"
+        },
+        "imageUrl": "/assets/demo/organic-hero.webp",
+        "imageAlt": {
+          "vi": "Bàn tiệc lẩu nướng than hoa Bếp Khói & Lẩu Vương",
+          "en": "Signature charcoal BBQ and hotpot feast"
+        },
+        "highlights": [
+          {
+            "vi": "Đặt bàn nhóm 6+ tặng ngay tháp bò Wagyu",
+            "en": "Complimentary Wagyu platter for groups of 6+"
+          },
+          {
+            "vi": "Miễn phí trang trí bàn sinh nhật cơ bản",
+            "en": "Free basic birthday table decor"
+          },
+          {
+            "vi": "Phòng VIP cách âm miễn phí không phụ thu",
+            "en": "Private VIP rooms with zero room surcharge"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bbq-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "48+",
+            "label": {
+              "vi": "Món thịt nướng & hải sản tươi",
+              "en": "Grilled Cuts & Seafood"
+            }
+          },
+          {
+            "value": "12 giờ",
+            "label": {
+              "vi": "Hầm xương nước lẩu nguyên chất",
+              "en": "Slow-Simmered Broth"
+            }
+          },
+          {
+            "value": "6 phòng",
+            "label": {
+              "vi": "Phòng VIP tiệc công ty",
+              "en": "Private VIP Rooms"
+            }
+          },
+          {
+            "value": "4.8★",
+            "label": {
+              "vi": "Hơn 2.400 đánh giá thực khách",
+              "en": "2,400+ Diner Reviews"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bbq-menu",
+      "type": "qrMenu",
+      "variant": "mobile",
+      "data": {
+        "heading": {
+          "vi": "Thực đơn QR — Chọn món & xem tạm tính ngay",
+          "en": "Interactive QR Menu — Preview Your Feast"
+        },
+        "subheading": {
+          "vi": "Thử chọn set nướng, nồi lẩu và đồ uống để xem cách khách đặt món siêu nhanh tại bàn.",
+          "en": "Tap BBQ platters, hotpot broths, and drinks to test instant table ordering."
+        },
+        "tableLabel": {
+          "vi": "Bàn VIP 06 · Khu Sảnh Chính",
+          "en": "VIP Table 06 · Main Hall"
+        },
+        "zaloDisplay": "0938 456 789",
+        "callWaiterLabel": {
+          "vi": "Gọi nhân viên thay vỉ nướng",
+          "en": "Request Fresh Grill Grate"
+        },
+        "categories": [
+          {
+            "id": "thit-nuong",
+            "label": {
+              "vi": "Thịt nướng & Set BBQ",
+              "en": "Charcoal BBQ"
+            }
+          },
+          {
+            "id": "lau-dac-biet",
+            "label": {
+              "vi": "Nồi Lẩu 2 Ngăn",
+              "en": "Dual Hotpot"
+            }
+          },
+          {
+            "id": "hai-san-mon-phu",
+            "label": {
+              "vi": "Hải sản & Đồ uống",
+              "en": "Seafood & Drinks"
+            }
+          }
+        ],
+        "items": [
+          {
+            "id": "set-bo-my-4-nguoi",
+            "categoryId": "thit-nuong",
+            "name": {
+              "vi": "Combo Đại Tiệc Bò Mỹ Prime (4 người)",
+              "en": "US Prime Beef Feast Combo (4 Pax)"
+            },
+            "priceVnd": 790000,
+            "priceLabel": "790.000đ",
+            "description": {
+              "vi": "Dẻ sườn bò, ba chỉ cuốn nấm, lõi vai sốt tiêu đen & rau nấm ăn kèm.",
+              "en": "Short ribs, brisket rolls, black-pepper chuck eye & fresh greens."
+            },
+            "tag": {
+              "vi": "Best-Seller",
+              "en": "Best-Seller"
+            }
+          },
+          {
+            "id": "suon-hoang-de-wagyu",
+            "categoryId": "thit-nuong",
+            "name": {
+              "vi": "Sườn Hoàng Đế Wagyu ướp sốt trái cây (250g)",
+              "en": "Fruit-Marinated Wagyu King Rib (250g)"
+            },
+            "priceVnd": 365000,
+            "priceLabel": "365.000đ",
+            "description": {
+              "vi": "Vân mỡ cẩm thạch mềm tan, nướng trên than hoa thơm lừng.",
+              "en": "Rich marbling seared to juicy perfection over hot charcoal."
+            },
+            "tag": {
+              "vi": "Đầu bếp gợi ý",
+              "en": "Chef's Pick"
+            }
+          },
+          {
+            "id": "lau-2-ngan-collagen-tomyum",
+            "categoryId": "lau-dac-biet",
+            "name": {
+              "vi": "Lẩu 2 Ngăn: Collagen Xương Hầm & Tomyum Hải Sản",
+              "en": "Dual Hotpot: 12h Collagen & Seafood Tomyum"
+            },
+            "priceVnd": 420000,
+            "priceLabel": "420.000đ",
+            "description": {
+              "vi": "Đã kèm khay bò nhúng, tôm sú tươi, viên thả lẩu phô mai và nấm thập cẩm.",
+              "en": "Served with sliced beef, tiger prawns, cheese meatballs & mushrooms."
+            }
+          },
+          {
+            "id": "bach-tuoc-sot-cay",
+            "categoryId": "hai-san-mon-phu",
+            "name": {
+              "vi": "Bạch tuộc baby nướng sốt ớt xanh Nha Trang",
+              "en": "Chargrilled Baby Octopus with Green Chili Glaze"
+            },
+            "priceVnd": 185000,
+            "priceLabel": "185.000đ",
+            "description": {
+              "vi": "Giòn sần sật, thơm mùi lá chanh và muối ớt xanh giã tay.",
+              "en": "Crisp tender octopus glazed with zesty green chili lime sauce."
+            }
+          },
+          {
+            "id": "thap-bia-tuoi-3l",
+            "categoryId": "hai-san-mon-phu",
+            "name": {
+              "vi": "Tháp Trà Đào Cam Sả / Bia Tươi Thủ Công (2.5L)",
+              "en": "Craft Beer or Peach Lemongrass Pitcher (2.5L)"
+            },
+            "priceVnd": 220000,
+            "priceLabel": "220.000đ",
+            "description": {
+              "vi": "Ướp lạnh sâu giữ nhiệt suốt bữa tiệc cho nhóm 4–6 người.",
+              "en": "Chilled table tower ideal for groups of 4–6."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bbq-booking",
+      "type": "booking",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Đặt bàn giữ chỗ — Nhận ưu đãi nhóm & trang trí sinh nhật",
+          "en": "Reserve Your Table — Lock Group Perks"
+        },
+        "services": [
+          {
+            "id": "ban-2-4-nguoi",
+            "name": {
+              "vi": "Bàn tiêu chuẩn (2 – 4 khách)",
+              "en": "Standard Table (2 – 4 Guests)"
+            },
+            "price": "Miễn phí giữ chỗ",
+            "duration": "Sảnh chính"
+          },
+          {
+            "id": "ban-nhom-6-12",
+            "name": {
+              "vi": "Bàn nhóm họp mặt (6 – 12 khách · Tặng khay bò)",
+              "en": "Group Table (6 – 12 Guests · Bonus Beef Platter)"
+            },
+            "price": "Giảm 15% tổng bill",
+            "duration": "Ưu tiên vị trí đẹp"
+          },
+          {
+            "id": "phong-vip-tiec",
+            "name": {
+              "vi": "Phòng VIP liên hoan / Sinh nhật (12 – 30 khách)",
+              "en": "Private VIP Room (12 – 30 Guests)"
+            },
+            "price": "0đ phí phòng VIP",
+            "duration": "Hỗ trợ xuất VAT"
+          }
+        ],
+        "slots": [
+          "11:30",
+          "12:30",
+          "17:30",
+          "18:30",
+          "19:30",
+          "20:30"
+        ],
+        "daysAhead": 14,
+        "ctaLabel": {
+          "vi": "Xác nhận giữ bàn ngay",
+          "en": "Confirm Table Reservation"
+        }
+      }
+    },
+    {
+      "id": "bbq-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Thực khách nói về Bếp Khói & Lẩu Vương",
+          "en": "Guest Reviews"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Điểm cộng lớn nhất là hệ thống hút khói cực tốt, ăn nướng xong đi cà phê quần áo không bị ám mùi. Nhân viên chủ động thay vỉ rất nhanh.",
+              "en": "Top-notch smokeless ventilation—walked out smelling fresh after a full BBQ feast, with attentive staff swapping grates proactively."
+            },
+            "author": "Anh Hoàng Kiên",
+            "role": {
+              "vi": "Đặt tiệc công ty 18 người",
+              "en": "18-Guest Team Dinner"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Nước lẩu Collagen ngọt thanh tự nhiên, thịt bò cắt dày vừa ăn. Đặt bàn trên web trước được xếp sẵn phòng riêng cho gia đình có em bé.",
+              "en": "Rich naturally sweet collagen broth and thick-cut beef. Online reservation had our family VIP room ready on arrival."
+            },
+            "author": "Chị Ngọc Hân",
+            "role": {
+              "vi": "Thực khách cuối tuần",
+              "en": "Weekend Family Diner"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bbq-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Thông tin đặt bàn & tiệc nhóm",
+          "en": "Dining & Party FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Đặt phòng VIP cho công ty liên hoan có cần đặt cọc trước không?",
+              "en": "Is a deposit required for private VIP rooms?"
+            },
+            "answer": {
+              "vi": "Nhóm dưới 10 khách không cần cọc. Nhóm từ 12–30 khách đặt phòng VIP riêng vào tối Thứ 6 – Chủ nhật chỉ cần cọc nhẹ 500.000đ để giữ phòng và trừ thẳng vào hóa đơn.",
+              "en": "No deposit under 10 guests. Weekend VIP rooms for 12–30 guests take a 500k VND hold deducted straight from your bill."
+            }
+          },
+          {
+            "question": {
+              "vi": "Nhà hàng có bãi đậu xe ô tô và xuất hóa đơn VAT không?",
+              "en": "Is car parking available and do you issue VAT invoices?"
+            },
+            "answer": {
+              "vi": "Có hầm giữ xe ô tô miễn phí cho thực khách và xuất hóa đơn điện tử VAT ngay sau khi thanh toán.",
+              "en": "Yes, complimentary car parking and immediate electronic VAT invoicing are available."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bbq-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Địa chỉ & Hotline đặt bàn Bếp Khói & Lẩu Vương",
+          "en": "Location & Reservations"
+        },
+        "address": {
+          "vi": "268 Nguyễn Văn Cừ, Quận 5, TP. Hồ Chí Minh",
+          "en": "268 Nguyen Van Cu, District 5, HCMC"
+        },
+        "hours": {
+          "vi": "10:30 – 23:00 hằng ngày",
+          "en": "10:30 – 23:00 daily"
+        },
+        "phoneDisplay": "0938 456 789",
+        "zaloDisplay": "0938 456 789",
+        "ctaLabel": {
+          "vi": "Đặt bàn nhanh qua Zalo",
+          "en": "Book Table on Zalo"
+        }
+      }
+    }
+  ]
+}

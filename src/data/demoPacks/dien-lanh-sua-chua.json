@@ -1,0 +1,348 @@
+{
+  "slug": "dien-lanh-sua-chua",
+  "industry": {
+    "vi": "Điện lạnh & Sửa chữa tại nhà",
+    "en": "HVAC & Home Appliance Repair"
+  },
+  "brandName": "Điện Lạnh Bách Khoa 247",
+  "tagline": {
+    "vi": "Vệ sinh máy lạnh, sửa tủ lạnh, máy giặt tận nhà sau 30 phút — Bảng giá công khai, bảo hành điện tử 12 tháng",
+    "en": "30-minute on-site AC cleaning & appliance repair — Upfront price list & 12-month digital warranty"
+  },
+  "recommendedThemes": [
+    "minimal_modern",
+    "corporate_pro",
+    "tech_dark_pro"
+  ],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Đặt lịch thợ kỹ thuật đến tận nhà theo khung giờ mong muốn",
+    "Bảng giá vệ sinh, bơm gas & thay linh kiện công khai trước khi làm",
+    "Cam kết có mặt sau 30 phút khắp các quận nội thành",
+    "Bảo hành điện tử theo số điện thoại 6–12 tháng"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Điện lạnh & Sửa chữa tại nhà | DemoWeb0đ",
+      "en": "HVAC & Home Appliance Repair Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website dịch vụ điện lạnh với bảng giá vệ sinh máy lạnh công khai và đặt lịch thợ có mặt sau 30 phút.",
+      "en": "Home HVAC and appliance repair demo with upfront pricing and 30-minute technician booking."
+    },
+    "ogImage": "/assets/demo/clinic-care.webp"
+  },
+  "blocks": [
+    {
+      "id": "hvac-hero",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Kỹ thuật viên trực tại 14 quận · Có mặt sau 30 phút",
+          "en": "Technicians Across 14 Districts · 30-Min Arrival"
+        },
+        "headline": {
+          "vi": "Sửa đúng bệnh, báo giá trước khi tháo máy — Không vẽ thêm lỗi, bảo hành đến 12 tháng",
+          "en": "Honest diagnostics, upfront quote before any repair — Zero upsells, 12-month warranty"
+        },
+        "subheadline": {
+          "vi": "Chuyên vệ sinh máy lạnh áp lực cao, khắc phục chảy nước, kém lạnh, sửa máy giặt Inverter và tủ lạnh Side-by-Side cho gia đình & văn phòng.",
+          "en": "Deep AC pressure wash, leak & cooling fixes, and Inverter washer/fridge repairs for homes and offices."
+        },
+        "primaryCta": {
+          "vi": "Đặt thợ đến nhà ngay",
+          "en": "Book a Technician Now"
+        },
+        "secondaryCta": {
+          "vi": "Xem bảng giá niêm yết",
+          "en": "View Upfront Price List"
+        },
+        "imageUrl": "/assets/demo/clinic-care.webp",
+        "imageAlt": {
+          "vi": "Dịch vụ bảo trì điện lạnh chuẩn kỹ thuật Bách Khoa 247",
+          "en": "Certified HVAC maintenance by Bach Khoa 247"
+        },
+        "highlights": [
+          {
+            "vi": "Kiểm tra báo lỗi miễn phí nếu khách không sửa",
+            "en": "Transparent quote before any work begins"
+          },
+          {
+            "vi": "Linh kiện chính hãng có tem bảo hành điện tử",
+            "en": "Genuine parts with digital SMS/Zalo warranty"
+          },
+          {
+            "vi": "Che chắn sạch sẽ, dọn gọn sau khi vệ sinh",
+            "en": "Clean drop-cloth setup & post-service tidy-up"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hvac-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "30 phút",
+            "label": {
+              "vi": "Thời gian thợ có mặt",
+              "en": "Average Arrival Time"
+            }
+          },
+          {
+            "value": "28.000+",
+            "label": {
+              "vi": "Máy lạnh đã bảo trì",
+              "en": "Units Serviced"
+            }
+          },
+          {
+            "value": "12 tháng",
+            "label": {
+              "vi": "Bảo hành linh kiện thay thế",
+              "en": "Parts Warranty"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Báo giá công khai niêm yết",
+              "en": "Upfront Fixed Pricing"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "hvac-services",
+      "type": "services",
+      "variant": "numbered",
+      "data": {
+        "heading": {
+          "vi": "Bảng giá dịch vụ niêm yết công khai",
+          "en": "Upfront Standard Price List"
+        },
+        "subheading": {
+          "vi": "Cam kết thu đúng giá bảng niêm yết, xuất hóa đơn đỏ VAT cho văn phòng & tòa nhà.",
+          "en": "Guaranteed fixed rates with full VAT invoicing available for offices."
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Vệ sinh máy lạnh treo tường (1HP – 2.5HP)",
+              "en": "Split AC Deep Cleaning (1HP – 2.5HP)"
+            },
+            "description": {
+              "vi": "Xịt rửa dàn lạnh, dàn nóng, thông ống thoát nước chống chảy nước và kiểm tra áp suất gas miễn phí.",
+              "en": "Coil pressure wash, drain-line flush, and complimentary refrigerant pressure check."
+            },
+            "priceLabel": "150.000đ / máy",
+            "duration": "40 phút · Giảm từ 3 máy"
+          },
+          {
+            "title": {
+              "vi": "Vệ sinh lồng máy giặt cửa ngang / cửa trên",
+              "en": "Washing Machine Drum Deep Descale"
+            },
+            "description": {
+              "vi": "Tháo rời lồng inox đánh sạch cặn bột giặt và nấm mốc gây mùi hôi quần áo.",
+              "en": "Full stainless-drum disassembly to remove detergent sludge and mildew odor."
+            },
+            "priceLabel": "350.000đ – 450.000đ",
+            "duration": "60 phút"
+          },
+          {
+            "title": {
+              "vi": "Sửa máy lạnh không lạnh, báo lỗi board, xì gas",
+              "en": "AC Diagnostics, Board Repair & Gas Refill"
+            },
+            "description": {
+              "vi": "Kiểm tra rò rỉ bằng áp suất nitơ, hàn kín ống đồng và nạp gas R32/R410A chính hãng Ấn Độ.",
+              "en": "Nitrogen leak test, brazing repair, and genuine R32/R410A refrigerant recharge."
+            },
+            "priceLabel": "Từ 250.000đ",
+            "duration": "BH 6–12 tháng"
+          },
+          {
+            "title": {
+              "vi": "Sửa tủ lạnh Inverter, máy sấy & máy nước nóng",
+              "en": "Inverter Fridge, Dryer & Water Heater Repair"
+            },
+            "description": {
+              "vi": "Khắc phục ngăn mát không lạnh, đóng tuyết, kêu to và thay cảm biến nhiệt chính hãng.",
+              "en": "Fixes weak cooling, frost buildup, noise, and faulty thermal sensors."
+            },
+            "priceLabel": "Từ 300.000đ",
+            "duration": "BH 12 tháng"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hvac-booking",
+      "type": "booking",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Đặt lịch kỹ thuật viên đến tận nhà",
+          "en": "Schedule On-Site Technician"
+        },
+        "subheading": {
+          "vi": "Chọn dịch vụ và khung giờ có mặt — tổng đài xác nhận tên thợ và số điện thoại sau 2 phút.",
+          "en": "Pick a service and time window — dispatch confirms your technician details in 2 minutes."
+        },
+        "services": [
+          {
+            "id": "ve-sinh-may-lanh",
+            "name": {
+              "vi": "Vệ sinh máy lạnh (1–2 máy)",
+              "en": "AC Deep Cleaning (1–2 Units)"
+            },
+            "price": "150.000đ / máy",
+            "duration": "40 phút"
+          },
+          {
+            "id": "combo-ve-sinh-3-may",
+            "name": {
+              "vi": "Combo vệ sinh từ 3 máy lạnh trở lên",
+              "en": "3+ AC Units Bundle Clean"
+            },
+            "price": "130.000đ / máy",
+            "duration": "90 phút"
+          },
+          {
+            "id": "sua-chua-kiem-tra",
+            "name": {
+              "vi": "Kiểm tra sửa máy lạnh / tủ lạnh / máy giặt",
+              "en": "Appliance Diagnostic & Repair"
+            },
+            "price": "Báo giá trước khi làm",
+            "duration": "45 phút"
+          },
+          {
+            "id": "ve-sinh-may-giat",
+            "name": {
+              "vi": "Tháo lồng vệ sinh máy giặt cửa ngang",
+              "en": "Front-Load Washer Disassembly Clean"
+            },
+            "price": "450.000đ",
+            "duration": "75 phút"
+          }
+        ],
+        "slots": [
+          "08:00",
+          "09:30",
+          "11:00",
+          "13:30",
+          "15:00",
+          "16:30",
+          "18:00",
+          "19:30"
+        ],
+        "daysAhead": 14,
+        "ctaLabel": {
+          "vi": "Xác nhận điều thợ qua Zalo",
+          "en": "Confirm Technician Dispatch"
+        }
+      }
+    },
+    {
+      "id": "hvac-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Đánh giá thực tế từ khách hàng gia đình & văn phòng",
+          "en": "Verified Customer Feedback"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Rất ưng thái độ thợ ở đây: mặc đồng phục gọn gàng, trải bạt che tường cẩn thận và báo gas máy còn đủ không cần bơm thêm chứ không vẽ chuyện.",
+              "en": "Polite uniformed technician protected my walls and honestly told me refrigerant levels were fine—zero upselling."
+            },
+            "author": "Chị Phạm Thanh Nhàn",
+            "role": {
+              "vi": "Cư dân Vinhomes Central Park",
+              "en": "Resident · Binh Thanh"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Văn phòng 12 máy lạnh đặt lịch vệ sinh sáng Chủ nhật, 3 thợ làm đúng 2 tiếng xong sạch tinh tươm và gửi hóa đơn VAT ngay chiều hôm đó.",
+              "en": "3 technicians cleaned all 12 office AC units on Sunday morning in 2 hours flat with prompt VAT invoicing."
+            },
+            "author": "Anh Đỗ Minh Khánh",
+            "role": {
+              "vi": "Quản lý vận hành · Quận 3",
+              "en": "Operations Lead · District 3"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "hvac-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp",
+          "en": "Service FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Đặt thợ vệ sinh máy lạnh buổi tối sau giờ hành chính có phụ thu không?",
+              "en": "Is there an extra fee for after-hours evening visits?"
+            },
+            "answer": {
+              "vi": "Khung giờ đến 20:00 hoàn toàn không phụ thu. Bạn cứ đặt trước trên web để chúng tôi sắp xếp thợ gần nhà bạn nhất.",
+              "en": "No surcharge for visits starting before 20:00. Book online so we assign the nearest technician."
+            }
+          },
+          {
+            "question": {
+              "vi": "Nếu sửa xong mà thiết bị tái lỗi trong thời gian bảo hành thì xử lý ra sao?",
+              "en": "What happens if the issue recurs under warranty?"
+            },
+            "answer": {
+              "vi": "Chỉ cần đọc số điện thoại đã đặt lịch, kỹ thuật viên quay lại bảo hành hoàn toàn miễn phí trong vòng 24 giờ.",
+              "en": "Just share your registered phone number and a technician returns within 24 hours at zero cost."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "hvac-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Tổng đài điều phối Điện Lạnh Bách Khoa 247",
+          "en": "247 HVAC Dispatch Desk"
+        },
+        "address": {
+          "vi": "198 Lý Thường Kiệt, Quận 10, TP. Hồ Chí Minh (14 trạm kỹ thuật)",
+          "en": "198 Ly Thuong Kiet, District 10, HCMC (14 local hubs)"
+        },
+        "hours": {
+          "vi": "07:00 – 21:00 hằng ngày (Kể cả T7, CN & Lễ)",
+          "en": "07:00 – 21:00 daily (Including weekends)"
+        },
+        "phoneDisplay": "0909 247 818",
+        "zaloDisplay": "0909 247 818",
+        "ctaLabel": {
+          "vi": "Gọi thợ gấp qua Zalo",
+          "en": "Request Urgent Dispatch on Zalo"
+        }
+      }
+    }
+  ]
+}

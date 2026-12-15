@@ -18,6 +18,7 @@ import {
   Language,
   PublicAnalyticsConfig,
 } from '../types/ideaForm';
+import { isDemoThemeId, mapDemoThemeToBaseStyle, type DemoThemeId } from '../types/demoEngine';
 
 const LOCAL_EVENTS_KEY = 'ytuongkh_analytics_events_v1';
 const SESSION_HASH_KEY = 'ytuongkh_analytics_session_v1';
@@ -207,9 +208,13 @@ function sanitizePagePath(rawPath: string): string {
 
 function sanitizeStyleId(styleId?: string): '' | DemoStyleId {
   if (!styleId) return '';
-  return TRACKED_DEMO_STYLE_IDS.includes(styleId as DemoStyleId)
-    ? (styleId as DemoStyleId)
-    : '';
+  if (TRACKED_DEMO_STYLE_IDS.includes(styleId as DemoStyleId)) {
+    return styleId as DemoStyleId;
+  }
+  if (isDemoThemeId(styleId)) {
+    return mapDemoThemeToBaseStyle(styleId);
+  }
+  return '';
 }
 
 function sanitizeViewport(viewport?: string): AnalyticsViewport {
@@ -361,7 +366,7 @@ export function loadLocalAnalyticsEvents(): AnalyticsEventRecord[] {
 export interface TrackEventInput {
   eventType: AnalyticsEventType;
   pagePath?: string;
-  styleId?: DemoStyleId | '';
+  styleId?: DemoThemeId | DemoStyleId | '';
   viewport?: AnalyticsViewport;
   language: Language;
   source?: AnalyticsSource;
@@ -700,7 +705,7 @@ export function trackDemoInteraction(
   slug: string,
   blockType: string,
   action: string,
-  styleId: DemoStyleId | '' = '',
+  styleId: DemoThemeId | '' = '',
   language: Language = 'vi',
   viewport?: AnalyticsViewport
 ): void {
@@ -740,7 +745,7 @@ function sanitizeSketchSlugForAnalytics(slug: string): string {
  */
 export function trackSketchView(
   slug: string,
-  styleId: DemoStyleId,
+  styleId: DemoThemeId,
   language: Language,
   source: AnalyticsSource = 'standalone'
 ): void {
@@ -756,7 +761,7 @@ export function trackSketchView(
 
 export function trackSketchThemeChange(
   slug: string,
-  styleId: DemoStyleId,
+  styleId: DemoThemeId,
   language: Language,
   source: AnalyticsSource = 'standalone'
 ): void {
@@ -772,7 +777,7 @@ export function trackSketchThemeChange(
 
 export function trackSketchShare(
   slug: string,
-  styleId: DemoStyleId,
+  styleId: DemoThemeId,
   language: Language,
   source: AnalyticsSource = 'standalone'
 ): void {

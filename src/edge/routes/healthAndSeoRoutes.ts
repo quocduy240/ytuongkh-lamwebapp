@@ -1397,7 +1397,7 @@ export async function serveDynamicLlmsTxt(request: Request, env: EdgeEnv): Promi
   if (demoPackLines.length > 0) {
     sections.push(
       '',
-      `## Mẫu Demo Tương tác Theo Ngành (${demoPackLines.length} ngành × 6 phong cách)`,
+      `## Mẫu Demo Tương tác Theo Ngành (${demoPackLines.length} ngành × 10 phong cách)`,
       ...demoPackLines
     );
   }

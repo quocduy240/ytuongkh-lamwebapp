@@ -1,0 +1,379 @@
+{
+  "slug": "hoa-tuoi-qua-tang",
+  "industry": {
+    "vi": "Hoa tươi & Quà tặng",
+    "en": "Florist & Bespoke Gifts"
+  },
+  "brandName": "Tiệm Hoa Mùa Hạ",
+  "tagline": {
+    "vi": "Hoa tươi thiết kế hiện đại & Giỏ quà tinh tế — Giao hỏa tốc 90 phút, chụp ảnh duyệt bó trước khi ship",
+    "en": "Modern floral artistry & curated gift hampers — 90-minute express delivery with photo approval"
+  },
+  "recommendedThemes": [
+    "nail_spa_beauty",
+    "friendly_creative",
+    "luxury_premium"
+  ],
+  "suggestedWebsiteType": "ecommerce",
+  "features": [
+    "Chọn mẫu hoa theo dịp & thanh toán VietQR 1 chạm",
+    "Chụp ảnh thành phẩm gửi duyệt qua Zalo trước khi giao",
+    "Đặt lịch giao đúng khung giờ bất ngờ kèm thiệp viết tay",
+    "Tặng kèm gói dưỡng hoa tươi bền 5–7 ngày"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Shop Hoa tươi & Quà tặng | DemoWeb0đ",
+      "en": "Florist & Gift Boutique Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website shop hoa tươi & giỏ quà tặng với đặt hàng nhanh VietQR, hẹn giờ giao hỏa tốc 90 phút và duyệt ảnh qua Zalo.",
+      "en": "Modern florist and gift store demo featuring VietQR checkout, 90-minute delivery scheduling, and photo approval."
+    },
+    "ogImage": "/assets/demo/organic-harvest.webp"
+  },
+  "blocks": [
+    {
+      "id": "flower-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "Hoa nhập khẩu & Đà Lạt loại 1 · Giao hỏa tốc 90 phút",
+          "en": "Fresh Imported & Da Lat Blooms · 90-Minute Express Delivery"
+        },
+        "headline": {
+          "vi": "Gửi trao đúng cảm xúc — Chụp ảnh duyệt bó hoa thật trước khi giao tận tay người nhận",
+          "en": "Send the right emotion — Photo approval of your exact bouquet before delivery"
+        },
+        "subheadline": {
+          "vi": "Hoa cắt mới lúc 5 giờ sáng mỗi ngày, phối màu theo tone tinh tế Hàn Quốc. Tặng thiệp viết tay nghệ thuật và xuất hóa đơn VAT cho doanh nghiệp đặt hoa khai trương.",
+          "en": "Freshly cut at 5 AM daily in refined Korean palettes, with handwritten cards and corporate VAT invoices."
+        },
+        "primaryCta": {
+          "vi": "Chọn mẫu hoa giao ngay",
+          "en": "Shop Same-Day Flowers"
+        },
+        "secondaryCta": {
+          "vi": "Hẹn giờ giao tặng",
+          "en": "Schedule Surprise Delivery"
+        },
+        "imageUrl": "/assets/demo/organic-harvest.webp",
+        "imageAlt": {
+          "vi": "Hoa tươi thiết kế Tiệm Hoa Mùa Hạ",
+          "en": "Bespoke floral arrangement by Tiem Hoa Mua Ha"
+        },
+        "highlights": [
+          {
+            "vi": "Gửi ảnh thật qua Zalo duyệt hài lòng mới giao",
+            "en": "Real photo sent on Zalo before dispatch"
+          },
+          {
+            "vi": "Giao nhanh 90 phút, đúng khung giờ yêu cầu",
+            "en": "90-minute express or exact-hour slot"
+          },
+          {
+            "vi": "Miễn phí thiệp in/viết tay & banner chúc mừng",
+            "en": "Complimentary gift card & ribbon banner"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flower-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "90 phút",
+            "label": {
+              "vi": "Giao hỏa tốc nội thành",
+              "en": "Express City Delivery"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Chụp ảnh thật duyệt trước khi giao",
+              "en": "Pre-Delivery Photo Proof"
+            }
+          },
+          {
+            "value": "5–7 ngày",
+            "label": {
+              "vi": "Độ tươi chuẩn kèm gói dưỡng hoa",
+              "en": "Guaranteed Vase Freshness"
+            }
+          },
+          {
+            "value": "15.000+",
+            "label": {
+              "vi": "Bó hoa & kệ khai trương đã trao",
+              "en": "Bouquets Delivered"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "flower-catalog",
+      "type": "productGrid",
+      "variant": "vietqr",
+      "data": {
+        "heading": {
+          "vi": "Mẫu hoa & Giỏ quà được đặt nhiều nhất",
+          "en": "Signature Bouquets & Gift Hampers"
+        },
+        "subheading": {
+          "vi": "Thêm vào giỏ và quét VietQR để đặt nhanh — shop nhắn Zalo gửi ảnh thành phẩm trước khi shipper đi.",
+          "en": "Add to cart for instant VietQR checkout — we message your bouquet photo before courier dispatch."
+        },
+        "checkoutMode": "vietqr",
+        "zaloDisplay": "0905 332 688",
+        "shippingFreeOverVnd": 700000,
+        "vietqrDemo": {
+          "bankLabel": "Techcombank",
+          "accountLabel": "1903 5588 221",
+          "accountName": "TIEM HOA MUA HA",
+          "memoPrefix": "HOA"
+        },
+        "products": [
+          {
+            "id": "bo-hong-kem-dau",
+            "name": {
+              "vi": "Bó Hoa Hồng Kem Dâu & Mao Lương Pastel",
+              "en": "Pastel Strawberry Cream Roses & Ranunculus"
+            },
+            "category": {
+              "vi": "Sinh nhật & Kỷ niệm",
+              "en": "Birthday & Romance"
+            },
+            "price": "690.000đ",
+            "priceVnd": 690000,
+            "unit": {
+              "vi": "Size M · Kèm thiệp",
+              "en": "Medium + Card"
+            },
+            "summary": {
+              "vi": "Tone kem hồng dịu ngọt, gói giấy lụa Hàn Quốc chống nước.",
+              "en": "Soft blush-cream palette wrapped in Korean silk paper."
+            }
+          },
+          {
+            "id": "ke-khai-truong-gold",
+            "name": {
+              "vi": "Kệ Hoa Khai Trương Hiện Đại Tone Cam Vàng",
+              "en": "Modern Grand Opening Floral Stand — Amber Gold"
+            },
+            "category": {
+              "vi": "Khai trương",
+              "en": "Grand Opening"
+            },
+            "price": "1.650.000đ",
+            "priceVnd": 1650000,
+            "unit": {
+              "vi": "Kệ 2 tầng · Kèm banner",
+              "en": "2-Tier Stand + Banner"
+            },
+            "summary": {
+              "vi": "Hoa hướng dương, hồng cam Spirit và lá bạc sang trọng, đứng vững.",
+              "en": "Sunflowers, Spirit roses & eucalyptus for prosperous openings."
+            }
+          },
+          {
+            "id": "gio-hoa-trai-cay",
+            "name": {
+              "vi": "Giỏ Hoa Tươi & Trái Cây Nhập Khẩu Cao Cấp",
+              "en": "Fresh Blooms & Imported Fruit Gift Hamper"
+            },
+            "category": {
+              "vi": "Quà tặng đối tác",
+              "en": "Corporate Gift"
+            },
+            "price": "1.250.000đ",
+            "priceVnd": 1250000,
+            "unit": {
+              "vi": "Giỏ mây + Nơ lụa",
+              "en": "Woven Hamper"
+            },
+            "summary": {
+              "vi": "Nho mẫu đơn, táo Envy, lê Hàn Quốc kết hợp hoa tươi theo mùa.",
+              "en": "Shine Muscat grapes, Envy apples, and seasonal floral accent."
+            }
+          },
+          {
+            "id": "binh-lan-ho-diep",
+            "name": {
+              "vi": "Chậu Lan Hồ Điệp Trắng 5 Cành Chậu Sứ",
+              "en": "5-Stem White Phalaenopsis Orchid in Ceramic Pot"
+            },
+            "category": {
+              "vi": "Tân gia & Biếu tặng",
+              "en": "Luxury Orchids"
+            },
+            "price": "1.950.000đ",
+            "priceVnd": 1950000,
+            "unit": {
+              "vi": "Chậu 5 cành loại A",
+              "en": "5 Grade-A Stems"
+            },
+            "summary": {
+              "vi": "Chơi bền 4–6 tuần, thiết kế thanh lịch đặt bàn tiếp khách hoặc sảnh.",
+              "en": "Blooms last 4–6 weeks, styled for executive desks or lobbies."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "flower-booking",
+      "type": "booking",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Đặt lịch giao hoa theo khung giờ & ghi nội dung thiệp",
+          "en": "Schedule Exact Delivery Time"
+        },
+        "services": [
+          {
+            "id": "giao-hoa-sinh-nhat",
+            "name": {
+              "vi": "Bó hoa Sinh nhật / Kỷ niệm thiết kế theo ngân sách",
+              "en": "Custom Birthday / Anniversary Bouquet"
+            },
+            "price": "Từ 550.000đ",
+            "duration": "Giao 90 phút"
+          },
+          {
+            "id": "giao-khai-truong",
+            "name": {
+              "vi": "Kệ hoa Khai trương / Chúc mừng đối tác",
+              "en": "Grand Opening / Corporate Stand"
+            },
+            "price": "Từ 1.450.000đ",
+            "duration": "Xuất VAT ngay"
+          },
+          {
+            "id": "gio-qua-trai-cay",
+            "name": {
+              "vi": "Giỏ quà Trái cây & Hoa tươi biếu tặng",
+              "en": "Fruit & Floral Gift Hamper"
+            },
+            "price": "Từ 1.100.000đ",
+            "duration": "Kèm thiệp tay"
+          }
+        ],
+        "slots": [
+          "08:30",
+          "10:00",
+          "11:30",
+          "14:00",
+          "16:00",
+          "18:00",
+          "20:00"
+        ],
+        "daysAhead": 21,
+        "ctaLabel": {
+          "vi": "Giữ khung giờ giao hoa",
+          "en": "Lock Delivery Slot"
+        }
+      }
+    },
+    {
+      "id": "flower-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Khách hàng đã gửi quà qua Tiệm Hoa Mùa Hạ",
+          "en": "Happy Gift Senders"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Mình ở nước ngoài đặt hoa tặng mẹ ở Sài Gòn, shop cắm cực kỳ tinh tế, chụp hình duyệt rõ ràng rồi giao tận tay còn quay clip mẹ nhận hoa gửi lại rất cảm động.",
+              "en": "Ordered from abroad for my mom in Saigon—they sent bouquet photos for approval and delivered right on time."
+            },
+            "author": "Chị Mai Phương",
+            "role": {
+              "vi": "Đặt tặng sinh nhật mẹ",
+              "en": "International Order"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Công ty đặt 6 kệ hoa khai trương đối tác mỗi tháng, luôn đúng giờ đẹp và xuất hóa đơn VAT cực nhanh.",
+              "en": "We order 6 corporate stands monthly—always punctual with crisp VAT invoicing."
+            },
+            "author": "Anh Lâm Hoàng",
+            "role": {
+              "vi": "Trưởng nhóm Đối ngoại",
+              "en": "Corporate Partnerships"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "flower-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp",
+          "en": "Florist FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Tôi có thể yêu cầu phối màu theo màu thương hiệu hoặc sở thích người nhận không?",
+              "en": "Can I customize colors to match a brand or recipient's favorite shade?"
+            },
+            "answer": {
+              "vi": "Hoàn toàn được! Bạn chỉ cần ghi chú tone màu và ngân sách, florist sẽ chọn hoa tươi đẹp nhất trong ngày và gửi ảnh duyệt trước khi giao.",
+              "en": "Absolutely! Share your preferred palette and budget—our florist arranges the freshest blooms and sends a photo before dispatch."
+            }
+          },
+          {
+            "question": {
+              "vi": "Đặt gấp trong buổi sáng có kịp giao trước giờ khai trương không?",
+              "en": "Can urgent morning orders make grand-opening ceremonies?"
+            },
+            "answer": {
+              "vi": "Shop mở cửa từ 07:00 sáng và nhận đơn hỏa tốc giao trong 90 phút khắp khu vực nội thành.",
+              "en": "We open at 07:00 AM and deliver express orders within 90 minutes across central districts."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "flower-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Đặt hoa hỏa tốc tại Tiệm Hoa Mùa Hạ",
+          "en": "Order Express Flowers"
+        },
+        "address": {
+          "vi": "108 Hai Bà Trưng, Quận 1, TP. Hồ Chí Minh",
+          "en": "108 Hai Ba Trung, District 1, HCMC"
+        },
+        "hours": {
+          "vi": "07:00 – 21:30 hằng ngày",
+          "en": "07:00 – 21:30 daily"
+        },
+        "phoneDisplay": "0905 332 688",
+        "zaloDisplay": "0905 332 688",
+        "ctaLabel": {
+          "vi": "Chọn mẫu hoa nhanh qua Zalo",
+          "en": "Order via Zalo"
+        }
+      }
+    }
+  ]
+}

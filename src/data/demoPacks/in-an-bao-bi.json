@@ -1,0 +1,395 @@
+{
+  "slug": "in-an-bao-bi",
+  "industry": {
+    "vi": "In ấn, Bao bì & Quảng cáo",
+    "en": "Printing, Packaging & Signage"
+  },
+  "brandName": "Xưởng In Sắc Việt",
+  "tagline": {
+    "vi": "In hộp giấy, tem nhãn decal, túi giấy & ấn phẩm thương hiệu trực tiếp tại xưởng — Báo giá nhanh 3 bước không qua trung gian",
+    "en": "Factory-direct custom boxes, labels & brand print — 3-step instant print quote with zero middlemen"
+  },
+  "recommendedThemes": [
+    "friendly_creative",
+    "corporate_pro",
+    "minimal_modern"
+  ],
+  "suggestedWebsiteType": "company_profile",
+  "features": [
+    "Bộ chọn quy cách in 3 bước (sản phẩm, chất liệu, số lượng)",
+    "In test mẫu màu miễn phí trước khi chạy hàng loạt",
+    "Giá gốc tận xưởng Offset & Kỹ thuật số nhanh",
+    "Nhận file thiết kế & tư vấn kỹ thuật trực tiếp qua Zalo"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Xưởng In ấn & Bao bì hộp giấy | DemoWeb0đ",
+      "en": "Custom Printing & Packaging Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website xưởng in ấn bao bì tích hợp công cụ báo giá 3 bước theo số lượng và chất liệu giấy.",
+      "en": "Printing and custom packaging factory demo featuring a 3-step print spec quote builder."
+    },
+    "ogImage": "/assets/demo/studio-craft.webp"
+  },
+  "blocks": [
+    {
+      "id": "print-hero",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Xưởng In Offset Heidelberg & Kỹ thuật số · Không qua trung gian",
+          "en": "Heidelberg Offset & Digital Press · Direct Factory Pricing"
+        },
+        "headline": {
+          "vi": "Bao bì chuẩn màu thương hiệu — Nhận in từ số lượng ít đến đơn hàng nhà máy",
+          "en": "Color-accurate brand packaging — From short-run launches to factory volume"
+        },
+        "subheadline": {
+          "vi": "Chuyên in hộp cứng nam châm, hộp mỹ phẩm ép kim, tem nhãn cuộn chống nước và túi giấy Kraft. Hỗ trợ chỉnh file miễn phí và in test màu duyệt mẫu trước khi sản xuất.",
+          "en": "Rigid magnetic boxes, foil-stamped cosmetic cartons, waterproof roll labels, and paper bags with free prepress check."
+        },
+        "primaryCta": {
+          "vi": "Nhận báo giá in 3 bước",
+          "en": "Build 3-Step Print Quote"
+        },
+        "secondaryCta": {
+          "vi": "Xem danh mục ấn phẩm",
+          "en": "View Print Catalog"
+        },
+        "imageUrl": "/assets/demo/studio-craft.webp",
+        "imageAlt": {
+          "vi": "Mẫu bao bì hộp giấy & tem nhãn Xưởng In Sắc Việt",
+          "en": "Custom boxes and printed packaging by Sac Viet Print"
+        },
+        "highlights": [
+          {
+            "vi": "In test mẫu màu miễn phí duyệt trước khi chạy",
+            "en": "Free color proof before mass production"
+          },
+          {
+            "vi": "Giao nhanh 24h cho tem nhãn & namecard",
+            "en": "24-hour turnaround on labels & cards"
+          },
+          {
+            "vi": "Tặng thiết kế bố cục cơ bản cho đơn từ 3 triệu",
+            "en": "Complimentary layout prep on orders from 3M"
+          }
+        ]
+      }
+    },
+    {
+      "id": "print-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "3.400+",
+            "label": {
+              "vi": "Thương hiệu & shop đặt in định kỳ",
+              "en": "Recurring Brand Clients"
+            }
+          },
+          {
+            "value": "98%",
+            "label": {
+              "vi": "Độ chuẩn màu Pantone / CMYK",
+              "en": "CMYK / Pantone Accuracy"
+            }
+          },
+          {
+            "value": "24 giờ",
+            "label": {
+              "vi": "In nhanh kỹ thuật số lấy gấp",
+              "en": "Express Digital Turnaround"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "In lại miễn phí nếu lệch màu",
+              "en": "Free Reprint Guarantee"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "print-services",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Nhóm sản phẩm in ấn chủ lực tại xưởng",
+          "en": "Core Factory Print Lines"
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Hộp giấy mỹ phẩm, thực phẩm & Hộp cứng quà tặng",
+              "en": "Custom Cosmetic, Food & Rigid Gift Boxes"
+            },
+            "description": {
+              "vi": "Giấy Ivory 350gsm hoặc carton lạnh 2.5mm, gia công cán màng mờ, ép kim vàng, phủ UV định hình sắc nét.",
+              "en": "350gsm Ivory or 2.5mm rigid board with matte lamination, hot-foil stamping, and spot UV."
+            },
+            "priceLabel": "Từ 2.800đ / hộp",
+            "duration": "3–5 ngày sản xuất"
+          },
+          {
+            "title": {
+              "vi": "Tem nhãn Decal giấy, Decal nhựa chống nước & Xi bạc",
+              "en": "Waterproof Vinyl, Paper & Foil Roll Labels"
+            },
+            "description": {
+              "vi": "Bế demi mọi hình dáng, keo bám chắc chịu lạnh tủ đông cho chai lọ F&B, mỹ phẩm và nông sản.",
+              "en": "Custom die-cut freezer-safe labels for beverages, cosmetics, and packaged foods."
+            },
+            "priceLabel": "Từ 120đ / tem",
+            "duration": "Giao trong 24 giờ"
+          },
+          {
+            "title": {
+              "vi": "Túi giấy thương hiệu, Catalogue & Bộ nhận diện",
+              "en": "Branded Paper Bags, Catalogs & Stationery"
+            },
+            "description": {
+              "vi": "Túi Kraft/Couche xỏ dây ruy-băng chắc chắn, catalogue đóng gáy keo nhiệt và voucher sự kiện.",
+              "en": "Ribbon-handle luxury bags, perfect-bound lookbooks, and promotional vouchers."
+            },
+            "priceLabel": "Từ 4.500đ / túi",
+            "duration": "3–4 ngày"
+          }
+        ]
+      }
+    },
+    {
+      "id": "print-quote",
+      "type": "multiStepQuote",
+      "variant": "stepper",
+      "data": {
+        "heading": {
+          "vi": "Tạo cấu hình báo giá in ấn 3 bước",
+          "en": "3-Step Custom Print Quote Builder"
+        },
+        "subheading": {
+          "vi": "Chọn đúng quy cách bạn cần để xưởng tính đơn giá gốc tốt nhất trong 10 phút.",
+          "en": "Pick your print specs to receive direct factory pricing within 10 minutes."
+        },
+        "steps": [
+          {
+            "id": "print-item",
+            "title": {
+              "vi": "Loại ấn phẩm",
+              "en": "Product Type"
+            },
+            "prompt": {
+              "vi": "Bạn muốn đặt in dòng sản phẩm nào?",
+              "en": "Which print item are you looking to produce?"
+            },
+            "options": [
+              {
+                "id": "hop-giay",
+                "label": {
+                  "vi": "Hộp giấy / Hộp cứng quà tặng",
+                  "en": "Custom Paper / Rigid Box"
+                },
+                "estimateHint": "Nhận từ 300 hộp"
+              },
+              {
+                "id": "tem-nhan",
+                "label": {
+                  "vi": "Tem nhãn Decal dán sản phẩm",
+                  "en": "Product Labels & Stickers"
+                },
+                "estimateHint": "Lấy nhanh trong 24h"
+              },
+              {
+                "id": "tui-giay",
+                "label": {
+                  "vi": "Túi giấy / Catalogue / Namecard",
+                  "en": "Paper Bags / Catalogs / Cards"
+                },
+                "estimateHint": "Đa dạng kích thước"
+              }
+            ]
+          },
+          {
+            "id": "finish-spec",
+            "title": {
+              "vi": "Gia công hoàn thiện",
+              "en": "Finishing Options"
+            },
+            "prompt": {
+              "vi": "Chọn mức độ gia công bề mặt mong muốn:",
+              "en": "Select your preferred surface finish:"
+            },
+            "options": [
+              {
+                "id": "standard-matte",
+                "label": {
+                  "vi": "Cán màng mờ / bóng tiêu chuẩn",
+                  "en": "Standard Matte / Gloss Lamination"
+                },
+                "detail": {
+                  "vi": "Chống thấm nhẹ, tối ưu chi phí",
+                  "en": "Splash-resistant, cost-effective"
+                }
+              },
+              {
+                "id": "foil-uv",
+                "label": {
+                  "vi": "Ép kim logo / Phủ UV / Dập nổi cao cấp",
+                  "en": "Hot-Foil Stamping / Spot UV / Emboss"
+                },
+                "detail": {
+                  "vi": "Tăng độ sang trọng cho quà tặng & mỹ phẩm",
+                  "en": "Premium tactile finish for luxury brands"
+                }
+              }
+            ]
+          },
+          {
+            "id": "quantity-tier",
+            "title": {
+              "vi": "Số lượng dự kiến",
+              "en": "Order Quantity"
+            },
+            "prompt": {
+              "vi": "Bạn dự định in khoảng bao nhiêu sản phẩm?",
+              "en": "What quantity tier fits your run?"
+            },
+            "options": [
+              {
+                "id": "qty-small",
+                "label": {
+                  "vi": "100 – 500 chiếc (Test thị trường)",
+                  "en": "100 – 500 units (Market Test)"
+                },
+                "estimateHint": "In kỹ thuật số lấy nhanh"
+              },
+              {
+                "id": "qty-medium",
+                "label": {
+                  "vi": "1.000 – 3.000 chiếc (Phổ biến nhất)",
+                  "en": "1,000 – 3,000 units (Most Popular)"
+                },
+                "estimateHint": "Chạy Offset giảm 40% đơn giá"
+              },
+              {
+                "id": "qty-bulk",
+                "label": {
+                  "vi": "Từ 5.000 chiếc trở lên (Giá nhà máy)",
+                  "en": "5,000+ units (Factory Bulk)"
+                },
+                "estimateHint": "Hỗ trợ lưu kho giao từng đợt"
+              }
+            ]
+          }
+        ],
+        "ctaLabel": {
+          "vi": "Gửi quy cách & file thiết kế qua Zalo",
+          "en": "Send Specs & Artwork on Zalo"
+        }
+      }
+    },
+    {
+      "id": "print-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Khách hàng thương hiệu đánh giá xưởng",
+          "en": "Brand Client Reviews"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Mình rất kỹ vụ lệch màu logo nhưng in 3 đợt hộp trà ở Sắc Việt màu xanh rêu vẫn đều tăm tắp. Các bạn còn chủ động chỉnh lại vùng xén file giúp không bị lỗi.",
+              "en": "3 repeat runs of our tea boxes matched our exact sage-green Pantone every time, and prepress fixed our bleed lines for free."
+            },
+            "author": "Chị Vũ Minh Châu",
+            "role": {
+              "vi": "Founder · Trà Thảo Mộc An Nhiên",
+              "en": "Founder · An Nhien Herbal Tea"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Cần gấp 2.000 tem decal nhựa chống nước cho đợt hội chợ, sáng gửi file chiều xưởng đã giao hàng đẹp xuất sắc.",
+              "en": "Needed 2,000 waterproof labels urgently for a trade show—sent artwork in the morning and received them that afternoon."
+            },
+            "author": "Anh Phan Quốc Bảo",
+            "role": {
+              "vi": "Chủ thương hiệu Cà phê Rang Xay",
+              "en": "Coffee Roastery Owner"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "print-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp khi đặt in",
+          "en": "Printing FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Tôi mới chỉ có ảnh logo chưa có file thiết kế vỏ hộp thì xưởng có hỗ trợ không?",
+              "en": "What if I only have a logo and no print-ready dieline file?"
+            },
+            "answer": {
+              "vi": "Có, đội thiết kế tại xưởng sẽ lên khuôn bế 3D và dàn layout miễn phí cho các đơn từ 3 triệu hoặc tính phí hỗ trợ rất nhẹ cho đơn in test nhỏ.",
+              "en": "Our in-house designers build the box dieline and print layout free for orders from 3M VND."
+            }
+          },
+          {
+            "question": {
+              "vi": "Xưởng có gửi mẫu giấy thực tế trước khi chốt đơn không?",
+              "en": "Can I inspect paper stock samples before ordering?"
+            },
+            "answer": {
+              "vi": "Có, chúng tôi gửi bộ mẫu chất liệu giấy (Ivory, Kraft, Couche, Mỹ thuật) qua chuyển phát nhanh hoặc mời bạn ghé trực tiếp văn phòng xem mẫu.",
+              "en": "Yes, we courier a paper & finish swatch kit or welcome you at our showroom to compare stocks."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "print-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Gửi file in & nhận báo giá trực tiếp từ Xưởng In Sắc Việt",
+          "en": "Send Artwork & Get Factory Quote"
+        },
+        "address": {
+          "vi": "74 Lũy Bán Bích, Quận Tân Phú, TP. Hồ Chí Minh",
+          "en": "74 Luy Ban Bich, Tan Phu District, HCMC"
+        },
+        "hours": {
+          "vi": "08:00 – 18:30 (Thứ 2 – Thứ 7)",
+          "en": "08:00 – 18:30 (Mon – Sat)"
+        },
+        "phoneDisplay": "0907 318 686",
+        "zaloDisplay": "0907 318 686",
+        "emailDisplay": "baogia@insacviet.vn",
+        "ctaLabel": {
+          "vi": "Gửi file & báo giá qua Zalo",
+          "en": "Send File on Zalo"
+        }
+      }
+    }
+  ]
+}

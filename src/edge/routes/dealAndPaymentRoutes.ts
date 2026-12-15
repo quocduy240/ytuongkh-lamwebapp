@@ -46,7 +46,11 @@ import {
   updateDealRoomQaComparisonD1,
   upsertDealRoomD1,
 } from '../dealRoomDb.ts';
-import { scheduleLeadAlert } from '../leadAlertNotifier.ts';
+import {
+  buildGoldenMomentZaloScript,
+  scheduleLeadAlert,
+  shouldTriggerGoldenMoment,
+} from '../leadAlertNotifier.ts';
 import type {
   ProjectCrmUpsertPayload,
 } from '../../types/projectCrm.ts';
@@ -1049,6 +1053,7 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
       return jsonResponse({ error: 'Không tìm thấy Phòng Chốt Deal hoặc liên kết đã hết hạn.' }, 404, corsHeaders);
     }
     const pricing = computeDealRoomEffectivePricing(room);
+    const dealUrl = `${(env.APP_URL || url.origin).replace(/\/+$/, '')}/?deal=${encodeURIComponent(room.dealToken)}`;
     scheduleLeadAlert(ctx, env, {
       eventType: 'deal_first_view',
       brandName: room.brandName,
@@ -1057,8 +1062,28 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
       dealToken: room.dealToken,
       totalVnd: pricing.effectiveTotalVnd,
       depositVnd: pricing.effectiveDepositVnd,
-      dealUrl: `${(env.APP_URL || url.origin).replace(/\/+$/, '')}/?deal=${encodeURIComponent(room.dealToken)}`,
+      dealUrl,
     });
+    if (shouldTriggerGoldenMoment(room)) {
+      scheduleLeadAlert(ctx, env, {
+        eventType: 'golden_moment',
+        brandName: room.brandName,
+        clientName: room.clientName,
+        requestCode: room.requestCode,
+        dealToken: room.dealToken,
+        totalVnd: pricing.effectiveTotalVnd,
+        depositVnd: pricing.effectiveDepositVnd,
+        viewCount: room.viewCount,
+        totalTimeSec: room.totalTimeSec,
+        dealUrl,
+        zaloScriptVi: buildGoldenMomentZaloScript({
+          clientName: room.clientName,
+          brandName: room.brandName,
+          requestCode: room.requestCode,
+          dealUrl,
+        }),
+      });
+    }
     return jsonResponse({ ok: true, dealRoom: room }, 200, corsHeaders);
   }
 
@@ -1096,7 +1121,33 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
     if (!room) {
       return jsonResponse({ error: 'Deal Room not found.' }, 404, corsHeaders);
     }
-    return jsonResponse({ ok: true, viewCount: room.viewCount }, 200, corsHeaders);
+    if (shouldTriggerGoldenMoment(room)) {
+      const pricing = computeDealRoomEffectivePricing(room);
+      const dealUrl = `${(env.APP_URL || url.origin).replace(/\/+$/, '')}/?deal=${encodeURIComponent(room.dealToken)}`;
+      scheduleLeadAlert(ctx, env, {
+        eventType: 'golden_moment',
+        brandName: room.brandName,
+        clientName: room.clientName,
+        requestCode: room.requestCode,
+        dealToken: room.dealToken,
+        totalVnd: pricing.effectiveTotalVnd,
+        depositVnd: pricing.effectiveDepositVnd,
+        viewCount: room.viewCount,
+        totalTimeSec: room.totalTimeSec,
+        dealUrl,
+        zaloScriptVi: buildGoldenMomentZaloScript({
+          clientName: room.clientName,
+          brandName: room.brandName,
+          requestCode: room.requestCode,
+          dealUrl,
+        }),
+      });
+    }
+    return jsonResponse(
+      { ok: true, viewCount: room.viewCount, totalTimeSec: room.totalTimeSec },
+      200,
+      corsHeaders
+    );
   }
 
   // ROUTE 43: POST /api/deals/public/:token/action — Client 1-Click Approval, Deposit & Testimonial (Deal Room 2.0)

@@ -1,6 +1,34 @@
 import type { DemoStyleId, Language } from './ideaForm';
 
-export type DemoThemeId = DemoStyleId;
+export type DemoThemeId =
+  | DemoStyleId
+  | 'real_estate_gold'
+  | 'ocean_resort'
+  | 'streetwear_bold'
+  | 'tech_dark_pro';
+
+export type DemoPackCategoryGroup =
+  | 'beauty_health'
+  | 'fnb_gifts'
+  | 'retail_fashion'
+  | 'realestate_travel'
+  | 'services_tech'
+  | 'edu_b2b';
+
+export function mapDemoThemeToBaseStyle(themeId: DemoThemeId): DemoStyleId {
+  switch (themeId) {
+    case 'real_estate_gold':
+      return 'luxury_premium';
+    case 'ocean_resort':
+      return 'minimal_modern';
+    case 'streetwear_bold':
+      return 'friendly_creative';
+    case 'tech_dark_pro':
+      return 'tech_dark';
+    default:
+      return themeId;
+  }
+}
 
 export type DemoViewportMode = 'desktop' | 'tablet' | 'mobile';
 
@@ -70,6 +98,10 @@ export const VALID_DEMO_THEME_IDS: readonly DemoThemeId[] = [
   'tech_dark',
   'friendly_creative',
   'corporate_pro',
+  'real_estate_gold',
+  'ocean_resort',
+  'streetwear_bold',
+  'tech_dark_pro',
 ] as const;
 
 export const VALID_SUGGESTED_WEBSITE_TYPES: readonly DemoSuggestedWebsiteType[] = [

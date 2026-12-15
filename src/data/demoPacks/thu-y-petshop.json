@@ -1,0 +1,430 @@
+{
+  "slug": "thu-y-petshop",
+  "industry": {
+    "vi": "Thú y, Spa & Petshop",
+    "en": "Veterinary Clinic & Pet Shop"
+  },
+  "brandName": "PawsCare Vet & Spa",
+  "tagline": {
+    "vi": "Phòng khám thú y chuẩn y khoa, Spa cắt tỉa dịu nhẹ & Cửa hàng thức ăn chính hãng cho thú cưng",
+    "en": "Modern veterinary care, gentle pet grooming spa & authentic pet nutrition store"
+  },
+  "recommendedThemes": [
+    "friendly_creative",
+    "minimal_modern",
+    "ocean_resort"
+  ],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Đặt lịch tiêm phòng, khám bệnh & Spa tắm cắt online",
+    "Cửa hàng hạt dinh dưỡng, cát vệ sinh đặt qua Zalo",
+    "Hồ sơ nhắc lịch tiêm & tẩy giun định kỳ",
+    "Bác sĩ trực cấp cứu và tư vấn dinh dưỡng 1-1"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Thú y, Spa & Petshop | DemoWeb0đ",
+      "en": "Veterinary Clinic & Pet Shop Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website phòng khám thú y & petshop tích hợp đặt lịch khám/grooming online và giỏ hàng thức ăn thú cưng.",
+      "en": "Interactive vet clinic and petshop demo with grooming/checkup booking and pet supply cart."
+    },
+    "ogImage": "/assets/demo/clinic-care.webp"
+  },
+  "blocks": [
+    {
+      "id": "pet-hero",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Bệnh viện Thú y · Grooming Spa · Petshop chính hãng",
+          "en": "Veterinary Clinic · Grooming Spa · Authentic Petshop"
+        },
+        "headline": {
+          "vi": "Chăm sóc bé cưng bằng chuyên môn y khoa và sự kiên nhẫn dịu dàng nhất",
+          "en": "Caring for your furry companions with clinical expertise and gentle patience"
+        },
+        "subheadline": {
+          "vi": "Đầy đủ phòng siêu âm, xét nghiệm máu lấy kết quả sau 15 phút, khu spa sấy êm không gây stress và nguồn thức ăn nhập khẩu chính ngạch.",
+          "en": "Equipped with ultrasound, 15-minute blood diagnostics, stress-free grooming suites, and verified imported pet nutrition."
+        },
+        "primaryCta": {
+          "vi": "Đặt lịch khám / Spa ngay",
+          "en": "Book Vet or Grooming"
+        },
+        "secondaryCta": {
+          "vi": "Mua thức ăn & phụ kiện",
+          "en": "Shop Pet Supplies"
+        },
+        "imageUrl": "/assets/demo/clinic-care.webp",
+        "imageAlt": {
+          "vi": "Chăm sóc thú cưng tại PawsCare Vet & Spa",
+          "en": "Gentle pet care at PawsCare Vet & Spa"
+        },
+        "highlights": [
+          {
+            "vi": "Khử khuẩn phòng khám sau từng ca",
+            "en": "Sanitized exam rooms after every visit"
+          },
+          {
+            "vi": "Khu tách riêng cho chó và mèo",
+            "en": "Separate quiet zones for dogs & cats"
+          },
+          {
+            "vi": "Giao thức ăn hỏa tốc 2 giờ nội thành",
+            "en": "2-hour local supply delivery"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pet-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "8.400+",
+            "label": {
+              "vi": "Bé chó mèo đã chăm sóc",
+              "en": "Pets Cared For"
+            }
+          },
+          {
+            "value": "15 phút",
+            "label": {
+              "vi": "Trả kết quả xét nghiệm máu",
+              "en": "In-House Lab Results"
+            }
+          },
+          {
+            "value": "4.9★",
+            "label": {
+              "vi": "Đánh giá từ sen nuôi thú",
+              "en": "Pet Parent Rating"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Vaccine bảo quản chuẩn lạnh",
+              "en": "Cold-Chain Vaccines"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pet-booking",
+      "type": "booking",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Đặt lịch khám thú y & Spa Grooming",
+          "en": "Book Veterinary Visit or Grooming Spa"
+        },
+        "subheading": {
+          "vi": "Chọn dịch vụ và khung giờ phù hợp để bé không phải chờ đợi lâu tại phòng khám.",
+          "en": "Reserve your preferred slot so your pet enjoys a calm, wait-free visit."
+        },
+        "services": [
+          {
+            "id": "kham-tong-quat",
+            "name": {
+              "vi": "Khám tổng quát & tư vấn dinh dưỡng",
+              "en": "General Health Checkup"
+            },
+            "price": "150.000đ",
+            "duration": "30 phút"
+          },
+          {
+            "id": "tiem-vaccine",
+            "name": {
+              "vi": "Tiêm phòng Vaccine (5/7 bệnh hoặc 4 bệnh mèo)",
+              "en": "Core Vaccination Package"
+            },
+            "price": "260.000đ",
+            "duration": "20 phút"
+          },
+          {
+            "id": "spa-tam-ve-sinh",
+            "name": {
+              "vi": "Combo Tắm sấy + Vệ sinh tai, móng, tuyến hôi",
+              "en": "Full Bath, Blow-Dry & Hygiene Spa"
+            },
+            "price": "220.000đ",
+            "duration": "60 phút"
+          },
+          {
+            "id": "cat-tia-tao-kieu",
+            "name": {
+              "vi": "Cắt tỉa tạo kiểu chuẩn giống (Poodle, Pomeranian, Mèo)",
+              "en": "Breed-Standard Styling & Trim"
+            },
+            "price": "380.000đ",
+            "duration": "90 phút"
+          }
+        ],
+        "staffLabel": {
+          "vi": "Bác sĩ / Groomer phụ trách",
+          "en": "Preferred Vet / Groomer"
+        },
+        "staff": [
+          {
+            "id": "bs-minh",
+            "name": {
+              "vi": "BS. Trần Quang Minh",
+              "en": "Dr. Tran Quang Minh"
+            },
+            "role": {
+              "vi": "Nội khoa & Siêu âm",
+              "en": "Internal Medicine"
+            }
+          },
+          {
+            "id": "bs-ngoc",
+            "name": {
+              "vi": "BS. Lê Bảo Ngọc",
+              "en": "Dr. Le Bao Ngoc"
+            },
+            "role": {
+              "vi": "Chuyên khoa Mèo & Da liễu",
+              "en": "Feline & Dermatology"
+            }
+          },
+          {
+            "id": "groomer-vy",
+            "name": {
+              "vi": "Groomer Khánh Vy",
+              "en": "Groomer Khanh Vy"
+            },
+            "role": {
+              "vi": "Chứng chỉ Cắt tỉa Quốc tế",
+              "en": "Certified Pet Stylist"
+            }
+          }
+        ],
+        "slots": [
+          "08:30",
+          "10:00",
+          "11:30",
+          "14:00",
+          "15:30",
+          "17:00",
+          "18:30"
+        ],
+        "daysAhead": 14,
+        "ctaLabel": {
+          "vi": "Xác nhận lịch cho bé",
+          "en": "Confirm Pet Appointment"
+        },
+        "note": {
+          "vi": "Miễn phí nhắc lịch tiêm phòng mũi tiếp theo qua Zalo.",
+          "en": "Complimentary next-dose vaccination reminders via Zalo."
+        }
+      }
+    },
+    {
+      "id": "pet-shop",
+      "type": "productGrid",
+      "variant": "zalo",
+      "data": {
+        "heading": {
+          "vi": "Petshop — Thức ăn & đồ dùng bán chạy",
+          "en": "Petshop — Bestselling Food & Care"
+        },
+        "subheading": {
+          "vi": "Cam kết hàng chính hãng nguyên tem phụ, đổi trả 7 ngày nếu bé không hợp vị.",
+          "en": "100% authentic imported stock with 7-day taste-guarantee exchange."
+        },
+        "checkoutMode": "zalo",
+        "zaloDisplay": "0903 778 212",
+        "shippingFreeOverVnd": 450000,
+        "products": [
+          {
+            "id": "hat-meo-indoor",
+            "name": {
+              "vi": "Hạt dinh dưỡng Mèo Indoor giảm búi lông (2kg)",
+              "en": "Indoor Cat Hairball Control Kibble (2kg)"
+            },
+            "category": {
+              "vi": "Thức ăn mèo",
+              "en": "Cat Food"
+            },
+            "price": "385.000đ",
+            "priceVnd": 385000,
+            "unit": {
+              "vi": "Túi 2kg",
+              "en": "2kg Bag"
+            },
+            "summary": {
+              "vi": "Giàu Omega 3-6, giảm mùi phân, phù hợp mèo sống trong căn hộ.",
+              "en": "Omega-rich formula for indoor cats with odor reduction."
+            }
+          },
+          {
+            "id": "hat-cho-poodle",
+            "name": {
+              "vi": "Hạt chuyên biệt dưỡng lông mềm cho Poodle (1.5kg)",
+              "en": "Coat-Care Kibble for Poodles (1.5kg)"
+            },
+            "category": {
+              "vi": "Thức ăn chó",
+              "en": "Dog Food"
+            },
+            "price": "340.000đ",
+            "priceVnd": 340000,
+            "unit": {
+              "vi": "Túi 1.5kg",
+              "en": "1.5kg Bag"
+            },
+            "summary": {
+              "vi": "Hạt nhỏ dễ nhai, bổ sung dầu cá hồi giúp lông bóng khỏe.",
+              "en": "Small bite kibble enriched with salmon oil for silky coats."
+            }
+          },
+          {
+            "id": "cat-dau-nanh",
+            "name": {
+              "vi": "Cát đậu nành hữu cơ vón cục nhanh (Combo 3 túi)",
+              "en": "Organic Tofu Cat Litter (3-Pack)"
+            },
+            "category": {
+              "vi": "Vệ sinh",
+              "en": "Hygiene"
+            },
+            "price": "285.000đ",
+            "priceVnd": 285000,
+            "unit": {
+              "vi": "Combo 3 túi 6L",
+              "en": "3 × 6L Packs"
+            },
+            "summary": {
+              "vi": "Không bụi, xả thẳng toilet an toàn, hương trà xanh dịu nhẹ.",
+              "en": "Dust-free, flushable green-tea tofu litter."
+            }
+          },
+          {
+            "id": "sua-tam-thao-duoc",
+            "name": {
+              "vi": "Sữa tắm thảo dược khử mùi & dịu da nhạy cảm",
+              "en": "Herbal Sensitive-Skin Pet Shampoo"
+            },
+            "category": {
+              "vi": "Chăm sóc da lông",
+              "en": "Grooming"
+            },
+            "price": "195.000đ",
+            "priceVnd": 195000,
+            "unit": {
+              "vi": "Chai 500ml",
+              "en": "500ml Bottle"
+            },
+            "summary": {
+              "vi": "Chiết xuất yến mạch & cúc La Mã, không paraben.",
+              "en": "Oatmeal & chamomile formula, paraben-free."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pet-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Phản hồi từ các gia đình nuôi thú cưng",
+          "en": "Pet Parent Reviews"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Bé mèo nhà mình rất nhát nhưng qua PawsCare có khu tách riêng nên không bị hoảng. Bác sĩ Ngọc giải thích kết quả xét nghiệm cực kỳ dễ hiểu.",
+              "en": "My shy cat stayed totally calm thanks to the feline-only zone. Dr. Ngoc explained every lab marker clearly."
+            },
+            "author": "Bạn Trịnh Thảo My",
+            "role": {
+              "vi": "Nuôi 2 bé mèo Anh lông ngắn",
+              "en": "British Shorthair Owner"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Tỉa lông cho bé Poodle tròn xoe đều tay, thơm lâu cả tuần. Đặt lịch trên web trước nên tới là làm luôn, không phải đợi.",
+              "en": "Super even Poodle trim and long-lasting fresh scent. Online booking meant zero wait time."
+            },
+            "author": "Anh Hoàng Nam",
+            "role": {
+              "vi": "Khách hàng thân thiết · Bình Thạnh",
+              "en": "Regular Client · Binh Thanh"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pet-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp",
+          "en": "Common Questions"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Bé cưng bao nhiêu tháng tuổi có thể tiêm vaccine mũi đầu tiên?",
+              "en": "At what age should puppies or kittens get their first vaccine?"
+            },
+            "answer": {
+              "vi": "Chó con từ 6–8 tuần tuổi và mèo con từ 8 tuần tuổi, đã tẩy giun trước 5–7 ngày và ăn uống bình thường là đủ điều kiện tiêm mũi đầu.",
+              "en": "Puppies from 6–8 weeks and kittens from 8 weeks old, dewormed 5–7 days prior and in healthy appetite."
+            }
+          },
+          {
+            "question": {
+              "vi": "Phòng khám có dịch vụ đưa đón bé đi Spa tại nhà không?",
+              "en": "Do you offer home pickup for grooming appointments?"
+            },
+            "answer": {
+              "vi": "Có, chúng tôi hỗ trợ đưa đón bằng lồng vận chuyển chuyên dụng đã khử khuẩn trong bán kính 5km (miễn phí cho hóa đơn từ 500.000đ).",
+              "en": "Yes, sanitized pet shuttle pickup within 5km (complimentary for orders from 500,000 VND)."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pet-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Liên hệ PawsCare Vet & Spa",
+          "en": "Visit PawsCare Vet & Spa"
+        },
+        "address": {
+          "vi": "86 Phan Xích Long, Quận Phú Nhuận, TP. Hồ Chí Minh",
+          "en": "86 Phan Xich Long, Phu Nhuan District, HCMC"
+        },
+        "hours": {
+          "vi": "08:00 – 21:00 hằng ngày (Hỗ trợ cấp cứu đến 23:00)",
+          "en": "08:00 – 21:00 daily (Urgent care until 23:00)"
+        },
+        "phoneDisplay": "0903 778 212",
+        "zaloDisplay": "0903 778 212",
+        "emailDisplay": "care@pawscare.vn",
+        "ctaLabel": {
+          "vi": "Hỏi bác sĩ qua Zalo",
+          "en": "Ask a Vet on Zalo"
+        }
+      }
+    }
+  ]
+}

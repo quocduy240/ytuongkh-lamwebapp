@@ -8,7 +8,7 @@ import {
 } from '../types/demoEngine';
 import type { Language } from '../types/ideaForm';
 import { themeToCssVars } from './themes';
-import { HeroBlock } from './blocks/HeroBlock';
+import { HeroBlock, type HeroCoEditConfig } from './blocks/HeroBlock';
 import { StatsBlock } from './blocks/StatsBlock';
 import { ServicesBlock } from './blocks/ServicesBlock';
 import { PricingBlock } from './blocks/PricingBlock';
@@ -47,6 +47,7 @@ export interface DemoRendererProps {
   lang?: Language;
   onAction?: (actionLabel: string) => void;
   onTrackInteraction?: (blockType: DemoBlockType, action: string) => void;
+  coEdit?: HeroCoEditConfig;
 }
 
 function InteractiveBlockFallback() {
@@ -71,7 +72,8 @@ function renderDemoBlock(
   brandName: string,
   slug: string,
   onAction?: (actionLabel: string) => void,
-  onTrackInteraction?: (blockType: DemoBlockType, action: string) => void
+  onTrackInteraction?: (blockType: DemoBlockType, action: string) => void,
+  coEdit?: HeroCoEditConfig
 ) {
   const shared = {
     variant: block.variant,
@@ -86,7 +88,7 @@ function renderDemoBlock(
 
   switch (block.type) {
     case 'hero':
-      return <HeroBlock key={block.id} data={block.data} {...shared} />;
+      return <HeroBlock key={block.id} data={block.data} {...shared} coEdit={coEdit} />;
     case 'stats':
       return <StatsBlock key={block.id} data={block.data} {...shared} />;
     case 'services':
@@ -159,6 +161,7 @@ export function DemoRenderer({
   lang = 'vi',
   onAction,
   onTrackInteraction,
+  coEdit,
 }: DemoRendererProps) {
   useEffect(() => {
     if (import.meta.env?.DEV && resolved.ignoredBlockTypes.length > 0) {
@@ -219,7 +222,8 @@ export function DemoRenderer({
             resolved.brandName,
             resolved.slug,
             onAction,
-            onTrackInteraction
+            onTrackInteraction,
+            coEdit
           )
         )}
       </div>

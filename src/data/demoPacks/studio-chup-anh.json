@@ -1,0 +1,384 @@
+{
+  "slug": "studio-chup-anh",
+  "industry": {
+    "vi": "Studio Chụp ảnh & Quay phim",
+    "en": "Photography & Film Studio"
+  },
+  "brandName": "Atelier Ánh Sáng",
+  "tagline": {
+    "vi": "Chụp ảnh cưới, chân dung doanh nhân, gia đình & lookbook sản phẩm — Chọn gói công khai & đặt lịch studio online",
+    "en": "Wedding, executive portraits, family & product lookbooks — Transparent packages & online studio booking"
+  },
+  "recommendedThemes": [
+    "luxury_premium",
+    "nail_spa_beauty",
+    "streetwear_bold"
+  ],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Bảng gói chụp trọn gói không phát sinh phí file gốc",
+    "Đặt lịch giữ phòng studio & ê-kíp trang điểm trực tuyến",
+    "Trả ảnh chọn lọc nhanh trong 48 giờ qua thư viện riêng",
+    "Hỗ trợ concept chụp lookbook thương hiệu & cá nhân"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Studio Chụp ảnh & Quay phim | DemoWeb0đ",
+      "en": "Photography & Video Studio Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website studio chụp ảnh cưới, chân dung & lookbook tích hợp bảng giá công khai và đặt lịch giữ studio.",
+      "en": "Photography studio demo with transparent shooting packages and online booking calendar."
+    },
+    "ogImage": "/assets/demo/studio-craft.webp"
+  },
+  "blocks": [
+    {
+      "id": "studio-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "Editorial Studio · Ảnh cưới · Chân dung · Thương hiệu",
+          "en": "Editorial Studio · Weddings · Portraits · Lookbooks"
+        },
+        "headline": {
+          "vi": "Ghi lại thần thái tự nhiên nhất — Giao trọn bộ file gốc và trả ảnh hoàn thiện sau 48 giờ",
+          "en": "Capture authentic presence — Full raw files included with 48-hour edited delivery"
+        },
+        "subheadline": {
+          "vi": "Phim trường ánh sáng tự nhiên 180m² kết hợp hệ đèn Profoto chuẩn tạp chí, stylist hướng dẫn tạo dáng thoải mái kể cả khi bạn ít chụp hình.",
+          "en": "180sqm daylight studio with Profoto lighting and guided posing so even camera-shy clients look effortless."
+        },
+        "primaryCta": {
+          "vi": "Đặt lịch giữ Studio",
+          "en": "Book Studio Session"
+        },
+        "secondaryCta": {
+          "vi": "Xem bảng gói chụp",
+          "en": "View Packages"
+        },
+        "imageUrl": "/assets/demo/studio-craft.webp",
+        "imageAlt": {
+          "vi": "Không gian chụp hình nghệ thuật Atelier Ánh Sáng",
+          "en": "Natural-light shooting studio at Atelier Anh Sang"
+        },
+        "highlights": [
+          {
+            "vi": "Giao 100% file gốc không tính phụ phí",
+            "en": "100% original files included"
+          },
+          {
+            "vi": "Tặng kèm makeup & làm tóc theo concept",
+            "en": "Editorial hair & makeup included"
+          },
+          {
+            "vi": "Chỉnh sửa tinh tế giữ nguyên nét tự nhiên",
+            "en": "Natural skin retouching, never over-edited"
+          }
+        ]
+      }
+    },
+    {
+      "id": "studio-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "2.800+",
+            "label": {
+              "vi": "Bộ ảnh & TVC đã thực hiện",
+              "en": "Shoots & Films Delivered"
+            }
+          },
+          {
+            "value": "48 giờ",
+            "label": {
+              "vi": "Trả ảnh chỉnh sửa hoàn thiện",
+              "en": "Final Retouch Turnaround"
+            }
+          },
+          {
+            "value": "180m²",
+            "label": {
+              "vi": "Không gian ánh sáng tự nhiên",
+              "en": "Daylight Studio Space"
+            }
+          },
+          {
+            "value": "0đ",
+            "label": {
+              "vi": "Phí ẩn phát sinh thêm file gốc",
+              "en": "Hidden File Fees"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "studio-pricing",
+      "type": "pricing",
+      "variant": "tiers",
+      "data": {
+        "heading": {
+          "vi": "Bảng gói chụp minh bạch trọn gói",
+          "en": "Transparent All-Inclusive Packages"
+        },
+        "subheading": {
+          "vi": "Mọi gói đều bao gồm ekip chụp chính, hướng dẫn tạo dáng và bàn giao toàn bộ ảnh gốc độ phân giải cao.",
+          "en": "Every package includes lead photographer, posing direction, and full high-res gallery."
+        },
+        "tiers": [
+          {
+            "name": {
+              "vi": "Chân dung Cá nhân / Doanh nhân",
+              "en": "Executive / Personal Portrait"
+            },
+            "price": "1.890.000đ",
+            "period": {
+              "vi": "Buổi 90 phút",
+              "en": "90-min session"
+            },
+            "description": {
+              "vi": "Phù hợp ảnh Profile LinkedIn, thương hiệu cá nhân và nghệ sĩ.",
+              "en": "Ideal for LinkedIn profiles, founders, and personal branding."
+            },
+            "features": [
+              {
+                "vi": "02 bộ trang phục + 02 phông ánh sáng khác nhau",
+                "en": "2 outfits + 2 lighting setups"
+              },
+              {
+                "vi": "Makeup & làm tóc nhẹ tự nhiên",
+                "en": "Natural grooming & styling"
+              },
+              {
+                "vi": "15 ảnh retouch chi tiết + 100% file gốc",
+                "en": "15 retouched photos + all raw files"
+              }
+            ],
+            "ctaLabel": {
+              "vi": "Chọn gói Chân dung",
+              "en": "Book Portrait"
+            }
+          },
+          {
+            "name": {
+              "vi": "Pre-Wedding / Gia đình Kỷ niệm",
+              "en": "Pre-Wedding & Family Story"
+            },
+            "price": "5.900.000đ",
+            "period": {
+              "vi": "Nửa ngày · Studio + Ngoại cảnh",
+              "en": "Half-day · Studio + Outdoor"
+            },
+            "description": {
+              "vi": "Gói được yêu thích nhất với váy cưới thiết kế và album in lụa cao cấp.",
+              "en": "Our most popular package with designer attire and fine-art printed album."
+            },
+            "features": [
+              {
+                "vi": "03 concept trang phục + Makeup chuyên nghiệp theo suốt buổi",
+                "en": "3 styling concepts + dedicated makeup artist"
+              },
+              {
+                "vi": "40 ảnh chỉnh sửa chuẩn màu điện ảnh + toàn bộ ảnh gốc",
+                "en": "40 cinematic edited frames + full originals"
+              },
+              {
+                "vi": "01 Album photobook 25×25 + 02 ảnh ép gỗ để cổng",
+                "en": "1 Layflat photobook + 2 framed prints"
+              }
+            ],
+            "highlighted": true,
+            "ctaLabel": {
+              "vi": "Giữ lịch gói Pre-Wedding",
+              "en": "Reserve Pre-Wedding"
+            }
+          },
+          {
+            "name": {
+              "vi": "Lookbook Thương hiệu & Sản phẩm",
+              "en": "Brand Lookbook & Product"
+            },
+            "price": "4.500.000đ",
+            "period": {
+              "vi": "Buổi 4 giờ · Tối đa 20 SKU",
+              "en": "4-hour shoot · Up to 20 SKUs"
+            },
+            "description": {
+              "vi": "Dành cho Local Brand, mỹ phẩm, F&B cần hình ảnh bán hàng chuẩn website.",
+              "en": "Built for fashion brands, cosmetics, and e-commerce launches."
+            },
+            "features": [
+              {
+                "vi": "Set ánh sáng & đạo cụ theo moodboard thương hiệu",
+                "en": "Custom props & lighting per brand moodboard"
+              },
+              {
+                "vi": "50 ảnh retouch chuẩn tỷ lệ web & Shopee/Facebook",
+                "en": "50 web-ready retouched commercial images"
+              },
+              {
+                "vi": "Tặng 03 video Reels ngắn hậu trường",
+                "en": "3 bonus behind-the-scenes vertical Reels"
+              }
+            ],
+            "ctaLabel": {
+              "vi": "Đặt chụp Lookbook",
+              "en": "Book Lookbook"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "studio-booking",
+      "type": "booking",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Giữ lịch Studio & nhận moodboard concept",
+          "en": "Reserve Your Studio Slot"
+        },
+        "services": [
+          {
+            "id": "chan-dung",
+            "name": {
+              "vi": "Chụp Chân dung Doanh nhân / Cá nhân",
+              "en": "Executive / Personal Portrait"
+            },
+            "price": "1.890.000đ",
+            "duration": "90 phút"
+          },
+          {
+            "id": "pre-wedding",
+            "name": {
+              "vi": "Chụp Pre-Wedding / Ảnh Gia đình",
+              "en": "Pre-Wedding / Family Shoot"
+            },
+            "price": "5.900.000đ",
+            "duration": "4 giờ"
+          },
+          {
+            "id": "lookbook",
+            "name": {
+              "vi": "Chụp Lookbook Sản phẩm & Thời trang",
+              "en": "Commercial Lookbook"
+            },
+            "price": "4.500.000đ",
+            "duration": "4 giờ"
+          }
+        ],
+        "slots": [
+          "08:30",
+          "10:30",
+          "13:30",
+          "15:30",
+          "17:30"
+        ],
+        "daysAhead": 21,
+        "ctaLabel": {
+          "vi": "Xác nhận lịch chụp qua Zalo",
+          "en": "Confirm Session on Zalo"
+        }
+      }
+    },
+    {
+      "id": "studio-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Khách hàng nói về buổi chụp tại Atelier",
+          "en": "Client Experiences"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Hai vợ chồng mình vốn rất cứng khi đứng trước ống kính nhưng anh photographer bắt khoảnh khắc cực tự nhiên, xem ảnh mà cứ cười mãi.",
+              "en": "We are usually stiff on camera, yet the photographer kept us laughing and captured genuinely candid moments."
+            },
+            "author": "Cặp đôi Minh Đức & Thảo Vy",
+            "role": {
+              "vi": "Gói Pre-Wedding Hàn Quốc",
+              "en": "Pre-Wedding Package"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Chụp ảnh chân dung ban lãnh đạo 8 người chỉ mất 1 buổi sáng mà bộ ảnh lên website công ty nhìn đẳng cấp hẳn.",
+              "en": "Captured executive portraits for 8 leaders in one morning—elevated our entire corporate website."
+            },
+            "author": "Chị Nguyễn Phương Thảo",
+            "role": {
+              "vi": "Marketing Lead · FinCore",
+              "en": "Marketing Lead · FinCore"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "studio-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp",
+          "en": "Studio FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Chụp xong bao lâu tôi nhận được ảnh gốc để tự chọn hình chỉnh sửa?",
+              "en": "When do I receive raw proofs to pick retouches?"
+            },
+            "answer": {
+              "vi": "Ngay trong tối cùng ngày chụp, studio gửi link thư viện riêng để bạn tự chọn ảnh yêu thích và hoàn thiện retouch trong 48 giờ sau khi chốt danh sách.",
+              "en": "Same evening! You receive a private online gallery to favorite shots, and final retouches are delivered within 48 hours."
+            }
+          },
+          {
+            "question": {
+              "vi": "Nếu trời mưa vào ngày hẹn chụp ngoại cảnh thì có được đổi lịch miễn phí không?",
+              "en": "Can outdoor shoots reschedule if it rains?"
+            },
+            "answer": {
+              "vi": "Được hoàn toàn. Chúng tôi hỗ trợ dời ngày chụp miễn phí hoặc chuyển sang không gian studio ánh sáng tự nhiên theo mong muốn của bạn.",
+              "en": "Yes, weather reschedules are 100% complimentary or we can seamlessly shift indoors to our daylight studio."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "studio-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Liên hệ Atelier Ánh Sáng Studio",
+          "en": "Contact Atelier Anh Sang"
+        },
+        "address": {
+          "vi": "19 Trần Ngọc Diện, Thảo Điền, TP. Thủ Đức, TP.HCM",
+          "en": "19 Tran Ngoc Dien, Thao Dien, HCMC"
+        },
+        "hours": {
+          "vi": "08:30 – 20:00 hằng ngày",
+          "en": "08:30 – 20:00 daily"
+        },
+        "phoneDisplay": "0904 712 999",
+        "zaloDisplay": "0904 712 999",
+        "ctaLabel": {
+          "vi": "Nhận lookbook mẫu qua Zalo",
+          "en": "Request Portfolio on Zalo"
+        }
+      }
+    }
+  ]
+}

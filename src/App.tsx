@@ -203,6 +203,7 @@ const SeasonalThemeControl = lazyWithRetry(
 );
 
 import type { CoreWorkspaceTab } from './components/core/CoreLiveWorkspacePage';
+import { mapDemoThemeToBaseStyle, type DemoThemeId } from './types/demoEngine';
 import {
   CompletedWebProject,
   DemoStyleId,
@@ -371,7 +372,7 @@ export default function App() {
   );
   const [demoPackRoute, setDemoPackRoute] = useState<{
     slug: string;
-    themeId: DemoStyleId | null;
+    themeId: DemoThemeId | null;
   } | null>(() => detectDemoPackRouteFromLocation());
   const [sketchRoute, setSketchRoute] = useState<{
     token: string;
@@ -1954,11 +1955,27 @@ export default function App() {
             phone: instantPhone,
             accentHex: instantAccentHex,
             city: instantCity,
+            heroHeadline,
+            heroSubheadline,
             fromInstantSandbox,
+            fromCoEdit,
           }) => {
-            const noteLine = fromInstantSandbox
-              ? `Từ Demo Sống 15s: ${pack.industry.vi} · ${themeName}${instantCity ? ` (${instantCity})` : ''}`
-              : `Thích mẫu: ${pack.brandName} · ${themeName}`;
+            const coEditLines: string[] = [];
+            if (fromCoEdit || heroHeadline || heroSubheadline) {
+              coEditLines.push(
+                `[Cấu hình khách tự chỉnh trực tiếp trên Demo: ${pack.industry.vi} · ${themeName}${instantCity ? ` (${instantCity})` : ''}]`
+              );
+              if (heroHeadline) coEditLines.push(`- Tiêu đề Hero: ${heroHeadline}`);
+              if (heroSubheadline) coEditLines.push(`- Phụ đề Hero: ${heroSubheadline}`);
+              if (instantAccentHex) coEditLines.push(`- Màu chủ đạo: ${instantAccentHex}`);
+              if (instantPhone) coEditLines.push(`- Hotline/Zalo: ${instantPhone}`);
+            }
+            const noteLine =
+              coEditLines.length > 0
+                ? coEditLines.join('\n')
+                : fromInstantSandbox
+                  ? `Từ Demo Sống 15s: ${pack.industry.vi} · ${themeName}${instantCity ? ` (${instantCity})` : ''}`
+                  : `Thích mẫu: ${pack.brandName} · ${themeName}`;
             setFormData((prev) => {
               const existing = (prev.freeformNotes || '').trim();
               const nextNotes = existing.includes(noteLine)
@@ -1975,7 +1992,7 @@ export default function App() {
                 phoneZalo: instantPhone || prev.phoneZalo,
                 industry: pack.industry[lang] || pack.industry.vi || prev.industry,
                 websiteType: pack.suggestedWebsiteType,
-                visualStyle: themeId,
+                visualStyle: mapDemoThemeToBaseStyle(themeId),
                 brandColors: nextBrandColors,
                 freeformNotes: nextNotes,
               };
@@ -1988,7 +2005,7 @@ export default function App() {
               return next;
             });
             setSubmittedRecord(null);
-            setIntakeMode(fromInstantSandbox ? 'quick' : 'full');
+            setIntakeMode(fromInstantSandbox || fromCoEdit ? 'quick' : 'full');
             setCurrentStep(1);
             setDemoPackRoute(null);
             try {
@@ -1998,8 +2015,8 @@ export default function App() {
             }
             showToast(
               lang === 'en'
-                ? `Applied "${instantBrandName || pack.brandName}" (${themeName}) to your brief.`
-                : `Đã điền sẵn thông tin "${instantBrandName || pack.brandName} · ${themeName}" vào phiếu nhận Demo 0đ.`
+                ? `Applied "${instantBrandName || pack.brandName}" (${themeName}) to your $0 quote brief.`
+                : `Đã đổ toàn bộ cấu hình "${instantBrandName || pack.brandName} · ${themeName}" vào phiếu nhận báo giá 0đ.`
             );
             window.setTimeout(scrollToFormTop, 160);
           }}

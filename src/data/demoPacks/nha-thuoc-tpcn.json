@@ -1,0 +1,365 @@
+{
+  "slug": "nha-thuoc-tpcn",
+  "industry": {
+    "vi": "Nhà thuốc & Thực phẩm chức năng",
+    "en": "Pharmacy & Health Supplements"
+  },
+  "brandName": "Nhà Thuốc An Tâm GPP",
+  "tagline": {
+    "vi": "Hệ thống nhà thuốc đạt chuẩn GPP — Dược sĩ đại học tư vấn đơn thuốc & giao nhanh tận nhà trong 45 phút",
+    "en": "GPP-certified pharmacy — Licensed pharmacist consultation & 45-minute home delivery"
+  },
+  "recommendedThemes": [
+    "minimal_modern",
+    "corporate_pro",
+    "ocean_resort"
+  ],
+  "suggestedWebsiteType": "ecommerce",
+  "features": [
+    "Danh mục vitamin, thực phẩm bảo vệ sức khỏe & thiết bị y tế",
+    "Gửi ảnh đơn thuốc qua Zalo để dược sĩ báo giá nhanh",
+    "Cam kết 100% thuốc chính hãng, xuất hóa đơn đỏ VAT",
+    "Giao nhanh 45 phút trong khu vực nội thành"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Nhà thuốc GPP & Thực phẩm chức năng | DemoWeb0đ",
+      "en": "Pharmacy & Health Supplements Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website nhà thuốc chuẩn GPP với danh mục TPCN, thiết bị y tế, tư vấn dược sĩ qua Zalo và đặt hàng nhanh.",
+      "en": "GPP pharmacy demo featuring health supplements, medical devices, pharmacist Zalo consultation, and quick ordering."
+    },
+    "ogImage": "/assets/demo/clinic-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "pharma-hero",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Nhà thuốc đạt chuẩn Thực hành tốt GPP · Dược sĩ Đại học trực tuyến",
+          "en": "Certified GPP Pharmacy · Licensed Pharmacists Online"
+        },
+        "headline": {
+          "vi": "Đúng thuốc, đúng liều, rõ nguồn gốc — Dược sĩ tư vấn tận tâm như người nhà",
+          "en": "Right dosage, verified origin — Licensed pharmacist guidance whenever you need"
+        },
+        "subheadline": {
+          "vi": "Cung cấp thuốc kê đơn chuẩn nhà sản xuất, thực phẩm bảo vệ sức khỏe nhập khẩu chính ngạch và máy đo huyết áp – đường huyết bảo hành 5 năm.",
+          "en": "Authentic prescription fulfillment, verified daily supplements, and home health monitors delivered in 45 minutes."
+        },
+        "primaryCta": {
+          "vi": "Đặt mua TPCN & Thiết bị y tế",
+          "en": "Browse Supplements & Devices"
+        },
+        "secondaryCta": {
+          "vi": "Gửi toa thuốc qua Zalo",
+          "en": "Send Prescription on Zalo"
+        },
+        "imageUrl": "/assets/demo/clinic-hero.webp",
+        "imageAlt": {
+          "vi": "Quầy dược sĩ chuẩn GPP Nhà Thuốc An Tâm",
+          "en": "GPP pharmacy consultation counter at An Tam"
+        },
+        "highlights": [
+          {
+            "vi": "100% hóa đơn nguồn gốc & tem Bộ Y tế",
+            "en": "100% Ministry-verified authentic stock"
+          },
+          {
+            "vi": "Dược sĩ gọi nhắc cách uống rõ ràng",
+            "en": "Clear dosage call from licensed pharmacist"
+          },
+          {
+            "vi": "Giao hỏa tốc 45 phút miễn phí từ 300k",
+            "en": "Free 45-min delivery from 300k VND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pharma-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "GPP",
+            "label": {
+              "vi": "Chuẩn bảo quản kho mát 20°C",
+              "en": "Climate-Controlled Storage"
+            }
+          },
+          {
+            "value": "45 phút",
+            "label": {
+              "vi": "Giao nhanh tận cửa nội thành",
+              "en": "Fast Local Delivery"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Dược sĩ Đại học đứng quầy",
+              "en": "University-Trained Pharmacists"
+            }
+          },
+          {
+            "value": "30 ngày",
+            "label": {
+              "vi": "Đổi trả nguyên vỉ chưa mở",
+              "en": "Unopened Pack Returns"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pharma-catalog",
+      "type": "productGrid",
+      "variant": "zalo",
+      "data": {
+        "heading": {
+          "vi": "Thực phẩm bảo vệ sức khỏe & Thiết bị y tế gia đình",
+          "en": "Daily Supplements & Home Medical Devices"
+        },
+        "subheading": {
+          "vi": "Chọn sản phẩm cần mua để gửi giỏ hàng trực tiếp tới Dược sĩ kiểm tra tương tác thuốc.",
+          "en": "Select items to send directly to our pharmacist for safe dosage & interaction checks."
+        },
+        "checkoutMode": "zalo",
+        "zaloDisplay": "0908 115 365",
+        "shippingFreeOverVnd": 300000,
+        "products": [
+          {
+            "id": "omega3-na-uy",
+            "name": {
+              "vi": "Viên dầu cá Omega-3 EPA/DHA tinh khiết (Hộp 60 viên)",
+              "en": "Purified Omega-3 EPA/DHA Softgels (60ct)"
+            },
+            "category": {
+              "vi": "Tim mạch & Mắt",
+              "en": "Heart & Eye"
+            },
+            "price": "420.000đ",
+            "priceVnd": 420000,
+            "unit": {
+              "vi": "Lọ 60 viên",
+              "en": "60 Softgels"
+            },
+            "summary": {
+              "vi": "Hỗ trợ giảm mỡ máu, bảo vệ thị lực cho người làm việc máy tính.",
+              "en": "Supports cardiovascular health and eye comfort for screen workers."
+            }
+          },
+          {
+            "id": "canxi-d3k2",
+            "name": {
+              "vi": "Canxi hữu cơ tảo biển + Vitamin D3K2 (Hộp 30 viên)",
+              "en": "Marine Organic Calcium + Vitamin D3K2 (30ct)"
+            },
+            "category": {
+              "vi": "Xương khớp",
+              "en": "Bone Health"
+            },
+            "price": "345.000đ",
+            "priceVnd": 345000,
+            "unit": {
+              "vi": "Hộp 30 viên",
+              "en": "30 Tablets"
+            },
+            "summary": {
+              "vi": "Hấp thu nhanh, không gây nóng hay táo bón cho người lớn tuổi & mẹ bầu.",
+              "en": "High absorption, gentle on digestion for seniors and expecting mothers."
+            }
+          },
+          {
+            "id": "men-vi-sinh-bio",
+            "name": {
+              "vi": "Men vi sinh 10 chủng lợi khuẩn đường ruột (Hộp 20 ống)",
+              "en": "10-Strain Probiotic Ampoules (20ct)"
+            },
+            "category": {
+              "vi": "Tiêu hóa",
+              "en": "Digestive Care"
+            },
+            "price": "230.000đ",
+            "priceVnd": 230000,
+            "unit": {
+              "vi": "Hộp 20 ống uống",
+              "en": "20 Ampoules"
+            },
+            "summary": {
+              "vi": "Hỗ trợ cân bằng hệ vi sinh cho trẻ nhỏ và người dùng kháng sinh.",
+              "en": "Restores gut flora for children and post-antibiotic recovery."
+            }
+          },
+          {
+            "id": "may-do-huyet-ap",
+            "name": {
+              "vi": "Máy đo huyết áp bắp tay tự động Nhật Bản (BH 5 năm)",
+              "en": "Automatic Upper-Arm Blood Pressure Monitor"
+            },
+            "category": {
+              "vi": "Thiết bị y tế",
+              "en": "Medical Device"
+            },
+            "price": "1.190.000đ",
+            "priceVnd": 1190000,
+            "unit": {
+              "vi": "Bộ kèm pin & túi đựng",
+              "en": "Full Kit + 5Y Warranty"
+            },
+            "summary": {
+              "vi": "Màn hình chữ lớn dễ đọc, cảnh báo rối loạn nhịp tim sớm.",
+              "en": "Large-font screen with irregular heartbeat detection."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pharma-services",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Dịch vụ chăm sóc sức khỏe tại nhà thuốc",
+          "en": "In-Store & Remote Pharmacist Services"
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Đọc đơn thuốc & Báo giá qua ảnh Zalo",
+              "en": "Prescription Photo Review & Quote"
+            },
+            "description": {
+              "vi": "Chụp ảnh đơn bác sĩ gửi Zalo, dược sĩ kiểm tra đủ thuốc, ghi rõ lịch uống sáng/trưa/tối trên từng túi.",
+              "en": "Send your doctor's prescription via Zalo for itemized pricing and clearly labeled dosage pouches."
+            },
+            "priceLabel": "Miễn phí tư vấn"
+          },
+          {
+            "title": {
+              "vi": "Kiểm tra tương tác thuốc cho người bệnh mãn tính",
+              "en": "Chronic Medication Interaction Check"
+            },
+            "description": {
+              "vi": "Rà soát thực phẩm chức năng đang dùng cùng thuốc huyết áp, tiểu đường để tránh xung khắc.",
+              "en": "Review daily supplements alongside blood-pressure or diabetes prescriptions for safety."
+            },
+            "priceLabel": "Dược sĩ Đại học"
+          },
+          {
+            "title": {
+              "vi": "Đo huyết áp & đường huyết nhanh miễn phí",
+              "en": "Complimentary BP & Glucose Screening"
+            },
+            "description": {
+              "vi": "Hỗ trợ đo định kỳ tại quầy và lưu sổ theo dõi chỉ số giúp ông bà dễ theo dõi mỗi tháng.",
+              "en": "Walk-in monitoring with monthly tracking log for senior family members."
+            },
+            "priceLabel": "Miễn phí tại quầy"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pharma-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Sự tin tưởng từ các gia đình",
+          "en": "Trusted by Local Families"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Mỗi lần mua thuốc cho bố mẹ mình đều gửi đơn qua Zalo, nhà thuốc chia sẵn từng túi ghi chữ to rất dễ đọc và giao tới sau 30 phút.",
+              "en": "Every refill for my parents arrives within 30 minutes with large-print dosage bags clearly labeled."
+            },
+            "author": "Anh Lê Hữu Phước",
+            "role": {
+              "vi": "Khách hàng tại Quận Tân Bình",
+              "en": "Customer · Tan Binh District"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Dược sĩ tư vấn có tâm, không bán thêm thuốc thừa. Có lần mình hỏi mua vitamin tổng hợp nhưng dược sĩ xem đơn cũ và khuyên không cần uống trùng.",
+              "en": "Honest pharmacist advice without overselling — they spotted an overlapping supplement and saved me money."
+            },
+            "author": "Cô Nguyễn Thị Mai",
+            "role": {
+              "vi": "Khách hàng thân thiết 3 năm",
+              "en": "3-Year Regular Customer"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pharma-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp",
+          "en": "Pharmacy FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Nhà thuốc có giao thuốc buổi tối hoặc ngày Chủ nhật không?",
+              "en": "Do you deliver on evenings and Sundays?"
+            },
+            "answer": {
+              "vi": "Có, chúng tôi mở cửa và giao hàng liên tục từ 07:00 đến 22:00 tất cả các ngày kể cả Thứ 7, Chủ nhật và ngày lễ.",
+              "en": "Yes, we operate and deliver daily from 07:00 to 22:00 including weekends and holidays."
+            }
+          },
+          {
+            "question": {
+              "vi": "Thực phẩm bảo vệ sức khỏe mua về có xuất được hóa đơn VAT không?",
+              "en": "Can I get a VAT invoice for health supplements?"
+            },
+            "answer": {
+              "vi": "Có, mọi sản phẩm tại hệ thống đều có chứng từ chính hãng và xuất hóa đơn điện tử VAT trong ngày.",
+              "en": "Yes, all products carry full provenance and same-day VAT e-invoices are issued on request."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pharma-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Tư vấn cùng Dược sĩ Nhà Thuốc An Tâm GPP",
+          "en": "Speak with a Licensed Pharmacist"
+        },
+        "address": {
+          "vi": "312 Cộng Hòa, Quận Tân Bình, TP. Hồ Chí Minh",
+          "en": "312 Cong Hoa, Tan Binh District, HCMC"
+        },
+        "hours": {
+          "vi": "07:00 – 22:00 (Thứ 2 – Chủ nhật)",
+          "en": "07:00 – 22:00 (Daily)"
+        },
+        "phoneDisplay": "0908 115 365",
+        "zaloDisplay": "0908 115 365",
+        "ctaLabel": {
+          "vi": "Gửi ảnh toa thuốc qua Zalo",
+          "en": "Send Prescription on Zalo"
+        }
+      }
+    }
+  ]
+}

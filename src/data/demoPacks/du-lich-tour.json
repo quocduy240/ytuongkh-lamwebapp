@@ -1,0 +1,356 @@
+{
+  "slug": "du-lich-tour",
+  "industry": {
+    "vi": "Du lịch & Tour trọn gói",
+    "en": "Travel Agency & Guided Tours"
+  },
+  "brandName": "Việt Hành Travel",
+  "tagline": {
+    "vi": "Tour thiết kế riêng & lịch khởi hành hằng tuần — Báo giá minh bạch không phụ phí ẩn",
+    "en": "Curated private tours & weekly departures — Transparent all-inclusive pricing"
+  },
+  "recommendedThemes": [
+    "ocean_resort",
+    "friendly_creative",
+    "minimal_modern"
+  ],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Tra cứu lịch khởi hành & giữ chỗ tour online",
+    "Hiển thị trọn gói lịch trình theo ngày rõ ràng",
+    "Thiết kế tour đoàn công ty & gia đình theo ngân sách",
+    "Tư vấn visa & vé máy bay qua Zalo trong 5 phút"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Du lịch, Tour & Lữ hành | DemoWeb0đ",
+      "en": "Travel & Tour Operator Demo Website | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website công ty du lịch với lịch khởi hành, gói tour trong nước & quốc tế và giữ suất trực tiếp qua Zalo.",
+      "en": "Travel agency demo featuring departure schedules, domestic & international packages, and instant Zalo reservation."
+    },
+    "ogImage": "/assets/demo/organic-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "tour-hero",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Lữ hành Quốc tế & Nội địa · Giấy phép TCDL",
+          "en": "Licensed Domestic & Outbound Tour Operator"
+        },
+        "headline": {
+          "vi": "Đi trọn trải nghiệm — Lịch trình tinh gọn, khách sạn chuẩn 4–5 sao và không mua sắm ép buộc",
+          "en": "Travel deeper — Thoughtful itineraries, 4–5 star stays, and zero forced shopping stops"
+        },
+        "subheadline": {
+          "vi": "Chuyên tour nghỉ dưỡng gia đình, công ty team building và tuyến Đông Bắc Á – Châu Âu khởi hành đúng lịch hằng tuần. Cam kết giá trọn gói công khai.",
+          "en": "Specializing in family getaways, corporate retreats, and East Asia – Europe departures with guaranteed transparent pricing."
+        },
+        "primaryCta": {
+          "vi": "Chọn ngày khởi hành",
+          "en": "Pick Departure Date"
+        },
+        "secondaryCta": {
+          "vi": "Xem tour bán chạy",
+          "en": "Browse Popular Tours"
+        },
+        "imageUrl": "/assets/demo/organic-hero.webp",
+        "imageAlt": {
+          "vi": "Trải nghiệm du lịch thiên nhiên cùng Việt Hành Travel",
+          "en": "Scenic travel experience with Viet Hanh Travel"
+        },
+        "highlights": [
+          {
+            "vi": "100% khởi hành đúng lịch đã cam kết",
+            "en": "100% guaranteed departure dates"
+          },
+          {
+            "vi": "Bảo hiểm du lịch toàn cầu đến 1 tỷ đồng",
+            "en": "Travel insurance up to 1B VND"
+          },
+          {
+            "vi": "Hướng dẫn viên bản địa tận tâm",
+            "en": "Dedicated local tour leaders"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tour-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "18.000+",
+            "label": {
+              "vi": "Lượt khách đồng hành",
+              "en": "Happy Travelers"
+            }
+          },
+          {
+            "value": "98.6%",
+            "label": {
+              "vi": "Tỷ lệ đậu Visa",
+              "en": "Visa Approval Rate"
+            },
+            "detail": {
+              "vi": "Nhật Bản, Hàn Quốc, Châu Âu",
+              "en": "Japan, Korea & Schengen"
+            }
+          },
+          {
+            "value": "0đ",
+            "label": {
+              "vi": "Phụ phí phát sinh ngoài hợp đồng",
+              "en": "Hidden Surcharges"
+            }
+          },
+          {
+            "value": "24/7",
+            "label": {
+              "vi": "Hotline điều hành tuyến",
+              "en": "Live Trip Support"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "tour-list",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Tuyến tour được đặt nhiều nhất mùa này",
+          "en": "Most-Booked Seasonal Tours"
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Đà Nẵng – Hội An – Bà Nà Hills (4N3Đ)",
+              "en": "Da Nang – Hoi An – Ba Na Hills (4D3N)"
+            },
+            "description": {
+              "vi": "Bay Vietnam Airlines, ở resort 4 sao sát biển Mỹ Khê, thưởng thức đặc sản phố cổ và vé cáp treo trọn gói.",
+              "en": "Vietnam Airlines flights, 4-star beachfront resort, Hoi An dining, and Ba Na cable car tickets."
+            },
+            "priceLabel": "6.490.000đ / khách",
+            "duration": "Khởi hành T5 & T7"
+          },
+          {
+            "title": {
+              "vi": "Nhật Bản Cung đường Vàng Tokyo – Phú Sĩ – Kyoto (6N5Đ)",
+              "en": "Japan Golden Route Tokyo – Fuji – Kyoto (6D5N)"
+            },
+            "description": {
+              "vi": "Trải nghiệm tàu Shinkansen, tắm Onsen truyền thống, bao gồm phí visa và ăn bò Kobe thượng hạng.",
+              "en": "Shinkansen bullet train, traditional Onsen, visa handling, and premium Kobe beef dinner."
+            },
+            "priceLabel": "29.900.000đ / khách",
+            "duration": "Trọn gói Visa"
+          },
+          {
+            "title": {
+              "vi": "Hà Giang – Sông Nho Quế – Lô Lô Chải (3N2Đ)",
+              "en": "Ha Giang Loop & Nho Que River (3D2N)"
+            },
+            "description": {
+              "vi": "Xe Limousine ghế ngả cao cấp, homestay boutique ngắm mây, thuyền hẻm Tu Sản và tiệc lẩu gà đen.",
+              "en": "VIP Limousine transfer, boutique mountain lodges, Tu San canyon cruise, and highland hotpot."
+            },
+            "priceLabel": "4.290.000đ / khách",
+            "duration": "Nhóm nhỏ 12 khách"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tour-availability",
+      "type": "availability",
+      "variant": "calendar",
+      "data": {
+        "heading": {
+          "vi": "Chọn ngày khởi hành & giữ suất ưu đãi nhóm",
+          "en": "Select Departure Date & Reserve Seats"
+        },
+        "subheading": {
+          "vi": "Nhóm từ 4 khách trở lên giảm ngay 300.000đ/khách khi giữ suất trực tuyến.",
+          "en": "Groups of 4+ save 300,000 VND per traveler when reserving online."
+        },
+        "packages": [
+          {
+            "id": "tour-danang-4n3d",
+            "name": {
+              "vi": "Đà Nẵng – Hội An 4N3Đ",
+              "en": "Da Nang – Hoi An 4D3N"
+            },
+            "priceLabel": "6.490.000đ / khách",
+            "capacityLabel": {
+              "vi": "Còn 6 chỗ · Đã gồm vé máy bay",
+              "en": "6 seats left · Flights included"
+            },
+            "highlights": [
+              {
+                "vi": "Resort 4 sao sát biển",
+                "en": "4-star beachfront resort"
+              },
+              {
+                "vi": "Không ghép điểm mua sắm",
+                "en": "Zero shopping traps"
+              }
+            ]
+          },
+          {
+            "id": "tour-hagiang-3n2d",
+            "name": {
+              "vi": "Hà Giang Limousine 3N2Đ",
+              "en": "Ha Giang Limousine 3D2N"
+            },
+            "priceLabel": "4.290.000đ / khách",
+            "capacityLabel": {
+              "vi": "Còn 4 chỗ · Đoàn tối đa 12 khách",
+              "en": "4 seats left · Max 12 guests"
+            },
+            "highlights": [
+              {
+                "vi": "Vé thuyền sông Nho Quế",
+                "en": "Nho Que river cruise included"
+              },
+              {
+                "vi": "HDV chụp ảnh đẹp suốt tuyến",
+                "en": "Photography-savvy guide"
+              }
+            ]
+          },
+          {
+            "id": "tour-japan-6n5d",
+            "name": {
+              "vi": "Nhật Bản Cung đường Vàng 6N5Đ",
+              "en": "Japan Golden Route 6D5N"
+            },
+            "priceLabel": "29.900.000đ / khách",
+            "capacityLabel": {
+              "vi": "Trọn gói Visa + Shinkansen",
+              "en": "Visa + Shinkansen included"
+            },
+            "highlights": [
+              {
+                "vi": "Khách sạn 4 sao trung tâm",
+                "en": "Central 4-star hotels"
+              },
+              {
+                "vi": "Hỗ trợ hồ sơ Visa từ A-Z",
+                "en": "End-to-end Visa support"
+              }
+            ]
+          }
+        ],
+        "ctaLabel": {
+          "vi": "Giữ suất tour & nhận lịch trình PDF qua Zalo",
+          "en": "Hold Seats & Get PDF Itinerary on Zalo"
+        }
+      }
+    },
+    {
+      "id": "tour-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Đoàn khách & công ty đã trải nghiệm",
+          "en": "Traveler & Corporate Reviews"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Công ty mình đặt tour 45 nhân sự đi Đà Nẵng, kịch bản gala dinner và team building cực kỳ chuyên nghiệp, chi phí đúng từng đồng theo báo giá ban đầu.",
+              "en": "Booked a 45-person company retreat to Da Nang. Seamless gala dinner and team building with exact quoted budget."
+            },
+            "author": "Chị Vũ Lan Anh",
+            "role": {
+              "vi": "Trưởng phòng HCNS · Công ty TechLink",
+              "en": "HR Manager · TechLink Corp"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Gia đình có ông bà lớn tuổi nên rất ngại chạy lịch gấp. Bên Việt Hành thiết kế tour Nhật nhịp độ vừa phải, xe rộng rãi và bữa ăn rất hợp khẩu vị.",
+              "en": "Traveling with elderly parents was effortless thanks to their relaxed Japan pace, spacious coach, and tailored meals."
+            },
+            "author": "Anh Nguyễn Hải Đăng",
+            "role": {
+              "vi": "Tour Nhật Bản 6N5Đ",
+              "en": "Japan 6D5N Guest"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "tour-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Giải đáp trước khi đặt tour",
+          "en": "Pre-Booking Questions"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Giá tour công bố đã bao gồm vé máy bay và tiền tip chưa?",
+              "en": "Does the listed price include flights and tipping?"
+            },
+            "answer": {
+              "vi": "Mọi tour nội địa đã bao gồm vé máy bay khứ hồi, hành lý ký gửi, ăn uống theo chương trình và vé tham quan. Tour quốc tế ghi rõ mức tip tiêu chuẩn ngay trên bảng lịch trình.",
+              "en": "Domestic packages include round-trip flights, checked luggage, meals, and entry fees. International itineraries clearly itemize standard gratuities upfront."
+            }
+          },
+          {
+            "question": {
+              "vi": "Nếu đặt tour riêng cho nhóm gia đình 6–10 người có được chỉnh lịch trình không?",
+              "en": "Can private family groups customize the itinerary?"
+            },
+            "answer": {
+              "vi": "Được hoàn toàn. Đội ngũ điều hành thiết kế lại điểm đến, giờ khởi hành và thực đơn theo sở thích riêng của gia đình trong vòng 2 giờ.",
+              "en": "Yes. Our planners customize stops, start times, and dining preferences for private groups within 2 hours."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "tour-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Nhận lịch trình chi tiết & báo giá đoàn riêng",
+          "en": "Request Detailed Itinerary & Group Quote"
+        },
+        "address": {
+          "vi": "142 Nguyễn Thị Minh Khai, Quận 3, TP. Hồ Chí Minh",
+          "en": "142 Nguyen Thi Minh Khai, District 3, HCMC"
+        },
+        "hours": {
+          "vi": "08:00 – 21:00 (Thứ 2 – Chủ nhật)",
+          "en": "08:00 – 21:00 (Mon – Sun)"
+        },
+        "phoneDisplay": "0912 408 866",
+        "zaloDisplay": "0912 408 866",
+        "emailDisplay": "tour@viethanhtravel.vn",
+        "ctaLabel": {
+          "vi": "Tư vấn tuyến tour qua Zalo",
+          "en": "Plan Your Trip on Zalo"
+        }
+      }
+    }
+  ]
+}

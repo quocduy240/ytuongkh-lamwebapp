@@ -1,0 +1,387 @@
+{
+  "slug": "thoi-trang-localbrand",
+  "industry": {
+    "vi": "Thời trang & Local Brand",
+    "en": "Fashion & Local Streetwear Brand"
+  },
+  "brandName": "NORMA Studio",
+  "tagline": {
+    "vi": "Thời trang tối giản & Streetwear cắt may phom chuẩn người Việt — Đặt nhanh thanh toán VietQR",
+    "en": "Elevated Vietnamese streetwear & tailoring — Seamless cart with instant VietQR checkout"
+  },
+  "recommendedThemes": [
+    "streetwear_bold",
+    "minimal_modern",
+    "luxury_premium"
+  ],
+  "suggestedWebsiteType": "ecommerce",
+  "features": [
+    "Giỏ hàng chọn sản phẩm & quét mã VietQR tự động",
+    "Tích điểm thành viên đổi voucher mua bộ sưu tập mới",
+    "Hướng dẫn chọn size chuẩn theo chiều cao & cân nặng",
+    "Đổi size tận nhà miễn phí trong 14 ngày"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Thời trang & Local Brand | DemoWeb0đ",
+      "en": "Fashion & Local Brand Demo Store | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website shop thời trang local brand với giỏ hàng, thanh toán VietQR 1 chạm và tích điểm hội viên.",
+      "en": "Interactive local fashion brand demo with shopping cart, instant VietQR payment, and member rewards."
+    },
+    "ogImage": "/assets/demo/studio-craft.webp"
+  },
+  "blocks": [
+    {
+      "id": "fashion-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "FW26 Collection · Thiết kế & Sản xuất tại Việt Nam",
+          "en": "FW26 Drop · Designed & Crafted in Vietnam"
+        },
+        "headline": {
+          "vi": "Phom dáng đứng chuẩn — Chất liệu cotton 280gsm thoáng mát cho nhịp sống đô thị",
+          "en": "Structured silhouettes — Heavyweight 280gsm cotton tailored for urban life"
+        },
+        "subheadline": {
+          "vi": "Từng đường may được căn chỉnh riêng cho vóc dáng Á Đông. Đặt trực tiếp trên website miễn phí giao hàng từ 599k và đổi size tận nhà trong 14 ngày.",
+          "en": "Tailored proportions built for everyday versatility. Enjoy free shipping over 599k VND and 14-day doorstep size exchanges."
+        },
+        "primaryCta": {
+          "vi": "Mua bộ sưu tập mới",
+          "en": "Shop New Drop"
+        },
+        "secondaryCta": {
+          "vi": "Tích điểm hội viên",
+          "en": "Member Perks"
+        },
+        "imageUrl": "/assets/demo/studio-craft.webp",
+        "imageAlt": {
+          "vi": "Bộ sưu tập thời trang NORMA Studio",
+          "en": "NORMA Studio seasonal apparel drop"
+        },
+        "highlights": [
+          {
+            "vi": "Đổi size tận nhà miễn phí 14 ngày",
+            "en": "Free 14-day home size exchange"
+          },
+          {
+            "vi": "Freeship toàn quốc đơn từ 599.000đ",
+            "en": "Free nationwide shipping from 599k"
+          },
+          {
+            "vi": "Thanh toán VietQR hoặc COD kiểm hàng",
+            "en": "Instant VietQR or inspect-on-delivery COD"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fashion-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "45.000+",
+            "label": {
+              "vi": "Đơn hàng đã giao toàn quốc",
+              "en": "Orders Delivered"
+            }
+          },
+          {
+            "value": "280gsm",
+            "label": {
+              "vi": "Vải Cotton Compact dệt riêng",
+              "en": "Custom Compact Cotton"
+            }
+          },
+          {
+            "value": "14 ngày",
+            "label": {
+              "vi": "Đổi size không cần lý do",
+              "en": "Hassle-Free Size Swap"
+            }
+          },
+          {
+            "value": "2 giờ",
+            "label": {
+              "vi": "Giao hỏa tốc nội thành",
+              "en": "Express City Delivery"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fashion-catalog",
+      "type": "productGrid",
+      "variant": "vietqr",
+      "data": {
+        "heading": {
+          "vi": "Sản phẩm Best-Seller mùa này",
+          "en": "Seasonal Best-Sellers"
+        },
+        "subheading": {
+          "vi": "Thêm vào giỏ để thử trải nghiệm thanh toán VietQR tự động điền số tiền và mã đơn.",
+          "en": "Add items to cart to experience auto-filled VietQR checkout."
+        },
+        "checkoutMode": "vietqr",
+        "zaloDisplay": "0902 554 919",
+        "shippingFreeOverVnd": 599000,
+        "vietqrDemo": {
+          "bankLabel": "MB Bank",
+          "accountLabel": "8866 9922 001",
+          "accountName": "NORMA STUDIO VN",
+          "memoPrefix": "NORMA"
+        },
+        "products": [
+          {
+            "id": "boxy-tee-280",
+            "name": {
+              "vi": "Áo thun Boxy Heavyweight 280gsm — Đen Than",
+              "en": "Heavyweight 280gsm Boxy Tee — Charcoal"
+            },
+            "category": {
+              "vi": "Áo thun",
+              "en": "Tees"
+            },
+            "price": "390.000đ",
+            "priceVnd": 390000,
+            "unit": {
+              "vi": "Size S / M / L / XL",
+              "en": "S / M / L / XL"
+            },
+            "summary": {
+              "vi": "Cổ bo dày chống bai nhão, vai rớt tôn dáng gọn gàng.",
+              "en": "Thick rib collar, drop-shoulder boxy cut."
+            }
+          },
+          {
+            "id": "work-jacket-canvas",
+            "name": {
+              "vi": "Áo khoác Workwear Canvas 2 lớp — Xám Xi Măng",
+              "en": "Double-Lined Canvas Work Jacket — Concrete"
+            },
+            "category": {
+              "vi": "Áo khoác",
+              "en": "Outerwear"
+            },
+            "price": "890.000đ",
+            "priceVnd": 890000,
+            "unit": {
+              "vi": "Size M / L / XL",
+              "en": "M / L / XL"
+            },
+            "summary": {
+              "vi": "Khóa kéo YKK kim loại, túi hộp trong đựng vừa ví & điện thoại.",
+              "en": "Metal YKK zipper with interior utility pockets."
+            }
+          },
+          {
+            "id": "pleated-trouser",
+            "name": {
+              "vi": "Quần tây ống suông xếp ly — Nâu Espresso",
+              "en": "Wide Pleated Tailored Trousers — Espresso"
+            },
+            "category": {
+              "vi": "Quần dài",
+              "en": "Bottoms"
+            },
+            "price": "650.000đ",
+            "priceVnd": 650000,
+            "unit": {
+              "vi": "Size 28 – 34",
+              "en": "Size 28 – 34"
+            },
+            "summary": {
+              "vi": "Vải chống nhăn đứng ống, phối đẹp cùng sneaker lẫn loafer.",
+              "en": "Wrinkle-resistant drape, pairs effortlessly with sneakers or loafers."
+            }
+          },
+          {
+            "id": "tote-nylon-pro",
+            "name": {
+              "vi": "Túi Tote Nylon chống nước ngăn Laptop 16\"",
+              "en": "Water-Repellent 16\" Laptop Nylon Tote"
+            },
+            "category": {
+              "vi": "Phụ kiện",
+              "en": "Accessories"
+            },
+            "price": "450.000đ",
+            "priceVnd": 450000,
+            "unit": {
+              "vi": "Freesize",
+              "en": "One Size"
+            },
+            "summary": {
+              "vi": "Đệm chống sốc dày, quai đeo êm vai khi mang đi làm mỗi ngày.",
+              "en": "Padded laptop sleeve and cushioned daily-commute straps."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fashion-loyalty",
+      "type": "loyalty",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "NORMA Insider — Tích điểm đổi voucher Drop mới",
+          "en": "NORMA Insider — Member Rewards"
+        },
+        "programName": {
+          "vi": "NORMA Insider",
+          "en": "NORMA Insider"
+        },
+        "unitLabel": {
+          "vi": "xu",
+          "en": "coins"
+        },
+        "targetPoints": 1000,
+        "rewardLabel": {
+          "vi": "Voucher 200.000đ + Quyền mua sớm Drop giới hạn",
+          "en": "200k VND Voucher + Early Drop Access"
+        },
+        "tiers": [
+          {
+            "name": {
+              "vi": "Starter",
+              "en": "Starter"
+            },
+            "minPoints": 0,
+            "perk": {
+              "vi": "Tích 5% giá trị đơn hàng vào tài khoản số điện thoại",
+              "en": "5% cashback in points on every order"
+            }
+          },
+          {
+            "name": {
+              "vi": "Core Member",
+              "en": "Core Member"
+            },
+            "minPoints": 1000,
+            "perk": {
+              "vi": "Giảm cố định 8% toàn cửa hàng + freeship mọi đơn",
+              "en": "8% permanent discount + free shipping always"
+            }
+          },
+          {
+            "name": {
+              "vi": "Studio VIP",
+              "en": "Studio VIP"
+            },
+            "minPoints": 3000,
+            "perk": {
+              "vi": "Giảm 15% + tặng quà bộ sưu tập giới hạn dịp sinh nhật",
+              "en": "15% off + exclusive limited-edition birthday gift"
+            }
+          }
+        ],
+        "samplePhones": [
+          "0902554919"
+        ]
+      }
+    },
+    {
+      "id": "fashion-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Feedback thực tế từ khách mặc hằng ngày",
+          "en": "Community Feedback"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Áo thun 280gsm giặt máy hơn 20 lần cổ vẫn khít đẹp như mới. Mình đặt nhầm size L nhắn Zalo hôm sau shipper mang size M qua đổi tận cửa.",
+              "en": "The 280gsm tee kept its collar crisp after 20 washes. Swapped from L to M right at my doorstep the next day."
+            },
+            "author": "Bạn Minh Quân",
+            "role": {
+              "vi": "Khách mua 6 đơn tại TP.HCM",
+              "en": "Repeat Buyer · HCMC"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Quần xếp ly lên phom cực kỳ hack dáng, vải ít nhăn nên đi công tác xếp vali rất tiện.",
+              "en": "Flattering drape and wrinkle-resistant fabric — my go-to trousers for work trips."
+            },
+            "author": "Bạn Khánh Linh",
+            "role": {
+              "vi": "Designer · Hà Nội",
+              "en": "Designer · Hanoi"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fashion-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Chính sách chọn size & đổi trả",
+          "en": "Sizing & Returns FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Nhận hàng mặc không vừa thì đổi size như thế nào?",
+              "en": "How do size exchanges work?"
+            },
+            "answer": {
+              "vi": "Bạn chỉ cần nhắn mã đơn và size muốn đổi qua Zalo trong vòng 14 ngày; shipper sẽ mang size mới đến đổi trực tiếp tận nhà hoàn toàn miễn phí.",
+              "en": "Message your order code and preferred size on Zalo within 14 days — our courier delivers the replacement and picks up the swap at zero cost."
+            }
+          },
+          {
+            "question": {
+              "vi": "Tôi có được kiểm tra hàng trước khi thanh toán không?",
+              "en": "Can I inspect the garment before paying?"
+            },
+            "answer": {
+              "vi": "Có, mọi đơn COD toàn quốc đều hỗ trợ mở gói kiểm tra chất vải và đường may trước khi thanh toán.",
+              "en": "Yes, all nationwide COD orders include open-box fabric and stitching inspection."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fashion-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Flagship Store & Tư vấn chọn size",
+          "en": "Flagship Store & Size Concierge"
+        },
+        "address": {
+          "vi": "48 Lý Tự Trọng, Quận 1, TP. Hồ Chí Minh",
+          "en": "48 Ly Tu Trong, District 1, HCMC"
+        },
+        "hours": {
+          "vi": "09:30 – 22:00 hằng ngày",
+          "en": "09:30 – 22:00 daily"
+        },
+        "phoneDisplay": "0902 554 919",
+        "zaloDisplay": "0902 554 919",
+        "ctaLabel": {
+          "vi": "Nhắn Zalo tư vấn chọn size",
+          "en": "Ask Size Advice on Zalo"
+        }
+      }
+    }
+  ]
+}

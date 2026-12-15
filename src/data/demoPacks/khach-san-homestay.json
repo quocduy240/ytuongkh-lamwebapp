@@ -1,0 +1,380 @@
+{
+  "slug": "khach-san-homestay",
+  "industry": {
+    "vi": "Khách sạn & Homestay",
+    "en": "Hotel & Boutique Homestay"
+  },
+  "brandName": "Solis Bay Retreat",
+  "tagline": {
+    "vi": "Khu nghỉ dưỡng boutique hướng biển — Kiểm tra phòng trống & giữ suất đặt trực tiếp giá tốt nhất",
+    "en": "Coastal boutique retreat — Check live availability and book direct for best rates"
+  },
+  "recommendedThemes": [
+    "ocean_resort",
+    "real_estate_gold",
+    "luxury_premium"
+  ],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Kiểm tra ngày trống & giữ phòng trực tiếp không qua OTA",
+    "Trình diễn hạng phòng Villa & Bungalow chi tiết",
+    "Ưu đãi đặt trực tiếp miễn phí đón sân bay & bữa sáng",
+    "Xác nhận đặt phòng tức thì qua Zalo"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Khách sạn, Resort & Homestay | DemoWeb0đ",
+      "en": "Hotel, Resort & Homestay Demo Website | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website khách sạn & homestay với kiểm tra phòng trống theo ngày, giới thiệu hạng phòng và giữ phòng trực tiếp 0% phí OTA.",
+      "en": "Boutique hotel and homestay demo with date availability checker, room categories, and commission-free direct booking."
+    },
+    "ogImage": "/assets/demo/nail-spa-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "hotel-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "Boutique Resort & Villa · Phú Quốc · Đà Nẵng · Đà Lạt",
+          "en": "Boutique Resort & Villas · Coastal Vietnam"
+        },
+        "headline": {
+          "vi": "Đánh thức bình minh bên vịnh xanh — Đặt phòng trực tiếp tiết kiệm ngay 15%",
+          "en": "Wake up to tranquil turquoise bays — Book direct and save 15%"
+        },
+        "subheadline": {
+          "vi": "Chỉ 24 căn villa và phòng suite thiết kế tối giản gần gũi thiên nhiên, hồ bơi nước mặn vô cực và bữa sáng địa phương chuẩn vị phục vụ tận hiên.",
+          "en": "Only 24 nature-inspired villas and suites with saltwater infinity pool and artisanal local breakfast served on your terrace."
+        },
+        "primaryCta": {
+          "vi": "Kiểm tra phòng trống",
+          "en": "Check Room Availability"
+        },
+        "secondaryCta": {
+          "vi": "Xem các hạng phòng",
+          "en": "Explore Room Types"
+        },
+        "imageUrl": "/assets/demo/nail-spa-hero.webp",
+        "imageAlt": {
+          "vi": "Không gian nghỉ dưỡng thư thái Solis Bay Retreat",
+          "en": "Serene retreat interior at Solis Bay"
+        },
+        "highlights": [
+          {
+            "vi": "Đặt trực tiếp tặng đón tiễn sân bay",
+            "en": "Free airport transfer on direct bookings"
+          },
+          {
+            "vi": "Miễn phí đổi ngày trước 72 giờ",
+            "en": "Free date change up to 72h prior"
+          },
+          {
+            "vi": "Nhận phòng sớm / trả trễ linh hoạt",
+            "en": "Flexible early check-in & late checkout"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hotel-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "4.9/5",
+            "label": {
+              "vi": "Đánh giá thực tế",
+              "en": "Verified Guest Rating"
+            },
+            "detail": {
+              "vi": "Từ hơn 1.200 lượt lưu trú",
+              "en": "Across 1,200+ stays"
+            }
+          },
+          {
+            "value": "24",
+            "label": {
+              "vi": "Villa & Suite riêng tư",
+              "en": "Private Villas & Suites"
+            },
+            "detail": {
+              "vi": "Không gian yên tĩnh tuyệt đối",
+              "en": "Quiet low-density layout"
+            }
+          },
+          {
+            "value": "15%",
+            "label": {
+              "vi": "Ưu đãi đặt trực tiếp",
+              "en": "Direct Booking Savings"
+            },
+            "detail": {
+              "vi": "Rẻ hơn mọi sàn trung gian",
+              "en": "Lower than OTA platforms"
+            }
+          },
+          {
+            "value": "2 phút",
+            "label": {
+              "vi": "Đi bộ ra bãi biển riêng",
+              "en": "Walk to Private Beach"
+            },
+            "detail": {
+              "vi": "Ghế tắm nắng & SUP miễn phí",
+              "en": "Complimentary loungers & SUP"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "hotel-rooms",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Hạng phòng & Villa nổi bật",
+          "en": "Signature Rooms & Villas"
+        },
+        "subheading": {
+          "vi": "Mọi hạng phòng đều bao gồm bữa sáng cho 2 khách, trà chiều và sử dụng xe đạp miễn phí.",
+          "en": "All stays include daily breakfast for two, afternoon tea, and complimentary bicycles."
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Garden Terrace Deluxe (42m²)",
+              "en": "Garden Terrace Deluxe (42m²)"
+            },
+            "description": {
+              "vi": "Ban công hướng vườn nhiệt đới, giường King đệm cao su tự nhiên và bồn tắm ngâm thảo mộc.",
+              "en": "Tropical garden balcony, natural latex King bed, and herbal soaking tub."
+            },
+            "priceLabel": "1.850.000đ / đêm",
+            "duration": "2 người lớn"
+          },
+          {
+            "title": {
+              "vi": "Ocean Panorama Suite (58m²)",
+              "en": "Ocean Panorama Suite (58m²)"
+            },
+            "description": {
+              "vi": "Cửa kính tràn viền ngắm trọn hoàng hôn vịnh biển, phòng khách riêng và máy pha espresso.",
+              "en": "Floor-to-ceiling sunset bay views, separate lounge, and in-room espresso bar."
+            },
+            "priceLabel": "2.950.000đ / đêm",
+            "duration": "2–3 khách"
+          },
+          {
+            "title": {
+              "vi": "Private Pool Beach Villa (110m²)",
+              "en": "Private Pool Beach Villa (110m²)"
+            },
+            "description": {
+              "vi": "Hồ bơi riêng giữa vườn dừa, 2 phòng ngủ độc lập và bếp BBQ ngoài trời cho gia đình.",
+              "en": "Private plunge pool, 2 bedrooms, and outdoor BBQ terrace for families."
+            },
+            "priceLabel": "5.400.000đ / đêm",
+            "duration": "4–6 khách"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hotel-availability",
+      "type": "availability",
+      "variant": "calendar",
+      "data": {
+        "heading": {
+          "vi": "Kiểm tra ngày trống & giữ giá ưu đãi",
+          "en": "Check Live Dates & Lock Direct Rate"
+        },
+        "subheading": {
+          "vi": "Chọn ngày nhận phòng và hạng phòng mong muốn để kiểm tra quỹ phòng trống ngay.",
+          "en": "Pick your check-in date and preferred room category to verify availability immediately."
+        },
+        "packages": [
+          {
+            "id": "garden-deluxe",
+            "name": {
+              "vi": "Garden Terrace Deluxe",
+              "en": "Garden Terrace Deluxe"
+            },
+            "priceLabel": "1.850.000đ / đêm",
+            "capacityLabel": {
+              "vi": "2 khách · Gồm bữa sáng",
+              "en": "2 guests · Breakfast included"
+            },
+            "highlights": [
+              {
+                "vi": "Ban công vườn riêng",
+                "en": "Private garden terrace"
+              },
+              {
+                "vi": "Trà chiều miễn phí",
+                "en": "Complimentary afternoon tea"
+              }
+            ]
+          },
+          {
+            "id": "ocean-suite",
+            "name": {
+              "vi": "Ocean Panorama Suite",
+              "en": "Ocean Panorama Suite"
+            },
+            "priceLabel": "2.950.000đ / đêm",
+            "capacityLabel": {
+              "vi": "2–3 khách · Đón sân bay",
+              "en": "2–3 guests · Airport transfer"
+            },
+            "highlights": [
+              {
+                "vi": "View biển trực diện 180°",
+                "en": "180° direct ocean view"
+              },
+              {
+                "vi": "Tặng 1 suất spa chân 30p",
+                "en": "Free 30-min foot massage"
+              }
+            ]
+          },
+          {
+            "id": "pool-villa",
+            "name": {
+              "vi": "Private Pool Villa 2PN",
+              "en": "2BR Private Pool Villa"
+            },
+            "priceLabel": "5.400.000đ / đêm",
+            "capacityLabel": {
+              "vi": "4–6 khách · Hồ bơi riêng",
+              "en": "4–6 guests · Private pool"
+            },
+            "highlights": [
+              {
+                "vi": "Đón tiễn sân bay 2 chiều",
+                "en": "Round-trip airport pickup"
+              },
+              {
+                "vi": "Tặng set BBQ hải sản đầu tiên",
+                "en": "Welcome seafood BBQ setup"
+              }
+            ]
+          }
+        ],
+        "ctaLabel": {
+          "vi": "Giữ phòng & xác nhận qua Zalo",
+          "en": "Hold Room & Confirm on Zalo"
+        },
+        "note": {
+          "vi": "Không thu phí thẻ tín dụng trước — lễ tân xác nhận quỹ phòng thực tế trong vòng 5 phút.",
+          "en": "No credit card charged upfront — reception confirms live inventory within 5 minutes."
+        }
+      }
+    },
+    {
+      "id": "hotel-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Cảm nhận của du khách sau kỳ nghỉ",
+          "en": "Guest Stories"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Đặt trực tiếp trên web rẻ hơn app gần 500k mỗi đêm lại được đón sân bay miễn phí. Villa sạch tinh tươm, sáng mở cửa nghe tiếng sóng cực kỳ thư giãn.",
+              "en": "Booking direct saved nearly 500k VND per night plus free airport pickup. Spotless villa and peaceful ocean breeze."
+            },
+            "author": "Chị Phạm Minh Thư",
+            "role": {
+              "vi": "Nghỉ dưỡng gia đình · 3 đêm",
+              "en": "Family Stay · 3 Nights"
+            },
+            "result": {
+              "vi": "Đặt trực tiếp tiết kiệm 1,5 triệu",
+              "en": "Saved 1.5M VND direct"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Bữa sáng phở bò và bánh mì nóng hổi mang tận ban công. Nhân viên lễ tân hỗ trợ thuê xe máy và gợi ý quán hải sản địa phương rất nhiệt tình.",
+              "en": "Fresh breakfast served right to our balcony. Staff arranged scooters and shared authentic local dining gems."
+            },
+            "author": "David & Hannah",
+            "role": {
+              "vi": "Du khách từ Singapore",
+              "en": "Guests from Singapore"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "hotel-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Thông tin lưu trú cần biết",
+          "en": "Stay Policies & FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Giờ nhận phòng và trả phòng tiêu chuẩn là mấy giờ?",
+              "en": "What are standard check-in and check-out times?"
+            },
+            "answer": {
+              "vi": "Nhận phòng từ 14:00 và trả phòng trước 12:00 trưa. Khách đặt trực tiếp được hỗ trợ nhận sớm từ 11:00 nếu có phòng trống.",
+              "en": "Check-in from 14:00 and check-out by 12:00. Direct guests enjoy complimentary early check-in from 11:00 subject to availability."
+            }
+          },
+          {
+            "question": {
+              "vi": "Homestay/Resort có xuất hóa đơn VAT cho công ty tổ chức team building không?",
+              "en": "Do you issue VAT invoices for corporate retreats?"
+            },
+            "answer": {
+              "vi": "Có, chúng tôi hỗ trợ xuất hóa đơn điện tử VAT đầy đủ và thiết kế gói thuê nguyên khu kèm tiệc BBQ bãi biển cho đoàn 15–40 người.",
+              "en": "Yes, full VAT e-invoices are available alongside full-buyout retreat packages for groups of 15–40."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "hotel-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Liên hệ lễ tân & đặt phòng trực tiếp",
+          "en": "Contact Reception & Book Direct"
+        },
+        "address": {
+          "vi": "Bãi Ông Lang, Phú Quốc, Kiên Giang",
+          "en": "Ong Lang Beach, Phu Quoc, Vietnam"
+        },
+        "hours": {
+          "vi": "Lễ tân trực 24/7 · Hỗ trợ Zalo 07:00 – 23:00",
+          "en": "24/7 Front Desk · Zalo Concierge 07:00 – 23:00"
+        },
+        "phoneDisplay": "0939 512 244",
+        "zaloDisplay": "0939 512 244",
+        "emailDisplay": "booking@solisbayretreat.vn",
+        "ctaLabel": {
+          "vi": "Nhắn Zalo giữ phòng ngay",
+          "en": "Message Zalo to Reserve"
+        }
+      }
+    }
+  ]
+}

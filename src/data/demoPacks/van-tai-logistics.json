@@ -1,0 +1,422 @@
+{
+  "slug": "van-tai-logistics",
+  "industry": {
+    "vi": "Vận tải, Chuyển nhà & Logistics",
+    "en": "Freight, Moving & Logistics"
+  },
+  "brandName": "Vận Tải Đông Dương Express",
+  "tagline": {
+    "vi": "Vận chuyển hàng Bắc – Nam, cho thuê xe tải & chuyển nhà trọn gói — Báo giá cước 3 bước, đền bù 100% giá trị hàng",
+    "en": "North–South freight, truck charter & turnkey moving — 3-step rate quote with 100% cargo insurance"
+  },
+  "recommendedThemes": [
+    "corporate_pro",
+    "tech_dark_pro",
+    "minimal_modern"
+  ],
+  "suggestedWebsiteType": "company_profile",
+  "features": [
+    "Công cụ báo giá cước vận chuyển 3 bước theo tuyến & tải trọng",
+    "Đội xe tải 500kg – 15 tấn định vị GPS theo dõi lộ trình",
+    "Hợp đồng vận chuyển & xuất hóa đơn VAT chuẩn doanh nghiệp",
+    "Cam kết bảo hiểm đền bù 100% nếu thất lạc hoặc hư hỏng"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Vận tải, Logistics & Chuyển nhà | DemoWeb0đ",
+      "en": "Logistics, Freight & Moving Demo Website | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website công ty vận tải & logistics với công cụ tính báo giá cước 3 bước, năng lực đội xe và tư vấn tuyến vận chuyển.",
+      "en": "Freight and logistics company demo with 3-step shipping quote builder, fleet overview, and Zalo dispatch."
+    },
+    "ogImage": "/assets/demo/edtech-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "logi-hero",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Vận tải Bắc – Trung – Nam · Xe tải nội thành · Chuyển nhà trọn gói",
+          "en": "Nationwide Freight · Urban Fleet · Full-Service Moving"
+        },
+        "headline": {
+          "vi": "Giao đúng giờ, nguyên đai nguyên kiện — Báo giá cước minh bạch trong 30 giây",
+          "en": "On-time, damage-free delivery — Transparent freight quote in 30 seconds"
+        },
+        "subheadline": {
+          "vi": "Sở hữu hơn 85 đầu xe thùng kín và xe cẩu gắn GPS trực tuyến, chạy ghép hàng mỗi ngày và nhận hợp đồng vận chuyển định kỳ cho doanh nghiệp sản xuất.",
+          "en": "85+ GPS-tracked box trucks and crane vehicles running daily consolidated routes and recurring B2B contracts."
+        },
+        "primaryCta": {
+          "vi": "Nhận báo giá cước 3 bước",
+          "en": "Get 3-Step Freight Quote"
+        },
+        "secondaryCta": {
+          "vi": "Xem dịch vụ & đội xe",
+          "en": "Explore Fleet Services"
+        },
+        "imageUrl": "/assets/demo/edtech-hero.webp",
+        "imageAlt": {
+          "vi": "Hệ thống điều phối vận tải Đông Dương Express",
+          "en": "Dong Duong Express freight logistics operations"
+        },
+        "highlights": [
+          {
+            "vi": "Định vị GPS cập nhật hành trình theo thời gian thực",
+            "en": "Real-time GPS shipment visibility"
+          },
+          {
+            "vi": "Bồi thường 100% giá trị hàng khai báo nếu hư hại",
+            "en": "100% declared cargo value protection"
+          },
+          {
+            "vi": "Hợp đồng nguyên tắc & hóa đơn VAT xuất ngay",
+            "en": "B2B master contracts & instant VAT invoices"
+          }
+        ]
+      }
+    },
+    {
+      "id": "logi-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "85+",
+            "label": {
+              "vi": "Đầu xe 500kg – 15 tấn",
+              "en": "Owned Fleet Vehicles"
+            }
+          },
+          {
+            "value": "99.4%",
+            "label": {
+              "vi": "Tỷ lệ giao đúng hẹn SLA",
+              "en": "On-Time SLA Rate"
+            }
+          },
+          {
+            "value": "63",
+            "label": {
+              "vi": "Tỉnh thành phủ sóng tuyến",
+              "en": "Provinces Covered"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Bảo hiểm hàng hóa minh bạch",
+              "en": "Insured Cargo Coverage"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "logi-services",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Giải pháp vận chuyển cốt lõi",
+          "en": "Core Transport Solutions"
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Chành xe ghép hàng Bắc – Trung – Nam",
+              "en": "Consolidated LTL North–South Linehaul"
+            },
+            "description": {
+              "vi": "Xuất bến cố định 3 chuyến/ngày từ kho TP.HCM, Đà Nẵng và Hà Nội, tiết kiệm 35% chi phí cho đơn dưới 5 tấn.",
+              "en": "3 fixed daily departures linking HCMC, Da Nang & Hanoi — save 35% on partial loads."
+            },
+            "priceLabel": "Từ 1.400đ / kg",
+            "duration": "2–3 ngày giao tận nơi"
+          },
+          {
+            "title": {
+              "vi": "Thuê xe tải nguyên chuyến (1T – 15T)",
+              "en": "Dedicated Full Truckload Charter"
+            },
+            "description": {
+              "vi": "Xe thùng kín, mui bạt hoặc xe bửng nâng riêng biệt, chạy thẳng không sang tải, linh hoạt giờ nhận hàng.",
+              "en": "Direct point-to-point box, flatbed, or tail-lift trucks with zero transshipment."
+            },
+            "priceLabel": "Báo giá theo km",
+            "duration": "Điều xe sau 45 phút"
+          },
+          {
+            "title": {
+              "vi": "Chuyển nhà & chuyển văn phòng trọn gói",
+              "en": "Turnkey Home & Office Relocation"
+            },
+            "description": {
+              "vi": "Đội ngũ tháo lắp giường tủ, bọc màng PE chống trầy, thùng carton miễn phí và sắp xếp đúng vị trí mới.",
+              "en": "Full furniture disassembly, protective wrapping, free boxes, and placement at destination."
+            },
+            "priceLabel": "Từ 1.200.000đ / gói",
+            "duration": "Khảo sát miễn phí"
+          }
+        ]
+      }
+    },
+    {
+      "id": "logi-quote",
+      "type": "multiStepQuote",
+      "variant": "stepper",
+      "data": {
+        "heading": {
+          "vi": "Nhận báo giá cước vận chuyển trong 3 bước",
+          "en": "3-Step Freight Rate Estimator"
+        },
+        "subheading": {
+          "vi": "Chọn loại hình, tuyến đường và khối lượng để nhận khung cước tham khảo và chốt xe ngay.",
+          "en": "Choose service type, corridor, and load size for an instant rate estimate."
+        },
+        "steps": [
+          {
+            "id": "service-type",
+            "title": {
+              "vi": "Loại hình vận chuyển",
+              "en": "Service Type"
+            },
+            "prompt": {
+              "vi": "Bạn cần gửi loại hàng hay dịch vụ nào?",
+              "en": "What type of shipment do you need?"
+            },
+            "options": [
+              {
+                "id": "ghep-hang",
+                "label": {
+                  "vi": "Gửi hàng ghép liên tỉnh",
+                  "en": "Consolidated LTL Freight"
+                },
+                "detail": {
+                  "vi": "Từ 50kg đến 3 tấn, tiết kiệm chi phí",
+                  "en": "50kg to 3 tons, cost-efficient"
+                },
+                "estimateHint": "1.400đ–2.200đ/kg"
+              },
+              {
+                "id": "nguyen-chuyen",
+                "label": {
+                  "vi": "Bao xe tải nguyên chuyến",
+                  "en": "Full Truckload Charter"
+                },
+                "detail": {
+                  "vi": "Giao thẳng không trung chuyển",
+                  "en": "Direct point-to-point delivery"
+                },
+                "estimateHint": "Từ 550k nội thành"
+              },
+              {
+                "id": "chuyen-nha",
+                "label": {
+                  "vi": "Chuyển nhà / Văn phòng trọn gói",
+                  "en": "Turnkey Moving"
+                },
+                "detail": {
+                  "vi": "Bao gồm nhân công bốc xếp & tháo lắp",
+                  "en": "Includes crew, packing & assembly"
+                },
+                "estimateHint": "Từ 1,2 triệu/gói"
+              }
+            ]
+          },
+          {
+            "id": "corridor",
+            "title": {
+              "vi": "Tuyến đường",
+              "en": "Route Corridor"
+            },
+            "prompt": {
+              "vi": "Điểm nhận và giao hàng nằm ở tuyến nào?",
+              "en": "Which delivery corridor applies?"
+            },
+            "options": [
+              {
+                "id": "noi-thanh",
+                "label": {
+                  "vi": "Nội thành & Khu công nghiệp lân cận",
+                  "en": "Metro & Nearby Industrial Parks"
+                },
+                "detail": {
+                  "vi": "Giao trong ngày 2–6 giờ",
+                  "en": "Same-day 2–6h delivery"
+                }
+              },
+              {
+                "id": "hcm-mientrung",
+                "label": {
+                  "vi": "TP.HCM ↔ Đà Nẵng / Miền Trung",
+                  "en": "HCMC ↔ Da Nang / Central"
+                },
+                "detail": {
+                  "vi": "Thời gian vận chuyển 24–36 giờ",
+                  "en": "24–36 hour transit"
+                }
+              },
+              {
+                "id": "bac-nam",
+                "label": {
+                  "vi": "TP.HCM ↔ Hà Nội / Miền Bắc",
+                  "en": "HCMC ↔ Hanoi / North"
+                },
+                "detail": {
+                  "vi": "Thời gian vận chuyển 48–60 giờ",
+                  "en": "48–60 hour transit"
+                }
+              }
+            ]
+          },
+          {
+            "id": "load-weight",
+            "title": {
+              "vi": "Tải trọng ước tính",
+              "en": "Estimated Load"
+            },
+            "prompt": {
+              "vi": "Khối lượng hoặc cỡ xe dự kiến của bạn?",
+              "en": "What is your approximate shipment weight?"
+            },
+            "options": [
+              {
+                "id": "under-500kg",
+                "label": {
+                  "vi": "Dưới 500kg / Xe nhỏ 500kg",
+                  "en": "Under 500kg / Van"
+                },
+                "estimateHint": "Xe vào hẻm & nội đô 24/7"
+              },
+              {
+                "id": "1-3-tons",
+                "label": {
+                  "vi": "1 – 3 tấn / Xe tải thùng kín 2.5T",
+                  "en": "1 – 3 Tons / 2.5T Box Truck"
+                },
+                "estimateHint": "Phổ biến cho xưởng & shop"
+              },
+              {
+                "id": "over-5-tons",
+                "label": {
+                  "vi": "Từ 5 – 15 tấn / Hợp đồng doanh nghiệp",
+                  "en": "5 – 15 Tons / B2B Contract"
+                },
+                "estimateHint": "Chiết khấu định kỳ 10–15%"
+              }
+            ]
+          }
+        ],
+        "ctaLabel": {
+          "vi": "Gửi yêu cầu chốt giá xe qua Zalo",
+          "en": "Lock Fleet Rate on Zalo"
+        },
+        "note": {
+          "vi": "Điều phối viên phản hồi báo giá chính xác theo điểm bốc dỡ trong vòng 5 phút.",
+          "en": "Dispatch responds with exact door-to-door pricing within 5 minutes."
+        }
+      }
+    },
+    {
+      "id": "logi-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Đối tác doanh nghiệp tin dùng",
+          "en": "B2B Client Testimonials"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Xưởng bao bì của mình ký hợp đồng gửi 4 chuyến/tuần ra Đà Nẵng và Hà Nội suốt 2 năm nay. Hàng chưa bao giờ bị ướt hay trễ tiến độ giao siêu thị.",
+              "en": "4 weekly shipments to Da Nang and Hanoi for 2 years straight — zero moisture damage and never missed a retail window."
+            },
+            "author": "Anh Nguyễn Tấn Lợi",
+            "role": {
+              "vi": "Giám đốc Sản xuất · Bao Bì Việt",
+              "en": "Production Director · Viet Packaging"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Thuê gói chuyển văn phòng 30 nhân sự cuối tuần, các bạn đóng gói máy tính và tủ hồ sơ cực kỳ cẩn thận, thứ 2 nhân viên vào làm việc luôn.",
+              "en": "Weekend relocation for our 30-person office went smoothly — every workstation was packed safely and ready by Monday."
+            },
+            "author": "Chị Trần Ngọc Diệp",
+            "role": {
+              "vi": "Hành chính · Công ty MediaOne",
+              "en": "Admin Lead · MediaOne"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "logi-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp về vận chuyển",
+          "en": "Shipping & Freight FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Công ty có hỗ trợ thu hộ COD hoặc xuất hóa đơn VAT cho doanh nghiệp không?",
+              "en": "Do you support B2B VAT invoicing and return receipts?"
+            },
+            "answer": {
+              "vi": "Có, chúng tôi xuất hóa đơn VAT điện tử đầy đủ, bàn giao biên bản giao nhận có chữ ký người nhận và đối soát công nợ theo tháng cho khách doanh nghiệp.",
+              "en": "Yes, we provide full VAT e-invoices, signed POD delivery slips, and monthly corporate billing cycles."
+            }
+          },
+          {
+            "question": {
+              "vi": "Cần đặt xe tải nguyên chuyến trước bao lâu?",
+              "en": "How far in advance should I book a full truckload?"
+            },
+            "answer": {
+              "vi": "Xe nội thành từ 500kg – 2.5 tấn điều được sau 45 phút; xe tải nặng 8–15 tấn chạy liên tỉnh nên đặt trước 3–4 giờ để sắp xếp tài xế tốt nhất.",
+              "en": "Metro trucks dispatch within 45 minutes; heavy 8–15T interstate trucks are best booked 3–4 hours ahead."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "logi-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Bãi xe & Phòng điều phối Đông Dương Express",
+          "en": "Dispatch Center & Freight Hub"
+        },
+        "address": {
+          "vi": "Kho bãi Sóng Thần & Quốc lộ 1A, Quận 12, TP. Hồ Chí Minh",
+          "en": "Song Than Hub & National Route 1A, District 12, HCMC"
+        },
+        "hours": {
+          "vi": "Điều phối trực 06:00 – 22:00 hằng ngày",
+          "en": "Dispatch active 06:00 – 22:00 daily"
+        },
+        "phoneDisplay": "0913 909 505",
+        "zaloDisplay": "0913 909 505",
+        "emailDisplay": "dieuphoi@dongduongexpress.vn",
+        "ctaLabel": {
+          "vi": "Báo giá tuyến hàng qua Zalo",
+          "en": "Get Route Quote on Zalo"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,371 @@
+{
+  "slug": "my-pham-skincare",
+  "industry": {
+    "vi": "Mỹ phẩm & Skincare",
+    "en": "Cosmetics & Skincare Store"
+  },
+  "brandName": "LumiSkin Lab",
+  "tagline": {
+    "vi": "Dược mỹ phẩm thuần chay chuẩn da liễu — Chọn chu trình theo loại da & thanh toán VietQR 1 chạm",
+    "en": "Dermatologist-tested clean skincare — Personalized routines with instant VietQR checkout"
+  },
+  "recommendedThemes": [
+    "nail_spa_beauty",
+    "luxury_premium",
+    "minimal_modern"
+  ],
+  "suggestedWebsiteType": "ecommerce",
+  "features": [
+    "Giỏ hàng mỹ phẩm phân loại theo vấn đề da",
+    "Thanh toán VietQR tự động kèm tư vấn routine qua Zalo",
+    "Cam kết chính hãng 100% có tem phụ & check batch code",
+    "Tặng kèm mini-size trải nghiệm cho mọi đơn hàng"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Mỹ phẩm & Skincare chính hãng | DemoWeb0đ",
+      "en": "Cosmetics & Skincare E-Commerce Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website shop mỹ phẩm & skincare với giỏ hàng, thanh toán VietQR, chu trình chăm sóc da và tư vấn 1-1.",
+      "en": "Clean skincare e-commerce demo featuring product catalog, VietQR checkout, routine guides, and Zalo skin consultation."
+    },
+    "ogImage": "/assets/demo/nail-spa-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "skin-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "Dược mỹ phẩm chính hãng · Tư vấn theo phác đồ da liễu",
+          "en": "Authentic Dermocosmetics · Science-Backed Routines"
+        },
+        "headline": {
+          "vi": "Làn da khỏe sáng bền vững — Công thức tối giản không hương liệu cho da nhạy cảm",
+          "en": "Healthy radiant skin — Fragrance-free clinical formulas made for sensitive skin"
+        },
+        "subheadline": {
+          "vi": "Tuyển chọn serum phục hồi B5, kem chống nắng phổ rộng và chu trình trị mụn – sáng da chính ngạch. Kiểm tra mã vạch, tặng kèm mẫu thử trước khi mở seal.",
+          "en": "Curated B5 barrier serums, broad-spectrum sunscreens, and brightening routines with batch-code authenticity guarantee."
+        },
+        "primaryCta": {
+          "vi": "Chọn sản phẩm theo loại da",
+          "en": "Shop by Skin Type"
+        },
+        "secondaryCta": {
+          "vi": "Nhận routine miễn phí",
+          "en": "Get Free Skin Routine"
+        },
+        "imageUrl": "/assets/demo/nail-spa-hero.webp",
+        "imageAlt": {
+          "vi": "Bộ sản phẩm dưỡng da LumiSkin Lab",
+          "en": "LumiSkin Lab skincare collection"
+        },
+        "highlights": [
+          {
+            "vi": "Đền gấp 10 lần nếu phát hiện hàng giả",
+            "en": "10x refund authenticity guarantee"
+          },
+          {
+            "vi": "Tặng mẫu thử 5ml dùng thử trước khi khui hộp",
+            "en": "Free 5ml trial sachet before unsealing"
+          },
+          {
+            "vi": "Chuyên viên da liễu đồng hành 30 ngày",
+            "en": "30-day skin advisor check-ins"
+          }
+        ]
+      }
+    },
+    {
+      "id": "skin-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "32.000+",
+            "label": {
+              "vi": "Làn da cải thiện rõ rệt",
+              "en": "Happy Skin Journeys"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Nhập khẩu chính ngạch có hóa đơn",
+              "en": "Authorized Distributor Stock"
+            }
+          },
+          {
+            "value": "0%",
+            "label": {
+              "vi": "Cồn khô, Paraben & Corticoid",
+              "en": "Harsh Alcohol & Parabens"
+            }
+          },
+          {
+            "value": "2 giờ",
+            "label": {
+              "vi": "Giao nhanh nội thành HCM & HN",
+              "en": "2-Hour City Express"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "skin-products",
+      "type": "productGrid",
+      "variant": "vietqr",
+      "data": {
+        "heading": {
+          "vi": "Sản phẩm Skincare Best-Seller",
+          "en": "Clinical Skincare Best-Sellers"
+        },
+        "subheading": {
+          "vi": "Miễn phí giao hàng cho đơn từ 500.000đ. Thanh toán nhanh bằng mã VietQR hoặc COD.",
+          "en": "Free shipping over 500k VND. Fast checkout via VietQR or cash on delivery."
+        },
+        "checkoutMode": "vietqr",
+        "zaloDisplay": "0906 442 818",
+        "shippingFreeOverVnd": 500000,
+        "vietqrDemo": {
+          "bankLabel": "Vietcombank",
+          "accountLabel": "1029 8877 66",
+          "accountName": "LUMISKIN LAB VN",
+          "memoPrefix": "LUMI"
+        },
+        "products": [
+          {
+            "id": "serum-b5-ha",
+            "name": {
+              "vi": "Serum Phục hồi B5 + Multi-HA 30ml",
+              "en": "Barrier Repair B5 + Multi-HA Serum 30ml"
+            },
+            "category": {
+              "vi": "Phục hồi da",
+              "en": "Repair"
+            },
+            "price": "490.000đ",
+            "priceVnd": 490000,
+            "unit": {
+              "vi": "Chai 30ml",
+              "en": "30ml Bottle"
+            },
+            "summary": {
+              "vi": "Làm dịu đỏ rát, cấp ẩm sâu cho da dầu thiếu nước & sau treatment.",
+              "en": "Calms redness and deeply hydrates post-treatment sensitive skin."
+            }
+          },
+          {
+            "id": "kcn-pho-rong",
+            "name": {
+              "vi": "Kem chống nắng Phổ rộng SPF50+ PA++++",
+              "en": "Broad-Spectrum Invisible SPF50+ PA++++"
+            },
+            "category": {
+              "vi": "Chống nắng",
+              "en": "Sun Care"
+            },
+            "price": "380.000đ",
+            "priceVnd": 380000,
+            "unit": {
+              "vi": "Tuýp 50ml",
+              "en": "50ml Tube"
+            },
+            "summary": {
+              "vi": "Thấm nhanh không nâng tone trắng bệch, kiềm dầu suốt 8 giờ.",
+              "en": "Zero white-cast fluid finish with 8-hour oil control."
+            }
+          },
+          {
+            "id": "gel-rua-mat-diu-nhe",
+            "name": {
+              "vi": "Gel rửa mặt pH 5.5 Amino Acid dịu nhẹ",
+              "en": "pH 5.5 Amino Acid Gentle Gel Cleanser"
+            },
+            "category": {
+              "vi": "Làm sạch",
+              "en": "Cleanser"
+            },
+            "price": "265.000đ",
+            "priceVnd": 265000,
+            "unit": {
+              "vi": "Chai 200ml",
+              "en": "200ml Pump"
+            },
+            "summary": {
+              "vi": "Làm sạch bụi mịn & kem chống nắng mà không gây căng khô rít.",
+              "en": "Removes fine dust and SPF without stripping the moisture barrier."
+            }
+          },
+          {
+            "id": "serum-niacinamide-10",
+            "name": {
+              "vi": "Tinh chất Sáng da Niacinamide 10% + Tranexamic",
+              "en": "Brightening Niacinamide 10% + TXA Serum"
+            },
+            "category": {
+              "vi": "Sáng da & Mờ thâm",
+              "en": "Brightening"
+            },
+            "price": "520.000đ",
+            "priceVnd": 520000,
+            "unit": {
+              "vi": "Chai 30ml",
+              "en": "30ml Bottle"
+            },
+            "summary": {
+              "vi": "Hỗ trợ mờ thâm mụn, thu nhỏ lỗ chân lông và đều màu da sau 4 tuần.",
+              "en": "Fades post-blemish marks and refines pores within 4 weeks."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "skin-routines",
+      "type": "services",
+      "variant": "numbered",
+      "data": {
+        "heading": {
+          "vi": "Chu trình mẫu theo từng tình trạng da",
+          "en": "Curated Routines by Skin Concern"
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Routine Da dầu mụn & Lỗ chân lông to",
+              "en": "Oily & Blemish-Prone Routine"
+            },
+            "description": {
+              "vi": "Làm sạch pH 5.5 + BHA 2% tuần 3 lần + Gel dưỡng B5 không gây bí tắc.",
+              "en": "pH 5.5 cleanser, gentle 2% BHA, and oil-free B5 soothing gel."
+            },
+            "priceLabel": "Combo 890.000đ"
+          },
+          {
+            "title": {
+              "vi": "Routine Da nhạy cảm, đỏ rát & sau peel",
+              "en": "Sensitive & Barrier Recovery Routine"
+            },
+            "description": {
+              "vi": "Tối giản 3 bước cấp ẩm sâu với Panthenol 5%, Ceramide và chống nắng vật lý lai.",
+              "en": "Minimal 3-step recovery with 5% Panthenol, Ceramides, and gentle SPF."
+            },
+            "priceLabel": "Combo 990.000đ"
+          },
+          {
+            "title": {
+              "vi": "Routine Mờ thâm nám & Chống lão hóa sớm",
+              "en": "Brightening & Anti-Aging Routine"
+            },
+            "description": {
+              "vi": "Kết hợp Vitamin C sáng sớm, Niacinamide tối và Retinol nồng độ khởi đầu.",
+              "en": "Morning antioxidant Vitamin C paired with evening Niacinamide and starter Retinol."
+            },
+            "priceLabel": "Combo 1.290.000đ"
+          }
+        ]
+      }
+    },
+    {
+      "id": "skin-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Trải nghiệm thực tế từ khách hàng",
+          "en": "Verified Customer Stories"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Mình thích nhất là shop tặng gói sample dùng thử 3 ngày trước khi bóc hộp chính. Da mình cực kỳ nhạy cảm mà dùng B5 ở đây dịu ngay sau 1 đêm.",
+              "en": "Loved the 3-day sample sachets before opening the full bottle. My reactive skin calmed down overnight with the B5 serum."
+            },
+            "author": "Chị Đặng Thu Hà",
+            "role": {
+              "vi": "Nhân viên văn phòng · Quận 1",
+              "en": "Office Professional · HCMC"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Nhắn Zalo gửi ảnh da được bạn tư vấn xếp lại routine gọn hẳn 4 bước, tiết kiệm tiền mà da bớt mụn ẩn rõ rệt sau 1 tháng.",
+              "en": "Sent a skin photo on Zalo and got a streamlined 4-step plan that cleared congestion within a month."
+            },
+            "author": "Bạn Ngọc Trâm",
+            "role": {
+              "vi": "Khách hàng thân thiết · Đà Nẵng",
+              "en": "Loyal Customer · Da Nang"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "skin-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp",
+          "en": "Skincare FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Nếu dùng sample bị kích ứng tôi có được trả lại hộp nguyên seal không?",
+              "en": "Can I return the sealed full-size bottle if the sample irritates my skin?"
+            },
+            "answer": {
+              "vi": "Hoàn toàn được. Bạn chỉ cần giữ hộp chính nguyên seal và liên hệ Zalo trong vòng 7 ngày để được hoàn tiền 100% hoặc đổi sang dòng dịu nhẹ hơn.",
+              "en": "Yes. Keep the full bottle sealed and message us within 7 days for a 100% refund or gentle swap."
+            }
+          },
+          {
+            "question": {
+              "vi": "Phụ nữ mang thai và cho con bú có dùng được sản phẩm của shop không?",
+              "en": "Are products safe during pregnancy?"
+            },
+            "answer": {
+              "vi": "Các dòng Làm sạch, Phục hồi B5 và Chống nắng thuần vật lý an toàn cho mẹ bầu; chúng tôi luôn lọc bỏ Retinol/BHA nồng độ cao khi tư vấn.",
+              "en": "Our cleansers, B5 repair, and mineral SPFs are pregnancy-safe; we strictly exclude Retinoids and high-strength acids."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "skin-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Tư vấn Routine 1-1 cùng chuyên viên da liễu",
+          "en": "1-on-1 Skin Consultation"
+        },
+        "address": {
+          "vi": "64 Pasteur, Quận 1, TP. Hồ Chí Minh",
+          "en": "64 Pasteur Street, District 1, HCMC"
+        },
+        "hours": {
+          "vi": "09:00 – 21:30 hằng ngày",
+          "en": "09:00 – 21:30 daily"
+        },
+        "phoneDisplay": "0906 442 818",
+        "zaloDisplay": "0906 442 818",
+        "ctaLabel": {
+          "vi": "Gửi tình trạng da qua Zalo",
+          "en": "Message Skin Advisor on Zalo"
+        }
+      }
+    }
+  ]
+}

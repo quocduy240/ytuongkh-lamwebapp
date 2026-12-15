@@ -326,9 +326,18 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
 
   const isApprovedOrBeyond =
     room.status === 'approved' || room.status === 'deposit_reported' || room.status === 'completed';
+  const offerRemainingMs = Math.max(0, new Date(room.offerExpiresAt).getTime() - nowMs);
   const remainingClock = formatCountdown(room.offerExpiresAt, nowMs);
   const revisionUsed = room.revisionRoundUsed ?? 0;
   const revisionLimit = room.revisionRoundLimit ?? 2;
+
+  const scrollToActionSection = () => {
+    const targetId = isApprovedOrBeyond ? 'deal-deposit-section' : 'deal-approve-section';
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#FAFBFD] text-[#0B192C]">
@@ -363,7 +372,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8 space-y-6">
+      <main className="mx-auto max-w-4xl px-4 pt-6 pb-28 sm:px-6 sm:py-8 md:pb-10 space-y-6">
         {toast && (
           <div
             role="status"
@@ -544,6 +553,43 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
           />
         </section>
 
+        {/* 48h Priority Implementation Offer Countdown Banner */}
+        <section
+          data-testid="deal-priority-offer-banner"
+          className="rounded-2xl border border-amber-200/90 bg-amber-50/70 px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#C8102E]" aria-hidden="true" />
+            <div className="space-y-0.5">
+              <p className="text-xs font-extrabold text-[#0B192C]">
+                {isApprovedOrBeyond
+                  ? 'Đã khóa suất triển khai ưu tiên kèm quà tặng Edge SEO'
+                  : offerRemainingMs > 0
+                    ? 'Đặc quyền giữ suất triển khai ưu tiên trong 48 giờ'
+                    : 'Suất ưu đãi 48 giờ đã kết thúc — Nhắn Zalo để gia hạn giữ lịch'}
+              </p>
+              <p className="text-[11px] leading-relaxed text-slate-700">
+                {isApprovedOrBeyond
+                  ? 'Studio đã ghi nhận quyền lợi tặng kèm Gói Cài đặt Edge SEO & Nạp sẵn nội dung mẫu cho hồ sơ này.'
+                  : 'Duyệt cấu hình trước khi đồng hồ về 00:00:00 để nhận miễn phí Gói Cài đặt Edge SEO + Nạp sẵn nội dung mẫu lên website.'}
+              </p>
+            </div>
+          </div>
+          {!isApprovedOrBeyond && (
+            <div className="shrink-0 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-right">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Thời gian còn lại
+              </p>
+              <p
+                data-testid="deal-priority-countdown"
+                className="font-mono text-base font-extrabold text-[#C8102E] tabular-nums"
+              >
+                {remainingClock}
+              </p>
+            </div>
+          )}
+        </section>
+
         {/* Section 3 (Deal Room 2.0): À la carte Add-ons Toggle + Realtime Pricing + Dynamic VietQR */}
         <section className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
           <div className="border-b border-slate-200/80 bg-[#FAFBFD] px-5 py-4 flex flex-wrap items-center justify-between gap-2">
@@ -694,8 +740,9 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
 
             {!isApprovedOrBeyond ? (
               <form
+                id="deal-approve-section"
                 onSubmit={(e) => void handleApprove(e)}
-                className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-4 sm:p-5 space-y-3"
+                className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-4 sm:p-5 space-y-3 scroll-mt-24"
               >
                 <p className="text-xs font-bold text-[#0B192C]">
                   Bước xác nhận nhanh (lưu cấu hình & mở ngay mã VietQR đặt cọc tự động):
@@ -732,7 +779,10 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                 </button>
               </form>
             ) : (
-              <div className="grid grid-cols-1 gap-5 rounded-xl border border-emerald-200 bg-emerald-50/40 p-5 md:grid-cols-12 items-center">
+              <div
+                id="deal-deposit-section"
+                className="grid grid-cols-1 gap-5 rounded-xl border border-emerald-200 bg-emerald-50/40 p-5 md:grid-cols-12 items-center scroll-mt-24"
+              >
                 <div className="md:col-span-7 space-y-3 text-xs">
                   <div className="flex items-center gap-2 text-emerald-800 font-bold">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -1060,6 +1110,34 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
           </section>
         )}
       </main>
+
+      {/* Mobile Sticky Bottom Bar (Compact <= 68px, single clear CTA) */}
+      <div
+        data-testid="deal-mobile-sticky-bar"
+        className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md px-4 py-2.5 shadow-[0_-4px_18px_rgba(11,25,44,0.08)]"
+      >
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+          <div className="min-w-0 tabular-nums">
+            <p className="text-[11px] font-medium text-slate-500 truncate">
+              Tổng: {VND_FMT.format(pricing.effectiveTotalVnd)} đ
+            </p>
+            <p className="font-display text-sm font-extrabold text-[#C8102E] truncate">
+              Cọc {room.depositPct}%: {VND_FMT.format(pricing.effectiveDepositVnd)} đ
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="deal-mobile-sticky-cta"
+            onClick={scrollToActionSection}
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#A50D26] whitespace-nowrap"
+          >
+            <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {isApprovedOrBeyond ? 'Mở mã VietQR Cọc' : 'Duyệt & Mở QR Cọc'}
+            </span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

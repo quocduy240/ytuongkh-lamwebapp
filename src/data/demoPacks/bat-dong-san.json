@@ -1,0 +1,431 @@
+{
+  "slug": "bat-dong-san",
+  "industry": {
+    "vi": "Bất động sản & Dự án",
+    "en": "Real Estate & Developments"
+  },
+  "brandName": "Vinh Phú Land",
+  "tagline": {
+    "vi": "Sàn giao dịch căn hộ cao cấp, nhà phố pháp lý chuẩn & dự tính vốn mua nhà minh bạch",
+    "en": "Premier condominiums, verified townhouses, and transparent home-financing estimator"
+  },
+  "recommendedThemes": [
+    "real_estate_gold",
+    "luxury_premium",
+    "corporate_pro"
+  ],
+  "suggestedWebsiteType": "company_profile",
+  "features": [
+    "Danh mục dự án phân khu theo pháp lý",
+    "Bộ tính tổng giá trị & vốn tự có theo m²",
+    "Đặt lịch xem nhà mẫu & tư vấn Zalo 1 chạm",
+    "SEO địa phương chuẩn dự án & quận huyện"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Bất động sản & Dự án | DemoWeb0đ",
+      "en": "Real Estate & Property Demo Website | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website bất động sản với bảng tính vốn mua nhà theo m², giới thiệu phân khu và đặt lịch tham quan nhà mẫu.",
+      "en": "Interactive real estate demo featuring square-meter price estimator, project showcase, and showroom visit booking."
+    },
+    "ogImage": "/assets/demo/studio-craft.webp"
+  },
+  "blocks": [
+    {
+      "id": "bds-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "Bất động sản pháp lý sạch · TP.HCM & Hà Nội",
+          "en": "Verified Properties · Ho Chi Minh City & Hanoi"
+        },
+        "headline": {
+          "vi": "An cư xứng tầm — Minh bạch pháp lý và dòng tiền ngay từ lần xem đầu tiên",
+          "en": "Elevated living — Transparent legal status and payment plans from day one"
+        },
+        "subheadline": {
+          "vi": "Tuyển chọn căn hộ ven sông, nhà phố thương mại và biệt thự sổ hồng trao tay. Hỗ trợ tính nhanh tổng giá trị căn hộ và đặt lịch xem thực tế cùng chuyên viên.",
+          "en": "Curated riverside apartments, shophouses, and titled villas. Estimate property value instantly and book a private viewing."
+        },
+        "primaryCta": {
+          "vi": "Tính dự toán căn hộ",
+          "en": "Estimate Property Budget"
+        },
+        "secondaryCta": {
+          "vi": "Xem giỏ hàng nổi bật",
+          "en": "Explore Featured Listings"
+        },
+        "imageUrl": "/assets/demo/studio-craft.webp",
+        "imageAlt": {
+          "vi": "Không gian căn hộ cao cấp Vinh Phú Land",
+          "en": "Luxury residence showcase by Vinh Phu Land"
+        },
+        "highlights": [
+          {
+            "vi": "100% dự án kiểm duyệt sổ hồng & GPXD",
+            "en": "100% legal & title verified listings"
+          },
+          {
+            "vi": "Hỗ trợ vay 70% lãi suất ưu đãi 24 tháng",
+            "en": "Up to 70% mortgage with 24-month grace"
+          },
+          {
+            "vi": "Xe đưa đón xem nhà mẫu miễn phí mỗi ngày",
+            "en": "Complimentary daily showroom tours"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bds-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "42+",
+            "label": {
+              "vi": "Dự án phân phối F1",
+              "en": "Primary Projects"
+            },
+            "detail": {
+              "vi": "Giỏ hàng trực tiếp chủ đầu tư",
+              "en": "Direct developer inventory"
+            }
+          },
+          {
+            "value": "1.650+",
+            "label": {
+              "vi": "Giao dịch thành công",
+              "en": "Closed Transactions"
+            },
+            "detail": {
+              "vi": "Hỗ trợ sang tên trọn gói",
+              "en": "Full transfer support"
+            }
+          },
+          {
+            "value": "70%",
+            "label": {
+              "vi": "Hạn mức vay ngân hàng",
+              "en": "Max Bank Financing"
+            },
+            "detail": {
+              "vi": "Liên kết 6 ngân hàng lớn",
+              "en": "6 partner commercial banks"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Pháp lý minh bạch",
+              "en": "Verified Legal Status"
+            },
+            "detail": {
+              "vi": "Kiểm tra quy hoạch trước khi cọc",
+              "en": "Zoning verified pre-deposit"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bds-projects",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Giỏ hàng & phân khu đang mở bán",
+          "en": "Featured Projects & Inventory"
+        },
+        "subheading": {
+          "vi": "Cập nhật trực tiếp bảng giá chủ đầu tư và chính sách thanh toán theo tiến độ mới nhất.",
+          "en": "Direct developer price lists and latest stage-based payment schedules."
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "The Riveria Residence (2PN - 3PN)",
+              "en": "The Riveria Residence (2BR - 3BR)"
+            },
+            "description": {
+              "vi": "Căn hộ hướng sông Sài Gòn, bàn giao nội thất châu Âu, tiện ích hồ bơi tràn bờ và bến du thuyền riêng.",
+              "en": "Riverfront apartments with European handover finishes, infinity pool, and private marina."
+            },
+            "priceLabel": "Từ 68 triệu/m²",
+            "duration": "Bàn giao Q4/2026"
+          },
+          {
+            "title": {
+              "vi": "Nhà phố thương mại Central Avenue",
+              "en": "Central Avenue Shophouses"
+            },
+            "description": {
+              "vi": "Mặt tiền trục đại lộ 36m, 1 trệt 3 lầu, phù hợp vừa ở vừa khai thác cho thuê văn phòng, showroom.",
+              "en": "36m boulevard frontage, 4-storey layout ideal for residence, retail, or corporate office."
+            },
+            "priceLabel": "Từ 14,8 tỷ/căn",
+            "duration": "Sổ hồng sẵn"
+          },
+          {
+            "title": {
+              "vi": "Biệt thự đơn lập Emerald Park",
+              "en": "Emerald Park Detached Villas"
+            },
+            "description": {
+              "vi": "Khu compound khép kín an ninh 3 lớp, mật độ cây xanh 62%, sân vườn riêng từ 220m².",
+              "en": "Gated compound with 3-tier security, 62% green coverage, and 220m²+ private gardens."
+            },
+            "priceLabel": "Từ 24,5 tỷ/căn",
+            "duration": "Nhận nhà ngay"
+          },
+          {
+            "title": {
+              "vi": "Căn hộ Studio & Officetel đầu tư",
+              "en": "Investment Studio & Officetel"
+            },
+            "description": {
+              "vi": "Vị trí sát tuyến Metro, tỷ suất cho thuê đạt 7,5%/năm, vốn tự có ban đầu chỉ từ 750 triệu.",
+              "en": "Steps from Metro station with 7.5% annual rental yield and low initial down payment."
+            },
+            "priceLabel": "Từ 2,6 tỷ/căn",
+            "duration": "Hỗ trợ cho thuê"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bds-estimator",
+      "type": "estimator",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Tính nhanh giá trị căn hộ & vốn cần chuẩn bị",
+          "en": "Instant Property Budget Estimator"
+        },
+        "subheading": {
+          "vi": "Chọn diện tích, phân khúc và gói bàn giao để xem khung giá tham khảo ngay lập tức.",
+          "en": "Select floor area, segment, and handover tier for an immediate reference range."
+        },
+        "areaLabel": {
+          "vi": "Diện tích thông thủy",
+          "en": "Usable Floor Area"
+        },
+        "unitLabel": {
+          "vi": "m²",
+          "en": "sqm"
+        },
+        "minArea": 35,
+        "maxArea": 320,
+        "defaultArea": 78,
+        "stepArea": 5,
+        "categories": [
+          {
+            "id": "can-ho-cao-cap",
+            "label": {
+              "vi": "Căn hộ cao cấp",
+              "en": "Premium Condo"
+            },
+            "baseRatePerSqmVnd": 68000000,
+            "description": {
+              "vi": "Vị trí trung tâm, đầy đủ hồ bơi & công viên",
+              "en": "Central location with full resort amenities"
+            }
+          },
+          {
+            "id": "nha-pho",
+            "label": {
+              "vi": "Nhà phố khu đô thị",
+              "en": "Townhouse"
+            },
+            "baseRatePerSqmVnd": 95000000,
+            "description": {
+              "vi": "Đường nội khu rộng 12m, sổ hồng từng căn",
+              "en": "12m internal road, individual land titles"
+            }
+          },
+          {
+            "id": "biet-thu",
+            "label": {
+              "vi": "Biệt thự sân vườn",
+              "en": "Garden Villa"
+            },
+            "baseRatePerSqmVnd": 115000000,
+            "description": {
+              "vi": "Compound ven sông, an ninh 24/7",
+              "en": "Riverside gated compound, 24/7 security"
+            }
+          }
+        ],
+        "finishes": [
+          {
+            "id": "thanh-toan-chuan",
+            "label": {
+              "vi": "Bàn giao cơ bản",
+              "en": "Basic Handover"
+            },
+            "multiplier": 0.95,
+            "description": {
+              "vi": "Sàn, trần, thiết bị vệ sinh tiêu chuẩn",
+              "en": "Standard flooring, ceiling, and fixtures"
+            }
+          },
+          {
+            "id": "full-noi-that",
+            "label": {
+              "vi": "Full nội thất châu Âu",
+              "en": "Fully Furnished"
+            },
+            "multiplier": 1.12,
+            "description": {
+              "vi": "Xách vali vào ở hoặc cho thuê ngay",
+              "en": "Move-in or rent-out ready package"
+            }
+          },
+          {
+            "id": "goc-view-song",
+            "label": {
+              "vi": "Căn góc view sông trực diện",
+              "en": "Corner Riverfront View"
+            },
+            "multiplier": 1.24,
+            "description": {
+              "vi": "2 mặt thoáng, tầm nhìn vĩnh viễn",
+              "en": "Dual aspect with unobstructed river view"
+            }
+          }
+        ],
+        "variancePct": 8,
+        "ctaLabel": {
+          "vi": "Nhận bảng tính dòng tiền & mặt bằng qua Zalo",
+          "en": "Get Payment Schedule & Floor Plan via Zalo"
+        },
+        "note": {
+          "vi": "Khung giá tham khảo chưa trừ chiết khấu thanh toán nhanh (lên đến 8%) và ưu đãi booking sớm.",
+          "en": "Reference range excludes fast-payment discounts (up to 8%) and early-booking incentives."
+        }
+      }
+    },
+    {
+      "id": "bds-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Khách hàng đã nhận bàn giao nói gì?",
+          "en": "What Our Homeowners Say"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Chuyên viên phân tích rất kỹ lịch thanh toán và pháp lý trước khi đặt cọc. Gia đình mình chọn được căn góc 3PN đúng ngân sách mà không bị chào hàng dồn dập.",
+              "en": "The advisor carefully walked us through legal documents and cashflow before deposit. We secured a 3BR corner unit right on budget."
+            },
+            "author": "Anh Trần Quốc Huy",
+            "role": {
+              "vi": "Cư dân The Riveria · TP. Thủ Đức",
+              "en": "Resident at The Riveria"
+            },
+            "result": {
+              "vi": "Chiết khấu thanh toán nhanh 6,5%",
+              "en": "6.5% early-payment discount"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Mình mua căn 2PN để cho thuê, bên sàn hỗ trợ trọn gói thủ tục ngân hàng lẫn tìm khách thuê nước ngoài chỉ sau 3 tuần nhận nhà.",
+              "en": "Bought a 2BR unit for rental yield. The team handled mortgage paperwork and placed an expat tenant within 3 weeks."
+            },
+            "author": "Chị Lê Thảo Nguyên",
+            "role": {
+              "vi": "Nhà đầu tư · Quận 7",
+              "en": "Property Investor · District 7"
+            },
+            "result": {
+              "vi": "Cho thuê 22 triệu/tháng",
+              "en": "22M VND/month rental income"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bds-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp khi mua dự án",
+          "en": "Frequently Asked Questions"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Vốn tự có tối thiểu bao nhiêu để sở hữu căn hộ?",
+              "en": "What is the minimum down payment required?"
+            },
+            "answer": {
+              "vi": "Thông thường khách hàng chỉ cần chuẩn bị 20%–30% giá trị căn hộ theo từng đợt; phần còn lại ngân hàng đối tác giải ngân và hỗ trợ ân hạn nợ gốc đến khi nhận nhà.",
+              "en": "Typically 20%–30% paid in scheduled milestones; partner banks finance the remainder with principal grace until handover."
+            }
+          },
+          {
+            "question": {
+              "vi": "Có thể kiểm tra giấy phép xây dựng và pháp lý trước khi giữ chỗ không?",
+              "en": "Can I review legal permits before booking a reservation?"
+            },
+            "answer": {
+              "vi": "Hoàn toàn có. Chúng tôi gửi bộ hồ sơ pháp lý gồm quyết định phê duyệt 1/500, giấy phép xây dựng và mẫu hợp đồng mua bán để bạn kiểm tra trước khi chuyển khoản giữ chỗ.",
+              "en": "Yes. We provide the 1/500 masterplan approval, construction permit, and sample SPA before any reservation deposit."
+            }
+          },
+          {
+            "question": {
+              "vi": "Đặt lịch xem nhà mẫu vào cuối tuần có cần đặt trước không?",
+              "en": "Do weekend showroom visits require advance booking?"
+            },
+            "answer": {
+              "vi": "Nên đặt trước ít nhất 2 giờ để chuyên viên đăng ký thẻ tham quan và bố trí xe đưa đón riêng, tránh chờ đợi giờ cao điểm.",
+              "en": "Booking at least 2 hours ahead ensures fast-track entry and private chauffeur pickup during peak weekend hours."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bds-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Đăng ký tham quan nhà mẫu & nhận bảng giá F1",
+          "en": "Book a Showroom Tour & Request F1 Price List"
+        },
+        "subheading": {
+          "vi": "Gửi nhu cầu qua Zalo để nhận mặt bằng chi tiết, giỏ hàng tầng đẹp và lịch thanh toán.",
+          "en": "Message via Zalo for floor plans, available high-floor units, and financing tables."
+        },
+        "address": {
+          "vi": "Tầng 8, Tòa nhà Marina Tower, Quận 1, TP. Hồ Chí Minh",
+          "en": "Floor 8, Marina Tower, District 1, Ho Chi Minh City"
+        },
+        "hours": {
+          "vi": "08:00 – 20:30 (Tất cả các ngày trong tuần)",
+          "en": "08:00 – 20:30 (Open daily)"
+        },
+        "phoneDisplay": "0908 618 899",
+        "zaloDisplay": "0908 618 899",
+        "emailDisplay": "tuvan@vinhphuland.vn",
+        "ctaLabel": {
+          "vi": "Nhận bảng giá qua Zalo",
+          "en": "Get Price List on Zalo"
+        }
+      }
+    }
+  ]
+}

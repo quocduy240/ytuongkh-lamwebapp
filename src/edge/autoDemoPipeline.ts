@@ -18,6 +18,7 @@ import { matchPack } from '../demoEngine/matchPack.ts';
 import { loadSeedDemoPack } from '../data/demoPacks/index.ts';
 import {
   isDemoThemeId,
+  mapDemoThemeToBaseStyle,
   pickLocalizedText,
   type DemoIndustryPack,
   type DemoIndustryPackSummary,
@@ -117,6 +118,10 @@ const THEME_PALETTE_MAP: Record<
   tech_dark: { primary: '#0F172A', accent: '#2563EB', surface: 'dark' },
   friendly_creative: { primary: '#1E293B', accent: '#EA580C', surface: 'warm' },
   corporate_pro: { primary: '#0F2942', accent: '#0D9488', surface: 'light' },
+  real_estate_gold: { primary: '#0E1726', accent: '#D4AF37', surface: 'dark' },
+  ocean_resort: { primary: '#102A43', accent: '#0D9488', surface: 'light' },
+  streetwear_bold: { primary: '#111111', accent: '#E11D48', surface: 'light' },
+  tech_dark_pro: { primary: '#09090B', accent: '#10B981', surface: 'dark' },
 };
 
 export function buildCustomDemoKvKey(demoId: string): string {
@@ -251,7 +256,17 @@ function buildPersonalizedBlueprintFromPack(params: {
 
   const isEcommerce =
     brief.websiteType === 'ecommerce' ||
-    ['organic-store', 'cafe-fnb', 'nong-san-thuc-duong'].includes(params.industrySlug);
+    [
+      'organic-store',
+      'cafe-fnb',
+      'nong-san-thuc-duong',
+      'thoi-trang-localbrand',
+      'my-pham-skincare',
+      'nha-thuoc-tpcn',
+      'hoa-tuoi-qua-tang',
+      'tiem-banh-kem',
+      'vat-lieu-xay-dung',
+    ].includes(params.industrySlug);
   const widgetType: 'booking' | 'quote' | 'order' = isEcommerce
     ? 'order'
     : brief.websiteType === 'company_profile'
@@ -264,7 +279,7 @@ function buildPersonalizedBlueprintFromPack(params: {
       visionClean ||
       `${brandName} — Giải pháp ${industryLabel} chuyên nghiệp, minh bạch & trải nghiệm nhanh trên di động.`,
     industry: industryLabel,
-    visualStyle: themeId,
+    visualStyle: mapDemoThemeToBaseStyle(themeId),
     language: 'vi',
     primaryColor: palette.primary,
     accentColor: palette.accent,

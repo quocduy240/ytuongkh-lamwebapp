@@ -15,7 +15,9 @@ export type LeadAlertEventType =
   | 'deposit_reported'
   | 'deal_approved'
   | 'new_intake_submission'
-  | 'deal_first_view';
+  | 'deal_first_view'
+  | 'golden_moment'
+  | 'daily_followup_digest';
 
 export interface LeadAlertEnvLike {
   TELEGRAM_BOT_TOKEN?: string;
@@ -53,6 +55,11 @@ export interface LeadAlertPayload {
   intentScore?: number;
   intentTier?: 'P1_URGENT' | 'P2_GENUINE' | 'P3_EXPLORING' | 'P4_NOISE_TEST';
   intentSummary?: string;
+  viewCount?: number;
+  totalTimeSec?: number;
+  zaloScriptVi?: string;
+  digestLines?: string[];
+  digestDateKey?: string;
 }
 
 export interface LeadAlertDispatchResult {
@@ -64,7 +71,9 @@ export interface LeadAlertDispatchResult {
 
 const LEAD_ALERT_TIMEOUT_MS = 4000;
 const DEAL_VIEW_DEDUP_TTL_SEC = 6 * 60 * 60; // 6 hours
-const LOCAL_DEAL_VIEW_SEEN = new Map<string, number>();
+const GOLDEN_MOMENT_DEDUP_TTL_SEC = 12 * 60 * 60; // 12 hours
+const DAILY_DIGEST_DEDUP_TTL_SEC = 20 * 60 * 60; // 20 hours
+const LOCAL_DEDUP_SEEN = new Map<string, number>();
 const VND_FMT = new Intl.NumberFormat('vi-VN');
 
 function cleanText(val: string | undefined, maxLen = 120): string {
@@ -83,6 +92,50 @@ function fmtVnd(val: number | undefined): string {
 export function buildDealViewDedupKvKey(dealToken: string): string {
   const safeToken = dealToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
   return `alert:deal_view:${safeToken}`;
+}
+
+export function buildGoldenMomentDedupKvKey(dealToken: string): string {
+  const safeToken = dealToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  return `alert:golden_moment:${safeToken}`;
+}
+
+export function buildDailyDigestDedupKvKey(dateKey: string): string {
+  const safeDate = dateKey.replace(/[^0-9-]/g, '').slice(0, 16) || new Date().toISOString().slice(0, 10);
+  return `alert:daily_digest:${safeDate}`;
+}
+
+/**
+ * Pure deterministic Golden Moment rule:
+ * Trigger when a Deal Room is still active (not yet approved/paid) and the client
+ * has viewed it at least 2 times OR spent >= 90 seconds inspecting it.
+ */
+export function shouldTriggerGoldenMoment(room: {
+  status?: string;
+  viewCount?: number;
+  totalTimeSec?: number;
+}): boolean {
+  if (room.status !== 'active') return false;
+  const views = typeof room.viewCount === 'number' ? room.viewCount : 0;
+  const duration = typeof room.totalTimeSec === 'number' ? room.totalTimeSec : 0;
+  return views >= 2 || duration >= 90;
+}
+
+/**
+ * Builds a ready-to-paste Vietnamese Zalo closing script for Admin when a Golden Moment fires.
+ */
+export function buildGoldenMomentZaloScript(params: {
+  clientName?: string;
+  brandName?: string;
+  requestCode?: string;
+  dealUrl?: string;
+}): string {
+  const client = cleanText(params.clientName, 60) || 'anh/chị';
+  const brand = cleanText(params.brandName, 80) || 'thương hiệu mình';
+  const code = cleanText(params.requestCode, 32);
+  const url = cleanText(params.dealUrl, 240);
+  const codePart = code ? ` (mã ${code})` : '';
+  const linkPart = url ? ` Link phòng duyệt nhanh: ${url}` : '';
+  return `Chào ${client}, em thấy anh/chị vừa xem kỹ bản Demo và báo giá cho ${brand}${codePart}. Anh/chị cần em tinh chỉnh thêm mục nào (màu sắc, nút đặt lịch hay cấu trúc gói) trước khi chốt giữ suất ưu đãi Edge SEO 48h không ạ?${linkPart}`;
 }
 
 export function formatLeadAlertMessage(payload: LeadAlertPayload): {
@@ -127,6 +180,45 @@ export function formatLeadAlertMessage(payload: LeadAlertPayload): {
       ...(dealUrl ? [`• Deal Room: ${dealUrl}`] : []),
     ];
     return { priority: 'HOT', headline, text: lines.join('\n') };
+  }
+
+  if (payload.eventType === 'golden_moment') {
+    const headline = `🌟 GOLDEN MOMENT — KHÁCH ĐANG CÂN NHẮC CHỐT · ${code}`;
+    const views = typeof payload.viewCount === 'number' ? Math.max(0, Math.round(payload.viewCount)) : 0;
+    const durationSec =
+      typeof payload.totalTimeSec === 'number' ? Math.max(0, Math.round(payload.totalTimeSec)) : 0;
+    const zaloScript =
+      cleanText(payload.zaloScriptVi, 420) ||
+      buildGoldenMomentZaloScript({
+        clientName: client,
+        brandName: brand,
+        requestCode: code,
+        dealUrl,
+      });
+    const lines = [
+      headline,
+      `• Thương hiệu: ${brand}${client ? ` (${client})` : ''}`,
+      `• Mức quan tâm: ${views} lượt xem · ${durationSec} giây trên Deal Room`,
+      ...(totalStr ? [`• Giá trị dự kiến: ${totalStr}${depositStr ? ` (Cọc ${depositStr})` : ''}`] : []),
+      ...(dealUrl ? [`• Link Deal Room: ${dealUrl}`] : []),
+      `• Kịch bản nhắn Zalo chốt đơn (copy dán ngay):`,
+      `"${zaloScript}"`,
+    ];
+    return { priority: 'HOT', headline, text: lines.join('\n') };
+  }
+
+  if (payload.eventType === 'daily_followup_digest') {
+    const dateKey = cleanText(payload.digestDateKey, 16) || new Date().toISOString().slice(0, 10);
+    const items = (payload.digestLines || [])
+      .map((l) => cleanText(l, 260))
+      .filter(Boolean)
+      .slice(0, 15);
+    const headline = `📋 BẢN TIN CHỐT ĐƠN & CHĂM SÓC LEAD · ${dateKey} (${items.length} hồ sơ)`;
+    const lines = [
+      headline,
+      ...(items.length > 0 ? items : ['• Hiện chưa có hồ sơ quá hạn chăm sóc.']),
+    ];
+    return { priority: 'WARM', headline, text: lines.join('\n') };
   }
 
   if (payload.eventType === 'deal_first_view') {
@@ -177,13 +269,12 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
   }
 }
 
-async function shouldSkipDealFirstView(
+async function shouldSkipDedupKey(
   env: LeadAlertEnvLike,
-  dealToken: string | undefined
+  key: string,
+  ttlSec: number
 ): Promise<boolean> {
-  const safeToken = (dealToken || '').trim();
-  if (!safeToken) return false;
-  const key = buildDealViewDedupKvKey(safeToken);
+  if (!key) return false;
   const kv = env.CORE_CACHE_KV || env.KV;
   const now = Date.now();
 
@@ -191,21 +282,21 @@ async function shouldSkipDealFirstView(
     try {
       const existing = await kv.get(key);
       if (existing) return true;
-      await kv.put(key, String(now), { expirationTtl: DEAL_VIEW_DEDUP_TTL_SEC });
+      await kv.put(key, String(now), { expirationTtl: ttlSec });
       return false;
     } catch {
       // Fallback cleanly to isolate memory map
     }
   }
 
-  const prev = LOCAL_DEAL_VIEW_SEEN.get(key);
-  if (prev && now - prev < DEAL_VIEW_DEDUP_TTL_SEC * 1000) {
+  const prev = LOCAL_DEDUP_SEEN.get(key);
+  if (prev && now - prev < ttlSec * 1000) {
     return true;
   }
-  if (LOCAL_DEAL_VIEW_SEEN.size > 500) {
-    LOCAL_DEAL_VIEW_SEEN.clear();
+  if (LOCAL_DEDUP_SEEN.size > 500) {
+    LOCAL_DEDUP_SEEN.clear();
   }
-  LOCAL_DEAL_VIEW_SEEN.set(key, now);
+  LOCAL_DEDUP_SEEN.set(key, now);
   return false;
 }
 
@@ -236,8 +327,45 @@ export async function dispatchLeadAlert(
     };
   }
 
-  if (payload.eventType === 'deal_first_view') {
-    const skipped = await shouldSkipDealFirstView(env, payload.dealToken);
+  if (payload.eventType === 'deal_first_view' && payload.dealToken?.trim()) {
+    const skipped = await shouldSkipDedupKey(
+      env,
+      buildDealViewDedupKvKey(payload.dealToken.trim()),
+      DEAL_VIEW_DEDUP_TTL_SEC
+    );
+    if (skipped) {
+      return {
+        dispatched: false,
+        skippedReason: 'deduplicated',
+        telegramSent: false,
+        webhookSent: false,
+      };
+    }
+  }
+
+  if (payload.eventType === 'golden_moment' && payload.dealToken?.trim()) {
+    const skipped = await shouldSkipDedupKey(
+      env,
+      buildGoldenMomentDedupKvKey(payload.dealToken.trim()),
+      GOLDEN_MOMENT_DEDUP_TTL_SEC
+    );
+    if (skipped) {
+      return {
+        dispatched: false,
+        skippedReason: 'deduplicated',
+        telegramSent: false,
+        webhookSent: false,
+      };
+    }
+  }
+
+  if (payload.eventType === 'daily_followup_digest') {
+    const dateKey = payload.digestDateKey || new Date().toISOString().slice(0, 10);
+    const skipped = await shouldSkipDedupKey(
+      env,
+      buildDailyDigestDedupKvKey(dateKey),
+      DAILY_DIGEST_DEDUP_TTL_SEC
+    );
     if (skipped) {
       return {
         dispatched: false,

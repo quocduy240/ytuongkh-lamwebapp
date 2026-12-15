@@ -1,0 +1,415 @@
+{
+  "slug": "vat-lieu-xay-dung",
+  "industry": {
+    "vi": "Vật liệu xây dựng & Thiết bị vệ sinh",
+    "en": "Building Materials & Sanitaryware"
+  },
+  "brandName": "Tổng Kho VLXD Đại Phát",
+  "tagline": {
+    "vi": "Phân phối gạch ốp lát, thiết bị vệ sinh & vật tư xây thô giá sỉ tận công trình — Dự toán chi phí nhanh theo m²",
+    "en": "Wholesale tiles, sanitaryware & raw construction supply — Instant m² budget estimator & site delivery"
+  },
+  "recommendedThemes": [
+    "corporate_pro",
+    "real_estate_gold",
+    "minimal_modern"
+  ],
+  "suggestedWebsiteType": "ecommerce",
+  "features": [
+    "Bảng tính dự toán vật tư hoàn thiện theo diện tích m²",
+    "Danh mục gạch ốp lát, sơn nước & thiết bị vệ sinh giá kho",
+    "Báo giá chiết khấu riêng cho nhà thầu & kiến trúc sư",
+    "Xe tải giao hàng tận chân công trình trong 24 giờ"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Vật liệu xây dựng & Gạch ốp lát | DemoWeb0đ",
+      "en": "Building Materials & Tiles Showroom Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website tổng kho vật liệu xây dựng tích hợp bảng tính vật tư theo m² và danh mục đặt hàng báo giá qua Zalo.",
+      "en": "Building materials showroom demo featuring square-meter material estimator and wholesale Zalo ordering."
+    },
+    "ogImage": "/assets/demo/studio-craft.webp"
+  },
+  "blocks": [
+    {
+      "id": "vlxd-hero",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "Tổng kho phân phối Cấp 1 · Giao xe tải tận công trình",
+          "en": "Tier-1 Building Supply Warehouse · Direct Site Delivery"
+        },
+        "headline": {
+          "vi": "Vật tư chính hãng giá kho — Tính nhanh khối lượng theo m² và chốt chiết khấu nhà thầu",
+          "en": "Direct warehouse pricing — Estimate material volumes by m² and lock trade discounts"
+        },
+        "subheadline": {
+          "vi": "Sẵn kho hơn 1.200 mẫu gạch khổ lớn, thiết bị vệ sinh, sơn ngoại thất và thép xây dựng. Xuất CO/CQ, hóa đơn VAT đầy đủ, đổi trả gạch nguyên thùng linh hoạt.",
+          "en": "1,200+ large-format tiles, sanitary fixtures, exterior paints, and steel in stock with CO/CQ certification and unopened-box returns."
+        },
+        "primaryCta": {
+          "vi": "Tính dự toán vật tư theo m²",
+          "en": "Estimate Materials by m²"
+        },
+        "secondaryCta": {
+          "vi": "Xem bảng giá kho hôm nay",
+          "en": "Browse Warehouse Catalog"
+        },
+        "imageUrl": "/assets/demo/studio-craft.webp",
+        "imageAlt": {
+          "vi": "Showroom gạch ốp lát & thiết bị vệ sinh Đại Phát",
+          "en": "Dai Phat tiles and building materials showroom"
+        },
+        "highlights": [
+          {
+            "vi": "Chiết khấu đến 25% cho nhà thầu & chủ nhà lấy combo",
+            "en": "Up to 25% off bundle & contractor orders"
+          },
+          {
+            "vi": "Giao xe cẩu/xe tải tận chân công trình trong 24h",
+            "en": "24-hour crane & flatbed site delivery"
+          },
+          {
+            "vi": "Hỗ trợ nhập lại gạch dư nguyên hộp sau hoàn thiện",
+            "en": "Buy-back guarantee on leftover sealed cartons"
+          }
+        ]
+      }
+    },
+    {
+      "id": "vlxd-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "1.200+",
+            "label": {
+              "vi": "Mẫu gạch & thiết bị sẵn kho",
+              "en": "In-Stock SKUs"
+            }
+          },
+          {
+            "value": "680+",
+            "label": {
+              "vi": "Nhà thầu & KTS đối tác",
+              "en": "Partner Contractors"
+            }
+          },
+          {
+            "value": "24 giờ",
+            "label": {
+              "vi": "Giao tận chân công trình",
+              "en": "Site Delivery SLA"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Chứng chỉ CO/CQ & VAT",
+              "en": "Verified CO/CQ & VAT"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vlxd-catalog",
+      "type": "productGrid",
+      "variant": "zalo",
+      "data": {
+        "heading": {
+          "vi": "Vật tư hoàn thiện bán chạy giá kho",
+          "en": "Top Warehouse Finishing Materials"
+        },
+        "subheading": {
+          "vi": "Chọn các hạng mục cần lấy để nhận báo giá chiết khấu theo tổng khối lượng qua Zalo.",
+          "en": "Select items to request volume-discounted quotes via Zalo."
+        },
+        "checkoutMode": "zalo",
+        "zaloDisplay": "0918 776 555",
+        "shippingFreeOverVnd": 15000000,
+        "products": [
+          {
+            "id": "gach-porcelain-80x80",
+            "name": {
+              "vi": "Gạch Porcelain vân đá Marble 80×80cm (Loại 1)",
+              "en": "80×80cm Marble-Look Porcelain Tile (Grade A)"
+            },
+            "category": {
+              "vi": "Gạch lát nền",
+              "en": "Floor Tiles"
+            },
+            "price": "265.000đ / m²",
+            "priceVnd": 265000,
+            "unit": {
+              "vi": "m² (1 thùng = 1,92m²)",
+              "en": "per sqm"
+            },
+            "summary": {
+              "vi": "Xương đá đồng chất chống thấm, men matt mịn chống trơn trượt.",
+              "en": "Full-body low-porosity porcelain with anti-slip satin glaze."
+            }
+          },
+          {
+            "id": "bon-cau-1-khoi",
+            "name": {
+              "vi": "Bồn cầu 1 khối men Nano xả xoáy êm ái",
+              "en": "One-Piece Nano-Glaze Vortex Toilet"
+            },
+            "category": {
+              "vi": "Thiết bị vệ sinh",
+              "en": "Sanitaryware"
+            },
+            "price": "3.450.000đ",
+            "priceVnd": 3450000,
+            "unit": {
+              "vi": "Bộ đầy đủ phụ kiện",
+              "en": "Complete Set"
+            },
+            "summary": {
+              "vi": "Men chống bám bẩn bảo hành 10 năm, nắp đóng êm tiết kiệm nước.",
+              "en": "10-year glaze warranty, soft-close seat, dual-flush siphon."
+            }
+          },
+          {
+            "id": "son-ngoai-that-18l",
+            "name": {
+              "vi": "Sơn ngoại thất chống thấm & chống nóng (Thùng 18L)",
+              "en": "Weatherproof Heat-Reflective Exterior Paint (18L)"
+            },
+            "category": {
+              "vi": "Sơn nước",
+              "en": "Paint"
+            },
+            "price": "2.890.000đ",
+            "priceVnd": 2890000,
+            "unit": {
+              "vi": "Thùng 18L (~100m²)",
+              "en": "18L Pail"
+            },
+            "summary": {
+              "vi": "Bền màu 8 năm dưới nắng mưa nhiệt đới, pha màu vi tính theo mã.",
+              "en": "8-year UV durability with computerized custom tinting."
+            }
+          },
+          {
+            "id": "keo-dan-gach-25kg",
+            "name": {
+              "vi": "Keo dán gạch khổ lớn chống bong rộp (Bao 25kg)",
+              "en": "Heavy-Duty Large-Format Tile Adhesive (25kg)"
+            },
+            "category": {
+              "vi": "Keo & Chống thấm",
+              "en": "Adhesives"
+            },
+            "price": "195.000đ",
+            "priceVnd": 195000,
+            "unit": {
+              "vi": "Bao 25kg",
+              "en": "25kg Bag"
+            },
+            "summary": {
+              "vi": "Độ bám dính cao chuẩn C2, thi công nhanh cho gạch 60×120 và 80×80.",
+              "en": "C2 high-bond mortar engineered for large-format slabs."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vlxd-estimator",
+      "type": "estimator",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Dự toán nhanh chi phí vật tư hoàn thiện theo m² sàn",
+          "en": "Finishing Materials Cost Estimator by Floor Area"
+        },
+        "subheading": {
+          "vi": "Ước tính nhanh ngân sách gạch ốp lát, sơn nước và thiết bị vệ sinh trước khi gọi xe giao hàng.",
+          "en": "Estimate tiles, paint, and sanitaryware budget before scheduling site delivery."
+        },
+        "areaLabel": {
+          "vi": "Tổng diện tích sàn hoàn thiện",
+          "en": "Total Finishing Floor Area"
+        },
+        "unitLabel": {
+          "vi": "m²",
+          "en": "sqm"
+        },
+        "minArea": 30,
+        "maxArea": 1000,
+        "defaultArea": 160,
+        "stepArea": 10,
+        "categories": [
+          {
+            "id": "nha-pho-moi",
+            "label": {
+              "vi": "Gói vật tư Nhà phố xây mới",
+              "en": "New Townhouse Package"
+            },
+            "baseRatePerSqmVnd": 1450000,
+            "description": {
+              "vi": "Gạch nền + ốp WC + sơn nội ngoại thất + thiết bị cơ bản",
+              "en": "Floor/wall tiles, interior-exterior paint, and core fixtures"
+            }
+          },
+          {
+            "id": "cai-tao-can-ho",
+            "label": {
+              "vi": "Cải tạo Căn hộ / Văn phòng",
+              "en": "Apartment / Office Remodel"
+            },
+            "baseRatePerSqmVnd": 1150000,
+            "description": {
+              "vi": "Gạch giả gỗ/đá, keo dán, sơn nước và phụ kiện hoàn thiện",
+              "en": "Tiles, adhesives, interior paint, and trim supplies"
+            }
+          },
+          {
+            "id": "biet-thu-cao-cap",
+            "label": {
+              "vi": "Biệt thự / Khách sạn cao cấp",
+              "en": "Villa / Boutique Hotel"
+            },
+            "baseRatePerSqmVnd": 2350000,
+            "description": {
+              "vi": "Gạch nhập khẩu khổ lớn 60×120, thiết bị vệ sinh Nhật/Âu",
+              "en": "Imported large-format slabs and Japanese/European fixtures"
+            }
+          }
+        ],
+        "finishes": [
+          {
+            "id": "tieu-chuan",
+            "label": {
+              "vi": "Tiêu chuẩn bền đẹp",
+              "en": "Standard Grade"
+            },
+            "multiplier": 1,
+            "description": {
+              "vi": "Thương hiệu Việt Nam loại 1",
+              "en": "Top-tier domestic brands"
+            }
+          },
+          {
+            "id": "cao-cap",
+            "label": {
+              "vi": "Cao cấp nhập khẩu",
+              "en": "Imported Premium"
+            },
+            "multiplier": 1.35,
+            "description": {
+              "vi": "Gạch Ấn Độ / Tây Ban Nha & sen cây âm tường",
+              "en": "Imported tiles & concealed shower systems"
+            }
+          }
+        ],
+        "variancePct": 10,
+        "ctaLabel": {
+          "vi": "Gửi bảng bóc tách khối lượng qua Zalo",
+          "en": "Request Itemized BOQ on Zalo"
+        }
+      }
+    },
+    {
+      "id": "vlxd-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Nhà thầu & chủ nhà nói về Tổng Kho Đại Phát",
+          "en": "Contractor & Homeowner Reviews"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Làm 5 căn nhà phố liên tiếp đều lấy gạch và thiết bị vệ sinh ở Đại Phát. Giao đúng hẹn, vỡ viên nào đổi ngay viên đó, dư 4 thùng gạch vẫn cho trả lại.",
+              "en": "Supplied 5 townhouses in a row. Always on time, instant breakage replacement, and leftover sealed boxes accepted back."
+            },
+            "author": "Anh Võ Thanh Tùng",
+            "role": {
+              "vi": "Giám đốc Xây dựng Tùng Phát",
+              "en": "Director · Tung Phat Construction"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Tự xây nhà lần đầu nên rất sợ đội chi phí, may nhờ kho bóc tách khối lượng gạch & sơn rất sát nên tiết kiệm được gần 40 triệu so với mua lẻ.",
+              "en": "First-time homebuilder — their accurate quantity takeoff saved me nearly 40M VND compared to retail shops."
+            },
+            "author": "Chị Bùi Kim Oanh",
+            "role": {
+              "vi": "Chủ nhà tại TP. Thủ Đức",
+              "en": "Homeowner · Thu Duc City"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vlxd-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Chính sách giao hàng & đổi trả công trình",
+          "en": "Delivery & Contractor Policies"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Mua gạch về thi công bị dư vài thùng có được trả lại không?",
+              "en": "Can leftover tile cartons be returned?"
+            },
+            "answer": {
+              "vi": "Có, kho hỗ trợ nhập lại miễn phí các thùng gạch còn nguyên đai nguyên kiện, không bị ướt hộp trong vòng 30 ngày kể từ ngày giao.",
+              "en": "Yes, dry unopened cartons from the same batch can be returned within 30 days of delivery."
+            }
+          },
+          {
+            "question": {
+              "vi": "Kho có giao về các tỉnh lân cận như Đồng Nai, Bình Dương, Long An không?",
+              "en": "Do you deliver to neighboring provinces?"
+            },
+            "answer": {
+              "vi": "Có, đội xe tải 2,5 tấn đến 15 tấn của kho giao hằng ngày tại TP.HCM và toàn khu vực Đông – Tây Nam Bộ.",
+              "en": "Yes, our 2.5T–15T fleet delivers daily across HCMC and surrounding southern provinces."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vlxd-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Nhận bảng giá sỉ & gửi bản vẽ bóc tách khối lượng",
+          "en": "Request Wholesale List & BOQ Takeoff"
+        },
+        "address": {
+          "vi": "880 Quốc lộ 13, TP. Thủ Đức, TP. Hồ Chí Minh",
+          "en": "880 National Route 13, Thu Duc City, HCMC"
+        },
+        "hours": {
+          "vi": "07:30 – 18:00 (Thứ 2 – Thứ 7 · Chủ nhật giao theo hẹn)",
+          "en": "07:30 – 18:00 (Mon – Sat)"
+        },
+        "phoneDisplay": "0918 776 555",
+        "zaloDisplay": "0918 776 555",
+        "ctaLabel": {
+          "vi": "Gửi danh sách vật tư qua Zalo",
+          "en": "Send Material List on Zalo"
+        }
+      }
+    }
+  ]
+}

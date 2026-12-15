@@ -1,0 +1,422 @@
+{
+  "slug": "cong-ty-phan-mem-saas",
+  "industry": {
+    "vi": "Công ty Phần mềm, SaaS & Agency",
+    "en": "Software House, SaaS & Tech Agency"
+  },
+  "brandName": "NovaFlow Cloud",
+  "tagline": {
+    "vi": "Nền tảng tự động hóa vận hành doanh nghiệp & phát triển phần mềm theo yêu cầu — Đặt lịch Demo 1-1 trong 15 phút",
+    "en": "Cloud workflow automation & bespoke software engineering — Book a live 15-min product walkthrough"
+  },
+  "recommendedThemes": [
+    "tech_dark_pro",
+    "tech_dark",
+    "minimal_modern"
+  ],
+  "suggestedWebsiteType": "custom_webapp",
+  "features": [
+    "Kiến trúc trình diễn sản phẩm SaaS & giải pháp B2B chuyên nghiệp",
+    "Bảng gói bản quyền theo quy mô nhân sự & bản Enterprise",
+    "Đặt lịch Product Demo 1-1 cùng kỹ sư giải pháp",
+    "Cam kết bảo mật chuẩn ISO/SOC2, SLA 99.95% Uptime"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Công ty Phần mềm, SaaS & Công nghệ | DemoWeb0đ",
+      "en": "SaaS & Software Company Demo Website | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website công ty phần mềm SaaS & công nghệ nền tối cao cấp với bảng gói bản quyền và đặt lịch Demo 1-1.",
+      "en": "Dark-mode SaaS and software engineering demo with tiered subscription plans and live walkthrough scheduling."
+    },
+    "ogImage": "/assets/demo/edtech-hero.webp"
+  },
+  "blocks": [
+    {
+      "id": "saas-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "Enterprise SaaS & Custom WebApp · Cloudflare Edge Native",
+          "en": "Enterprise SaaS & Custom Engineering · Edge-Native Architecture"
+        },
+        "headline": {
+          "vi": "Tự động hóa 70% quy trình vận hành — Một nền tảng duy nhất từ CRM, kho vận đến báo cáo tài chính",
+          "en": "Automate 70% of manual ops — One unified platform from CRM to real-time finance"
+        },
+        "subheadline": {
+          "vi": "Giúp đội ngũ 20–500 nhân sự loại bỏ bảng tính rời rạc, đồng bộ dữ liệu thời gian thực và kết nối API thẳng tới Zalo OA, hóa đơn điện tử và ERP hiện hữu.",
+          "en": "Replace scattered spreadsheets with real-time edge workflows, instant API connectors, and role-based enterprise governance."
+        },
+        "primaryCta": {
+          "vi": "Đặt lịch Demo sản phẩm 1-1",
+          "en": "Book 1-on-1 Live Demo"
+        },
+        "secondaryCta": {
+          "vi": "Xem bảng gói bản quyền",
+          "en": "Compare SaaS Plans"
+        },
+        "imageUrl": "/assets/demo/edtech-hero.webp",
+        "imageAlt": {
+          "vi": "Giao diện điều hành NovaFlow Cloud",
+          "en": "NovaFlow Cloud SaaS workspace preview"
+        },
+        "highlights": [
+          {
+            "vi": "Triển khai & chuyển dữ liệu cũ chỉ trong 7 ngày",
+            "en": "Go-live & data migration in 7 days"
+          },
+          {
+            "vi": "SLA cam kết Uptime 99.95% · Backup mỗi giờ",
+            "en": "99.95% Uptime SLA · Hourly encrypted backups"
+          },
+          {
+            "vi": "Open API & Webhook kết nối hệ thống sẵn có",
+            "en": "Open REST API & Webhooks included"
+          }
+        ]
+      }
+    },
+    {
+      "id": "saas-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "99.95%",
+            "label": {
+              "vi": "Uptime cam kết trên Edge",
+              "en": "Verified Edge Uptime"
+            }
+          },
+          {
+            "value": "340+",
+            "label": {
+              "vi": "Doanh nghiệp SME & Tập đoàn",
+              "en": "Active B2B Teams"
+            }
+          },
+          {
+            "value": "< 45ms",
+            "label": {
+              "vi": "Độ trễ phản hồi API tại VN",
+              "en": "Median API Latency"
+            }
+          },
+          {
+            "value": "7 ngày",
+            "label": {
+              "vi": "Thời gian go-live trung bình",
+              "en": "Average Onboarding"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "saas-modules",
+      "type": "services",
+      "variant": "grid",
+      "data": {
+        "heading": {
+          "vi": "Phân hệ cốt lõi & Dịch vụ triển khai",
+          "en": "Core Platform Modules & Engineering"
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "CRM Pipeline & Tự động phân bổ Lead",
+              "en": "CRM Pipeline & Automated Lead Routing"
+            },
+            "description": {
+              "vi": "Gom lead từ Website, Facebook, Zalo OA về một màn hình duy nhất kèm nhắc lịch follow-up và chấm điểm chốt đơn.",
+              "en": "Unify web, social, and Zalo leads with automated routing, SLA alerts, and conversion scoring."
+            },
+            "priceLabel": "Sẵn dùng ngay"
+          },
+          {
+            "title": {
+              "vi": "Quản lý Kho, Đơn hàng & Đối soát Công nợ",
+              "en": "Inventory, Orders & Cashflow Ledger"
+            },
+            "description": {
+              "vi": "Cảnh báo tồn kho tối thiểu theo thời gian thực, tạo mã VietQR tự gạch nợ và xuất báo cáo lãi lỗ chỉ với 1 cú nhấp.",
+              "en": "Real-time low-stock alerts, automated payment reconciliation, and instant P&L dashboards."
+            },
+            "priceLabel": "Đồng bộ API"
+          },
+          {
+            "title": {
+              "vi": "Phát triển WebApp / Mobile App May đo",
+              "en": "Bespoke WebApp & Cloud Engineering"
+            },
+            "description": {
+              "vi": "Đội ngũ kỹ sư TypeScript/React/Cloudflare thiết kế riêng phân hệ đặc thù và bàn giao 100% mã nguồn sạch.",
+              "en": "Senior TypeScript/React/Edge engineers delivering custom modules with full source-code ownership."
+            },
+            "priceLabel": "Theo sprint minh bạch"
+          }
+        ]
+      }
+    },
+    {
+      "id": "saas-pricing",
+      "type": "pricing",
+      "variant": "tiers",
+      "data": {
+        "heading": {
+          "vi": "Gói bản quyền linh hoạt theo quy mô đội ngũ",
+          "en": "Predictable Plans Built to Scale"
+        },
+        "subheading": {
+          "vi": "Dùng thử miễn phí 14 ngày đầy đủ tính năng — không cần thẻ tín dụng, không khóa dữ liệu.",
+          "en": "14-day full-feature trial — no credit card required and full data export anytime."
+        },
+        "tiers": [
+          {
+            "name": {
+              "vi": "Growth SME",
+              "en": "Growth SME"
+            },
+            "price": "1.900.000đ",
+            "period": {
+              "vi": "/ tháng · Tối đa 15 tài khoản",
+              "en": "/ month · Up to 15 seats"
+            },
+            "description": {
+              "vi": "Dành cho doanh nghiệp nhỏ muốn chuẩn hóa quy trình sales & vận hành ngay.",
+              "en": "Ideal for fast-moving teams replacing manual spreadsheets."
+            },
+            "features": [
+              {
+                "vi": "Đầy đủ CRM Pipeline + Báo cáo doanh thu thời gian thực",
+                "en": "Full CRM pipeline + real-time revenue analytics"
+              },
+              {
+                "vi": "Kết nối Webhook, Zalo OA & Telegram thông báo đơn",
+                "en": "Webhooks, Zalo OA & Telegram instant alerts"
+              },
+              {
+                "vi": "Hỗ trợ kỹ thuật qua nhóm Zalo trong giờ hành chính",
+                "en": "Business-hours Zalo engineering support"
+              }
+            ],
+            "ctaLabel": {
+              "vi": "Dùng thử 14 ngày",
+              "en": "Start 14-Day Trial"
+            }
+          },
+          {
+            "name": {
+              "vi": "Scale Business",
+              "en": "Scale Business"
+            },
+            "price": "4.500.000đ",
+            "period": {
+              "vi": "/ tháng · Tối đa 50 tài khoản",
+              "en": "/ month · Up to 50 seats"
+            },
+            "description": {
+              "vi": "Lựa chọn tối ưu cho doanh nghiệp nhiều chi nhánh cần phân quyền sâu & tự động hóa.",
+              "en": "Best for multi-branch businesses needing RBAC and workflow automation."
+            },
+            "features": [
+              {
+                "vi": "Toàn bộ tính năng Growth + Kho vận & Công nợ tự động",
+                "en": "Everything in Growth + Inventory & AR/AP ledger"
+              },
+              {
+                "vi": "Phân quyền RBAC đa cấp, Audit Log & Tên miền riêng",
+                "en": "Granular RBAC, full Audit Logs & custom domain"
+              },
+              {
+                "vi": "Kỹ sư giải pháp onboarding & chuyển dữ liệu cũ miễn phí",
+                "en": "Dedicated solution engineer & free data migration"
+              }
+            ],
+            "highlighted": true,
+            "ctaLabel": {
+              "vi": "Đặt Demo gói Scale",
+              "en": "Book Scale Demo"
+            }
+          },
+          {
+            "name": {
+              "vi": "Enterprise On-Cloud",
+              "en": "Enterprise Custom"
+            },
+            "price": "Liên hệ",
+            "period": {
+              "vi": "Không giới hạn tài khoản",
+              "en": "Unlimited seats & SLA"
+            },
+            "description": {
+              "vi": "Hạ tầng cách ly riêng, tích hợp ERP/SAP và phát triển module độc quyền.",
+              "en": "Isolated infrastructure, ERP/SAP connectors, and dedicated SLA."
+            },
+            "features": [
+              {
+                "vi": "Cơ sở dữ liệu cách ly riêng & SSO đăng nhập tập trung",
+                "en": "Dedicated isolated database & Enterprise SSO"
+              },
+              {
+                "vi": "Phát triển API kết nối ERP, ngân hàng & hóa đơn điện tử",
+                "en": "Custom ERP, banking & e-invoice integrations"
+              },
+              {
+                "vi": "Cam kết SLA 99.95% & trực kỹ thuật 24/7",
+                "en": "99.95% uptime SLA & 24/7 on-call engineering"
+              }
+            ],
+            "ctaLabel": {
+              "vi": "Trao đổi với Kiến trúc sư",
+              "en": "Talk to Solutions Architect"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "saas-booking",
+      "type": "booking",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Đặt lịch Demo trực tiếp 1-1 cùng Kỹ sư Giải pháp",
+          "en": "Book a Live 1-on-1 Architecture & Product Demo"
+        },
+        "services": [
+          {
+            "id": "demo-saas-15p",
+            "name": {
+              "vi": "Demo nền tảng NovaFlow Cloud (15–20 phút)",
+              "en": "NovaFlow Cloud Walkthrough (20 min)"
+            },
+            "price": "Miễn phí 0đ",
+            "duration": "Google Meet / Zoom"
+          },
+          {
+            "id": "khao-sat-custom-app",
+            "name": {
+              "vi": "Khảo sát kiến trúc & Báo giá viết phần mềm riêng",
+              "en": "Custom WebApp Scope & Architecture Review"
+            },
+            "price": "Miễn phí 0đ",
+            "duration": "30 phút"
+          }
+        ],
+        "slots": [
+          "09:00",
+          "10:30",
+          "14:00",
+          "15:30",
+          "17:00"
+        ],
+        "daysAhead": 14,
+        "ctaLabel": {
+          "vi": "Xác nhận lịch Demo 1-1",
+          "en": "Confirm Live Demo Slot"
+        }
+      }
+    },
+    {
+      "id": "saas-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Lãnh đạo doanh nghiệp nói về NovaFlow",
+          "en": "What Engineering & Ops Leaders Say"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Trước đây mỗi cuối tháng kế toán và sales mất 3 ngày đối soát file Excel. Chuyển qua NovaFlow xong báo cáo doanh thu chi nhánh cập nhật theo từng phút.",
+              "en": "Month-end reconciliation dropped from 3 days of spreadsheets to real-time branch dashboards."
+            },
+            "author": "Anh Lê Quốc Trung",
+            "role": {
+              "vi": "COO · Chuỗi Phân phối Miền Nam",
+              "en": "COO · Southern Distribution Group"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Tốc độ tải cực kỳ nhanh kể cả khi 40 nhân viên mở cùng lúc trên điện thoại ngoài hiện trường. API mở giúp team IT bên mình tự nối ERP rất nhàn.",
+              "en": "Blazing fast even for 40 field reps on mobile, and clean REST APIs made ERP integration effortless."
+            },
+            "author": "Chị Phạm Hoài An",
+            "role": {
+              "vi": "IT Manager · MedTech VN",
+              "en": "IT Manager · MedTech VN"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "saas-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp về bảo mật & triển khai",
+          "en": "Security & Deployment FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Dữ liệu doanh nghiệp có được xuất ra toàn bộ nếu sau này ngừng sử dụng không?",
+              "en": "Do we retain full ownership and export rights to our data?"
+            },
+            "answer": {
+              "vi": "100% dữ liệu thuộc quyền sở hữu của khách hàng. Bạn có thể xuất toàn bộ dữ liệu định dạng CSV/JSON bất kỳ lúc nào trực tiếp trong bảng quản trị.",
+              "en": "100% of your data belongs to you—export full CSV/JSON archives anytime straight from the admin console."
+            }
+          },
+          {
+            "question": {
+              "vi": "Đội ngũ nhân sự không rành công nghệ có dễ làm quen hệ thống không?",
+              "en": "Is onboarding easy for non-technical staff?"
+            },
+            "answer": {
+              "vi": "Giao diện tối giản theo từng vai trò nhân sự và chúng tôi tổ chức 2 buổi đào tạo trực tuyến kèm video hướng dẫn ngắn cho từng phòng ban.",
+              "en": "Role-focused UI paired with two live training sessions and short video playbooks per department."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "saas-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Kết nối đội ngũ Giải pháp NovaFlow Cloud",
+          "en": "Connect with NovaFlow Solutions"
+        },
+        "address": {
+          "vi": "Tầng 12, Tòa nhà Viettel Complex, Quận 10, TP. Hồ Chí Minh",
+          "en": "Floor 12, Viettel Complex, District 10, HCMC"
+        },
+        "hours": {
+          "vi": "08:30 – 18:00 (Thứ 2 – Thứ 6 · Hỗ trợ kỹ thuật 24/7)",
+          "en": "08:30 – 18:00 (Mon – Fri · 24/7 Support)"
+        },
+        "phoneDisplay": "0909 500 868",
+        "zaloDisplay": "0909 500 868",
+        "emailDisplay": "enterprise@novaflow.vn",
+        "ctaLabel": {
+          "vi": "Trao đổi bài toán qua Zalo",
+          "en": "Discuss Your Workflow on Zalo"
+        }
+      }
+    }
+  ]
+}

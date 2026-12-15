@@ -40,6 +40,39 @@ export const BUILTIN_DEMO_SITEMAP_IDS: readonly string[] = [
   'noir_commerce',
 ];
 
+export const BUILTIN_DEMO_PACK_SITEMAP_SLUGS: readonly string[] = [
+  'nail-spa',
+  'medical-clinic',
+  'edtech-academy',
+  'organic-store',
+  'cafe-fnb',
+  'nha-khoa',
+  'gym-yoga',
+  'garage-oto',
+  'ke-toan-luat',
+  'noi-that-xay-dung',
+  'nong-san-thuc-duong',
+  'tiec-cuoi-su-kien',
+  'bat-dong-san',
+  'khach-san-homestay',
+  'du-lich-tour',
+  'thu-y-petshop',
+  'salon-toc-barber',
+  'thoi-trang-localbrand',
+  'my-pham-skincare',
+  'nha-thuoc-tpcn',
+  'vat-lieu-xay-dung',
+  'dien-lanh-sua-chua',
+  'van-tai-logistics',
+  'in-an-bao-bi',
+  'studio-chup-anh',
+  'hoa-tuoi-qua-tang',
+  'nha-hang-lau-nuong',
+  'tiem-banh-kem',
+  'trung-tam-ngoai-ngu',
+  'cong-ty-phan-mem-saas',
+];
+
 export const DEFAULT_SEO_CONFIG: PublicSeoConfig = {
   enabled: true,
   siteName: 'ytuongkh.duyvo.win',
@@ -773,7 +806,7 @@ export function buildSitemapXml(
     // Ensure homepage is always present when indexing is allowed
     addEntry('/', config.updatedAt?.slice(0, 10) || todayIso, 'weekly', 1.0);
 
-    // 2. Interactive Demo Template pages
+    // 2. Interactive Demo Template pages & 30 Industry Demo Packs (/mau/:slug)
     if (config.includeDemoTemplatesInSitemap) {
       const demoRule = config.routeRules.find((r) => r.pathPattern.startsWith('/demo'));
       const ids = options?.demoTemplateIds || BUILTIN_DEMO_SITEMAP_IDS;
@@ -786,6 +819,11 @@ export function buildSitemapXml(
           demoRule?.changefreq || 'monthly',
           demoRule?.priority || 0.75
         );
+      }
+
+      const packSlugs = BUILTIN_DEMO_PACK_SITEMAP_SLUGS;
+      for (const slug of packSlugs) {
+        addEntry(`/mau/${slug}`, todayIso, 'weekly', 0.8);
       }
     }
 

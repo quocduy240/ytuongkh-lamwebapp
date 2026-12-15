@@ -12,7 +12,14 @@ import {
   jsonResponse,
   safeReadJson,
 } from './routeContext.ts';
-import { scheduleLeadAlert } from '../leadAlertNotifier.ts';
+import {
+  buildGoldenMomentZaloScript,
+  dispatchLeadAlert,
+  scheduleLeadAlert,
+  shouldTriggerGoldenMoment,
+} from '../leadAlertNotifier.ts';
+import { listDealRoomsD1 } from '../dealRoomDb.ts';
+import { computeDealRoomEffectivePricing } from '../../types/dealRoom.ts';
 import {
   Type,
 } from '@google/genai';
@@ -1597,4 +1604,93 @@ export async function handleScheduledCron(env: EdgeEnv): Promise<void> {
   } catch {
     // Keep scheduled drip publishing isolated and resilient
   }
+
+  // Golden Moment Radar & Daily Follow-Up Digest (golden_now + D+1 + D+3 active Deal Rooms)
+  try {
+    await runGoldenMomentAndFollowUpCron(env);
+  } catch {
+    // Keep scheduled Golden Moment Radar resilient
+  }
 }
+
+/**
+ * Deterministic Cron scanner for active Deal Rooms:
+ * 1) Fires real-time `golden_moment` alerts (12h KV deduped) for rooms with >= 2 views or >= 90s duration.
+ * 2) Sends 1 consolidated `daily_followup_digest` (20h KV deduped) covering golden_now, D+1, and D+3 leads.
+ */
+export async function runGoldenMomentAndFollowUpCron(
+  env: EdgeEnv,
+  nowMs = Date.now()
+): Promise<{ goldenCount: number; d1Count: number; d3Count: number; digestSent: boolean }> {
+  const { db } = resolveCoreD1(env);
+  if (!db) return { goldenCount: 0, d1Count: 0, d3Count: 0, digestSent: false };
+
+  const baseUrl = (env.APP_URL || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '');
+  const rooms = await listDealRoomsD1(db, 80);
+  const activeRooms = rooms.filter((r) => r.status === 'active');
+
+  let goldenCount = 0;
+  let d1Count = 0;
+  let d3Count = 0;
+  const digestLines: string[] = [];
+
+  for (const room of activeRooms) {
+    const dealUrl = `${baseUrl}/?deal=${encodeURIComponent(room.dealToken)}`;
+    const pricing = computeDealRoomEffectivePricing(room);
+    const createdMs = new Date(room.createdAt).getTime();
+    const ageHours = Number.isFinite(createdMs) ? Math.max(0, (nowMs - createdMs) / 3_600_000) : 0;
+
+    if (shouldTriggerGoldenMoment(room)) {
+      goldenCount += 1;
+      const zaloScript = buildGoldenMomentZaloScript({
+        clientName: room.clientName,
+        brandName: room.brandName,
+        requestCode: room.requestCode,
+        dealUrl,
+      });
+      await dispatchLeadAlert(env, {
+        eventType: 'golden_moment',
+        brandName: room.brandName,
+        clientName: room.clientName,
+        requestCode: room.requestCode,
+        dealToken: room.dealToken,
+        totalVnd: pricing.effectiveTotalVnd,
+        depositVnd: pricing.effectiveDepositVnd,
+        viewCount: room.viewCount,
+        totalTimeSec: room.totalTimeSec,
+        dealUrl,
+        zaloScriptVi: zaloScript,
+      });
+      digestLines.push(
+        `🌟 [GOLDEN NOW] ${room.brandName} (${room.requestCode}) · ${room.viewCount} lượt / ${room.totalTimeSec}s · ${dealUrl}`
+      );
+      continue;
+    }
+
+    if (ageHours >= 72) {
+      d3Count += 1;
+      digestLines.push(
+        `📌 [D+3 NHẮC NHẸ] ${room.brandName} (${room.requestCode}) · Gửi thêm Case Study & hỏi lịch chốt · ${dealUrl}`
+      );
+    } else if (ageHours >= 24) {
+      d1Count += 1;
+      digestLines.push(
+        `⏰ [D+1 HỎI DEMO] ${room.brandName} (${room.requestCode}) · Hỏi cảm nhận Demo & ưu đãi 48h · ${dealUrl}`
+      );
+    }
+  }
+
+  let digestSent = false;
+  if (digestLines.length > 0) {
+    const dateKey = new Date(nowMs).toISOString().slice(0, 10);
+    const res = await dispatchLeadAlert(env, {
+      eventType: 'daily_followup_digest',
+      digestDateKey: dateKey,
+      digestLines,
+    });
+    digestSent = res.dispatched;
+  }
+
+  return { goldenCount, d1Count, d3Count, digestSent };
+}
+

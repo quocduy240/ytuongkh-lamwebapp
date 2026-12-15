@@ -1,0 +1,394 @@
+{
+  "slug": "trung-tam-ngoai-ngu",
+  "industry": {
+    "vi": "Trung tâm Ngoại ngữ & Luyện thi IELTS",
+    "en": "Language Center & IELTS Prep"
+  },
+  "brandName": "Học Viện Anh Ngữ Horizon",
+  "tagline": {
+    "vi": "Luyện thi IELTS, TOEIC & Giao tiếp phản xạ — Cam kết đầu ra bằng hợp đồng & đặt lịch test trình độ 1-1 miễn phí",
+    "en": "IELTS, TOEIC & Business Fluency — Contract-backed score guarantees & free 1-on-1 placement tests"
+  },
+  "recommendedThemes": [
+    "minimal_modern",
+    "corporate_pro",
+    "friendly_creative"
+  ],
+  "suggestedWebsiteType": "booking_service",
+  "features": [
+    "Đặt lịch kiểm tra trình độ 4 kỹ năng 1-1 miễn phí (Online/Tại cơ sở)",
+    "Lộ trình học phí minh bạch theo mục tiêu Band điểm IELTS/TOEIC",
+    "Cam kết đầu ra bằng văn bản, học lại miễn phí nếu chưa đạt band",
+    "Báo cáo tiến độ học tập hằng tuần gửi học viên & phụ huynh"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Trung tâm Ngoại ngữ & Luyện thi IELTS | DemoWeb0đ",
+      "en": "Language Center & IELTS Academy Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website trung tâm tiếng Anh & luyện thi IELTS với lộ trình học phí minh bạch và đặt lịch test đầu vào 1-1.",
+      "en": "Language academy demo featuring transparent IELTS/TOEIC course tiers and 1-on-1 placement test booking."
+    },
+    "ogImage": "/assets/demo/edtech-class.webp"
+  },
+  "blocks": [
+    {
+      "id": "lang-hero",
+      "type": "hero",
+      "variant": "split",
+      "data": {
+        "eyebrow": {
+          "vi": "IELTS 6.5–8.0 · Giao tiếp đi làm · Tiếng Anh Thiếu niên",
+          "en": "IELTS 6.5–8.0 · Workplace English · Teen Fluency"
+        },
+        "headline": {
+          "vi": "Lộ trình tinh gọn, lớp nhỏ tối đa 10 học viên — Cam kết đầu ra bằng hợp đồng rõ ràng",
+          "en": "Focused 10-student classes — Contract-backed score guarantees with zero fluff"
+        },
+        "subheadline": {
+          "vi": "Giảng viên IELTS 8.0–8.5 chấm chữa bài Writing & Speaking chi tiết từng buổi. Kiểm tra trình độ 4 kỹ năng miễn phí trong 30 phút để nhận đúng lộ trình không học thừa.",
+          "en": "8.0–8.5 IELTS instructors providing detailed Writing & Speaking feedback every session. Book a free 30-minute placement diagnostic."
+        },
+        "primaryCta": {
+          "vi": "Đăng ký test trình độ 1-1 miễn phí",
+          "en": "Book Free 1-on-1 Placement Test"
+        },
+        "secondaryCta": {
+          "vi": "Xem lộ trình & học phí",
+          "en": "View Courses & Tuition"
+        },
+        "imageUrl": "/assets/demo/edtech-class.webp",
+        "imageAlt": {
+          "vi": "Lớp học tiếng Anh tương tác tại Học Viện Horizon",
+          "en": "Small-group interactive English class at Horizon"
+        },
+        "highlights": [
+          {
+            "vi": "Sĩ số nhỏ 8–10 học viên, tăng 3× thời lượng nói",
+            "en": "Small 8–10 student cohorts for 3× speaking time"
+          },
+          {
+            "vi": "Học lại miễn phí 100% nếu chưa đạt band cam kết",
+            "en": "100% free retake if target band is missed"
+          },
+          {
+            "vi": "Học bù linh hoạt Online / Offline khi bận lịch thi",
+            "en": "Flexible hybrid make-up sessions"
+          }
+        ]
+      }
+    },
+    {
+      "id": "lang-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "4.200+",
+            "label": {
+              "vi": "Học viên đạt chứng chỉ mục tiêu",
+              "en": "Certified Graduates"
+            }
+          },
+          {
+            "value": "8.0+",
+            "label": {
+              "vi": "IELTS trung bình đội ngũ giảng viên",
+              "en": "Average Instructor Band"
+            }
+          },
+          {
+            "value": "10 HV",
+            "label": {
+              "vi": "Sĩ số tối đa mỗi lớp học",
+              "en": "Max Students per Class"
+            }
+          },
+          {
+            "value": "96%",
+            "label": {
+              "vi": "Đạt đúng hoặc vượt band ngay lần thi đầu",
+              "en": "First-Attempt Target Pass"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lang-pricing",
+      "type": "pricing",
+      "variant": "tiers",
+      "data": {
+        "heading": {
+          "vi": "Lộ trình khóa học & Học phí công khai",
+          "en": "Programs & Transparent Tuition"
+        },
+        "subheading": {
+          "vi": "Học phí đã bao gồm toàn bộ giáo trình độc quyền và quyền truy cập kho luyện thi Online 24/7.",
+          "en": "Tuition includes bespoke textbooks and 24/7 online practice portal access."
+        },
+        "tiers": [
+          {
+            "name": {
+              "vi": "Giao tiếp Phản xạ & Công sở",
+              "en": "Workplace & Conversational Fluency"
+            },
+            "price": "4.800.000đ",
+            "period": {
+              "vi": "Khóa 3 tháng · 36 buổi",
+              "en": "3 Months · 36 Sessions"
+            },
+            "description": {
+              "vi": "Dành cho người đi làm mất gốc hoặc ngại nói khi họp, thuyết trình và viết email.",
+              "en": "Designed for working professionals needing confidence in meetings and presentations."
+            },
+            "features": [
+              {
+                "vi": "Chuẩn hóa phát âm IPA & phản xạ thực chiến tình huống công việc",
+                "en": "IPA pronunciation reset & real workplace roleplays"
+              },
+              {
+                "vi": "CLB nói tiếng Anh cuối tuần với giáo viên bản xứ",
+                "en": "Weekend speaking club with native mentors"
+              },
+              {
+                "vi": "Chấm sửa phát âm 1-1 qua ứng dụng mỗi ngày",
+                "en": "Daily 1-on-1 voice feedback"
+              }
+            ],
+            "ctaLabel": {
+              "vi": "Test đầu vào Giao tiếp",
+              "en": "Book Fluency Assessment"
+            }
+          },
+          {
+            "name": {
+              "vi": "IELTS Intensive (Mục tiêu 6.5 – 7.5+)",
+              "en": "IELTS Intensive (Target 6.5 – 7.5+)"
+            },
+            "price": "8.900.000đ",
+            "period": {
+              "vi": "Khóa 4 tháng · Cam kết đầu ra",
+              "en": "4 Months · Score Guaranteed"
+            },
+            "description": {
+              "vi": "Chương trình chủ lực cho học sinh cấp 3, sinh viên xét tuyển đại học & du học.",
+              "en": "Flagship cohort for university admission, graduation, and study-abroad goals."
+            },
+            "features": [
+              {
+                "vi": "Chấm chữa chi tiết 24 bài Writing & 12 buổi Speaking 1-1",
+                "en": "24 line-by-line Writing reviews & 12 1-on-1 Speaking mocks"
+              },
+              {
+                "vi": "Thi thử chuẩn máy tính IDP/BC mỗi tháng kèm phân tích lỗi",
+                "en": "Monthly computer-delivered mock tests with score analytics"
+              },
+              {
+                "vi": "Ký hợp đồng cam kết đầu ra — học lại miễn phí nếu chưa đạt",
+                "en": "Written guarantee — free retake until target band is reached"
+              }
+            ],
+            "highlighted": true,
+            "ctaLabel": {
+              "vi": "Đăng ký test IELTS miễn phí",
+              "en": "Book Free IELTS Test"
+            }
+          },
+          {
+            "name": {
+              "vi": "Kèm 1-1 Cấp tốc theo mục tiêu riêng",
+              "en": "Private 1-on-1 Fast-Track"
+            },
+            "price": "14.500.000đ",
+            "period": {
+              "vi": "Gói 30 buổi linh hoạt lịch",
+              "en": "30 Flexible Sessions"
+            },
+            "description": {
+              "vi": "Cá nhân hóa hoàn toàn lịch học cho người cần thi gấp trong 6–8 tuần hoặc phỏng vấn.",
+              "en": "Tailored schedule for urgent 6–8 week exam deadlines or executive interviews."
+            },
+            "features": [
+              {
+                "vi": "100% thời lượng tương tác trực tiếp cùng giảng viên 8.5 IELTS",
+                "en": "100% direct mentoring with an 8.5 IELTS instructor"
+              },
+              {
+                "vi": "Tùy chọn học Online Zoom hoặc trực tiếp tại cơ sở",
+                "en": "Flexible Zoom or on-campus attendance"
+              },
+              {
+                "vi": "Giáo trình thiết kế riêng theo điểm yếu thực tế",
+                "en": "Custom syllabus targeting exact weak criteria"
+              }
+            ],
+            "ctaLabel": {
+              "vi": "Tư vấn lộ trình 1-1",
+              "en": "Plan 1-on-1 Track"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lang-booking",
+      "type": "booking",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Đặt lịch kiểm tra trình độ 4 kỹ năng miễn phí (30 phút)",
+          "en": "Schedule Your Free 30-Min Placement Test"
+        },
+        "subheading": {
+          "vi": "Nhận kết quả chi tiết từng kỹ năng Nghe – Nói – Đọc – Viết và tư vấn đúng lớp ngay sau buổi test.",
+          "en": "Receive a full 4-skill breakdown and personalized roadmap right after your session."
+        },
+        "services": [
+          {
+            "id": "test-ielts-offline",
+            "name": {
+              "vi": "Test IELTS 4 kỹ năng tại cơ sở (Kèm phỏng vấn Speaking)",
+              "en": "On-Campus IELTS 4-Skill Placement"
+            },
+            "price": "Miễn phí 0đ",
+            "duration": "45 phút"
+          },
+          {
+            "id": "test-online-zoom",
+            "name": {
+              "vi": "Test trình độ Online 1-1 qua Zoom",
+              "en": "Online 1-on-1 Zoom Assessment"
+            },
+            "price": "Miễn phí 0đ",
+            "duration": "30 phút"
+          },
+          {
+            "id": "hoc-thu-mien-phi",
+            "name": {
+              "vi": "Đăng ký dự giờ 01 buổi học thử lớp thực tế",
+              "en": "Join 1 Complimentary Trial Class"
+            },
+            "price": "Miễn phí 0đ",
+            "duration": "90 phút"
+          }
+        ],
+        "slots": [
+          "09:00",
+          "10:30",
+          "14:00",
+          "16:00",
+          "18:00",
+          "19:30"
+        ],
+        "daysAhead": 14,
+        "ctaLabel": {
+          "vi": "Giữ suất test trình độ miễn phí",
+          "en": "Lock Free Placement Slot"
+        }
+      }
+    },
+    {
+      "id": "lang-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Bảng vàng học viên tăng band ấn tượng",
+          "en": "Student Score Milestones"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Mình bắt đầu từ 5.0 và rất sợ Writing Task 2. Nhờ cô sửa từng câu lập luận mỗi tuần mà sau 4 tháng mình thi thật đạt 7.5 Overall, riêng Writing 7.0!",
+              "en": "Started at 5.0 dreading Writing Task 2. Weekly line-by-line edits helped me hit 7.5 Overall (7.0 Writing) in 4 months."
+            },
+            "author": "Bạn Nguyễn Hoàng Anh",
+            "role": {
+              "vi": "Học sinh lớp 12 · IELTS 7.5",
+              "en": "Grade 12 Student · IELTS 7.5"
+            },
+            "result": {
+              "vi": "Tăng +2.5 Band trong 4 tháng",
+              "en": "+2.5 Band Jump in 4 Months"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Lớp chỉ có 9 anh chị đi làm nên ai cũng được thực hành nói liên tục. Sau 1 khóa mình đã tự tin họp trực tiếp với sếp Singapore mà không cần dịch.",
+              "en": "Only 9 working professionals per class—constant speaking practice got me leading calls with our Singapore HQ."
+            },
+            "author": "Anh Trần Quang Hải",
+            "role": {
+              "vi": "Kỹ sư Phần mềm · Quận 7",
+              "en": "Software Engineer · District 7"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lang-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Giải đáp thắc mắc của học viên & phụ huynh",
+          "en": "Admissions FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Trung tâm có chính sách chia nhỏ học phí theo tháng không?",
+              "en": "Are monthly tuition installment plans available?"
+            },
+            "answer": {
+              "vi": "Có, học viên được chia học phí 2–3 đợt hoặc trả góp 0% lãi suất mà không cần chứng minh thu nhập phức tạp.",
+              "en": "Yes, tuition can be split into 2–3 installments or 0% interest monthly plans."
+            }
+          },
+          {
+            "question": {
+              "vi": "Nếu có việc đột xuất phải nghỉ 1–2 buổi thì có bị mất kiến thức không?",
+              "en": "What if I have to miss a class due to work or exams?"
+            },
+            "answer": {
+              "vi": "Mọi buổi học đều có bản tóm tắt bài giảng, tài liệu online và hỗ trợ xếp lịch học bù với lớp song song hoặc gia sư kèm riêng miễn phí.",
+              "en": "Every class includes digital recaps plus complimentary make-up sessions in parallel cohorts."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lang-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Tư vấn lộ trình tại Học Viện Anh Ngữ Horizon",
+          "en": "Visit Horizon Language Academy"
+        },
+        "address": {
+          "vi": "124 Cách Mạng Tháng Tám, Quận 3, TP. Hồ Chí Minh",
+          "en": "124 Cach Mang Thang Tam, District 3, HCMC"
+        },
+        "hours": {
+          "vi": "08:00 – 21:00 (Thứ 2 – Chủ nhật)",
+          "en": "08:00 – 21:00 (Daily)"
+        },
+        "phoneDisplay": "0901 885 750",
+        "zaloDisplay": "0901 885 750",
+        "emailDisplay": "tuyensinh@horizonenglish.vn",
+        "ctaLabel": {
+          "vi": "Nhận lịch khai giảng qua Zalo",
+          "en": "Get Cohort Schedule on Zalo"
+        }
+      }
+    }
+  ]
+}

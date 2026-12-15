@@ -18,6 +18,8 @@ export interface InstantPersonalizationInput {
   phone?: string;
   accentHex?: string;
   city?: string;
+  heroHeadline?: string;
+  heroSubheadline?: string;
 }
 
 export interface SanitizedInstantPersonalization {
@@ -25,12 +27,16 @@ export interface SanitizedInstantPersonalization {
   phone: string;
   accentHex: string;
   city: string;
+  heroHeadline: string;
+  heroSubheadline: string;
   hasAnyOverride: boolean;
 }
 
 const MAX_BRAND_LEN = 60;
 const MAX_PHONE_LEN = 20;
 const MAX_CITY_LEN = 40;
+const MAX_HERO_HEADLINE_LEN = 140;
+const MAX_HERO_SUBHEADLINE_LEN = 280;
 
 function stripHtmlAndControlChars(raw: unknown): string {
   return String(raw ?? '')
@@ -67,6 +73,14 @@ export function sanitizeInstantCity(raw: unknown): string {
   return stripHtmlAndControlChars(raw).slice(0, MAX_CITY_LEN).trim();
 }
 
+export function sanitizeInstantHeroHeadline(raw: unknown): string {
+  return stripHtmlAndControlChars(raw).slice(0, MAX_HERO_HEADLINE_LEN).trim();
+}
+
+export function sanitizeInstantHeroSubheadline(raw: unknown): string {
+  return stripHtmlAndControlChars(raw).slice(0, MAX_HERO_SUBHEADLINE_LEN).trim();
+}
+
 export function sanitizeInstantPersonalization(
   input?: InstantPersonalizationInput | null
 ): SanitizedInstantPersonalization {
@@ -74,13 +88,19 @@ export function sanitizeInstantPersonalization(
   const phone = sanitizeInstantPhone(input?.phone);
   const accentHex = sanitizeInstantAccentHex(input?.accentHex);
   const city = sanitizeInstantCity(input?.city);
+  const heroHeadline = sanitizeInstantHeroHeadline(input?.heroHeadline);
+  const heroSubheadline = sanitizeInstantHeroSubheadline(input?.heroSubheadline);
 
   return {
     brandName,
     phone,
     accentHex,
     city,
-    hasAnyOverride: Boolean(brandName || phone || accentHex || city),
+    heroHeadline,
+    heroSubheadline,
+    hasAnyOverride: Boolean(
+      brandName || phone || accentHex || city || heroHeadline || heroSubheadline
+    ),
   };
 }
 
@@ -187,8 +207,12 @@ export function personalizeDemoPack(
         data: {
           ...block.data,
           eyebrow: { vi: eyebrowVi, en: eyebrowEn },
-          headline: updateLocalizedBrand(block.data.headline, originalBrand, nextBrand),
-          subheadline: updateLocalizedBrand(block.data.subheadline, originalBrand, nextBrand),
+          headline: clean.heroHeadline
+            ? { vi: clean.heroHeadline, en: clean.heroHeadline }
+            : updateLocalizedBrand(block.data.headline, originalBrand, nextBrand),
+          subheadline: clean.heroSubheadline
+            ? { vi: clean.heroSubheadline, en: clean.heroSubheadline }
+            : updateLocalizedBrand(block.data.subheadline, originalBrand, nextBrand),
         },
       };
     }

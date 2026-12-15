@@ -1,4 +1,5 @@
 import type { CoreWorkspaceTab } from '../components/core/CoreLiveWorkspacePage';
+import type { DemoThemeId } from '../types/demoEngine';
 import type { DemoTemplateId } from '../types/demoSandbox';
 import type { DemoStyleId } from '../types/ideaForm';
 
@@ -24,13 +25,17 @@ export const VALID_DEMO_TEMPLATES: DemoTemplateId[] = Object.keys(
   DEMO_TEMPLATE_BASE_STYLE_MAP
 ) as DemoTemplateId[];
 
-export const VALID_DEMO_ROUTE_THEMES = new Set<DemoStyleId>([
+export const VALID_DEMO_ROUTE_THEMES = new Set<DemoThemeId>([
   'minimal_modern',
   'luxury_premium',
   'nail_spa_beauty',
   'tech_dark',
   'friendly_creative',
   'corporate_pro',
+  'real_estate_gold',
+  'ocean_resort',
+  'streetwear_bold',
+  'tech_dark_pro',
 ]);
 
 export const CTA_PRESET_WEBSITE_TYPE_MAP: Record<
@@ -238,14 +243,14 @@ export function detectArticleRouteFromPathname(pathname: string): {
 export function detectDemoPackRoute(
   pathname: string,
   search = ''
-): { slug: string; themeId: DemoStyleId | null } | null {
+): { slug: string; themeId: DemoThemeId | null } | null {
   try {
     const clean = pathname.replace(/\/+$/, '');
     const m = clean.match(/^\/mau\/([a-z0-9_-]{2,80})$/i);
     if (!m || !m[1]) return null;
     const rawTheme = (new URLSearchParams(search).get('theme') || '').trim();
-    const themeId = VALID_DEMO_ROUTE_THEMES.has(rawTheme as DemoStyleId)
-      ? (rawTheme as DemoStyleId)
+    const themeId = VALID_DEMO_ROUTE_THEMES.has(rawTheme as DemoThemeId)
+      ? (rawTheme as DemoThemeId)
       : null;
     return { slug: m[1].toLowerCase(), themeId };
   } catch {
@@ -255,7 +260,7 @@ export function detectDemoPackRoute(
 
 export function detectDemoPackRouteFromLocation(): {
   slug: string;
-  themeId: DemoStyleId | null;
+  themeId: DemoThemeId | null;
 } | null {
   if (typeof window === 'undefined') return null;
   return detectDemoPackRoute(window.location.pathname, window.location.search);
@@ -307,7 +312,7 @@ export interface DetectedAppRouteSnapshot {
   dealRoomToken: string | null;
   referralCode: string;
   articleRoute: { active: boolean; slug: string | null };
-  demoPackRoute: { slug: string; themeId: DemoStyleId | null } | null;
+  demoPackRoute: { slug: string; themeId: DemoThemeId | null } | null;
   sketchRoute: { token: string; embed: boolean } | null;
   auditRoute: { auditId: string } | null;
 }

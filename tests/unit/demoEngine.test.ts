@@ -15,10 +15,17 @@ import {
   isSafeDemoImageUrl,
   isValidHexColor,
   validateIndustryPack,
+  VALID_DEMO_THEME_IDS,
   type DemoIndustryPack,
+  type DemoIndustryPackSummary,
 } from '../../src/types/demoEngine';
+import { loadAllSeedDemoPacks, SEED_DEMO_PACK_SLUGS } from '../../src/data/demoPacks';
 import { resolveBlueprint } from '../../src/demoEngine/resolveBlueprint';
-import { DEMO_THEMES } from '../../src/demoEngine/themes';
+import { DEMO_THEMES, DEMO_THEME_LIST } from '../../src/demoEngine/themes';
+import { matchPack } from '../../src/demoEngine/matchPack';
+import { matchXrayIndustryPack } from '../../src/edge/websiteXrayEngine';
+import { parseNaturalBrief } from '../../src/utils/naturalBriefParser';
+import { buildSitemapXml } from '../../src/edge/seoEngine';
 import {
   calculateCartTotals,
   calculateEstimateRange,
@@ -45,19 +52,106 @@ const ALL_12_SEED_PACKS = [
 ];
 
 describe('validateIndustryPack', () => {
-  it('accepts all 12 built-in industry packs as valid', () => {
+  it('accepts all 30 built-in industry packs as valid via lazy loaders', async () => {
+    expect(SEED_DEMO_PACK_SLUGS.length).toBe(30);
     expect(ALL_12_SEED_PACKS.length).toBe(12);
-    for (const seed of ALL_12_SEED_PACKS) {
-      const res = validateIndustryPack(seed);
+    const loadedPacks = await loadAllSeedDemoPacks();
+    expect(loadedPacks.length).toBe(30);
+
+    const slugSet = new Set<string>();
+    for (const pack of loadedPacks) {
+      slugSet.add(pack.slug);
+      const res = validateIndustryPack(pack);
       expect(
         res.ok,
-        `Pack ${seed.slug} should be valid: ${res.ok ? '' : res.errors.join('; ')}`
+        `Pack ${pack.slug} should be valid: ${res.ok ? '' : res.errors.join('; ')}`
       ).toBe(true);
       if (res.ok) {
         expect(res.pack.blocks.length).toBeGreaterThanOrEqual(6);
         expect(res.pack.status).toBe('published');
         expect(res.pack.recommendedThemes.length).toBeGreaterThanOrEqual(2);
       }
+    }
+    expect(slugSet.size).toBe(30);
+  });
+
+  it('registers 10 themes including 4 new industry-focused themes and resolves them cleanly', async () => {
+    expect(VALID_DEMO_THEME_IDS.length).toBe(10);
+    expect(DEMO_THEME_LIST.length).toBe(10);
+    const newThemes = ['real_estate_gold', 'ocean_resort', 'streetwear_bold', 'tech_dark_pro'] as const;
+    const allPacks = await loadAllSeedDemoPacks();
+    const realEstatePack = allPacks.find((p) => p.slug === 'bat-dong-san');
+    expect(realEstatePack).toBeTruthy();
+
+    for (const themeId of newThemes) {
+      expect(DEMO_THEMES[themeId]).toBeDefined();
+      const resolved = resolveBlueprint(realEstatePack!, themeId);
+      expect(resolved.theme.id).toBe(themeId);
+      expect(resolved.theme.colors.accent).toBe(DEMO_THEMES[themeId].colors.accent);
+    }
+  });
+
+  it('matches new industries across matchPack, matchXrayIndustryPack, parseNaturalBrief, and /sitemap.xml', async () => {
+    const allPacks = await loadAllSeedDemoPacks();
+    const summaries: DemoIndustryPackSummary[] = allPacks.map((p) => ({
+      slug: p.slug,
+      industry: p.industry,
+      brandName: p.brandName,
+      tagline: p.tagline,
+      recommendedThemes: p.recommendedThemes,
+      suggestedWebsiteType: p.suggestedWebsiteType,
+      status: p.status,
+      version: p.version,
+      blockCount: p.blocks.length,
+    }));
+
+    expect(matchPack({ industry: 'Sàn giao dịch bất động sản căn hộ cao cấp' }, summaries).slug).toBe(
+      'bat-dong-san'
+    );
+    expect(matchPack({ industry: 'Phòng khám thú y & Spa grooming chó mèo' }, summaries).slug).toBe(
+      'thu-y-petshop'
+    );
+    expect(matchPack({ industry: 'Nhà hàng lẩu nướng than hoa BBQ buffet' }, summaries).slug).toBe(
+      'nha-hang-lau-nuong'
+    );
+    expect(matchPack({ industry: 'Tiệm bánh kem sinh nhật ít ngọt Bento' }, summaries).slug).toBe(
+      'tiem-banh-kem'
+    );
+    expect(matchPack({ industry: 'Công ty phần mềm SaaS quản trị ERP & CRM' }, summaries).slug).toBe(
+      'cong-ty-phan-mem-saas'
+    );
+    expect(matchPack({ industry: 'Shop hoa tươi & giỏ quà khai trương' }, summaries).slug).toBe(
+      'hoa-tuoi-qua-tang'
+    );
+
+    expect(
+      matchXrayIndustryPack({
+        title: 'Khách sạn & Homestay nghỉ dưỡng biển Phú Quốc',
+        description: 'Đặt phòng resort villa trực tiếp',
+        h1: '',
+        url: 'https://solisbay.vn',
+      }).slug
+    ).toBe('khach-san-homestay');
+
+    expect(
+      matchXrayIndustryPack({
+        title: 'Xưởng in ấn hộp giấy & tem nhãn decal giá rẻ',
+        description: 'In bao bì offset',
+        h1: '',
+        url: 'https://insacviet.vn',
+      }).slug
+    ).toBe('in-an-bao-bi');
+
+    const brief = parseNaturalBrief(
+      'Mình mở phòng khám thú y PawsCare ở Đà Nẵng 0905888999 cần đặt lịch spa chó mèo'
+    );
+    expect(brief.industrySlug).toBe('thu-y-petshop');
+    expect(brief.city).toBe('Đà Nẵng');
+    expect(brief.phone).toBe('0905888999');
+
+    const sitemap = buildSitemapXml(undefined, 'https://ytuongkh.duyvo.win');
+    for (const slug of SEED_DEMO_PACK_SLUGS) {
+      expect(sitemap).toContain(`https://ytuongkh.duyvo.win/mau/${slug}`);
     }
   });
 

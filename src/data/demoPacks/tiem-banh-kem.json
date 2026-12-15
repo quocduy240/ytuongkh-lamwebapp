@@ -1,0 +1,378 @@
+{
+  "slug": "tiem-banh-kem",
+  "industry": {
+    "vi": "Tiệm Bánh kem & Pastry",
+    "en": "Artisan Bakery & Custom Cakes"
+  },
+  "brandName": "Bếp Bánh Bơ Sữa",
+  "tagline": {
+    "vi": "Bánh kem ít ngọt làm mới mỗi sáng, bánh sinh nhật vẽ theo yêu cầu & đặt giao đúng giờ thanh toán VietQR",
+    "en": "Low-sugar freshly baked cakes, bespoke birthday designs & scheduled VietQR delivery"
+  },
+  "recommendedThemes": [
+    "friendly_creative",
+    "nail_spa_beauty",
+    "minimal_modern"
+  ],
+  "suggestedWebsiteType": "ecommerce",
+  "features": [
+    "Đặt mẫu bánh sinh nhật, Mousse & Entremet thanh toán VietQR",
+    "Đặt lịch giao đúng giờ tiệc kèm bộ dao nến & chữ viết trên bánh",
+    "Cam kết 100% kem tươi động vật ít ngọt, không chất bảo quản",
+    "Nhận vẽ mẫu bánh theo ảnh gửi qua Zalo trước 4 giờ"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Tiệm Bánh kem & Pastry | DemoWeb0đ",
+      "en": "Artisan Bakery & Custom Cakes Demo | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website tiệm bánh kem ít ngọt với giỏ hàng thanh toán VietQR, hẹn giờ giao bánh lạnh và đặt vẽ mẫu riêng.",
+      "en": "Artisan cake shop demo featuring VietQR ordering, chilled delivery scheduling, and custom cake requests."
+    },
+    "ogImage": "/assets/demo/organic-harvest.webp"
+  },
+  "blocks": [
+    {
+      "id": "cake-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "100% Kem tươi Anchor & Trái cây tươi · Ít ngọt thanh nhẹ",
+          "en": "100% Fresh Whipped Cream & Seasonal Fruit · Lightly Sweetened"
+        },
+        "headline": {
+          "vi": "Chiếc bánh ngon từ lát cắt đầu tiên — Nướng mới mỗi ngày và giao lạnh tận cửa đúng giờ tiệc",
+          "en": "Delight in every slice — Baked fresh daily and chilled-delivered right on party time"
+        },
+        "subheadline": {
+          "vi": "Bánh Mousse chanh dây, Tiramisu chuẩn Ý, bánh kem vẽ Bento và bánh sinh nhật 2 tầng cho bé & công ty. Giảm 40% đường tinh luyện, ăn hết cả ổ không ngấy.",
+          "en": "Passionfruit mousse, authentic Tiramisu, Korean Bento cakes, and celebration tiers made with 40% less sugar."
+        },
+        "primaryCta": {
+          "vi": "Chọn mẫu bánh giao hôm nay",
+          "en": "Order Same-Day Cakes"
+        },
+        "secondaryCta": {
+          "vi": "Đặt bánh vẽ mẫu riêng",
+          "en": "Request Custom Design"
+        },
+        "imageUrl": "/assets/demo/organic-harvest.webp",
+        "imageAlt": {
+          "vi": "Bánh kem trái cây tươi ít ngọt Bếp Bánh Bơ Sữa",
+          "en": "Fresh fruit celebration cake by Bep Banh Bo Sua"
+        },
+        "highlights": [
+          {
+            "vi": "Đóng thùng giữ lạnh đá khô không chảy kem",
+            "en": "Insulated cold-pack delivery box"
+          },
+          {
+            "vi": "Tặng bộ dao nến số + viết chữ miễn phí",
+            "en": "Free candles, knife set & custom inscription"
+          },
+          {
+            "vi": "Đặt mẫu thiết kế riêng lấy nhanh sau 4 giờ",
+            "en": "Custom cakes ready in just 4 hours"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cake-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "-40%",
+            "label": {
+              "vi": "Lượng đường tinh luyện",
+              "en": "Less Refined Sugar"
+            }
+          },
+          {
+            "value": "4 giờ",
+            "label": {
+              "vi": "Hoàn thiện bánh vẽ theo mẫu",
+              "en": "Custom Cake Lead Time"
+            }
+          },
+          {
+            "value": "100%",
+            "label": {
+              "vi": "Bơ sữa & kem tươi New Zealand",
+              "en": "New Zealand Dairy Cream"
+            }
+          },
+          {
+            "value": "9.800+",
+            "label": {
+              "vi": "Bữa tiệc sinh nhật đã đồng hành",
+              "en": "Celebrations Served"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cake-catalog",
+      "type": "productGrid",
+      "variant": "vietqr",
+      "data": {
+        "heading": {
+          "vi": "Bộ sưu tập bánh tươi bán chạy mỗi ngày",
+          "en": "Daily Fresh Cake Collection"
+        },
+        "subheading": {
+          "vi": "Chọn bánh vào giỏ và thanh toán nhanh qua VietQR — tiệm gọi xác nhận dòng chữ viết trên bánh.",
+          "en": "Add cakes to cart for instant VietQR checkout — we confirm your custom cake inscription immediately."
+        },
+        "checkoutMode": "vietqr",
+        "zaloDisplay": "0907 624 313",
+        "shippingFreeOverVnd": 550000,
+        "vietqrDemo": {
+          "bankLabel": "ACB",
+          "accountLabel": "6688 9911",
+          "accountName": "BEP BANH BO SUA",
+          "memoPrefix": "BANH"
+        },
+        "products": [
+          {
+            "id": "banh-dau-tay-shortcake",
+            "name": {
+              "vi": "Strawberry Shortcake Kem Tươi Nhật Bản (16cm)",
+              "en": "Japanese Fresh Cream Strawberry Shortcake (16cm)"
+            },
+            "category": {
+              "vi": "Bánh sinh nhật",
+              "en": "Birthday Cakes"
+            },
+            "price": "420.000đ",
+            "priceVnd": 420000,
+            "unit": {
+              "vi": "Size 16cm (6–8 người)",
+              "en": "16cm (6–8 pax)"
+            },
+            "summary": {
+              "vi": "Cốt bông lan chiffon mềm ẩm, hai lớp dâu Đà Lạt tươi cắt lát.",
+              "en": "Feather-light chiffon layered with fresh Da Lat strawberries."
+            }
+          },
+          {
+            "id": "mousse-chanh-day-xoai",
+            "name": {
+              "vi": "Mousse Xoài Cát & Chanh Dây Chua Ngọt (18cm)",
+              "en": "Mango & Passionfruit Glazed Mousse Cake (18cm)"
+            },
+            "category": {
+              "vi": "Mousse & Entremet",
+              "en": "Mousse"
+            },
+            "price": "490.000đ",
+            "priceVnd": 490000,
+            "unit": {
+              "vi": "Size 18cm (8–10 người)",
+              "en": "18cm (8–10 pax)"
+            },
+            "summary": {
+              "vi": "Vị trái cây nhiệt đới thanh mát, hợp khẩu vị cả ông bà và trẻ nhỏ.",
+              "en": "Bright tropical mousse balanced for all ages."
+            }
+          },
+          {
+            "id": "tiramisu-mascarpone",
+            "name": {
+              "vi": "Tiramisu Phô Mai Mascarpone & Espresso (16cm)",
+              "en": "Classic Mascarpone Espresso Tiramisu (16cm)"
+            },
+            "category": {
+              "vi": "Bánh Âu",
+              "en": "European Pastry"
+            },
+            "price": "460.000đ",
+            "priceVnd": 460000,
+            "unit": {
+              "vi": "Size 16cm · Ít rượu Rum",
+              "en": "16cm · Light Rum"
+            },
+            "summary": {
+              "vi": "Bánh Ladyfinger thấm cà phê Arabica thơm nồng, phủ cacao nguyên chất.",
+              "en": "Arabica-soaked savoiardi with silky Italian mascarpone."
+            }
+          },
+          {
+            "id": "set-bento-cupcake",
+            "name": {
+              "vi": "Combo Bánh Bento Vẽ Theo Yêu Cầu + 4 Cupcake",
+              "en": "Custom Korean Bento Cake + 4 Cupcakes Box"
+            },
+            "category": {
+              "vi": "Bánh Bento",
+              "en": "Bento Box"
+            },
+            "price": "320.000đ",
+            "priceVnd": 320000,
+            "unit": {
+              "vi": "Hộp quà trong suốt",
+              "en": "Clear Gift Box"
+            },
+            "summary": {
+              "vi": "Vẽ hình đáng yêu hoặc thông điệp riêng theo ảnh khách gửi qua Zalo.",
+              "en": "Hand-piped custom doodle or message from your Zalo photo."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cake-booking",
+      "type": "booking",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Hẹn giờ giao bánh lạnh & Đặt bánh thiết kế riêng",
+          "en": "Schedule Chilled Delivery or Custom Order"
+        },
+        "services": [
+          {
+            "id": "banh-san-trong-ngay",
+            "name": {
+              "vi": "Giao bánh tươi sẵn có trong ngày (2 giờ)",
+              "en": "Same-Day Fresh Cake Delivery (2h)"
+            },
+            "price": "Từ 320.000đ",
+            "duration": "Giao hộp giữ lạnh"
+          },
+          {
+            "id": "banh-ve-theo-mau",
+            "name": {
+              "vi": "Đặt bánh vẽ hình / Bánh sinh nhật bé theo mẫu",
+              "en": "Bespoke Illustrated Birthday Cake"
+            },
+            "price": "Từ 450.000đ",
+            "duration": "Đặt trước 4 giờ"
+          },
+          {
+            "id": "teabreak-cong-ty",
+            "name": {
+              "vi": "Set bánh Teabreak hội thảo / Sinh nhật công ty",
+              "en": "Corporate Teabreak & Event Pastries"
+            },
+            "price": "Từ 1.200.000đ",
+            "duration": "Xuất VAT đầy đủ"
+          }
+        ],
+        "slots": [
+          "09:00",
+          "11:00",
+          "13:30",
+          "15:30",
+          "17:30",
+          "19:30"
+        ],
+        "daysAhead": 14,
+        "ctaLabel": {
+          "vi": "Giữ suất làm bánh & giờ giao",
+          "en": "Reserve Baking & Delivery Slot"
+        }
+      }
+    },
+    {
+      "id": "cake-testimonials",
+      "type": "testimonials",
+      "variant": "cards",
+      "data": {
+        "heading": {
+          "vi": "Khách hàng khen ngợi vị bánh ít ngọt",
+          "en": "Sweet Words from Customers"
+        },
+        "items": [
+          {
+            "quote": {
+              "vi": "Cả nhà mình vốn sợ bánh kem béo ngọt nhưng đặt bánh dâu ở đây ăn sạch bong trong 15 phút. Kem tươi mịn và dâu cực kỳ tươi.",
+              "en": "Our family usually skips heavy frosting, yet we finished the entire strawberry shortcake in 15 minutes!"
+            },
+            "author": "Chị Đinh Mỹ Linh",
+            "role": {
+              "vi": "Đặt sinh nhật bé 5 tuổi",
+              "en": "Kids Birthday Order"
+            }
+          },
+          {
+            "quote": {
+              "vi": "Gửi mẫu bánh vẽ chú mèo qua Zalo buổi sáng mà chiều giao tới giống hình 99%, hộp giữ lạnh nguyên vẹn không hề méo chữ.",
+              "en": "Sent a cat doodle on Zalo in the morning and got a 99% match delivered chilled intact by afternoon."
+            },
+            "author": "Bạn Gia Bảo",
+            "role": {
+              "vi": "Khách đặt bánh Bento",
+              "en": "Bento Cake Customer"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cake-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp khi đặt bánh",
+          "en": "Bakery FAQ"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Bánh kem tươi để ngoài nhiệt độ phòng được bao lâu?",
+              "en": "How long can fresh cream cakes stay unrefrigerated?"
+            },
+            "answer": {
+              "vi": "Vì dùng 100% kem tươi động vật không chất ổn định, tiệm luôn kèm túi đá gel giữ lạnh khoảng 45–60 phút vận chuyển; sau khi nhận bạn nên bảo quản ngăn mát tủ lạnh trước giờ cắt bánh.",
+              "en": "Because we use 100% real dairy cream, each box includes cold gel packs for 45–60 min transit; keep chilled until slicing."
+            }
+          },
+          {
+            "question": {
+              "vi": "Nếu bánh bị va đập hỏng kem trong lúc vận chuyển thì sao?",
+              "en": "What if a cake gets damaged during delivery?"
+            },
+            "answer": {
+              "vi": "Tiệm dùng đội shipper chuyên giao bánh và cam kết đổi ngay bánh mới hoặc hoàn tiền 100% nếu có bất kỳ sự cố nào trên đường giao.",
+              "en": "Our dedicated cake couriers guarantee an immediate replacement or 100% refund if transit damage occurs."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cake-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Gửi mẫu bánh & đặt giao tại Bếp Bánh Bơ Sữa",
+          "en": "Order Custom Cakes"
+        },
+        "address": {
+          "vi": "52 Trương Định, Quận 3, TP. Hồ Chí Minh",
+          "en": "52 Truong Dinh, District 3, HCMC"
+        },
+        "hours": {
+          "vi": "08:00 – 21:00 hằng ngày",
+          "en": "08:00 – 21:00 daily"
+        },
+        "phoneDisplay": "0907 624 313",
+        "zaloDisplay": "0907 624 313",
+        "ctaLabel": {
+          "vi": "Gửi mẫu bánh muốn vẽ qua Zalo",
+          "en": "Send Cake Design on Zalo"
+        }
+      }
+    }
+  ]
+}

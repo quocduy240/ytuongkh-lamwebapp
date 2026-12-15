@@ -6,6 +6,7 @@ import {
   Loader2,
   Monitor,
   Pencil,
+  RotateCcw,
   Smartphone,
   Sparkles,
   Tablet,
@@ -37,6 +38,39 @@ import {
 
 const QUICK_ACCENT_SWATCHES = ['#0B192C', '#C8102E', '#0F766E', '#B45309', '#6D28D9'] as const;
 
+const COEDIT_STORAGE_PREFIX = 'demoweb0d_coedit:';
+
+function readCoEditDraft(slug: string): InstantPersonalizationInput | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(`${COEDIT_STORAGE_PREFIX}${slug}:v1`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as InstantPersonalizationInput;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveCoEditDraft(slug: string, draft: InstantPersonalizationInput): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(`${COEDIT_STORAGE_PREFIX}${slug}:v1`, JSON.stringify(draft));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function clearCoEditDraft(slug: string): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.removeItem(`${COEDIT_STORAGE_PREFIX}${slug}:v1`);
+  } catch {
+    // Ignore
+  }
+}
+
 export interface DemoRouteUsePackPayload {
   pack: DemoIndustryPack;
   themeId: DemoThemeId;
@@ -45,8 +79,11 @@ export interface DemoRouteUsePackPayload {
   phone?: string;
   accentHex?: string;
   city?: string;
+  heroHeadline?: string;
+  heroSubheadline?: string;
   industrySlug?: string;
   fromInstantSandbox?: boolean;
+  fromCoEdit?: boolean;
 }
 
 export interface DemoRouteProps {
@@ -74,31 +111,48 @@ export default function DemoRoute({
   const [viewport, setViewport] = useState<DemoViewportMode>('desktop');
   const [actionToast, setActionToast] = useState<string | null>(null);
 
-  // Instant Live Sandbox state initialized from URL query params
+  // Instant Live Sandbox & Co-Edit state initialized from URL query params + saved draft
   const [instantInput, setInstantInput] = useState<InstantPersonalizationInput>(() => {
     if (typeof window === 'undefined') return {};
-    return parseInstantParamsFromSearch(window.location.search).input;
+    const urlInput = parseInstantParamsFromSearch(window.location.search).input;
+    const saved = readCoEditDraft(slug);
+    return {
+      ...(saved || {}),
+      ...(urlInput.brandName ? { brandName: urlInput.brandName } : {}),
+      ...(urlInput.phone ? { phone: urlInput.phone } : {}),
+      ...(urlInput.accentHex ? { accentHex: urlInput.accentHex } : {}),
+      ...(urlInput.city ? { city: urlInput.city } : {}),
+    };
   });
   const [isInstantMode, setIsInstantMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return parseInstantParamsFromSearch(window.location.search).isInstantMode;
   });
+  const [isCoEditMode, setIsCoEditMode] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editBrand, setEditBrand] = useState(instantInput.brandName || '');
   const [editPhone, setEditPhone] = useState(instantInput.phone || '');
   const [editCity, setEditCity] = useState(instantInput.city || '');
   const [editAccent, setEditAccent] = useState(instantInput.accentHex || '');
 
-  // Re-sync Instant query params if slug changes via SPA navigation
+  // Re-sync Instant query params & saved Co-Edit draft if slug changes via SPA navigation
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const parsed = parseInstantParamsFromSearch(window.location.search);
-    setInstantInput(parsed.input);
-    setIsInstantMode(parsed.isInstantMode);
-    setEditBrand(parsed.input.brandName || '');
-    setEditPhone(parsed.input.phone || '');
-    setEditCity(parsed.input.city || '');
-    setEditAccent(parsed.input.accentHex || '');
+    const saved = readCoEditDraft(slug);
+    const merged: InstantPersonalizationInput = {
+      ...(saved || {}),
+      ...(parsed.input.brandName ? { brandName: parsed.input.brandName } : {}),
+      ...(parsed.input.phone ? { phone: parsed.input.phone } : {}),
+      ...(parsed.input.accentHex ? { accentHex: parsed.input.accentHex } : {}),
+      ...(parsed.input.city ? { city: parsed.input.city } : {}),
+    };
+    setInstantInput(merged);
+    setIsInstantMode(parsed.isInstantMode || Boolean(saved && sanitizeInstantPersonalization(saved).hasAnyOverride));
+    setEditBrand(merged.brandName || '');
+    setEditPhone(merged.phone || '');
+    setEditCity(merged.city || '');
+    setEditAccent(merged.accentHex || '');
   }, [slug]);
 
   useEffect(() => {
@@ -223,15 +277,43 @@ export default function DemoRoute({
     syncInstantUrl(instantInput, nextThemeId);
   };
 
+  const handleCoEditPatch = (patch: Partial<InstantPersonalizationInput>) => {
+    setInstantInput((prev) => {
+      const merged: InstantPersonalizationInput = { ...prev, ...patch };
+      saveCoEditDraft(slug, merged);
+      syncInstantUrl(merged, activeThemeId);
+      return merged;
+    });
+    if (patch.brandName !== undefined) setEditBrand(patch.brandName);
+    if (patch.phone !== undefined) setEditPhone(patch.phone);
+    if (patch.city !== undefined) setEditCity(patch.city);
+    if (patch.accentHex !== undefined) setEditAccent(patch.accentHex);
+    setIsInstantMode(true);
+  };
+
+  const handleResetCoEdit = () => {
+    clearCoEditDraft(slug);
+    setInstantInput({});
+    setEditBrand('');
+    setEditPhone('');
+    setEditCity('');
+    setEditAccent('');
+    setIsInstantMode(false);
+    syncInstantUrl({}, activeThemeId);
+    showToastMessage(isEn ? 'Restored default template text & colors.' : 'Đã khôi phục chữ & màu mặc định của mẫu.');
+  };
+
   const handleApplyQuickEdit = (e: React.FormEvent) => {
     e.preventDefault();
     const next = sanitizeInstantPersonalization({
+      ...instantInput,
       brandName: editBrand,
       phone: editPhone,
       city: editCity,
       accentHex: editAccent,
     });
     setInstantInput(next);
+    saveCoEditDraft(slug, next);
     setEditBrand(next.brandName);
     setEditPhone(next.phone);
     setEditCity(next.city);
@@ -284,10 +366,21 @@ export default function DemoRoute({
       phone: sanitizedInstant.phone || undefined,
       accentHex: sanitizedInstant.accentHex || undefined,
       city: sanitizedInstant.city || undefined,
+      heroHeadline: sanitizedInstant.heroHeadline || undefined,
+      heroSubheadline: sanitizedInstant.heroSubheadline || undefined,
       industrySlug: effectivePack.slug,
       fromInstantSandbox: isInstantMode || sanitizedInstant.hasAnyOverride,
+      fromCoEdit:
+        isCoEditMode ||
+        Boolean(sanitizedInstant.heroHeadline || sanitizedInstant.heroSubheadline || sanitizedInstant.hasAnyOverride),
     });
   };
+
+  const heroBlock = useMemo(() => {
+    if (!resolved) return null;
+    const found = resolved.blocks.find((b) => b.type === 'hero');
+    return found && found.type === 'hero' ? found.data : null;
+  }, [resolved]);
 
   const showInstantBar = Boolean(resolved && (isInstantMode || sanitizedInstant.hasAnyOverride));
 
@@ -388,16 +481,124 @@ export default function DemoRoute({
 
             <button
               type="button"
+              data-testid="demo-coedit-toggle-btn"
+              aria-pressed={isCoEditMode}
+              disabled={!resolved}
+              onClick={() => setIsCoEditMode((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors disabled:opacity-50 ${
+                isCoEditMode
+                  ? 'border-amber-400 bg-amber-400 text-[#0B192C]'
+                  : 'border-slate-700 bg-slate-900/80 text-slate-100 hover:border-slate-500 hover:bg-slate-800'
+              }`}
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {isCoEditMode
+                  ? isEn
+                    ? 'Done editing'
+                    : 'Đang chỉnh trực tiếp'
+                  : isEn
+                    ? 'Edit text & color'
+                    : 'Chỉnh chữ & màu trực tiếp'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               data-testid="demo-use-template-btn"
               disabled={!resolved}
               onClick={handleUseThisPack}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3.5 py-2 text-xs font-bold text-white shadow hover:bg-[#a60d26] transition-colors disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isEn ? 'Use this template' : 'Dùng mẫu này'}</span>
+              <span>
+                {isCoEditMode || sanitizedInstant.hasAnyOverride
+                  ? isEn
+                    ? 'Lock setup -> Get $0 Quote'
+                    : 'Chốt cấu hình này -> Nhận báo giá 0đ'
+                  : isEn
+                    ? 'Use this template'
+                    : 'Dùng mẫu này'}
+              </span>
             </button>
           </div>
         </div>
+
+        {/* Co-Edit Inline Accent Color & Conversion Ribbon */}
+        {isCoEditMode && resolved && (
+          <div
+            data-testid="demo-coedit-ribbon"
+            className="border-t border-slate-800 bg-slate-900/95 px-4 py-2 sm:px-6"
+          >
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-200">
+                <span className="font-semibold text-amber-300">
+                  {isEn ? 'Brand accent:' : 'Màu thương hiệu:'}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {QUICK_ACCENT_SWATCHES.map((hex) => {
+                    const active = sanitizedInstant.accentHex === hex;
+                    return (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => handleCoEditPatch({ accentHex: active ? '' : hex })}
+                        aria-label={hex}
+                        aria-pressed={active}
+                        className={`h-6 w-6 rounded-full border transition-transform ${
+                          active
+                            ? 'scale-110 border-white ring-2 ring-white/50'
+                            : 'border-slate-600 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      />
+                    );
+                  })}
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] font-medium text-slate-200 hover:border-slate-500">
+                    <span>{isEn ? 'Custom' : 'Tự chọn'}</span>
+                    <input
+                      type="color"
+                      aria-label={isEn ? 'Pick custom brand color' : 'Chọn mã màu thương hiệu'}
+                      value={sanitizedInstant.accentHex || resolved.theme.colors.accent}
+                      onChange={(e) => handleCoEditPatch({ accentHex: e.target.value })}
+                      className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+                    />
+                  </label>
+                </div>
+                <span className="hidden md:inline text-[11px] text-slate-400">
+                  · {isEn ? 'Edit headline, subheadline & hotline right on the Hero below' : 'Sửa tên, tiêu đề Hero, phụ đề & hotline ngay khung bên dưới'}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {sanitizedInstant.hasAnyOverride && (
+                  <button
+                    type="button"
+                    data-testid="demo-coedit-reset-btn"
+                    onClick={handleResetCoEdit}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    <span>{isEn ? 'Reset' : 'Mặc định'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="demo-coedit-submit-btn"
+                  onClick={handleUseThisPack}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#a60d26]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {isEn
+                      ? 'Lock this setup -> Get $0 quote'
+                      : 'Chốt cấu hình này -> Nhận báo giá 0đ'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Main Demo Canvas */}
@@ -428,6 +629,21 @@ export default function DemoRoute({
             onAction={handlePreviewAction}
             onTrackInteraction={(blockType, action) =>
               trackDemoInteraction(resolved.slug, blockType, action, resolved.theme.id, lang, viewport)
+            }
+            coEdit={
+              isCoEditMode && heroBlock
+                ? {
+                    enabled: true,
+                    brandName: instantInput.brandName ?? resolved.brandName,
+                    headline:
+                      instantInput.heroHeadline ?? pickLocalizedText(heroBlock.headline, lang),
+                    subheadline:
+                      instantInput.heroSubheadline ??
+                      pickLocalizedText(heroBlock.subheadline, lang),
+                    phone: instantInput.phone ?? '',
+                    onChange: handleCoEditPatch,
+                  }
+                : undefined
             }
           />
         )}

@@ -1,0 +1,414 @@
+{
+  "slug": "salon-toc-barber",
+  "industry": {
+    "vi": "Salon Tóc & Barber Shop",
+    "en": "Hair Salon & Barber Shop"
+  },
+  "brandName": "Kuro Hair & Barber",
+  "tagline": {
+    "vi": "Cắt tạo kiểu chuẩn gương mặt, uốn nhuộm dưỡng phục hồi & đặt ghế chọn thợ ruột trong 15 giây",
+    "en": "Precision cuts, restorative coloring, and 15-second online stylist booking"
+  },
+  "recommendedThemes": [
+    "streetwear_bold",
+    "luxury_premium",
+    "minimal_modern"
+  ],
+  "suggestedWebsiteType": "nail_spa",
+  "features": [
+    "Đặt ghế & chọn đúng Stylist / Master Barber quen thuộc",
+    "Bảng giá dịch vụ minh bạch theo độ dài tóc",
+    "Thẻ tích điểm thành viên bằng số điện thoại",
+    "Bảo hành form tóc & màu nhuộm trong 14 ngày"
+  ],
+  "status": "published",
+  "version": 1,
+  "seo": {
+    "title": {
+      "vi": "Mẫu Website Salon Tóc & Barber Shop | DemoWeb0đ",
+      "en": "Hair Salon & Barber Shop Demo Website | DemoWeb0đ"
+    },
+    "description": {
+      "vi": "Demo website salon tóc & barber shop với lịch đặt ghế chọn thợ, bảng giá công khai và tích điểm thành viên.",
+      "en": "Hair salon and barbershop demo featuring stylist booking, transparent service menu, and phone-number loyalty rewards."
+    },
+    "ogImage": "/assets/demo/nail-spa-gel.webp"
+  },
+  "blocks": [
+    {
+      "id": "barber-hero",
+      "type": "hero",
+      "variant": "editorial",
+      "data": {
+        "eyebrow": {
+          "vi": "Signature Hair Salon & Modern Barber",
+          "en": "Signature Hair Salon & Modern Barber"
+        },
+        "headline": {
+          "vi": "Kiểu tóc chuẩn tỷ lệ khuôn mặt — Đặt ghế trước, đến là cắt ngay không cần chờ",
+          "en": "Tailored cuts for your face shape — Book your chair ahead with zero wait"
+        },
+        "subheadline": {
+          "vi": "Đội ngũ Stylist trên 6 năm kinh nghiệm, sử dụng thuốc uốn nhuộm chính hãng Nhật – Ý và cam kết không chèo kéo upsell tại ghế.",
+          "en": "Stylists with 6+ years of craft using authentic Japanese & Italian formulas — strictly zero pushy upselling."
+        },
+        "primaryCta": {
+          "vi": "Đặt ghế & chọn thợ ngay",
+          "en": "Book Chair & Stylist"
+        },
+        "secondaryCta": {
+          "vi": "Xem bảng giá dịch vụ",
+          "en": "View Service Menu"
+        },
+        "imageUrl": "/assets/demo/nail-spa-gel.webp",
+        "imageAlt": {
+          "vi": "Không gian tạo mẫu tóc Kuro Hair & Barber",
+          "en": "Modern styling studio at Kuro Hair & Barber"
+        },
+        "highlights": [
+          {
+            "vi": "Bảo hành form & màu 14 ngày miễn phí",
+            "en": "14-day complimentary style & color guarantee"
+          },
+          {
+            "vi": "Báo giá trọn gói trước khi làm",
+            "en": "Exact quote confirmed before service"
+          },
+          {
+            "vi": "Gội massage cổ vai gáy thư giãn",
+            "en": "Relaxing scalp & shoulder wash included"
+          }
+        ]
+      }
+    },
+    {
+      "id": "barber-stats",
+      "type": "stats",
+      "variant": "strip",
+      "data": {
+        "items": [
+          {
+            "value": "12.500+",
+            "label": {
+              "vi": "Lượt khách quay lại định kỳ",
+              "en": "Returning Clients"
+            }
+          },
+          {
+            "value": "0đ",
+            "label": {
+              "vi": "Phụ thu hóa chất phát sinh",
+              "en": "Surprise Add-on Fees"
+            }
+          },
+          {
+            "value": "14 ngày",
+            "label": {
+              "vi": "Bảo hành chỉnh form miễn phí",
+              "en": "Free Touch-Up Guarantee"
+            }
+          },
+          {
+            "value": "4.95★",
+            "label": {
+              "vi": "Điểm hài lòng Google Maps",
+              "en": "Google Maps Rating"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "barber-services",
+      "type": "services",
+      "variant": "numbered",
+      "data": {
+        "heading": {
+          "vi": "Bảng giá dịch vụ nổi bật",
+          "en": "Signature Service Menu"
+        },
+        "subheading": {
+          "vi": "Toàn bộ dịch vụ đã bao gồm tư vấn dáng mặt, gội sạch và sấy tạo kiểu hoàn thiện.",
+          "en": "All services include face-shape consultation, detox wash, and finished blow-dry."
+        },
+        "items": [
+          {
+            "title": {
+              "vi": "Combo Cắt thiết kế Nam (7 bước chuẩn Barber)",
+              "en": "Signature Men's Cut & Wash (7 Steps)"
+            },
+            "description": {
+              "vi": "Tư vấn kiểu tóc, cắt kéo/fade sắc nét, cạo viền khăn nóng, gội massage và vuốt sáp định hình.",
+              "en": "Precision scissor/fade cut, hot-towel neck shave, relaxing wash, and matte styling."
+            },
+            "priceLabel": "160.000đ",
+            "duration": "45 phút"
+          },
+          {
+            "title": {
+              "vi": "Cắt thiết kế Nữ + Gội dưỡng sinh",
+              "en": "Women's Designer Cut & Wash"
+            },
+            "description": {
+              "vi": "Cắt layer mềm ôm mặt dễ tự chăm sóc tại nhà, kèm hấp dầu nhẹ giúp tóc bóng mượt.",
+              "en": "Easy-to-maintain face-framing layers with light nourishing mask."
+            },
+            "priceLabel": "250.000đ",
+            "duration": "60 phút"
+          },
+          {
+            "title": {
+              "vi": "Uốn sóng lơi / Premlock / Side Part Hàn Quốc",
+              "en": "Korean Texture Perm / Loose Waves"
+            },
+            "description": {
+              "vi": "Thuốc uốn hữu cơ Nhật Bản không gây khô xơ, giữ nếp tự nhiên từ 4–6 tháng.",
+              "en": "Japanese organic perm solution keeping natural bounce for 4–6 months."
+            },
+            "priceLabel": "550.000đ – 950.000đ",
+            "duration": "120 phút"
+          },
+          {
+            "title": {
+              "vi": "Nhuộm màu thời trang + Phục hồi Keratin",
+              "en": "Editorial Color + Keratin Repair"
+            },
+            "description": {
+              "vi": "Pha màu chuẩn tone da châu Á, tặng kèm khóa màu giúp bền sắc và mềm mượt.",
+              "en": "Skin-tone matched coloring paired with bond-building keratin seal."
+            },
+            "priceLabel": "690.000đ – 1.250.000đ",
+            "duration": "120 phút"
+          }
+        ]
+      }
+    },
+    {
+      "id": "barber-booking",
+      "type": "booking",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Đặt ghế online — Chọn đúng Stylist yêu thích",
+          "en": "Book Your Chair — Pick Your Stylist"
+        },
+        "services": [
+          {
+            "id": "cat-nam-7-buoc",
+            "name": {
+              "vi": "Combo Cắt Nam 7 bước",
+              "en": "Men's 7-Step Cut"
+            },
+            "price": "160.000đ",
+            "duration": "45 phút"
+          },
+          {
+            "id": "cat-nu-layer",
+            "name": {
+              "vi": "Cắt Layer Nữ + Sấy tạo kiểu",
+              "en": "Women's Layer Cut"
+            },
+            "price": "250.000đ",
+            "duration": "60 phút"
+          },
+          {
+            "id": "uon-han-quoc",
+            "name": {
+              "vi": "Uốn tạo phồng / Sóng lơi",
+              "en": "Korean Texture Perm"
+            },
+            "price": "550.000đ+",
+            "duration": "120 phút"
+          },
+          {
+            "id": "nhuom-keratin",
+            "name": {
+              "vi": "Nhuộm màu + Phục hồi",
+              "en": "Color + Keratin"
+            },
+            "price": "690.000đ+",
+            "duration": "120 phút"
+          }
+        ],
+        "staffLabel": {
+          "vi": "Chọn Stylist / Master Barber",
+          "en": "Choose Stylist / Barber"
+        },
+        "staff": [
+          {
+            "id": "master-khang",
+            "name": {
+              "vi": "Master Gia Khang",
+              "en": "Master Gia Khang"
+            },
+            "role": {
+              "vi": "Chuyên Fade & Uốn nam",
+              "en": "Fade & Men's Perm"
+            }
+          },
+          {
+            "id": "stylist-linh",
+            "name": {
+              "vi": "Stylist Hà Linh",
+              "en": "Stylist Ha Linh"
+            },
+            "role": {
+              "vi": "Chuyên Layer & Balayage",
+              "en": "Layers & Balayage"
+            }
+          },
+          {
+            "id": "stylist-tri",
+            "name": {
+              "vi": "Stylist Minh Trí",
+              "en": "Stylist Minh Tri"
+            },
+            "role": {
+              "vi": "Tạo kiểu & Phục hồi tóc",
+              "en": "Styling & Hair Repair"
+            }
+          }
+        ],
+        "slots": [
+          "09:30",
+          "11:00",
+          "13:30",
+          "15:00",
+          "16:30",
+          "18:00",
+          "19:30"
+        ],
+        "daysAhead": 14,
+        "ctaLabel": {
+          "vi": "Giữ ghế ngay",
+          "en": "Lock My Chair"
+        }
+      }
+    },
+    {
+      "id": "barber-loyalty",
+      "type": "loyalty",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Thẻ thành viên Kuro Club — Tích điểm qua SĐT",
+          "en": "Kuro Club Loyalty — Track by Phone"
+        },
+        "subheading": {
+          "vi": "Cắt 5 lần tặng ngay 1 lần miễn phí hoặc đổi gói hấp dầu phục hồi chuyên sâu.",
+          "en": "Every 5 visits unlocks a complimentary cut or deep keratin treatment."
+        },
+        "programName": {
+          "vi": "Kuro Member Points",
+          "en": "Kuro Member Points"
+        },
+        "unitLabel": {
+          "vi": "điểm",
+          "en": "pts"
+        },
+        "targetPoints": 500,
+        "rewardLabel": {
+          "vi": "Miễn phí 1 lần Cắt thiết kế hoặc Phục hồi Keratin",
+          "en": "Free Designer Cut or Keratin Repair"
+        },
+        "tiers": [
+          {
+            "name": {
+              "vi": "Thành viên Mới",
+              "en": "Member"
+            },
+            "minPoints": 0,
+            "perk": {
+              "vi": "Tích 10% giá trị hóa đơn sau mỗi lần làm tóc",
+              "en": "Earn 10% back in points every visit"
+            }
+          },
+          {
+            "name": {
+              "vi": "Kuro Gold",
+              "en": "Kuro Gold"
+            },
+            "minPoints": 500,
+            "perk": {
+              "vi": "Giảm trực tiếp 10% mọi dịch vụ hóa chất + ưu tiên khung giờ vàng",
+              "en": "10% off chemical services + priority weekend slots"
+            }
+          },
+          {
+            "name": {
+              "vi": "Kuro Black VIP",
+              "en": "Kuro Black VIP"
+            },
+            "minPoints": 1500,
+            "perk": {
+              "vi": "Tặng 2 lần gội phục hồi/tháng + quà sinh nhật trị giá 500k",
+              "en": "2 free monthly scalp treatments + 500k birthday voucher"
+            }
+          }
+        ],
+        "samplePhones": [
+          "0909123456",
+          "0988666888"
+        ]
+      }
+    },
+    {
+      "id": "barber-faq",
+      "type": "faq",
+      "variant": "accordion",
+      "data": {
+        "heading": {
+          "vi": "Câu hỏi thường gặp",
+          "en": "Frequently Asked Questions"
+        },
+        "items": [
+          {
+            "question": {
+              "vi": "Đến trễ giờ hẹn thì có bị hủy lịch không?",
+              "en": "How long do you hold a booked chair?"
+            },
+            "answer": {
+              "vi": "Salon giữ ghế tối đa 15 phút so với giờ đặt. Nếu kẹt xe bạn chỉ cần nhắn Zalo để lễ tân linh hoạt dời sang khung giờ kế tiếp.",
+              "en": "We hold chairs for up to 15 minutes. Simply message Zalo if delayed and we will shift your slot smoothly."
+            }
+          },
+          {
+            "question": {
+              "vi": "Tóc yếu đã từng tẩy có uốn hoặc nhuộm được không?",
+              "en": "Can previously bleached hair be permed or colored?"
+            },
+            "answer": {
+              "vi": "Stylist sẽ kiểm tra độ đàn hồi sợi tóc miễn phí trước khi làm và chỉ thực hiện khi tóc đủ khỏe, tuyệt đối không làm cố gây cháy tóc.",
+              "en": "Our stylist runs a free strand elasticity test first and only proceeds when hair health allows safe results."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "barber-contact",
+      "type": "contact",
+      "variant": "card",
+      "data": {
+        "heading": {
+          "vi": "Ghé Kuro Hair & Barber",
+          "en": "Visit Kuro Hair & Barber"
+        },
+        "address": {
+          "vi": "215 Võ Văn Tần, Quận 3, TP. Hồ Chí Minh",
+          "en": "215 Vo Van Tan, District 3, HCMC"
+        },
+        "hours": {
+          "vi": "09:00 – 21:00 (Thứ 2 – Chủ nhật)",
+          "en": "09:00 – 21:00 (Daily)"
+        },
+        "phoneDisplay": "0932 889 199",
+        "zaloDisplay": "0932 889 199",
+        "ctaLabel": {
+          "vi": "Gửi ảnh mẫu tóc qua Zalo",
+          "en": "Send Style Reference on Zalo"
+        }
+      }
+    }
+  ]
+}

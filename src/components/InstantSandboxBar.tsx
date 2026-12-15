@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
   ArrowRight,
   Loader2,
   Mic,
   MicOff,
+  Search,
   Sparkles,
 } from 'lucide-react';
 import type { Language } from '../types/ideaForm';
+import type { DemoPackCategoryGroup } from '../types/demoEngine';
 import type { SeedDemoPackSlug } from '../data/demoPacks';
 import {
   buildInstantSandboxUrl,
@@ -49,26 +51,73 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return win.SpeechRecognition || win.webkitSpeechRecognition || null;
 }
 
+type CategoryFilterId = 'all' | DemoPackCategoryGroup;
+
 interface IndustryOption {
   slug: SeedDemoPackSlug;
+  group: DemoPackCategoryGroup;
   vi: string;
   en: string;
 }
 
-const INDUSTRY_OPTIONS: readonly IndustryOption[] = [
-  { slug: 'nha-khoa', vi: 'Phòng khám nha khoa', en: 'Dental Clinic' },
-  { slug: 'nail-spa', vi: 'Tiệm Nail & Spa làm đẹp', en: 'Nail Salon & Spa' },
-  { slug: 'cafe-fnb', vi: 'Quán cà phê / F&B (Menu QR)', en: 'Cafe / F&B (QR Menu)' },
-  { slug: 'medical-clinic', vi: 'Phòng khám đa khoa / Y tế', en: 'Medical Clinic' },
-  { slug: 'edtech-academy', vi: 'Trung tâm đào tạo / Học viện', en: 'Academy & Education' },
-  { slug: 'gym-yoga', vi: 'Phòng tập Gym / Yoga', en: 'Gym & Yoga Studio' },
-  { slug: 'garage-oto', vi: 'Garage / Bảo dưỡng ô tô', en: 'Auto Garage & Care' },
-  { slug: 'noi-that-xay-dung', vi: 'Thiết kế Nội thất & Xây dựng', en: 'Interior & Construction' },
-  { slug: 'ke-toan-luat', vi: 'Dịch vụ Kế toán & Pháp lý', en: 'Accounting & Legal' },
-  { slug: 'tiec-cuoi-su-kien', vi: 'Tiệc cưới & Tổ chức sự kiện', en: 'Wedding & Events' },
-  { slug: 'nong-san-thuc-duong', vi: 'Nông sản & Thực dưỡng (VietQR)', en: 'Organic & Macrobiotic Store' },
-  { slug: 'organic-store', vi: 'Cửa hàng thực phẩm sạch', en: 'Fresh Organic Market' },
+const CATEGORY_TABS: ReadonlyArray<{ id: CategoryFilterId; vi: string; en: string }> = [
+  { id: 'all', vi: 'Tất cả (30)', en: 'All (30)' },
+  { id: 'beauty_health', vi: 'Làm đẹp & Y tế', en: 'Beauty & Health' },
+  { id: 'fnb_gifts', vi: 'Ẩm thực & Quà tặng', en: 'F&B & Gifts' },
+  { id: 'retail_fashion', vi: 'Bán lẻ & Thời trang', en: 'Retail & Fashion' },
+  { id: 'realestate_travel', vi: 'BĐS & Du lịch', en: 'Real Estate & Travel' },
+  { id: 'services_tech', vi: 'Dịch vụ & Kỹ thuật', en: 'Services & Tech' },
+  { id: 'edu_b2b', vi: 'Giáo dục & Doanh nghiệp', en: 'Edu & B2B' },
 ];
+
+const INDUSTRY_OPTIONS: readonly IndustryOption[] = [
+  // 1. Làm đẹp & Y tế (6)
+  { slug: 'nha-khoa', group: 'beauty_health', vi: 'Phòng khám nha khoa', en: 'Dental Clinic' },
+  { slug: 'nail-spa', group: 'beauty_health', vi: 'Tiệm Nail & Spa làm đẹp', en: 'Nail Salon & Spa' },
+  { slug: 'medical-clinic', group: 'beauty_health', vi: 'Phòng khám đa khoa / Y tế', en: 'Medical Clinic' },
+  { slug: 'salon-toc-barber', group: 'beauty_health', vi: 'Salon Tóc & Barber Shop', en: 'Hair Salon & Barber' },
+  { slug: 'nha-thuoc-tpcn', group: 'beauty_health', vi: 'Nhà thuốc GPP & TPCN', en: 'Pharmacy & Supplements' },
+  { slug: 'thu-y-petshop', group: 'beauty_health', vi: 'Thú y, Spa & Petshop', en: 'Vet Clinic & Petshop' },
+  // 2. Ẩm thực & Quà tặng (6)
+  { slug: 'cafe-fnb', group: 'fnb_gifts', vi: 'Quán cà phê / F&B (Menu QR)', en: 'Cafe / F&B (QR Menu)' },
+  { slug: 'nha-hang-lau-nuong', group: 'fnb_gifts', vi: 'Nhà hàng Lẩu nướng & BBQ', en: 'Hotpot & BBQ Restaurant' },
+  { slug: 'tiem-banh-kem', group: 'fnb_gifts', vi: 'Tiệm Bánh kem & Pastry', en: 'Artisan Cake Bakery' },
+  { slug: 'hoa-tuoi-qua-tang', group: 'fnb_gifts', vi: 'Hoa tươi & Quà tặng (VietQR)', en: 'Florist & Gifts (VietQR)' },
+  { slug: 'nong-san-thuc-duong', group: 'fnb_gifts', vi: 'Nông sản & Thực dưỡng', en: 'Organic & Macrobiotic' },
+  { slug: 'organic-store', group: 'fnb_gifts', vi: 'Cửa hàng thực phẩm sạch', en: 'Fresh Organic Market' },
+  // 3. Bán lẻ & Thời trang (3)
+  { slug: 'thoi-trang-localbrand', group: 'retail_fashion', vi: 'Thời trang & Local Brand', en: 'Fashion & Local Brand' },
+  { slug: 'my-pham-skincare', group: 'retail_fashion', vi: 'Mỹ phẩm & Skincare', en: 'Cosmetics & Skincare' },
+  { slug: 'vat-lieu-xay-dung', group: 'retail_fashion', vi: 'Vật liệu xây dựng & Vệ sinh', en: 'Building Materials' },
+  // 4. BĐS & Du lịch (4)
+  { slug: 'bat-dong-san', group: 'realestate_travel', vi: 'Bất động sản & Dự án', en: 'Real Estate & Projects' },
+  { slug: 'khach-san-homestay', group: 'realestate_travel', vi: 'Khách sạn & Homestay', en: 'Hotel & Homestay' },
+  { slug: 'du-lich-tour', group: 'realestate_travel', vi: 'Du lịch & Tour trọn gói', en: 'Travel & Guided Tours' },
+  { slug: 'tiec-cuoi-su-kien', group: 'realestate_travel', vi: 'Tiệc cưới & Tổ chức sự kiện', en: 'Wedding & Events' },
+  // 5. Dịch vụ & Kỹ thuật (6)
+  { slug: 'noi-that-xay-dung', group: 'services_tech', vi: 'Thiết kế Nội thất & Xây dựng', en: 'Interior & Construction' },
+  { slug: 'garage-oto', group: 'services_tech', vi: 'Garage / Bảo dưỡng ô tô', en: 'Auto Garage & Care' },
+  { slug: 'dien-lanh-sua-chua', group: 'services_tech', vi: 'Điện lạnh & Sửa chữa tại nhà', en: 'HVAC & Home Repair' },
+  { slug: 'van-tai-logistics', group: 'services_tech', vi: 'Vận tải & Logistics', en: 'Freight & Logistics' },
+  { slug: 'in-an-bao-bi', group: 'services_tech', vi: 'In ấn & Bao bì hộp giấy', en: 'Printing & Packaging' },
+  { slug: 'studio-chup-anh', group: 'services_tech', vi: 'Studio Chụp ảnh & Quay phim', en: 'Photography & Film Studio' },
+  // 6. Giáo dục & Doanh nghiệp (5)
+  { slug: 'edtech-academy', group: 'edu_b2b', vi: 'Học viện / Khóa học EdTech', en: 'Academy & EdTech' },
+  { slug: 'trung-tam-ngoai-ngu', group: 'edu_b2b', vi: 'Trung tâm Ngoại ngữ & IELTS', en: 'Language Center & IELTS' },
+  { slug: 'gym-yoga', group: 'edu_b2b', vi: 'Phòng tập Gym / Yoga', en: 'Gym & Yoga Studio' },
+  { slug: 'ke-toan-luat', group: 'edu_b2b', vi: 'Dịch vụ Kế toán & Pháp lý', en: 'Accounting & Legal' },
+  { slug: 'cong-ty-phan-mem-saas', group: 'edu_b2b', vi: 'Công ty Phần mềm & SaaS', en: 'Software House & SaaS' },
+];
+
+function stripSearchTones(raw: string): string {
+  return raw
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 const ACCENT_PRESETS = [
   { hex: '#0B192C', label: 'Navy' },
@@ -95,8 +144,29 @@ export function InstantSandboxBar({
   // Tab 1: Instant Live Sandbox (15s)
   const [brandName, setBrandName] = useState('');
   const [industrySlug, setIndustrySlug] = useState<SeedDemoPackSlug>('nha-khoa');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryFilterId>('all');
+  const [industrySearch, setIndustrySearch] = useState('');
   const [phone, setPhone] = useState('');
   const [accentHex, setAccentHex] = useState<string>('#0B192C');
+
+  const filteredIndustries = useMemo(() => {
+    const q = stripSearchTones(industrySearch);
+    return INDUSTRY_OPTIONS.filter((opt) => {
+      if (selectedCategory !== 'all' && opt.group !== selectedCategory) return false;
+      if (!q) return true;
+      const haystack = stripSearchTones(`${opt.vi} ${opt.en} ${opt.slug.replace(/-/g, ' ')}`);
+      return haystack.includes(q);
+    });
+  }, [selectedCategory, industrySearch]);
+
+  useEffect(() => {
+    if (
+      filteredIndustries.length > 0 &&
+      !filteredIndustries.some((opt) => opt.slug === industrySlug)
+    ) {
+      setIndustrySlug(filteredIndustries[0].slug);
+    }
+  }, [filteredIndustries, industrySlug]);
 
   // Tab 2: 1-Sentence Natural Brief & Voice (vi-VN Web Speech API)
   const [naturalSentence, setNaturalSentence] = useState('');
@@ -373,50 +443,108 @@ export function InstantSandboxBar({
 
         {/* Tab 1: Instant Live Sandbox (15s) */}
         {activeTab === 'sandbox' ? (
-          <form
-            onSubmit={handleCreateSandbox}
-            className="grid grid-cols-1 gap-3 p-4 sm:p-5 lg:grid-cols-12 lg:items-end"
-          >
-            <div className="lg:col-span-3">
-              <label
-                htmlFor="instant-brand-input"
-                className="mb-1 block text-xs font-semibold text-slate-700"
+          <div className="p-4 sm:p-5">
+            {/* 6 Category Group Tabs + Quick Search for 30 Industry Packs */}
+            <div className="mb-3.5 flex flex-col gap-2 border-b border-slate-100 pb-3 lg:flex-row lg:items-center lg:justify-between">
+              <div
+                role="group"
+                aria-label={isEn ? 'Filter industries by category' : 'Lọc 30 ngành theo nhóm'}
+                className="flex flex-wrap items-center gap-1.5"
               >
-                {isEn ? 'Brand / Business Name' : 'Tên thương hiệu / Cửa hàng'}
-              </label>
-              <input
-                id="instant-brand-input"
-                data-testid="instant-brand-input"
-                type="text"
-                maxLength={60}
-                value={brandName}
-                onChange={(e) => setBrandName(e.target.value)}
-                placeholder={isEn ? 'e.g. An Tam Dental, Moc Bakery...' : 'VD: Nha khoa An Tâm, Tiệm bánh Mộc...'}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
-              />
+                {CATEGORY_TABS.map((cat) => {
+                  const active = selectedCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      data-testid={`sandbox-cat-${cat.id}`}
+                      aria-pressed={active}
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        active
+                          ? 'border-[#0B192C] bg-[#0B192C] text-white'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-[#0B192C]'
+                      }`}
+                    >
+                      {isEn ? cat.en : cat.vi}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative w-full shrink-0 lg:w-60">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  data-testid="sandbox-industry-search"
+                  value={industrySearch}
+                  onChange={(e) => setIndustrySearch(e.target.value)}
+                  placeholder={
+                    isEn ? 'Quick search 30 industries...' : 'Tìm nhanh trong 30 ngành...'
+                  }
+                  aria-label={isEn ? 'Search 30 industries' : 'Tìm kiếm nhanh 30 ngành hàng'}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pl-8 pr-2.5 text-xs text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:bg-white focus:outline-none"
+                />
+              </div>
             </div>
 
-            <div className="lg:col-span-3">
-              <label
-                htmlFor="instant-industry-select"
-                className="mb-1 block text-xs font-semibold text-slate-700"
-              >
-                {isEn ? 'Choose Industry (12 live packs)' : 'Chọn ngành mẫu (12 ngành)'}
-              </label>
-              <select
-                id="instant-industry-select"
-                data-testid="instant-industry-select"
-                value={industrySlug}
-                onChange={(e) => setIndustrySlug(e.target.value as SeedDemoPackSlug)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#0B192C] focus:border-[#0B192C] focus:outline-none"
-              >
-                {INDUSTRY_OPTIONS.map((opt) => (
-                  <option key={opt.slug} value={opt.slug}>
-                    {isEn ? opt.en : opt.vi}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <form
+              onSubmit={handleCreateSandbox}
+              className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-end"
+            >
+              <div className="lg:col-span-3">
+                <label
+                  htmlFor="instant-brand-input"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  {isEn ? 'Brand / Business Name' : 'Tên thương hiệu / Cửa hàng'}
+                </label>
+                <input
+                  id="instant-brand-input"
+                  data-testid="instant-brand-input"
+                  type="text"
+                  maxLength={60}
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  placeholder={
+                    isEn ? 'e.g. An Tam Dental, Moc Bakery...' : 'VD: Nha khoa An Tâm, Tiệm bánh Mộc...'
+                  }
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
+                />
+              </div>
+
+              <div className="lg:col-span-3">
+                <label
+                  htmlFor="instant-industry-select"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  {isEn
+                    ? `Choose Industry (${filteredIndustries.length}/${INDUSTRY_OPTIONS.length} packs)`
+                    : `Chọn ngành mẫu (${filteredIndustries.length}/${INDUSTRY_OPTIONS.length} ngành)`}
+                </label>
+                <select
+                  id="instant-industry-select"
+                  data-testid="instant-industry-select"
+                  value={industrySlug}
+                  onChange={(e) => setIndustrySlug(e.target.value as SeedDemoPackSlug)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#0B192C] focus:border-[#0B192C] focus:outline-none"
+                >
+                  {filteredIndustries.length > 0 ? (
+                    filteredIndustries.map((opt) => (
+                      <option key={opt.slug} value={opt.slug}>
+                        {isEn ? opt.en : opt.vi}
+                      </option>
+                    ))
+                  ) : (
+                    <option value={industrySlug}>
+                      {isEn ? 'No matching industry' : 'Không tìm thấy ngành phù hợp'}
+                    </option>
+                  )}
+                </select>
+              </div>
 
             <div className="lg:col-span-2">
               <label
@@ -463,17 +591,18 @@ export function InstantSandboxBar({
               </div>
             </div>
 
-            <div className="lg:col-span-2">
-              <button
-                type="submit"
-                data-testid="instant-launch-btn"
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] transition-colors"
-              >
-                <span>{isEn ? 'Launch Demo (15s)' : 'Tạo Demo Sống (15s)'}</span>
-                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </button>
-            </div>
-          </form>
+              <div className="lg:col-span-2">
+                <button
+                  type="submit"
+                  data-testid="instant-launch-btn"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] transition-colors"
+                >
+                  <span>{isEn ? 'Launch Demo (15s)' : 'Tạo Demo Sống (15s)'}</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+            </form>
+          </div>
         ) : activeTab === 'natural' ? (
           /* Tab 2: 1-Sentence Natural Brief & Voice (vi-VN) */
           <form onSubmit={handleLaunchFromNaturalBrief} className="p-4 sm:p-5">
