@@ -1074,7 +1074,13 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
     const stage = url.searchParams.get('stage') || '';
     const rawQf = url.searchParams.get('quickFilter') || 'all';
     const quickFilter: ProjectCrmQuickFilter =
-      rawQf === 'care_due' || rawQf === 'open_revisions' || rawQf === 'unpaid' ? rawQf : 'all';
+      rawQf === 'care_due' ||
+      rawQf === 'open_revisions' ||
+      rawQf === 'unpaid' ||
+      rawQf === 'genuine_only' ||
+      rawQf === 'hide_noise'
+        ? rawQf
+        : 'all';
 
     const data = await listCrmProjectsD1(db, { q, stage, quickFilter });
     return jsonResponse({ ok: true, ...data }, 200, corsHeaders);
@@ -1320,89 +1326,126 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
 
     const portalAccessToken = generateSecurePortalToken();
     try {
+      // Check if prepare-submission already created & scored this project so we never downgrade stage/tags or send duplicate alerts
+      const existingByCode = await db
+        .prepare(`SELECT id, deal_token, stage, tags_json, intent_tier FROM crm_projects WHERE request_code = ? LIMIT 1`)
+        .bind(requestCode)
+        .first<{
+          id?: string;
+          deal_token?: string;
+          stage?: string;
+          tags_json?: string;
+          intent_tier?: string;
+        }>()
+        .catch(() => null);
+
+      let mergedTags = intakeTags;
+      if (existingByCode?.tags_json) {
+        try {
+          const parsedExisting = JSON.parse(existingByCode.tags_json);
+          if (Array.isArray(parsedExisting)) {
+            mergedTags = Array.from(new Set([...parsedExisting.map(String), ...intakeTags]));
+          }
+        } catch {
+          // keep intakeTags
+        }
+      }
+
+      const preservedDealToken = existingByCode?.deal_token?.trim() || portalAccessToken;
+      const preservedStage =
+        existingByCode?.stage && existingByCode.stage !== 'intake'
+          ? (existingByCode.stage as ProjectCrmUpsertPayload['stage'])
+          : 'intake';
+
       const saved = await upsertCrmProjectD1(db, {
         requestCode,
         submissionId: String(body?.submissionId || '').trim().slice(0, 80),
-        dealToken: portalAccessToken,
+        dealToken: preservedDealToken,
         clientName: String(body?.fullName || brandName).trim().slice(0, 120),
         brandName,
         ...(optionalEmail ? { email: optionalEmail } : {}),
         industry: String(body?.industry || '').trim().slice(0, 120),
         contactChannel: String(body?.contactChannel || 'zalo').trim().slice(0, 40),
         leadSource: leadSourceLabel,
-        tags: intakeTags,
-        stage: 'intake',
+        tags: mergedTags,
+        stage: preservedStage,
         domainName: String(body?.existingDomain || '').trim().slice(0, 140),
         packageScope: String(body?.packageScope || '').trim().slice(0, 240),
         clientVisionSummary: String(body?.clientVisionSummary || '').trim().slice(0, 1200),
-        nextAction: defaultNextAction,
+        ...(existingByCode ? {} : { nextAction: defaultNextAction }),
         actorName: 'Hệ thống Tiếp nhận',
       });
 
-      const finalToken = saved.project.dealToken || portalAccessToken;
+      const finalToken = saved.project.dealToken || preservedDealToken;
+      const isNoiseLead = saved.project.intentTier === 'P4_NOISE_TEST';
 
-      // Phase 3.1: Non-blocking Background Lead Triage via Isolated Edge AI Agent (never delays client response)
-      const triageWork = (async () => {
-        try {
-          const triageRes = await executeEdgeAgent(
-            {
-              taskId: 'lead_triage',
-              lang: 'vi',
-              prompt: `Phân loại hồ sơ mới ${requestCode} (${validatedIntakeMode}${validatedLastStep ? ` bước ${validatedLastStep}` : ''}) của ${brandName} (${body?.websiteType || 'web'}, ngành ${body?.industry || 'chưa rõ'}). Mô tả: ${body?.clientVisionSummary || 'Chưa có mô tả chi tiết'}.`,
-              context: {
-                requestCode,
-                brandName,
-                industry: body?.industry || '',
-                websiteType: body?.websiteType || '',
-                packageScope: body?.packageScope || '',
-                timeline: body?.timeline || '',
-                intakeMode: validatedIntakeMode,
-                ...(validatedLastStep ? { lastStep: validatedLastStep } : {}),
+      // Phase 3.1: Non-blocking Background Lead Triage via Isolated Edge AI Agent (skip for P4 noise leads)
+      if (!isNoiseLead) {
+        const triageWork = (async () => {
+          try {
+            const triageRes = await executeEdgeAgent(
+              {
+                taskId: 'lead_triage',
+                lang: 'vi',
+                prompt: `Phân loại hồ sơ mới ${requestCode} (${validatedIntakeMode}${validatedLastStep ? ` bước ${validatedLastStep}` : ''}) của ${brandName} (${body?.websiteType || 'web'}, ngành ${body?.industry || 'chưa rõ'}). Mô tả: ${body?.clientVisionSummary || 'Chưa có mô tả chi tiết'}.`,
+                context: {
+                  requestCode,
+                  brandName,
+                  industry: body?.industry || '',
+                  websiteType: body?.websiteType || '',
+                  packageScope: body?.packageScope || '',
+                  timeline: body?.timeline || '',
+                  intakeMode: validatedIntakeMode,
+                  ...(validatedLastStep ? { lastStep: validatedLastStep } : {}),
+                },
               },
-            },
-            {
-              apiKey: env.GEMINI_API_KEY,
-              db,
-              kv: resolveCoreKv(env) || undefined,
-              r2: env.R2,
-              callerRole: 'public',
-              callerId: `intake:${requestCode}`,
-              ctx,
+              {
+                apiKey: env.GEMINI_API_KEY,
+                db,
+                kv: resolveCoreKv(env) || undefined,
+                r2: env.R2,
+                callerRole: 'public',
+                callerId: `intake:${requestCode}`,
+                ctx,
+              }
+            );
+            if (triageRes.ok && triageRes.data) {
+              const out = triageRes.data as unknown as Record<string, unknown>;
+              const priority = String(out.tier || 'B');
+              const summary = String(out.normalizedSummary || '').slice(0, 600);
+              await addCrmProjectEventD1(db, saved.project.id, {
+                category: 'tech_step',
+                title: `[AI-TRIAGE] Tự động phân loại hồ sơ (Hạng ${priority})`,
+                content:
+                  summary ||
+                  `Đã chạy phân loại nhanh tự động (${triageRes.degradedMode ? 'Pure-Code Fallback' : triageRes.modelUsed}).`,
+                actorName: 'Edge AI Triage',
+              });
             }
-          );
-          if (triageRes.ok && triageRes.data) {
-            const out = triageRes.data as unknown as Record<string, unknown>;
-            const priority = String(out.tier || 'B');
-            const summary = String(out.normalizedSummary || '').slice(0, 600);
-            await addCrmProjectEventD1(db, saved.project.id, {
-              category: 'tech_step',
-              title: `[AI-TRIAGE] Tự động phân loại hồ sơ (Hạng ${priority})`,
-              content:
-                summary ||
-                `Đã chạy phân loại nhanh tự động (${triageRes.degradedMode ? 'Pure-Code Fallback' : triageRes.modelUsed}).`,
-              actorName: 'Edge AI Triage',
-            });
+          } catch {
+            // Non-fatal background work
           }
-        } catch {
-          // Non-fatal background work
-        }
-      })();
+        })();
 
-      if (ctx?.waitUntil) {
-        ctx.waitUntil(triageWork);
-      } else {
-        void triageWork;
+        if (ctx?.waitUntil) {
+          ctx.waitUntil(triageWork);
+        } else {
+          void triageWork;
+        }
       }
 
-      scheduleLeadAlert(ctx, env, {
-        eventType: 'new_intake_submission',
-        brandName,
-        clientName: String(body?.fullName || brandName).trim().slice(0, 120),
-        requestCode,
-        industry: String(body?.industry || body?.websiteType || '').trim().slice(0, 100) || undefined,
-        contactChannel: String(body?.contactChannel || 'zalo').trim().slice(0, 40),
-        dealUrl: `${(env.APP_URL || url.origin).replace(/\/+$/, '')}/client/${encodeURIComponent(finalToken)}`,
-      });
+      // Only fire fallback lead alert when prepare-submission did NOT already score & alert this project
+      if (!existingByCode?.intent_tier && !isNoiseLead) {
+        scheduleLeadAlert(ctx, env, {
+          eventType: 'new_intake_submission',
+          brandName,
+          clientName: String(body?.fullName || brandName).trim().slice(0, 120),
+          requestCode,
+          industry: String(body?.industry || body?.websiteType || '').trim().slice(0, 100) || undefined,
+          contactChannel: String(body?.contactChannel || 'zalo').trim().slice(0, 40),
+          dealUrl: `${(env.APP_URL || url.origin).replace(/\/+$/, '')}/client/${encodeURIComponent(finalToken)}`,
+        });
+      }
 
       return jsonResponse(
         {

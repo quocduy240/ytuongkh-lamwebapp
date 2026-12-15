@@ -538,6 +538,12 @@ export interface DemoFeedbackRecord {
   source: 'firestore' | 'mock';
 }
 
+export type SubmittedIntentTier =
+  | 'P1_URGENT'
+  | 'P2_GENUINE'
+  | 'P3_EXPLORING'
+  | 'P4_NOISE_TEST';
+
 export interface SubmittedRecord {
   id: string;
   requestCode: string;
@@ -558,6 +564,11 @@ export interface SubmittedRecord {
   portalAccessToken?: string;
   intakeMode?: IntakeMode;
   lastStep?: FormStep;
+  intentScore?: number;
+  intentTier?: SubmittedIntentTier;
+  intentSummary?: string;
+  autoDemoUrl?: string;
+  dealRoomUrl?: string;
   workflowMeta?: SubmissionWorkflowMeta;
   studioPack?: StudioMasterPack;
 }

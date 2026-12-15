@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   FileText,
+  Globe,
   Loader2,
   MailCheck,
   MessageCircle,
@@ -94,6 +95,24 @@ export function ThankYouView({
   const [emailDeliveredLive, setEmailDeliveredLive] = useState<boolean>(false);
   const [copiedZaloMsg, setCopiedZaloMsg] = useState<boolean>(false);
   const [copiedTrackingLink, setCopiedTrackingLink] = useState<boolean>(false);
+  const [copiedAutoDemoLink, setCopiedAutoDemoLink] = useState<boolean>(false);
+
+  const liveCloudflareDemoUrl = useMemo(() => {
+    const raw = (record.autoDemoUrl || '').trim();
+    if (!raw) return '';
+    return raw;
+  }, [record.autoDemoUrl]);
+
+  const handleCopyAutoDemoUrl = async () => {
+    if (!liveCloudflareDemoUrl) return;
+    try {
+      await navigator.clipboard.writeText(liveCloudflareDemoUrl);
+      setCopiedAutoDemoLink(true);
+      window.setTimeout(() => setCopiedAutoDemoLink(false), 3000);
+    } catch {
+      // Ignore clipboard restriction
+    }
+  };
 
   const publicTrackingUrl = useMemo(() => {
     if (!record.portalAccessToken) return '';
@@ -274,6 +293,135 @@ export function ThankYouView({
           <span>{APP_DOMAIN}</span>
         </p>
       </div>
+
+      {/* Instant Live Cloudflare Auto-Demo Card (P1–P3 provisioned) or quiet static showcase (P4) */}
+      {liveCloudflareDemoUrl && record.intentTier !== 'P4_NOISE_TEST' ? (
+        <section
+          data-testid="instant-cloudflare-demo-card"
+          className="no-print overflow-hidden rounded-xl border border-[#C8102E]/25 bg-gradient-to-br from-[#FFF9F9] via-white to-[#F8FAFC] p-5 sm:p-6 shadow-sm"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#C8102E]">
+                <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {isEn
+                    ? 'INSTANT LIVE CLOUDFLARE EDGE DEMO'
+                    : 'BẢN DEMO SỐNG CLOUDFLARE EDGE ĐÃ SẴN SÀNG'}
+                </span>
+              </div>
+              <h3 className="font-display text-lg font-extrabold tracking-tight text-[#0B192C]">
+                {isEn
+                  ? `Live interactive demo created for ${formData.brandName || formData.fullName}`
+                  : `Bản Demo tương tác riêng cho ${formData.brandName || formData.fullName} đã khởi chạy!`}
+              </h3>
+              <p className="text-xs leading-relaxed text-slate-600 max-w-2xl">
+                {isEn
+                  ? 'Your live preview is already running on Cloudflare Edge so you can inspect the layout on mobile/desktop right away and share it with your team.'
+                  : 'Hệ thống đã tự động dựng sẵn bản Demo mang tên thương hiệu & cấu trúc ngành của bạn trên Cloudflare Edge. Bạn có thể bấm xem ngay trên điện thoại hoặc gửi link cho đồng đội góp ý.'}
+              </p>
+              <p
+                className="pt-0.5 truncate font-mono text-xs font-medium text-[#0B192C]"
+                title={liveCloudflareDemoUrl}
+              >
+                {liveCloudflareDemoUrl}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <a
+              href={liveCloudflareDemoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#A50D26] transition-colors whitespace-nowrap"
+            >
+              <span>{isEn ? 'Open Live Demo Now' : 'Mở xem Demo ngay'}</span>
+              <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </a>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyAutoDemoUrl()}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap"
+            >
+              {copiedAutoDemoLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                  <span>{isEn ? 'Demo Link Copied!' : 'Đã chép link Demo!'}</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{isEn ? 'Copy Link for Team' : 'Copy link gửi đồng đội'}</span>
+                </>
+              )}
+            </button>
+
+            {hasValidZalo && (
+              <a
+                href={zaloDirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  trackContactZaloClick('thank_you', lang);
+                  try {
+                    const msgWithDemo = `${zaloFastTrackText}\nLink Demo: ${liveCloudflareDemoUrl}`;
+                    void navigator.clipboard.writeText(msgWithDemo);
+                    setCopiedZaloMsg(true);
+                    window.setTimeout(() => setCopiedZaloMsg(false), 3200);
+                  } catch {
+                    void handleCopyZaloMessage();
+                  }
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0068FF] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0057D9] transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {isEn ? 'Send Code & Chat on Zalo' : 'Gửi mã & trao đổi qua Zalo'}
+                </span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </a>
+            )}
+
+            {record.dealRoomUrl && (
+              <a
+                href={record.dealRoomUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap"
+              >
+                <span>{isEn ? 'Open Proposal Room' : 'Xem phòng duyệt & báo giá'}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        </section>
+      ) : record.intentTier === 'P4_NOISE_TEST' ? (
+        <section className="no-print rounded-xl border border-slate-200 bg-[#FAFBFD] p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                {isEn ? 'INTERACTIVE SHOWCASE GALLERY' : 'THƯ VIỆN MẪU TƯƠNG TÁC THAM KHẢO'}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                {isEn
+                  ? 'While our team reviews your request, feel free to explore our ready-to-click showcase templates.'
+                  : 'Trong lúc chờ trao đổi thêm thông tin chi tiết, bạn có thể bấm trải nghiệm trước kho mẫu giao diện tương tác của Studio.'}
+              </p>
+            </div>
+            <a
+              href="/mau/minimal_modern"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>{isEn ? 'Browse Sample Demos' : 'Xem kho mẫu giao diện'}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </a>
+          </div>
+        </section>
+      ) : null}
 
       {/* Instant Personalized Demo Sketch Preview (Lazy-loaded, hidden silently on error) */}
       {sketchState && sketchState.status !== 'idle' && sketchState.status !== 'error' && (

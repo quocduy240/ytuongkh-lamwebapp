@@ -699,6 +699,16 @@ export function AdminProjectCrmTab({
                 {(
                   [
                     { id: 'all', vi: 'Tất cả', en: 'All' },
+                    {
+                      id: 'genuine_only',
+                      vi: `Khách thật P1+P2${typeof summary.genuineLeadCount === 'number' ? ` (${summary.genuineLeadCount})` : ''}`,
+                      en: `Genuine P1+P2${typeof summary.genuineLeadCount === 'number' ? ` (${summary.genuineLeadCount})` : ''}`,
+                    },
+                    {
+                      id: 'hide_noise',
+                      vi: `Ẩn rác P4${typeof summary.noiseLeadCount === 'number' && summary.noiseLeadCount > 0 ? ` (${summary.noiseLeadCount})` : ''}`,
+                      en: `Hide P4${typeof summary.noiseLeadCount === 'number' && summary.noiseLeadCount > 0 ? ` (${summary.noiseLeadCount})` : ''}`,
+                    },
                     { id: 'care_due', vi: 'Cần chăm sóc', en: 'Care Due' },
                     { id: 'open_revisions', vi: 'Có sửa mở', en: 'Open Rev' },
                     { id: 'unpaid', vi: 'Chưa tất toán', en: 'Unpaid' },
@@ -710,7 +720,9 @@ export function AdminProjectCrmTab({
                     onClick={() => setQuickFilter(qf.id)}
                     className={`rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
                       quickFilter === qf.id
-                        ? 'bg-[#0B192C] text-white'
+                        ? qf.id === 'genuine_only'
+                          ? 'bg-[#C8102E] text-white'
+                          : 'bg-[#0B192C] text-white'
                         : 'text-slate-600 hover:bg-white hover:text-[#0B192C]'
                     }`}
                   >
@@ -797,7 +809,29 @@ export function AdminProjectCrmTab({
                       {p.domainName ? ` · ${p.domainName}` : p.industry ? ` · ${p.industry}` : ''}
                     </p>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono tabular-nums">
+                      {p.intentTier && (
+                        <span
+                          title={p.intentSummary || ''}
+                          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            p.intentTier === 'P1_URGENT'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : p.intentTier === 'P2_GENUINE'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : p.intentTier === 'P4_NOISE_TEST'
+                                  ? 'bg-slate-100 text-slate-500 border border-slate-200'
+                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          }`}
+                        >
+                          {p.intentTier === 'P1_URGENT'
+                            ? `P1 · ${p.intentScore ?? 85}đ`
+                            : p.intentTier === 'P2_GENUINE'
+                              ? `P2 · ${p.intentScore ?? 65}đ`
+                              : p.intentTier === 'P4_NOISE_TEST'
+                                ? `P4 · Noise`
+                                : `P3 · ${p.intentScore ?? 45}đ`}
+                        </span>
+                      )}
                       {p.openRevisionsCount > 0 && (
                         <span className="font-semibold text-amber-700">
                           {p.openRevisionsCount} {isEn ? 'open rev' : 'sửa mở'}
@@ -873,6 +907,28 @@ export function AdminProjectCrmTab({
                       {activeProject.priority === 'vip' && (
                         <span className="font-bold text-[#C8102E]">· VIP</span>
                       )}
+                      {activeProject.intentTier && (
+                        <span
+                          title={activeProject.intentSummary || ''}
+                          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            activeProject.intentTier === 'P1_URGENT'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : activeProject.intentTier === 'P2_GENUINE'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : activeProject.intentTier === 'P4_NOISE_TEST'
+                                  ? 'bg-slate-100 text-slate-500 border border-slate-200'
+                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          }`}
+                        >
+                          {activeProject.intentTier === 'P1_URGENT'
+                            ? `P1 VIP · ${activeProject.intentScore ?? 85}đ`
+                            : activeProject.intentTier === 'P2_GENUINE'
+                              ? `P2 Khách thật · ${activeProject.intentScore ?? 65}đ`
+                              : activeProject.intentTier === 'P4_NOISE_TEST'
+                                ? `P4 Nhiễu/Test (${activeProject.intentScore ?? 15}đ)`
+                                : `P3 Tham khảo · ${activeProject.intentScore ?? 45}đ`}
+                        </span>
+                      )}
                     </div>
                     <h3 className="mt-1 font-display text-xl font-extrabold text-[#0B192C] truncate">
                       {activeProject.brandName}
@@ -882,6 +938,12 @@ export function AdminProjectCrmTab({
                       {activeProject.industry ? ` · ${activeProject.industry}` : ''}
                       {activeProject.ownerName ? ` · Phụ trách: ${activeProject.ownerName}` : ''}
                     </p>
+                    {activeProject.intentSummary && (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {isEn ? 'Behavior signal: ' : 'Tín hiệu hành vi: '}
+                        <span className="text-slate-700">{activeProject.intentSummary}</span>
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">

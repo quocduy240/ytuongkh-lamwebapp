@@ -22,7 +22,10 @@ import {
   X,
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
-import { notifyClientDemoActionAtEdge } from '../../services/edgeApiService';
+import {
+  fetchCustomDemoFromEdge,
+  notifyClientDemoActionAtEdge,
+} from '../../services/edgeApiService';
 import {
   createDemoFeedbackInFirestore,
   getDemoSiteByIdFromFirestore,
@@ -87,8 +90,16 @@ export function ClientCustomDemoPage({ demoId, onExitToPortal }: ClientCustomDem
       setLoading(false);
     }
 
-    const loadFromDb = async () => {
+    const loadFromEdgeOrDb = async () => {
       try {
+        // 1. Cloudflare Edge KV -> D1 first (zero Firestore dependency for public visitors)
+        const edgeSite = await fetchCustomDemoFromEdge(demoId);
+        if (!active) return;
+        if (edgeSite) {
+          setSite(edgeSite);
+          return;
+        }
+        // 2. Fallback to Firestore only when Edge cache/D1 has no matching record
         const remote = await getDemoSiteByIdFromFirestore(demoId);
         if (!active) return;
         if (remote) {
@@ -99,7 +110,7 @@ export function ClientCustomDemoPage({ demoId, onExitToPortal }: ClientCustomDem
       }
     };
 
-    void loadFromDb();
+    void loadFromEdgeOrDb();
     return () => {
       active = false;
     };

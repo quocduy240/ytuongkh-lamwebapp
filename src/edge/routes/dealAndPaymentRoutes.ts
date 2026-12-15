@@ -67,6 +67,17 @@ import {
   verifyFirebaseAdminBearer,
   verifyTurnstileToken,
 } from '../security.ts';
+import type { FormBehaviorTelemetry } from '../../utils/formBehaviorTracker.ts';
+import {
+  evaluateLeadIntent,
+  type LeadIntentAssessment,
+} from '../leadIntentScorer.ts';
+import {
+  provisionInstantCloudflareDemo,
+  scheduleAutoDemoBackgroundEscalation,
+  type AutoDemoIntakeBrief,
+  type InstantAutoDemoResult,
+} from '../autoDemoPipeline.ts';
 
 export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promise<Response | null> {
   const { request, url, pathname, method, env, ctx, corsHeaders, clientIp, projectId } = c;
@@ -89,12 +100,15 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
       enableTurnstile?: boolean;
       turnstileToken?: string;
       cooldownHours?: number;
+      behaviorTelemetry?: Partial<FormBehaviorTelemetry>;
       intakeBrief?: {
         requestCode?: string;
         fullName?: string;
         brandName?: string;
         industry?: string;
         websiteType?: string;
+        preferredStyle?: string;
+        timeline?: string;
         contactChannel?: string;
         packageScope?: string;
         contractValueVnd?: number;
@@ -182,31 +196,89 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
       }
     }
 
-    // Automatically persist verified client brief into D1 Project CRM 360° (graceful non-blocking fallback)
+    // Pure-code (< 5ms) Lead Intent Scoring + Instant Cloudflare Auto-Demo Pipeline
     let crmSynced = false;
     let crmProjectId: string | undefined;
+    let intentAssessment: LeadIntentAssessment | undefined;
+    let autoDemo: InstantAutoDemoResult | undefined;
+
     const brief = body.intakeBrief;
     if (brief && typeof brief === 'object' && brief.requestCode && (brief.fullName || brief.brandName)) {
+      const cleanCode = String(brief.requestCode).trim().slice(0, 48);
+      const cleanClient = String(brief.fullName || '').trim().slice(0, 120);
+      const cleanBrand = String(brief.brandName || cleanClient).trim().slice(0, 140);
+      const cleanIndustry = String(brief.industry || '').trim().slice(0, 120);
+      const cleanChannel = String(brief.contactChannel || 'zalo').trim().slice(0, 32);
+      const cleanDomain = String(brief.existingDomain || '').trim().slice(0, 180);
+      const cleanScope = String(brief.packageScope || '').trim().slice(0, 160);
+      const cleanSummary = String(brief.clientVisionSummary || '').trim().slice(0, 2000);
+      const cleanWebsiteType = String(brief.websiteType || '').trim().slice(0, 48);
+      const cleanPreferredStyle = String(brief.preferredStyle || '').trim().slice(0, 48);
+      const cleanTimeline = String(brief.timeline || '').trim().slice(0, 64);
+      const estValue =
+        typeof brief.contractValueVnd === 'number' &&
+        Number.isFinite(brief.contractValueVnd) &&
+        brief.contractValueVnd >= 0
+          ? Math.min(5_000_000_000, Math.round(brief.contractValueVnd))
+          : 0;
+
+      // Step A: Pure-code deterministic intent scoring (< 5ms, 0 LLM tokens)
+      intentAssessment = evaluateLeadIntent({
+        fullName: cleanClient,
+        brandName: cleanBrand,
+        phoneZalo: phone,
+        email,
+        industry: cleanIndustry,
+        websiteType: cleanWebsiteType,
+        clientVisionSummary: cleanSummary,
+        existingDomain: cleanDomain,
+        packageScope: cleanScope,
+        timeline: cleanTimeline,
+        elapsedSeconds: body.elapsedSeconds,
+        behaviorTelemetry: body.behaviorTelemetry,
+      });
+
+      const autoDemoBrief: AutoDemoIntakeBrief = {
+        requestCode: cleanCode,
+        fullName: cleanClient || cleanBrand,
+        brandName: cleanBrand,
+        industry: cleanIndustry,
+        websiteType: cleanWebsiteType,
+        preferredStyle: cleanPreferredStyle,
+        contactChannel: cleanChannel,
+        packageScope: cleanScope,
+        contractValueVnd: estValue,
+        clientVisionSummary: cleanSummary,
+        existingDomain: cleanDomain,
+        email,
+        phoneZalo: phone,
+      };
+
+      // Step B: Speed 1 (< 1.5s) — Instant Cloudflare KV + D1 Auto-Demo (skipped for P4_NOISE_TEST)
+      try {
+        autoDemo = await provisionInstantCloudflareDemo({
+          env,
+          brief: autoDemoBrief,
+          intent: intentAssessment,
+          origin: url.origin,
+        });
+      } catch {
+        autoDemo = undefined;
+      }
+
+      // Step C: Persist verified client brief + Intent Score + Auto-Demo URL into D1 Project CRM 360°
       const { db } = resolveCoreD1(env);
       if (db) {
         try {
-          const cleanCode = String(brief.requestCode).trim().slice(0, 48);
-          const cleanClient = String(brief.fullName || '').trim().slice(0, 120);
-          const cleanBrand = String(brief.brandName || cleanClient).trim().slice(0, 140);
-          const cleanIndustry = String(brief.industry || '').trim().slice(0, 120);
-          const cleanChannel = String(brief.contactChannel || 'zalo').trim().slice(0, 32);
-          const cleanDomain = String(brief.existingDomain || '').trim().slice(0, 180);
-          const cleanScope = String(brief.packageScope || '').trim().slice(0, 160);
-          const cleanSummary = String(brief.clientVisionSummary || '').trim().slice(0, 2000);
-          const estValue =
-            typeof brief.contractValueVnd === 'number' &&
-            Number.isFinite(brief.contractValueVnd) &&
-            brief.contractValueVnd >= 0
-              ? Math.min(5_000_000_000, Math.round(brief.contractValueVnd))
-              : 0;
+          const crmTags: string[] = [];
+          if (intentAssessment.tier === 'P1_URGENT') crmTags.push('vip-intent', 'auto-demo');
+          else if (intentAssessment.tier === 'P2_GENUINE') crmTags.push('khach-that', 'auto-demo');
+          else if (intentAssessment.tier === 'P3_EXPLORING') crmTags.push('tham-khao', 'auto-demo');
+          else crmTags.push('noise');
 
           const crmPayload: ProjectCrmUpsertPayload = {
             requestCode: cleanCode,
+            dealToken: autoDemo?.dealToken || '',
             clientName: cleanClient || cleanBrand,
             brandName: cleanBrand,
             industry: cleanIndustry,
@@ -214,12 +286,26 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
             email: email.slice(0, 140),
             contactChannel: cleanChannel,
             leadSource: 'website_intake_form',
-            stage: 'intake',
+            priority: intentAssessment.crmPriority,
+            tags: crmTags,
+            stage: autoDemo?.provisioned ? 'demo' : 'intake',
+            demoUrl: autoDemo?.provisioned ? autoDemo.demoUrl : '',
+            autoDemoUrl: autoDemo?.provisioned ? autoDemo.demoUrl : '',
+            dealRoomUrl: autoDemo?.dealRoomUrl || '',
             domainName: cleanDomain,
             packageScope: cleanScope,
             contractValueVnd: estValue,
             clientVisionSummary: cleanSummary,
-            nextAction: 'Liên hệ khách qua ' + cleanChannel + ' & gửi bản Demo phác thảo',
+            intentScore: intentAssessment.score,
+            intentTier: intentAssessment.tier,
+            intentFlags: intentAssessment.flags,
+            intentSummary: intentAssessment.summaryReasonVi,
+            nextAction:
+              intentAssessment.tier === 'P4_NOISE_TEST'
+                ? 'Hồ sơ nghi điền thử/nhiễu (P4) — chỉ kiểm tra lại nếu khách chủ động nhắn Zalo'
+                : autoDemo?.provisioned
+                  ? `Liên hệ khách qua ${cleanChannel} — Bản Demo sống đã khởi tạo (${intentAssessment.tier} · ${intentAssessment.score}đ)`
+                  : 'Liên hệ khách qua ' + cleanChannel + ' & gửi bản Demo phác thảo',
           };
 
           const saved = await upsertCrmProjectD1(db, crmPayload);
@@ -229,10 +315,14 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
           if (saved.created) {
             await addCrmProjectEventD1(db, saved.project.id, {
               category: 'client_idea',
-              title: `Khách gửi phiếu ý tưởng mới (${cleanCode})`,
+              title: `Khách gửi phiếu ý tưởng mới (${cleanCode}) · ${intentAssessment.tier} (${intentAssessment.score}đ)`,
               content:
-                cleanSummary ||
-                `Thương hiệu ${cleanBrand}${cleanIndustry ? ` · Ngành ${cleanIndustry}` : ''}${cleanScope ? ` · Dự kiến ${cleanScope}` : ''}.`,
+                [
+                  cleanSummary ||
+                    `Thương hiệu ${cleanBrand}${cleanIndustry ? ` · Ngành ${cleanIndustry}` : ''}${cleanScope ? ` · Dự kiến ${cleanScope}` : ''}.`,
+                  `Phân loại hành vi: ${intentAssessment.summaryReasonVi}`,
+                  autoDemo?.provisioned ? `Auto-Demo Cloudflare: ${autoDemo.demoUrl}` : 'Không cấp phát Auto-Demo (P4 Noise)',
+                ].join('\n'),
               actorName: cleanClient || 'Khách hàng',
             });
           }
@@ -241,7 +331,29 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
           crmSynced = false;
         }
       }
+
+      // Step D: Speed 2 (Non-blocking ctx.waitUntil) — P1/P2 Alert, P1 AI Enrichment & Optional Email
+      if (autoDemo) {
+        scheduleAutoDemoBackgroundEscalation({
+          ctx,
+          env,
+          brief: autoDemoBrief,
+          intent: intentAssessment,
+          demoResult: autoDemo,
+          crmProjectId,
+        });
+      }
     }
+
+    const intentPayload = intentAssessment
+      ? {
+          score: intentAssessment.score,
+          tier: intentAssessment.tier,
+          crmPriority: intentAssessment.crmPriority,
+          summaryReasonVi: intentAssessment.summaryReasonVi,
+          flags: intentAssessment.flags,
+        }
+      : undefined;
 
     if (!body.enablePiiEncryption) {
       if (!isVerifiedAdmin && rawCooldownHours > 0) {
@@ -256,6 +368,8 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
           encryptedPii: {},
           crmSynced,
           ...(crmProjectId ? { crmProjectId } : {}),
+          ...(intentPayload ? { intentAssessment: intentPayload } : {}),
+          ...(autoDemo ? { autoDemo } : {}),
         },
         200,
         corsHeaders
@@ -283,6 +397,8 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
         },
         crmSynced,
         ...(crmProjectId ? { crmProjectId } : {}),
+        ...(intentPayload ? { intentAssessment: intentPayload } : {}),
+        ...(autoDemo ? { autoDemo } : {}),
       },
       200,
       corsHeaders

@@ -157,6 +157,10 @@ import type {
   PublicSeoConfig,
   SeasonalThemeConfig,
 } from '../../types/ideaForm.ts';
+import {
+  CUSTOM_DEMO_ID_REGEX,
+  loadCustomDemoFromEdge,
+} from '../autoDemoPipeline.ts';
 
 export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<Response | null> {
   const { request, url, pathname, method, env, ctx, corsHeaders, clientIp, projectId } = c;
@@ -1231,14 +1235,18 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
 
     const saved = await upsertSubmissionD1(db, body.record);
     const rec = body.record as Record<string, unknown>;
-    scheduleLeadAlert(ctx, env, {
-      eventType: 'new_intake_submission',
-      brandName: String(rec.brandName || rec.businessName || rec.fullName || 'Khách hàng mới').slice(0, 140),
-      clientName: String(rec.fullName || rec.contactName || '').slice(0, 120) || undefined,
-      requestCode: String(rec.requestCode || saved.id || '').slice(0, 64) || undefined,
-      industry: String(rec.industry || rec.websiteType || '').slice(0, 100) || undefined,
-      contactChannel: String(rec.contactChannel || 'zalo').slice(0, 40),
-    });
+    const existingIntentTier = typeof rec.intentTier === 'string' ? rec.intentTier : '';
+    // Skip duplicate or P3/P4 alerts if prepare-submission already ran intent classification
+    if (!existingIntentTier) {
+      scheduleLeadAlert(ctx, env, {
+        eventType: 'new_intake_submission',
+        brandName: String(rec.brandName || rec.businessName || rec.fullName || 'Khách hàng mới').slice(0, 140),
+        clientName: String(rec.fullName || rec.contactName || '').slice(0, 120) || undefined,
+        requestCode: String(rec.requestCode || saved.id || '').slice(0, 64) || undefined,
+        industry: String(rec.industry || rec.websiteType || '').slice(0, 100) || undefined,
+        contactChannel: String(rec.contactChannel || 'zalo').slice(0, 40),
+      });
+    }
     return jsonResponse({ ok: true, dbMode: mode, record: saved }, 201, corsHeaders);
   }
 
@@ -2909,6 +2917,41 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
       ...corsHeaders,
       'Cache-Control': 'no-store',
     });
+  }
+
+  // ROUTE 83: GET /api/demo/custom/:demoId — Public Cloudflare Edge Instant Demo Loader (KV -> Mem -> D1, zero Firestore)
+  const customDemoMatch = pathname.match(/^\/api\/demo\/custom\/([a-zA-Z0-9_-]{6,64})$/);
+  if (customDemoMatch && method === 'GET') {
+    const rawDemoId = decodeURIComponent(customDemoMatch[1]).trim().toLowerCase();
+    if (!CUSTOM_DEMO_ID_REGEX.test(rawDemoId)) {
+      return jsonResponse({ ok: false, error: 'Invalid demoId format.' }, 400, corsHeaders);
+    }
+
+    const demo = await loadCustomDemoFromEdge(env, rawDemoId);
+    if (!demo) {
+      return jsonResponse(
+        { ok: false, error: 'Bản Demo chưa tồn tại hoặc đã hết hạn.' },
+        404,
+        {
+          ...corsHeaders,
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+        }
+      );
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        demo,
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+        'X-Robots-Tag': 'noindex, nofollow',
+      }
+    );
   }
 
   return null;

@@ -7,6 +7,7 @@ import {
   CompletedWebProject,
   CustomDemoBlueprint,
   DemoFeedbackActionType,
+  DemoSiteRecord,
   DomainAdvancedFeature,
   EdgeRuntimeStatus,
   EmailProviderMode,
@@ -19,7 +20,9 @@ import {
   SeasonalThemeConfig,
   SeasonId,
   StudioMasterPack,
+  SubmittedIntentTier,
 } from '../types/ideaForm';
+import type { FormBehaviorTelemetry } from '../utils/formBehaviorTracker';
 import type { AgentSelfTestCaseResult } from './agent/agentClient';
 import type { AiUsageTelemetrySummary } from './agent/guardrails';
 import type {
@@ -86,6 +89,26 @@ export async function fetchEdgeHealth(): Promise<EdgeRuntimeStatus> {
   }
 }
 
+export interface EdgeIntentSummary {
+  score: number;
+  tier: SubmittedIntentTier;
+  crmPriority: 'vip' | 'high' | 'standard';
+  summaryReasonVi: string;
+  flags: string[];
+}
+
+export interface EdgeAutoDemoSummary {
+  provisioned: boolean;
+  mode: 'live_cloudflare' | 'static_fallback';
+  demoId?: string;
+  demoUrl: string;
+  demoPath: string;
+  dealToken?: string;
+  dealRoomUrl?: string;
+  industrySlug?: string;
+  themeId?: string;
+}
+
 export interface PrepareSubmissionEdgeResponse {
   verified: boolean;
   piiEncrypted: boolean;
@@ -94,6 +117,8 @@ export interface PrepareSubmissionEdgeResponse {
   encryptedPii: EncryptedPiiEnvelope;
   crmSynced?: boolean;
   crmProjectId?: string;
+  intentAssessment?: EdgeIntentSummary;
+  autoDemo?: EdgeAutoDemoSummary;
 }
 
 export async function prepareSubmissionAtEdge(payload: {
@@ -107,12 +132,15 @@ export async function prepareSubmissionAtEdge(payload: {
   enableTurnstile: boolean;
   turnstileToken: string;
   cooldownHours?: number;
+  behaviorTelemetry?: Partial<FormBehaviorTelemetry>;
   intakeBrief?: {
     requestCode: string;
     fullName: string;
     brandName: string;
     industry: string;
     websiteType: string;
+    preferredStyle?: string;
+    timeline?: string;
     contactChannel: string;
     packageScope: string;
     contractValueVnd?: number;
@@ -158,7 +186,31 @@ export async function prepareSubmissionAtEdge(payload: {
     encryptedPii: data.encryptedPii || {},
     crmSynced: Boolean(data.crmSynced),
     crmProjectId: data.crmProjectId,
+    intentAssessment: data.intentAssessment,
+    autoDemo: data.autoDemo,
   };
+}
+
+export async function fetchCustomDemoFromEdge(demoId: string): Promise<DemoSiteRecord | null> {
+  const cleanId = demoId.trim().toLowerCase();
+  if (!cleanId) return null;
+  try {
+    const resp = await fetch(`/api/demo/custom/${encodeURIComponent(cleanId)}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as {
+      ok?: boolean;
+      demo?: { siteRecord?: DemoSiteRecord };
+    };
+    if (data.ok && data.demo?.siteRecord) {
+      return data.demo.siteRecord;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export async function decryptSubmissionPiiBatch(

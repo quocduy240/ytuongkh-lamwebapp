@@ -13,6 +13,7 @@ import type {
   ProjectEventCategory,
   ProjectEventCreatePayload,
   ProjectEventPatchPayload,
+  ProjectIntentTier,
   ProjectLifecycleStage,
   ProjectPaymentStatus,
   ProjectPriority,
@@ -23,6 +24,14 @@ import type {
 import type { D1DatabaseLike } from './cloudflareDb.ts';
 
 const INITIALIZED_CRM_DBS = new WeakSet<D1DatabaseLike>();
+const CRM_HAS_INTENT_COLS = new WeakSet<D1DatabaseLike>();
+
+const VALID_INTENT_TIERS = new Set<ProjectIntentTier>([
+  'P1_URGENT',
+  'P2_GENUINE',
+  'P3_EXPLORING',
+  'P4_NOISE_TEST',
+]);
 
 const VALID_STAGES = new Set<ProjectLifecycleStage>([
   'intake',
@@ -107,6 +116,11 @@ const CRM_SCHEMA_STATEMENTS: string[] = [
     next_care_date TEXT NOT NULL DEFAULT '',
     client_vision_summary TEXT NOT NULL DEFAULT '',
     admin_private_notes TEXT NOT NULL DEFAULT '',
+    intent_score INTEGER NOT NULL DEFAULT 50,
+    intent_tier TEXT NOT NULL DEFAULT 'P3_EXPLORING',
+    intent_flags_json TEXT NOT NULL DEFAULT '[]',
+    intent_summary TEXT NOT NULL DEFAULT '',
+    auto_demo_url TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
@@ -142,6 +156,37 @@ function sanitizeStage(val: unknown, fallback: ProjectLifecycleStage = 'intake')
 function sanitizePriority(val: unknown, fallback: ProjectPriority = 'standard'): ProjectPriority {
   const s = String(val || '').trim() as ProjectPriority;
   return VALID_PRIORITIES.has(s) ? s : fallback;
+}
+
+function sanitizeIntentTier(val: unknown): ProjectIntentTier | undefined {
+  const s = String(val || '').trim() as ProjectIntentTier;
+  return VALID_INTENT_TIERS.has(s) ? s : undefined;
+}
+
+function sanitizeIntentScore(val: unknown, fallback = 50): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+function parseIntentFlags(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return Array.from(
+      new Set(
+        raw
+          .map((item) => String(item || '').trim().slice(0, 64))
+          .filter(Boolean)
+          .slice(0, 20)
+      )
+    );
+  }
+  try {
+    const parsed = JSON.parse(String(raw || '[]'));
+    if (Array.isArray(parsed)) return parseIntentFlags(parsed);
+  } catch {
+    // ignore malformed flags JSON
+  }
+  return [];
 }
 
 function sanitizeDomainStatus(
@@ -317,6 +362,11 @@ function mapProjectRow(
     nextCareDate: String(r.next_care_date || ''),
     clientVisionSummary: String(r.client_vision_summary || ''),
     adminPrivateNotes: String(r.admin_private_notes || ''),
+    intentScore: r.intent_score !== undefined && r.intent_score !== null ? sanitizeIntentScore(r.intent_score, 50) : 50,
+    intentTier: sanitizeIntentTier(r.intent_tier),
+    intentFlags: parseIntentFlags(r.intent_flags_json),
+    intentSummary: String(r.intent_summary || ''),
+    autoDemoUrl: String(r.auto_demo_url || ''),
     openRevisionsCount: rollups?.openRevisionsCount ?? 0,
     pinnedCount: rollups?.pinnedCount ?? 0,
     totalEventsCount: rollups?.totalEventsCount ?? 0,
@@ -327,10 +377,42 @@ function mapProjectRow(
   };
 }
 
+const CRM_INTENT_ALTER_STATEMENTS: string[] = [
+  `ALTER TABLE crm_projects ADD COLUMN intent_score INTEGER NOT NULL DEFAULT 50`,
+  `ALTER TABLE crm_projects ADD COLUMN intent_tier TEXT NOT NULL DEFAULT 'P3_EXPLORING'`,
+  `ALTER TABLE crm_projects ADD COLUMN intent_flags_json TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE crm_projects ADD COLUMN intent_summary TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE crm_projects ADD COLUMN auto_demo_url TEXT NOT NULL DEFAULT ''`,
+];
+
 export async function ensureProjectCrmSchema(db: D1DatabaseLike): Promise<void> {
   if (INITIALIZED_CRM_DBS.has(db)) return;
   for (const stmt of CRM_SCHEMA_STATEMENTS) {
     await db.prepare(stmt).run();
+  }
+
+  let intentColsReady = true;
+  for (const alterStmt of CRM_INTENT_ALTER_STATEMENTS) {
+    try {
+      await db.prepare(alterStmt).run();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      if (!msg.includes('duplicate column')) {
+        intentColsReady = false;
+      }
+    }
+  }
+  if (intentColsReady) {
+    try {
+      await db
+        .prepare(
+          `CREATE INDEX IF NOT EXISTS idx_crm_projects_intent_priority ON crm_projects (intent_tier, intent_score DESC, updated_at DESC)`
+        )
+        .run();
+      CRM_HAS_INTENT_COLS.add(db);
+    } catch {
+      // Non-fatal index creation failure
+    }
   }
 
   // Seed 2 rich sample web projects if table is empty so Admin can test timeline & search immediately
@@ -697,10 +779,17 @@ export async function listCrmProjectsD1(
   await ensureProjectCrmSchema(db);
   const today = todayYmd();
 
-  // Fetch all projects first to compute accurate global summary counts (typically < 500 projects)
-  const allRowsRes = await db
-    .prepare(`SELECT * FROM crm_projects ORDER BY updated_at DESC LIMIT 300`)
-    .all<Record<string, unknown>>();
+  // Fetch all projects prioritized by Intent Score DESC, updated_at DESC (with backward-compatible fallback)
+  let allRowsRes: { results: Record<string, unknown>[] };
+  try {
+    allRowsRes = await db
+      .prepare(`SELECT * FROM crm_projects ORDER BY intent_score DESC, updated_at DESC LIMIT 300`)
+      .all<Record<string, unknown>>();
+  } catch {
+    allRowsRes = await db
+      .prepare(`SELECT * FROM crm_projects ORDER BY updated_at DESC LIMIT 300`)
+      .all<Record<string, unknown>>();
+  }
 
   const allIds = allRowsRes.results.map((r) => String(r.id || ''));
   const rollups = await computeProjectRollups(db, allIds);
@@ -722,6 +811,8 @@ export async function listCrmProjectsD1(
   let unpaidBalanceCount = 0;
   let totalContractVnd = 0;
   let totalPaidVnd = 0;
+  let genuineLeadCount = 0;
+  let noiseLeadCount = 0;
 
   for (const p of allProjects) {
     byStage[p.stage] += 1;
@@ -732,6 +823,11 @@ export async function listCrmProjectsD1(
     }
     totalContractVnd += p.contractValueVnd;
     totalPaidVnd += p.paidAmountVnd;
+    if (p.intentTier === 'P1_URGENT' || p.intentTier === 'P2_GENUINE') {
+      genuineLeadCount += 1;
+    } else if (p.intentTier === 'P4_NOISE_TEST') {
+      noiseLeadCount += 1;
+    }
   }
 
   // Apply search across BOTH project fields AND timeline event content
@@ -765,6 +861,16 @@ export async function listCrmProjectsD1(
     ) {
       return false;
     }
+    if (
+      quickFilter === 'genuine_only' &&
+      p.intentTier !== 'P1_URGENT' &&
+      p.intentTier !== 'P2_GENUINE'
+    ) {
+      return false;
+    }
+    if (quickFilter === 'hide_noise' && p.intentTier === 'P4_NOISE_TEST') {
+      return false;
+    }
     if (!q) return true;
     const haystack = [
       p.projectCode,
@@ -776,11 +882,13 @@ export async function listCrmProjectsD1(
       p.email,
       p.domainName,
       p.demoUrl,
+      p.autoDemoUrl,
       p.liveUrl,
       p.packageScope,
       p.nextAction,
       p.clientVisionSummary,
       p.adminPrivateNotes,
+      p.intentSummary,
       p.tags.join(' '),
     ]
       .join(' ')
@@ -798,6 +906,8 @@ export async function listCrmProjectsD1(
       unpaidBalanceCount,
       totalContractVnd,
       totalPaidVnd,
+      genuineLeadCount,
+      noiseLeadCount,
     },
   };
 }
@@ -970,103 +1080,246 @@ export async function upsertCrmProjectD1(
     adminPrivateNotes: (input.adminPrivateNotes ?? String(existingRow?.admin_private_notes || ''))
       .trim()
       .slice(0, 2000),
+    intentScore:
+      input.intentScore !== undefined
+        ? sanitizeIntentScore(input.intentScore, 50)
+        : existingRow?.intent_score !== undefined && existingRow?.intent_score !== null
+          ? sanitizeIntentScore(existingRow.intent_score, 50)
+          : 50,
+    intentTier:
+      sanitizeIntentTier(input.intentTier) ||
+      sanitizeIntentTier(existingRow?.intent_tier) ||
+      'P3_EXPLORING',
+    intentFlagsJson: JSON.stringify(
+      input.intentFlags !== undefined
+        ? parseIntentFlags(input.intentFlags)
+        : parseIntentFlags(existingRow?.intent_flags_json)
+    ),
+    intentSummary: (input.intentSummary ?? String(existingRow?.intent_summary || ''))
+      .trim()
+      .slice(0, 240),
+    autoDemoUrl: sanitizeUrlInput(input.autoDemoUrl ?? existingRow?.auto_demo_url ?? ''),
     createdAt: existingRow ? String(existingRow.created_at) : now,
     updatedAt: now,
   };
 
-  await db
-    .prepare(
-      `INSERT INTO crm_projects (
-        id, project_code, submission_id, request_code, deal_token,
-        client_name, brand_name, industry, phone_zalo, email, contact_channel,
-        lead_source, priority, owner_name, tags_json, stage,
-        demo_url, live_url, repo_url, cloudflare_url, deal_room_url, drive_assets_url,
-        domain_name, domain_status, infra_provider, renewal_date, current_version, tech_stack_summary,
-        package_scope, contract_value_vnd, paid_amount_vnd, payment_status, closed_date, target_launch_date,
-        next_action, next_care_date, client_vision_summary, admin_private_notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        submission_id = excluded.submission_id,
-        request_code = excluded.request_code,
-        deal_token = excluded.deal_token,
-        client_name = excluded.client_name,
-        brand_name = excluded.brand_name,
-        industry = excluded.industry,
-        phone_zalo = excluded.phone_zalo,
-        email = excluded.email,
-        contact_channel = excluded.contact_channel,
-        lead_source = excluded.lead_source,
-        priority = excluded.priority,
-        owner_name = excluded.owner_name,
-        tags_json = excluded.tags_json,
-        stage = excluded.stage,
-        demo_url = excluded.demo_url,
-        live_url = excluded.live_url,
-        repo_url = excluded.repo_url,
-        cloudflare_url = excluded.cloudflare_url,
-        deal_room_url = excluded.deal_room_url,
-        drive_assets_url = excluded.drive_assets_url,
-        domain_name = excluded.domain_name,
-        domain_status = excluded.domain_status,
-        infra_provider = excluded.infra_provider,
-        renewal_date = excluded.renewal_date,
-        current_version = excluded.current_version,
-        tech_stack_summary = excluded.tech_stack_summary,
-        package_scope = excluded.package_scope,
-        contract_value_vnd = excluded.contract_value_vnd,
-        paid_amount_vnd = excluded.paid_amount_vnd,
-        payment_status = excluded.payment_status,
-        closed_date = excluded.closed_date,
-        target_launch_date = excluded.target_launch_date,
-        next_action = excluded.next_action,
-        next_care_date = excluded.next_care_date,
-        client_vision_summary = excluded.client_vision_summary,
-        admin_private_notes = excluded.admin_private_notes,
-        updated_at = excluded.updated_at`
-    )
-    .bind(
-      recordData.id,
-      recordData.projectCode,
-      recordData.submissionId,
-      recordData.requestCode,
-      recordData.dealToken,
-      recordData.clientName,
-      recordData.brandName,
-      recordData.industry,
-      recordData.phoneZalo,
-      recordData.email,
-      recordData.contactChannel,
-      recordData.leadSource,
-      recordData.priority,
-      recordData.ownerName,
-      recordData.tagsJson,
-      recordData.stage,
-      recordData.demoUrl,
-      recordData.liveUrl,
-      recordData.repoUrl,
-      recordData.cloudflareUrl,
-      recordData.dealRoomUrl,
-      recordData.driveAssetsUrl,
-      recordData.domainName,
-      recordData.domainStatus,
-      recordData.infraProvider,
-      recordData.renewalDate,
-      recordData.currentVersion,
-      recordData.techStackSummary,
-      recordData.packageScope,
-      recordData.contractValueVnd,
-      recordData.paidAmountVnd,
-      recordData.paymentStatus,
-      recordData.closedDate,
-      recordData.targetLaunchDate,
-      recordData.nextAction,
-      recordData.nextCareDate,
-      recordData.clientVisionSummary,
-      recordData.adminPrivateNotes,
-      recordData.createdAt,
-      recordData.updatedAt
-    )
-    .run();
+  const runFullUpsert = async () => {
+    await db
+      .prepare(
+        `INSERT INTO crm_projects (
+          id, project_code, submission_id, request_code, deal_token,
+          client_name, brand_name, industry, phone_zalo, email, contact_channel,
+          lead_source, priority, owner_name, tags_json, stage,
+          demo_url, live_url, repo_url, cloudflare_url, deal_room_url, drive_assets_url,
+          domain_name, domain_status, infra_provider, renewal_date, current_version, tech_stack_summary,
+          package_scope, contract_value_vnd, paid_amount_vnd, payment_status, closed_date, target_launch_date,
+          next_action, next_care_date, client_vision_summary, admin_private_notes,
+          intent_score, intent_tier, intent_flags_json, intent_summary, auto_demo_url,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          submission_id = excluded.submission_id,
+          request_code = excluded.request_code,
+          deal_token = excluded.deal_token,
+          client_name = excluded.client_name,
+          brand_name = excluded.brand_name,
+          industry = excluded.industry,
+          phone_zalo = excluded.phone_zalo,
+          email = excluded.email,
+          contact_channel = excluded.contact_channel,
+          lead_source = excluded.lead_source,
+          priority = excluded.priority,
+          owner_name = excluded.owner_name,
+          tags_json = excluded.tags_json,
+          stage = excluded.stage,
+          demo_url = excluded.demo_url,
+          live_url = excluded.live_url,
+          repo_url = excluded.repo_url,
+          cloudflare_url = excluded.cloudflare_url,
+          deal_room_url = excluded.deal_room_url,
+          drive_assets_url = excluded.drive_assets_url,
+          domain_name = excluded.domain_name,
+          domain_status = excluded.domain_status,
+          infra_provider = excluded.infra_provider,
+          renewal_date = excluded.renewal_date,
+          current_version = excluded.current_version,
+          tech_stack_summary = excluded.tech_stack_summary,
+          package_scope = excluded.package_scope,
+          contract_value_vnd = excluded.contract_value_vnd,
+          paid_amount_vnd = excluded.paid_amount_vnd,
+          payment_status = excluded.payment_status,
+          closed_date = excluded.closed_date,
+          target_launch_date = excluded.target_launch_date,
+          next_action = excluded.next_action,
+          next_care_date = excluded.next_care_date,
+          client_vision_summary = excluded.client_vision_summary,
+          admin_private_notes = excluded.admin_private_notes,
+          intent_score = excluded.intent_score,
+          intent_tier = excluded.intent_tier,
+          intent_flags_json = excluded.intent_flags_json,
+          intent_summary = excluded.intent_summary,
+          auto_demo_url = excluded.auto_demo_url,
+          updated_at = excluded.updated_at`
+      )
+      .bind(
+        recordData.id,
+        recordData.projectCode,
+        recordData.submissionId,
+        recordData.requestCode,
+        recordData.dealToken,
+        recordData.clientName,
+        recordData.brandName,
+        recordData.industry,
+        recordData.phoneZalo,
+        recordData.email,
+        recordData.contactChannel,
+        recordData.leadSource,
+        recordData.priority,
+        recordData.ownerName,
+        recordData.tagsJson,
+        recordData.stage,
+        recordData.demoUrl,
+        recordData.liveUrl,
+        recordData.repoUrl,
+        recordData.cloudflareUrl,
+        recordData.dealRoomUrl,
+        recordData.driveAssetsUrl,
+        recordData.domainName,
+        recordData.domainStatus,
+        recordData.infraProvider,
+        recordData.renewalDate,
+        recordData.currentVersion,
+        recordData.techStackSummary,
+        recordData.packageScope,
+        recordData.contractValueVnd,
+        recordData.paidAmountVnd,
+        recordData.paymentStatus,
+        recordData.closedDate,
+        recordData.targetLaunchDate,
+        recordData.nextAction,
+        recordData.nextCareDate,
+        recordData.clientVisionSummary,
+        recordData.adminPrivateNotes,
+        recordData.intentScore,
+        recordData.intentTier,
+        recordData.intentFlagsJson,
+        recordData.intentSummary,
+        recordData.autoDemoUrl,
+        recordData.createdAt,
+        recordData.updatedAt
+      )
+      .run();
+  };
+
+  const runBaseUpsert = async () => {
+    await db
+      .prepare(
+        `INSERT INTO crm_projects (
+          id, project_code, submission_id, request_code, deal_token,
+          client_name, brand_name, industry, phone_zalo, email, contact_channel,
+          lead_source, priority, owner_name, tags_json, stage,
+          demo_url, live_url, repo_url, cloudflare_url, deal_room_url, drive_assets_url,
+          domain_name, domain_status, infra_provider, renewal_date, current_version, tech_stack_summary,
+          package_scope, contract_value_vnd, paid_amount_vnd, payment_status, closed_date, target_launch_date,
+          next_action, next_care_date, client_vision_summary, admin_private_notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          submission_id = excluded.submission_id,
+          request_code = excluded.request_code,
+          deal_token = excluded.deal_token,
+          client_name = excluded.client_name,
+          brand_name = excluded.brand_name,
+          industry = excluded.industry,
+          phone_zalo = excluded.phone_zalo,
+          email = excluded.email,
+          contact_channel = excluded.contact_channel,
+          lead_source = excluded.lead_source,
+          priority = excluded.priority,
+          owner_name = excluded.owner_name,
+          tags_json = excluded.tags_json,
+          stage = excluded.stage,
+          demo_url = excluded.demo_url,
+          live_url = excluded.live_url,
+          repo_url = excluded.repo_url,
+          cloudflare_url = excluded.cloudflare_url,
+          deal_room_url = excluded.deal_room_url,
+          drive_assets_url = excluded.drive_assets_url,
+          domain_name = excluded.domain_name,
+          domain_status = excluded.domain_status,
+          infra_provider = excluded.infra_provider,
+          renewal_date = excluded.renewal_date,
+          current_version = excluded.current_version,
+          tech_stack_summary = excluded.tech_stack_summary,
+          package_scope = excluded.package_scope,
+          contract_value_vnd = excluded.contract_value_vnd,
+          paid_amount_vnd = excluded.paid_amount_vnd,
+          payment_status = excluded.payment_status,
+          closed_date = excluded.closed_date,
+          target_launch_date = excluded.target_launch_date,
+          next_action = excluded.next_action,
+          next_care_date = excluded.next_care_date,
+          client_vision_summary = excluded.client_vision_summary,
+          admin_private_notes = excluded.admin_private_notes,
+          updated_at = excluded.updated_at`
+      )
+      .bind(
+        recordData.id,
+        recordData.projectCode,
+        recordData.submissionId,
+        recordData.requestCode,
+        recordData.dealToken,
+        recordData.clientName,
+        recordData.brandName,
+        recordData.industry,
+        recordData.phoneZalo,
+        recordData.email,
+        recordData.contactChannel,
+        recordData.leadSource,
+        recordData.priority,
+        recordData.ownerName,
+        recordData.tagsJson,
+        recordData.stage,
+        recordData.demoUrl,
+        recordData.liveUrl,
+        recordData.repoUrl,
+        recordData.cloudflareUrl,
+        recordData.dealRoomUrl,
+        recordData.driveAssetsUrl,
+        recordData.domainName,
+        recordData.domainStatus,
+        recordData.infraProvider,
+        recordData.renewalDate,
+        recordData.currentVersion,
+        recordData.techStackSummary,
+        recordData.packageScope,
+        recordData.contractValueVnd,
+        recordData.paidAmountVnd,
+        recordData.paymentStatus,
+        recordData.closedDate,
+        recordData.targetLaunchDate,
+        recordData.nextAction,
+        recordData.nextCareDate,
+        recordData.clientVisionSummary,
+        recordData.adminPrivateNotes,
+        recordData.createdAt,
+        recordData.updatedAt
+      )
+      .run();
+  };
+
+  if (CRM_HAS_INTENT_COLS.has(db)) {
+    try {
+      await runFullUpsert();
+    } catch {
+      await runBaseUpsert();
+    }
+  } else {
+    try {
+      await runFullUpsert();
+    } catch {
+      await runBaseUpsert();
+    }
+  }
 
   const actorName = (input.actorName || recordData.ownerName || 'Admin').slice(0, 80);
 

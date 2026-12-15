@@ -406,6 +406,11 @@ export async function createSubmissionInFirestore(
   intakeMeta?: {
     intakeMode?: IntakeMode;
     lastStep?: FormStep;
+    intentScore?: number;
+    intentTier?: 'P1_URGENT' | 'P2_GENUINE' | 'P3_EXPLORING' | 'P4_NOISE_TEST';
+    intentSummary?: string;
+    autoDemoUrl?: string;
+    dealRoomUrl?: string;
   }
 ): Promise<string> {
   const safeDocId = `${requestCode.replace(/[^a-zA-Z0-9_-]/g, '')}_${Date.now()}`;
@@ -525,6 +530,11 @@ export async function createSubmissionInFirestore(
     status: 'new',
     intakeMode: safeIntakeMode,
     ...(safeLastStep ? { lastStep: safeLastStep } : {}),
+    ...(typeof intakeMeta?.intentScore === 'number' ? { intentScore: intakeMeta.intentScore } : {}),
+    ...(intakeMeta?.intentTier ? { intentTier: intakeMeta.intentTier } : {}),
+    ...(intakeMeta?.intentSummary ? { intentSummary: clampString(intakeMeta.intentSummary, 240) } : {}),
+    ...(intakeMeta?.autoDemoUrl ? { autoDemoUrl: clampString(intakeMeta.autoDemoUrl, 320) } : {}),
+    ...(intakeMeta?.dealRoomUrl ? { dealRoomUrl: clampString(intakeMeta.dealRoomUrl, 320) } : {}),
     submittedAt: nowIso,
     updatedAt: nowIso,
     brandName: payload.brandName,

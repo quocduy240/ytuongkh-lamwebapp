@@ -172,6 +172,7 @@ export function AdminSubmissionsTab({
     initialStatusFilter || 'all'
   );
   const [intakeModeFilter, setIntakeModeFilter] = useState<'all' | IntakeMode>('all');
+  const [intentFilter, setIntentFilter] = useState<'all' | 'genuine_only' | 'hide_noise'>('all');
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId || null);
   const [prdLang, setPrdLang] = useState<PrdLanguage>(
     adminSettings.defaultPrdLanguage || 'bilingual'
@@ -383,12 +384,32 @@ export function AdminSubmissionsTab({
     return counts;
   }, [submissions]);
 
+  const intentCounts = useMemo(() => {
+    let genuine = 0;
+    let noise = 0;
+    for (const rec of submissions) {
+      if (rec.intentTier === 'P1_URGENT' || rec.intentTier === 'P2_GENUINE') genuine += 1;
+      if (rec.intentTier === 'P4_NOISE_TEST') noise += 1;
+    }
+    return { genuine, noise };
+  }, [submissions]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return submissions.filter((rec) => {
+    const list = submissions.filter((rec) => {
       if (statusFilter !== 'all' && rec.status !== statusFilter) return false;
       const recMode: IntakeMode = rec.intakeMode || 'full';
       if (intakeModeFilter !== 'all' && recMode !== intakeModeFilter) return false;
+      if (
+        intentFilter === 'genuine_only' &&
+        rec.intentTier !== 'P1_URGENT' &&
+        rec.intentTier !== 'P2_GENUINE'
+      ) {
+        return false;
+      }
+      if (intentFilter === 'hide_noise' && rec.intentTier === 'P4_NOISE_TEST') {
+        return false;
+      }
       if (!q) return true;
       const dec = decryptedMap[rec.id];
       const phone = dec?.phoneZalo || rec.formData.phoneZalo;
@@ -398,10 +419,60 @@ export function AdminSubmissionsTab({
         rec.formData.brandName.toLowerCase().includes(q) ||
         phone.toLowerCase().includes(q) ||
         rec.formData.industry.toLowerCase().includes(q) ||
+        (rec.intentSummary || '').toLowerCase().includes(q) ||
         (rec.workflowMeta?.projectIdentity?.demoId || '').toLowerCase().includes(q)
       );
     });
-  }, [submissions, search, statusFilter, intakeModeFilter, decryptedMap]);
+    return [...list].sort((a, b) => {
+      const scoreA = typeof a.intentScore === 'number' ? a.intentScore : 50;
+      const scoreB = typeof b.intentScore === 'number' ? b.intentScore : 50;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      return Date.parse(b.submittedAt || '') - Date.parse(a.submittedAt || '');
+    });
+  }, [submissions, search, statusFilter, intakeModeFilter, intentFilter, decryptedMap]);
+
+  const renderIntentTierBadge = (rec: SubmittedRecord) => {
+    if (!rec.intentTier) return null;
+    const score = typeof rec.intentScore === 'number' ? rec.intentScore : 50;
+    if (rec.intentTier === 'P1_URGENT') {
+      return (
+        <span
+          title={rec.intentSummary || ''}
+          className="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-700 whitespace-nowrap"
+        >
+          P1 · {score}đ
+        </span>
+      );
+    }
+    if (rec.intentTier === 'P2_GENUINE') {
+      return (
+        <span
+          title={rec.intentSummary || ''}
+          className="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 whitespace-nowrap"
+        >
+          P2 · {score}đ
+        </span>
+      );
+    }
+    if (rec.intentTier === 'P4_NOISE_TEST') {
+      return (
+        <span
+          title={rec.intentSummary || ''}
+          className="inline-flex items-center rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 whitespace-nowrap"
+        >
+          P4 · Noise
+        </span>
+      );
+    }
+    return (
+      <span
+        title={rec.intentSummary || ''}
+        className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 whitespace-nowrap"
+      >
+        P3 · {score}đ
+      </span>
+    );
+  };
 
   const renderIntakeModeBadge = (rec: SubmittedRecord) => {
     const mode: IntakeMode = rec.intakeMode || 'full';
@@ -1928,6 +1999,44 @@ export function AdminSubmissionsTab({
               {isEn ? opt.labelEn : opt.labelVi} ({intakeModeCounts[opt.id]})
             </button>
           ))}
+          <span className="mx-1.5 hidden sm:inline text-slate-300">|</span>
+          <span className="mr-1 text-[11px] font-semibold text-slate-500">
+            {isEn ? 'Intent queue:' : 'Lọc hành vi:'}
+          </span>
+          {(
+            [
+              {
+                id: 'all',
+                labelVi: 'Tất cả mức',
+                labelEn: 'All Tiers',
+              },
+              {
+                id: 'genuine_only',
+                labelVi: `Chỉ xem Khách thật (P1+P2 · ${intentCounts.genuine})`,
+                labelEn: `Genuine Only (P1+P2 · ${intentCounts.genuine})`,
+              },
+              {
+                id: 'hide_noise',
+                labelVi: `Ẩn điền thử/rác (P4 · ${intentCounts.noise})`,
+                labelEn: `Hide Noise/Test (P4 · ${intentCounts.noise})`,
+              },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setIntentFilter(opt.id)}
+              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                intentFilter === opt.id
+                  ? opt.id === 'genuine_only'
+                    ? 'bg-[#C8102E] text-white'
+                    : 'bg-[#0B192C] text-white'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-400'
+              }`}
+            >
+              {isEn ? opt.labelEn : opt.labelVi}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -1992,7 +2101,11 @@ export function AdminSubmissionsTab({
 
                   {/* Demo Factory & Conversion Signal Line */}
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] tabular-nums">
+                    {renderIntentTierBadge(rec)}
                     {renderIntakeModeBadge(rec)}
+                    {rec.autoDemoUrl && rec.intentTier !== 'P4_NOISE_TEST' && (
+                      <span className="font-semibold text-emerald-700">AUTO-DEMO</span>
+                    )}
                     {typeof score === 'number' && (
                       <span
                         className={

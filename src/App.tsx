@@ -38,6 +38,11 @@ import {
   trackPageView,
 } from './services/analyticsService';
 import { prepareSubmissionAtEdge } from './services/edgeApiService';
+import {
+  markBehaviorExploredDemo,
+  markBehaviorExploredPricing,
+  useFormBehaviorTracker,
+} from './utils/formBehaviorTracker';
 
 // Lazy-load heavy routes, modals, below-the-fold sections, and secondary form steps
 const AdminPortal = lazy(() =>
@@ -551,6 +556,14 @@ export default function App() {
     step2Complete: false,
     submitSuccess: false,
   });
+
+  const behaviorTracker = useFormBehaviorTracker();
+
+  useEffect(() => {
+    if (modalDemoStyle || standaloneDemoStyle || demoPackRoute) {
+      markBehaviorExploredDemo();
+    }
+  }, [modalDemoStyle, standaloneDemoStyle, demoPackRoute]);
 
   useEffect(() => {
     if (isAdminView || submittedRecord || !isFormInView) return;
@@ -1439,6 +1452,32 @@ export default function App() {
       effectiveFormData.freeformNotes?.trim(),
     ].filter(Boolean);
 
+    const behaviorSnapshot = behaviorTracker.getSnapshot(
+      effectiveMode === 'quick' ? 'quick' : 'full'
+    );
+    let edgeIntentAssessment:
+      | {
+          score: number;
+          tier: 'P1_URGENT' | 'P2_GENUINE' | 'P3_EXPLORING' | 'P4_NOISE_TEST';
+          crmPriority: 'vip' | 'high' | 'standard';
+          summaryReasonVi: string;
+          flags: string[];
+        }
+      | undefined;
+    let edgeAutoDemo:
+      | {
+          provisioned: boolean;
+          mode: 'live_cloudflare' | 'static_fallback';
+          demoId?: string;
+          demoUrl: string;
+          demoPath: string;
+          dealToken?: string;
+          dealRoomUrl?: string;
+          industrySlug?: string;
+          themeId?: string;
+        }
+      | undefined;
+
     try {
       const edgePrep = await prepareSubmissionAtEdge({
         phoneZalo: effectiveFormData.phoneZalo,
@@ -1451,12 +1490,15 @@ export default function App() {
         enableTurnstile: Boolean(sec?.enableTurnstile && sec.turnstileSiteKey.trim()),
         turnstileToken,
         cooldownHours,
+        behaviorTelemetry: behaviorSnapshot,
         intakeBrief: {
           requestCode,
           fullName: effectiveFormData.fullName,
           brandName: effectiveFormData.brandName,
           industry: effectiveFormData.industry,
           websiteType: effectiveFormData.websiteType,
+          preferredStyle: effectiveFormData.visualStyle || '',
+          timeline: effectiveFormData.timeline || '',
           contactChannel: effectiveFormData.contactChannel || 'zalo',
           packageScope: `${instantEst.tierName} (${instantEst.priceRangeLabel})`,
           clientVisionSummary: briefSummaryParts.join(' · ').slice(0, 1200),
@@ -1469,6 +1511,8 @@ export default function App() {
         storageEmail: edgePrep.storageEmail,
         encryptedPii: edgePrep.encryptedPii,
       };
+      edgeIntentAssessment = edgePrep.intentAssessment;
+      edgeAutoDemo = edgePrep.autoDemo;
     } catch (edgeErr) {
       const typedErr = edgeErr as Error & { code?: string; retryAfterSeconds?: number };
       const code = typedErr.code;
@@ -1547,6 +1591,15 @@ export default function App() {
         {
           intakeMode: effectiveMode,
           lastStep: effectiveLastStep,
+          ...(edgeIntentAssessment
+            ? {
+                intentScore: edgeIntentAssessment.score,
+                intentTier: edgeIntentAssessment.tier,
+                intentSummary: edgeIntentAssessment.summaryReasonVi,
+              }
+            : {}),
+          ...(edgeAutoDemo?.provisioned ? { autoDemoUrl: edgeAutoDemo.demoUrl } : {}),
+          ...(edgeAutoDemo?.dealRoomUrl ? { dealRoomUrl: edgeAutoDemo.dealRoomUrl } : {}),
         }
       );
     } catch (err) {
@@ -1597,13 +1650,22 @@ export default function App() {
       formData: effectiveFormData,
       uploadedAssetsMeta,
       adminNotes: '',
-      deliveredDemoUrl: '',
+      deliveredDemoUrl: edgeAutoDemo?.provisioned ? edgeAutoDemo.demoUrl : '',
       markdownPrd,
       webhookStatus: webhookRes.status,
       source,
       piiEncrypted: Boolean(encryptionEnvelope?.piiEncrypted),
       encryptedPii: encryptionEnvelope?.encryptedPii,
       portalAccessToken,
+      ...(edgeIntentAssessment
+        ? {
+            intentScore: edgeIntentAssessment.score,
+            intentTier: edgeIntentAssessment.tier,
+            intentSummary: edgeIntentAssessment.summaryReasonVi,
+          }
+        : {}),
+      ...(edgeAutoDemo?.provisioned ? { autoDemoUrl: edgeAutoDemo.demoUrl } : {}),
+      ...(edgeAutoDemo?.dealRoomUrl ? { dealRoomUrl: edgeAutoDemo.dealRoomUrl } : {}),
     };
 
     const nowMs = Date.now();
@@ -1744,6 +1806,7 @@ export default function App() {
     setSubmittedRecord(null);
     setSketchState({ status: 'idle' });
     setCurrentStep(1);
+    behaviorTracker.reset();
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
     } catch {
@@ -2738,6 +2801,7 @@ export default function App() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    {...behaviorTracker.bindContainerProps}
                   >
                     <QuickIntakeForm
                       data={formData}
@@ -2765,6 +2829,7 @@ export default function App() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    {...behaviorTracker.bindContainerProps}
                   >
                     {currentStep === 1 && (
                       <Step1BasicInfo
@@ -2887,7 +2952,12 @@ export default function App() {
         {siteSettings.frontendCms?.sectionVisibility?.showPricing !== false && (
           <ViewportDeferredSection minHeight={0} anchorIds={['bang-gia']}>
             <Suspense fallback={null}>
-              <PricingGuide onSelectPricingTier={handleSelectPricingTier} />
+              <PricingGuide
+                onSelectPricingTier={(websiteType, tierName) => {
+                  markBehaviorExploredPricing();
+                  handleSelectPricingTier(websiteType, tierName);
+                }}
+              />
             </Suspense>
           </ViewportDeferredSection>
         )}

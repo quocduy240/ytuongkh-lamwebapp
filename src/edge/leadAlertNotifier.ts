@@ -49,6 +49,10 @@ export interface LeadAlertPayload {
   depositVnd?: number;
   selectedAddonTitles?: string[];
   depositReference?: string;
+  demoUrl?: string;
+  intentScore?: number;
+  intentTier?: 'P1_URGENT' | 'P2_GENUINE' | 'P3_EXPLORING' | 'P4_NOISE_TEST';
+  intentSummary?: string;
 }
 
 export interface LeadAlertDispatchResult {
@@ -137,14 +141,30 @@ export function formatLeadAlertMessage(payload: LeadAlertPayload): {
   }
 
   // new_intake_submission
-  const headline = `⚡ YÊU CẦU DEMO MỚI · ${code}`;
+  const demoUrl = cleanText(payload.demoUrl, 260);
+  const intentSummary = cleanText(payload.intentSummary, 220);
+  const hasScore = typeof payload.intentScore === 'number' && Number.isFinite(payload.intentScore);
+  const tierBadge =
+    payload.intentTier === 'P1_URGENT'
+      ? `🔥 P1 VIP (${hasScore ? `${Math.round(payload.intentScore!)}/100` : 'VIP'})`
+      : payload.intentTier === 'P2_GENUINE'
+        ? `⚡ P2 KHÁCH THẬT (${hasScore ? `${Math.round(payload.intentScore!)}/100` : 'HIGH'})`
+        : '';
+  const priority: 'HOT' | 'WARM' =
+    payload.intentTier === 'P1_URGENT' || payload.intentTier === 'P2_GENUINE' ? 'HOT' : 'WARM';
+  const headline = tierBadge
+    ? `${tierBadge} · YÊU CẦU DEMO ${code}`
+    : `⚡ YÊU CẦU DEMO MỚI · ${code}`;
   const lines = [
     headline,
     `• Thương hiệu: ${brand}${client ? ` (${client})` : ''}`,
     ...(industry ? [`• Ngành hàng: ${industry}`] : []),
     ...(channel ? [`• Kênh ưu tiên: ${channel}`] : []),
+    ...(intentSummary ? [`• Đánh giá hành vi: ${intentSummary}`] : []),
+    ...(demoUrl ? [`• Link Demo sống: ${demoUrl}`] : []),
+    ...(dealUrl ? [`• Link Deal Room / CRM: ${dealUrl}`] : []),
   ];
-  return { priority: 'WARM', headline, text: lines.join('\n') };
+  return { priority, headline, text: lines.join('\n') };
 }
 
 async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {

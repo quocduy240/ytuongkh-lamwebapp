@@ -13,6 +13,8 @@ export type ProjectLifecycleStage =
 
 export type ProjectPriority = 'standard' | 'high' | 'vip';
 
+export type ProjectIntentTier = 'P1_URGENT' | 'P2_GENUINE' | 'P3_EXPLORING' | 'P4_NOISE_TEST';
+
 export type ProjectDomainStatus = 'not_purchased' | 'configuring_dns' | 'ssl_active';
 
 export type ProjectPaymentStatus = 'unpaid' | 'deposit_paid' | 'partial' | 'paid_full';
@@ -138,6 +140,13 @@ export interface ProjectCrmRecord {
   clientVisionSummary: string;
   adminPrivateNotes: string;
 
+  // Behavioral Intent Scoring & Auto-Demo (Step 4+ Upgrade)
+  intentScore?: number;
+  intentTier?: ProjectIntentTier;
+  intentFlags?: string[];
+  intentSummary?: string;
+  autoDemoUrl?: string;
+
   // Computed rollups returned from D1
   openRevisionsCount: number;
   pinnedCount: number;
@@ -175,9 +184,17 @@ export interface ProjectCrmSummary {
   unpaidBalanceCount: number;
   totalContractVnd: number;
   totalPaidVnd: number;
+  genuineLeadCount?: number;
+  noiseLeadCount?: number;
 }
 
-export type ProjectCrmQuickFilter = 'all' | 'care_due' | 'open_revisions' | 'unpaid';
+export type ProjectCrmQuickFilter =
+  | 'all'
+  | 'care_due'
+  | 'open_revisions'
+  | 'unpaid'
+  | 'genuine_only'
+  | 'hide_noise';
 
 export interface ProjectCrmListResponse {
   ok: boolean;
@@ -231,6 +248,11 @@ export interface ProjectCrmUpsertPayload {
   adminPrivateNotes?: string;
   initialIdeaNote?: string;
   actorName?: string;
+  intentScore?: number;
+  intentTier?: ProjectIntentTier;
+  intentFlags?: string[];
+  intentSummary?: string;
+  autoDemoUrl?: string;
 }
 
 export interface ProjectEventCreatePayload {
