@@ -211,6 +211,7 @@ const ALWAYS_PRIVATE_ROBOTS_PATHS = [
   '/client/',
   '/deal/',
   '/preview/',
+  '/phac-thao/',
   '/*?admin=true',
   '/*?client=',
   '/*?deal=',
@@ -435,7 +436,8 @@ export function isPrivateOrAdminUrl(url: URL): boolean {
     pathname.startsWith('/admin/') ||
     pathname.startsWith('/client/') ||
     pathname.startsWith('/deal/') ||
-    pathname.startsWith('/preview/')
+    pathname.startsWith('/preview/') ||
+    pathname.startsWith('/phac-thao/')
   ) {
     return true;
   }

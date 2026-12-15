@@ -78,6 +78,7 @@ const CmsArticleDetailPage = lazy(() =>
   }))
 );
 const DemoRoute = lazy(() => import('./demoEngine/DemoRoute'));
+const SketchRoute = lazy(() => import('./demoEngine/SketchRoute'));
 const CompletedProjectsSection = lazy(() =>
   import('./components/CompletedProjectsSection').then((mod) => ({
     default: mod.CompletedProjectsSection,
@@ -158,6 +159,7 @@ import {
 } from './types/ideaForm';
 import type { DemoTemplateDefinition, DemoTemplateId } from './types/demoSandbox';
 import type { AiIntakeAutofillFields } from './types/refinement';
+import type { ThankYouSketchState } from './demoEngine/ThankYouSketchCard';
 import { computeInstantPackageEstimate } from './utils/packageEstimator';
 import { resolveFirstErrorKey, scrollToFirstError } from './utils/scrollToFirstError';
 import {
@@ -421,6 +423,19 @@ function detectDemoPackRouteFromLocation(): { slug: string; themeId: DemoStyleId
   }
 }
 
+function detectSketchRouteFromLocation(): { token: string; embed: boolean } | null {
+  try {
+    const clean = window.location.pathname.replace(/\/+$/, '');
+    const m = clean.match(/^\/phac-thao\/([A-Za-z0-9_-]{16,80})$/);
+    if (!m || !m[1]) return null;
+    const params = new URLSearchParams(window.location.search);
+    const embed = params.get('embed') === '1' || params.get('embed') === 'true';
+    return { token: m[1], embed };
+  } catch {
+    return null;
+  }
+}
+
 const CTA_PRESET_WEBSITE_TYPE_MAP: Record<string, { websiteType: string; labelVi: string; labelEn: string }> = {
   spa: { websiteType: 'nail_spa', labelVi: 'Website Spa / Làm đẹp', labelEn: 'Spa & Beauty Website' },
   nail_spa: { websiteType: 'nail_spa', labelVi: 'Website Nail & Spa', labelEn: 'Nail & Spa Website' },
@@ -492,6 +507,11 @@ export default function App() {
     slug: string;
     themeId: DemoStyleId | null;
   } | null>(() => detectDemoPackRouteFromLocation());
+  const [sketchRoute, setSketchRoute] = useState<{
+    token: string;
+    embed: boolean;
+  } | null>(() => detectSketchRouteFromLocation());
+  const [sketchState, setSketchState] = useState<ThankYouSketchState>({ status: 'idle' });
   const [modalDemoStyle, setModalDemoStyle] = useState<DemoStyleId | null>(null);
   const [isPlaybookOpen, setIsPlaybookOpen] = useState(false);
 
@@ -659,14 +679,16 @@ export default function App() {
     activeDealRoomToken,
     articleRoute.active,
     demoPackRoute?.slug,
+    sketchRoute?.token,
     siteSettings.frontendCms?.sectionVisibility?.showIdeaForm,
   ]);
 
-  // Sync browser Back/Forward for /bai-viet, /bai-viet/:slug, and /mau/:slug
+  // Sync browser Back/Forward for /bai-viet, /bai-viet/:slug, /mau/:slug, and /phac-thao/:token
   useEffect(() => {
     const onPopState = () => {
       setArticleRoute(detectArticleRouteFromPathname(window.location.pathname));
       setDemoPackRoute(detectDemoPackRouteFromLocation());
+      setSketchRoute(detectSketchRouteFromLocation());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -1583,6 +1605,94 @@ export default function App() {
       trackFormSubmitSuccess(lang, effectiveMode);
     }
 
+    // Non-blocking parallel generation of instant personalized demo sketch (never blocks ThankYouView)
+    const sketchBrandName = (
+      effectiveFormData.brandName ||
+      effectiveFormData.fullName ||
+      ''
+    ).trim();
+    setSketchState({ status: 'loading', brandName: sketchBrandName });
+    void (async () => {
+      try {
+        const [{ loadAllSeedDemoPacks, loadSeedDemoPack }, { matchPack }, { personalizePack }, { summarizeIndustryPack }] =
+          await Promise.all([
+            import('./data/demoPacks'),
+            import('./demoEngine/matchPack'),
+            import('./demoEngine/personalize'),
+            import('./types/demoEngine'),
+          ]);
+
+        const allPacks = await loadAllSeedDemoPacks();
+        const summaries = allPacks.map((p) => summarizeIndustryPack(p));
+        const matched = matchPack(
+          {
+            websiteType: effectiveFormData.websiteType,
+            industry: effectiveFormData.industry,
+            businessSummary: effectiveFormData.businessSummary,
+            solutionNeed: effectiveFormData.freeformNotes || undefined,
+            visualStyle: effectiveFormData.visualStyle || undefined,
+          },
+          summaries
+        );
+
+        const chosenPack =
+          allPacks.find((p) => p.slug === matched.slug) ||
+          (await loadSeedDemoPack(matched.slug));
+        if (!chosenPack) {
+          setSketchState({ status: 'error' });
+          return;
+        }
+
+        const personalized = personalizePack(
+          chosenPack,
+          {
+            brandName: sketchBrandName,
+            brandColors: effectiveFormData.brandColors,
+            industry: effectiveFormData.industry,
+            businessSummary: effectiveFormData.businessSummary,
+          },
+          lang
+        );
+
+        const res = await fetch('/api/demo-sketch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            requestCode,
+            slug: matched.slug,
+            themeId: matched.themeId,
+            overrides: personalized.overrides,
+          }),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
+          setSketchState({ status: 'error' });
+          return;
+        }
+        const data = (await res.json()) as {
+          ok?: boolean;
+          token?: string;
+          url?: string;
+        };
+        if (!data.ok || !data.token) {
+          setSketchState({ status: 'error' });
+          return;
+        }
+
+        setSketchState({
+          status: 'ready',
+          token: data.token,
+          url: data.url || `/phac-thao/${data.token}`,
+          slug: matched.slug,
+          themeId: matched.themeId,
+          pack: chosenPack,
+          overrides: personalized.overrides,
+        });
+      } catch {
+        setSketchState({ status: 'error' });
+      }
+    })();
+
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
     } catch {
@@ -1611,6 +1721,7 @@ export default function App() {
     setFormData(INITIAL_FORM_DATA);
     setErrors({});
     setSubmittedRecord(null);
+    setSketchState({ status: 'idle' });
     setCurrentStep(1);
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -1940,6 +2051,34 @@ export default function App() {
                 : `Đã áp dụng "${pack.brandName} · ${themeName}" vào phiếu ý tưởng.`
             );
             window.setTimeout(scrollToFormTop, 160);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 1C: Instant Personalized Demo Sketch Route (/phac-thao/:token)
+  if (sketchRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#0F172A] text-white">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </div>
+        }
+      >
+        <SketchRoute
+          token={sketchRoute.token}
+          embed={sketchRoute.embed}
+          lang={lang}
+          onBackHome={() => {
+            setSketchRoute(null);
+            try {
+              window.history.pushState({}, '', '/');
+            } catch {
+              // ignore
+            }
+            window.scrollTo({ top: 0 });
           }}
         />
       </Suspense>
@@ -2423,6 +2562,21 @@ export default function App() {
                         record={submittedRecord}
                         cooldownRemainingMs={cooldownRemainingMs}
                         cooldownHours={cooldownHours}
+                        sketchState={sketchState}
+                        onSketchThemeChange={(nextThemeId) => {
+                          setSketchState((prev) =>
+                            prev.status === 'ready' ? { ...prev, themeId: nextThemeId } : prev
+                          );
+                        }}
+                        onOpenSketchRoute={(token) => {
+                          setSketchRoute({ token, embed: false });
+                          try {
+                            window.history.pushState({}, '', `/phac-thao/${encodeURIComponent(token)}`);
+                          } catch {
+                            // ignore
+                          }
+                          window.scrollTo({ top: 0 });
+                        }}
                         onCreateNew={handleCreateNew}
                         onOpenPlaybook={() => setIsPlaybookOpen(true)}
                         onOpenClientPortal={(token) => {

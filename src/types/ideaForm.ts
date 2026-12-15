@@ -195,7 +195,10 @@ export type AnalyticsEventType =
   | 'form_submit_error'
   | 'contact_zalo_click'
   | 'hero_cta_click'
-  | 'demo_interaction';
+  | 'demo_interaction'
+  | 'sketch_view'
+  | 'sketch_theme_change'
+  | 'sketch_share';
 
 export type AnalyticsViewport = '' | 'desktop' | 'tablet' | 'mobile';
 export type AnalyticsSource = 'modal' | 'standalone' | 'portal' | 'app';

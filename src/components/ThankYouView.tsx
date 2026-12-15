@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   BookOpen,
@@ -34,10 +34,18 @@ import {
   slugifyVietnamese,
 } from '../utils/promptGenerator';
 
+import type { DemoThemeId } from '../types/demoEngine';
+import type { ThankYouSketchState } from '../demoEngine/ThankYouSketchCard';
+
+const ThankYouSketchCard = lazy(() => import('../demoEngine/ThankYouSketchCard'));
+
 interface ThankYouViewProps {
   record: SubmittedRecord;
   cooldownRemainingMs?: number;
   cooldownHours?: number;
+  sketchState?: ThankYouSketchState;
+  onSketchThemeChange?: (themeId: DemoThemeId) => void;
+  onOpenSketchRoute?: (token: string) => void;
   onCreateNew: () => void;
   onOpenPlaybook: () => void;
   onOpenClientPortal?: (token: string) => void;
@@ -57,6 +65,9 @@ export function ThankYouView({
   record,
   cooldownRemainingMs = 0,
   cooldownHours = 24,
+  sketchState,
+  onSketchThemeChange,
+  onOpenSketchRoute,
   onCreateNew,
   onOpenPlaybook,
   onOpenClientPortal,
@@ -253,6 +264,18 @@ export function ThankYouView({
           <span>{APP_DOMAIN}</span>
         </p>
       </div>
+
+      {/* Instant Personalized Demo Sketch Preview (Lazy-loaded, hidden silently on error) */}
+      {sketchState && sketchState.status !== 'idle' && sketchState.status !== 'error' && (
+        <Suspense fallback={null}>
+          <ThankYouSketchCard
+            sketchState={sketchState}
+            lang={lang}
+            onThemeChanged={onSketchThemeChange}
+            onOpenFullScreen={onOpenSketchRoute}
+          />
+        </Suspense>
+      )}
 
       {/* Optional Brief Enrichment Card for Quick / Partial Submissions */}
       {/* TODO(intake-enrichment): Add token-scoped PATCH endpoint to append optional brief fields onto an existing quick/partial submission without overwriting unauthenticated records. */}

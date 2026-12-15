@@ -510,7 +510,33 @@ export interface DemoOverrides {
   brandName?: string;
   tagline?: LocalizedText;
   accentColor?: string;
+  accentText?: string;
   blocks?: DemoBlock[];
+}
+
+export interface DemoSketchOverrides {
+  brandName?: string;
+  tagline?: string;
+  accent?: string;
+}
+
+export interface DemoSketchRecord {
+  token: string;
+  requestCode: string;
+  slug: string;
+  themeId: DemoThemeId;
+  overrides: DemoSketchOverrides;
+  createdAt: string;
+  views: number;
+}
+
+export interface DemoSketchAdminSummary {
+  requestCode: string;
+  token: string;
+  slug: string;
+  themeId: DemoThemeId;
+  views: number;
+  createdAt: string;
 }
 
 export interface ResolvedDemo {

@@ -607,7 +607,10 @@ service cloud.firestore {
           'form_submit_error',
           'contact_zalo_click',
           'hero_cta_click',
-          'demo_interaction'
+          'demo_interaction',
+          'sketch_view',
+          'sketch_theme_change',
+          'sketch_share'
         ]
         && isBoundedString(data.pagePath, 1, 120)
         && data.styleId in [

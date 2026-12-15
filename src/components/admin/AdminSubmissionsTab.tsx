@@ -87,6 +87,7 @@ import {
   fetchAdminRefinementOverview,
   saveAdminRefinementProject,
 } from '../../services/refinementService';
+import type { DemoSketchAdminSummary } from '../../types/demoEngine';
 import {
   AiAgentId,
   AiRunRecord,
@@ -222,6 +223,9 @@ export function AdminSubmissionsTab({
   // Inline AI Agent runner state
   const [runningAgentId, setRunningAgentId] = useState<AiAgentId | null>(null);
   const [latestInlineRun, setLatestInlineRun] = useState<AiRunRecord | null>(null);
+  const [sketchByRequestCode, setSketchByRequestCode] = useState<
+    Record<string, DemoSketchAdminSummary>
+  >({});
 
   useEffect(() => {
     setPrdLang(adminSettings.defaultPrdLanguage || 'bilingual');
@@ -264,6 +268,41 @@ export function AdminSubmissionsTab({
       .catch(() => {
         // Ignore if refinement backend unavailable
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // Silently load instant Demo Sketch links & view counts from Cloudflare D1 for Admin
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const idToken = await user.getIdToken();
+        const res = await fetch('/api/admin/demo-sketches', {
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          ok?: boolean;
+          items?: DemoSketchAdminSummary[];
+        };
+        if (cancelled || !data.ok || !Array.isArray(data.items)) return;
+        const map: Record<string, DemoSketchAdminSummary> = {};
+        for (const item of data.items) {
+          if (item.requestCode && !map[item.requestCode]) {
+            map[item.requestCode] = item;
+          }
+        }
+        setSketchByRequestCode(map);
+      } catch {
+        // Ignore if Edge API unavailable
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -1982,6 +2021,16 @@ export function AdminSubmissionsTab({
                         {isEn ? 'Client Action' : 'Phản hồi Khách'}
                       </span>
                     )}
+                    {sketchByRequestCode[rec.requestCode] && (
+                      <span className="inline-flex items-center gap-1 font-semibold text-indigo-700">
+                        <Eye className="h-3 w-3" aria-hidden="true" />
+                        <span>
+                          {isEn
+                            ? `Sketch (${sketchByRequestCode[rec.requestCode].views})`
+                            : `Phác thảo (${sketchByRequestCode[rec.requestCode].views})`}
+                        </span>
+                      </span>
+                    )}
                   </div>
 
                   <p className="mt-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
@@ -2093,6 +2142,43 @@ export function AdminSubmissionsTab({
                         )}
                       </div>
                     </div>
+                  </div>
+                );
+              })()}
+
+              {/* Instant Draft Sketch Link & View Count (Bước 10) */}
+              {sketchByRequestCode[selectedRecord.requestCode] && (() => {
+                const sketchInfo = sketchByRequestCode[selectedRecord.requestCode];
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 font-display text-xs font-extrabold text-indigo-950">
+                        <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" aria-hidden="true" />
+                        <span>
+                          {isEn ? 'Instant Draft Sketch' : 'Bản phác thảo tự động'}
+                        </span>
+                        <span className="font-mono text-[11px] font-semibold text-indigo-700">
+                          · {sketchInfo.slug}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-2 font-mono text-[11px] text-slate-600 tabular-nums">
+                        <span className="inline-flex items-center gap-1 font-semibold text-indigo-800">
+                          <Eye className="h-3 w-3" aria-hidden="true" />
+                          {sketchInfo.views} {isEn ? 'views' : 'lượt xem'}
+                        </span>
+                        <span>·</span>
+                        <span>Theme: {sketchInfo.themeId}</span>
+                      </p>
+                    </div>
+                    <a
+                      href={`/phac-thao/${encodeURIComponent(sketchInfo.token)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#162a47] transition-colors whitespace-nowrap"
+                    >
+                      <span>{isEn ? 'View Draft Sketch' : 'Xem bản phác thảo'}</span>
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </a>
                   </div>
                 );
               })()}

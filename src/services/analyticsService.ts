@@ -41,6 +41,9 @@ const VALID_EVENT_TYPES: readonly AnalyticsEventType[] = [
   'contact_zalo_click',
   'hero_cta_click',
   'demo_interaction',
+  'sketch_view',
+  'sketch_theme_change',
+  'sketch_share',
 ];
 
 export const TRACKED_DEMO_STYLE_IDS: readonly DemoStyleId[] = [
@@ -190,8 +193,9 @@ function sanitizePagePath(rawPath: string): string {
   const cleaned = String(rawPath || '/')
     .trim()
     .replace(/^https?:\/\/[^/]+/i, '')
-    // Redact high-entropy client portal tokens so private tokens never enter analytics logs
+    // Redact high-entropy client portal & sketch tokens so private tokens never enter analytics logs
     .replace(/\/client\/[a-zA-Z0-9_-]{8,}/gi, '/client/:token')
+    .replace(/\/phac-thao\/[a-zA-Z0-9_-]{8,}/gi, '/phac-thao/:token')
     .replace(/[?#].*$/, '');
   const normalized = cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
   return normalized.slice(0, 120) || '/';
@@ -716,6 +720,65 @@ export function trackDemoInteraction(
     language,
     source: 'standalone',
     meta: { reason },
+  });
+}
+
+function sanitizeSketchSlugForAnalytics(slug: string): string {
+  return String(slug || 'demo')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+    .slice(0, 40);
+}
+
+/**
+ * Sketch analytics helpers — NEVER accept or store the sketch token.
+ * Always logs fixed redacted pagePath `/phac-thao/:token`.
+ */
+export function trackSketchView(
+  slug: string,
+  styleId: DemoStyleId,
+  language: Language,
+  source: AnalyticsSource = 'standalone'
+): void {
+  trackEvent({
+    eventType: 'sketch_view',
+    pagePath: '/phac-thao/:token',
+    styleId,
+    language,
+    source,
+    meta: { reason: sanitizeSketchSlugForAnalytics(slug) },
+  });
+}
+
+export function trackSketchThemeChange(
+  slug: string,
+  styleId: DemoStyleId,
+  language: Language,
+  source: AnalyticsSource = 'standalone'
+): void {
+  trackEvent({
+    eventType: 'sketch_theme_change',
+    pagePath: '/phac-thao/:token',
+    styleId,
+    language,
+    source,
+    meta: { reason: sanitizeSketchSlugForAnalytics(slug) },
+  });
+}
+
+export function trackSketchShare(
+  slug: string,
+  styleId: DemoStyleId,
+  language: Language,
+  source: AnalyticsSource = 'standalone'
+): void {
+  trackEvent({
+    eventType: 'sketch_share',
+    pagePath: '/phac-thao/:token',
+    styleId,
+    language,
+    source,
+    meta: { reason: sanitizeSketchSlugForAnalytics(slug) },
   });
 }
 

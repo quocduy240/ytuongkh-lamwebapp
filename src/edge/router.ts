@@ -265,6 +265,15 @@ import {
   upsertDemoPackD1,
 } from './demoPacksDb.ts';
 import {
+  createDemoSketchD1,
+  getDemoSketchByTokenD1,
+  isValidSketchToken,
+  listDemoSketchesAdminD1,
+  updateDemoSketchThemeD1,
+  validateCreateSketchPayload,
+} from './demoSketchesDb.ts';
+import {
+  isDemoThemeId,
   isValidDemoSlug,
   pickLocalizedText,
   validateIndustryPack,
@@ -5771,6 +5780,9 @@ export async function handleEdgeApiRequest(
       'contact_zalo_click',
       'hero_cta_click',
       'demo_interaction',
+      'sketch_view',
+      'sketch_theme_change',
+      'sketch_share',
     ]);
     const rawEventType = String(body.record.eventType || '').trim();
     if (!allowedEventTypes.has(rawEventType)) {
@@ -7101,6 +7113,184 @@ export async function handleEdgeApiRequest(
     }
     const { deleted } = await deleteDemoPackD1({ db, kv, slug: rawSlug });
     return jsonResponse({ ok: true, deleted, slug: rawSlug }, 200, {
+      ...corsHeaders,
+      'Cache-Control': 'no-store',
+    });
+  }
+
+  // ROUTE 79: POST /api/demo-sketch — Create instant personalized draft sketch (IP rate-limited, zero PII)
+  if (pathname === '/api/demo-sketch' && method === 'POST') {
+    const sketchRl = checkSlidingWindowRateLimit(`demo_sketch_create:${clientIp}`, 15);
+    if (!sketchRl.allowed) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'Bạn tạo bản phác thảo quá nhanh. Vui lòng thử lại sau ít phút.',
+          retryAfterSeconds: sketchRl.retryAfterSeconds,
+        },
+        429,
+        { ...corsHeaders, 'Retry-After': String(sketchRl.retryAfterSeconds) }
+      );
+    }
+
+    const body = await safeReadJson<unknown>(request);
+    const validated = validateCreateSketchPayload(body);
+    if (!validated.ok) {
+      return jsonResponse({ ok: false, error: validated.error }, 400, corsHeaders);
+    }
+
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+    }
+
+    try {
+      const sketch = await createDemoSketchD1(db, {
+        requestCode: validated.requestCode,
+        slug: validated.slug,
+        themeId: validated.themeId,
+        overrides: validated.overrides,
+      });
+      return jsonResponse(
+        {
+          ok: true,
+          token: sketch.token,
+          url: `/phac-thao/${sketch.token}`,
+          sketch,
+        },
+        201,
+        {
+          ...corsHeaders,
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+        }
+      );
+    } catch (err) {
+      console.error('[demo-sketch] create error:', err);
+      return jsonResponse({ ok: false, error: 'Không thể lưu bản phác thảo.' }, 500, corsHeaders);
+    }
+  }
+
+  // ROUTE 80: GET /api/demo-sketch/:token — Fetch personalized sketch + pack (optional atomic view increment)
+  const demoSketchTokenMatch = pathname.match(/^\/api\/demo-sketch\/([A-Za-z0-9_-]{16,80})$/);
+  if (demoSketchTokenMatch && method === 'GET') {
+    const rawToken = decodeURIComponent(demoSketchTokenMatch[1]).trim();
+    if (!isValidSketchToken(rawToken)) {
+      return jsonResponse({ ok: false, error: 'Invalid sketch token.' }, 400, {
+        ...corsHeaders,
+        'X-Robots-Tag': 'noindex, nofollow',
+      });
+    }
+
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+    }
+
+    const countView = url.searchParams.get('countView') === '1';
+    const sketch = await getDemoSketchByTokenD1(db, rawToken, countView);
+    if (!sketch) {
+      return jsonResponse({ ok: false, error: 'Không tìm thấy bản phác thảo.' }, 404, {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      });
+    }
+
+    const { pack } = await getDemoPackEdge({
+      db,
+      slug: sketch.slug,
+      includeDrafts: false,
+    });
+
+    return jsonResponse(
+      {
+        ok: true,
+        sketch,
+        pack: pack || null,
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      }
+    );
+  }
+
+  // ROUTE 81: PATCH /api/demo-sketch/:token — Strictly allows updating ONLY themeId (rate-limited)
+  if (demoSketchTokenMatch && method === 'PATCH') {
+    const patchRl = checkSlidingWindowRateLimit(`demo_sketch_patch:${clientIp}`, 30);
+    if (!patchRl.allowed) {
+      return jsonResponse(
+        { ok: false, error: 'Too many theme updates.', retryAfterSeconds: patchRl.retryAfterSeconds },
+        429,
+        { ...corsHeaders, 'Retry-After': String(patchRl.retryAfterSeconds) }
+      );
+    }
+
+    const rawToken = decodeURIComponent(demoSketchTokenMatch[1]).trim();
+    if (!isValidSketchToken(rawToken)) {
+      return jsonResponse({ ok: false, error: 'Invalid sketch token.' }, 400, corsHeaders);
+    }
+
+    const body = await safeReadJson<Record<string, unknown>>(request);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return jsonResponse({ ok: false, error: 'Invalid JSON payload.' }, 400, corsHeaders);
+    }
+
+    const keys = Object.keys(body);
+    if (keys.length !== 1 || keys[0] !== 'themeId' || !isDemoThemeId(body.themeId)) {
+      return jsonResponse(
+        { ok: false, error: 'Chỉ được phép cập nhật trường themeId hợp lệ.' },
+        400,
+        corsHeaders
+      );
+    }
+
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
+    }
+
+    const updated = await updateDemoSketchThemeD1(db, rawToken, body.themeId);
+    if (!updated) {
+      return jsonResponse({ ok: false, error: 'Không tìm thấy bản phác thảo.' }, 404, corsHeaders);
+    }
+
+    return jsonResponse({ ok: true, sketch: updated }, 200, {
+      ...corsHeaders,
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex, nofollow',
+    });
+  }
+
+  // ROUTE 82: GET /api/admin/demo-sketches — Verified Admin list of sketch links & view counts
+  if (pathname === '/api/admin/demo-sketches' && method === 'GET') {
+    const kv = resolveCoreKv(env);
+    const adminAuth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      kv
+    );
+    if (!adminAuth.ok) {
+      return jsonResponse(
+        { ok: false, error: adminAuth.error || 'Admin access required.' },
+        403,
+        corsHeaders
+      );
+    }
+
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: true, items: [] }, 200, {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+      });
+    }
+
+    const items = await listDemoSketchesAdminD1(db, 300);
+    return jsonResponse({ ok: true, items }, 200, {
       ...corsHeaders,
       'Cache-Control': 'no-store',
     });

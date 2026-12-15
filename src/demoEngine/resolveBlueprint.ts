@@ -10,11 +10,13 @@ import {
   type ResolvedDemo,
 } from '../types/demoEngine';
 import { DEMO_THEMES, getDemoTheme } from './themes';
+import { ensureContrast } from './personalize';
 
 function resolveTheme(
   pack: DemoIndustryPack,
   themeId?: DemoThemeId | string | null,
-  overrideAccent?: string
+  overrideAccent?: string,
+  overrideAccentText?: string
 ): DemoTheme {
   const chosenId: DemoThemeId = isDemoThemeId(themeId)
     ? themeId
@@ -33,11 +35,18 @@ function resolveTheme(
     return base;
   }
 
+  const ensured = ensureContrast(accentCandidate, 4.5);
+  const resolvedAccentText =
+    overrideAccentText && isValidHexColor(overrideAccentText)
+      ? overrideAccentText.trim()
+      : ensured.accentText;
+
   return {
     ...base,
     colors: {
       ...base.colors,
-      accent: accentCandidate,
+      accent: ensured.accent,
+      accentText: resolvedAccentText,
     },
   };
 }
@@ -51,7 +60,7 @@ export function resolveBlueprint(
   themeId?: DemoThemeId | string | null,
   overrides?: DemoOverrides
 ): ResolvedDemo {
-  const theme = resolveTheme(pack, themeId, overrides?.accentColor);
+  const theme = resolveTheme(pack, themeId, overrides?.accentColor, overrides?.accentText);
   const rawBlocks = (overrides?.blocks ?? pack.blocks ?? []) as Array<
     DemoBlock | { id?: string; type?: string; data?: unknown }
   >;
