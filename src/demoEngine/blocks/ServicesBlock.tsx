@@ -14,10 +14,13 @@ export function ServicesBlock({
   const subheading = pickLocalizedText(data.subheading, lang);
 
   return (
-    <section className="border-b border-[var(--demo-border)] bg-[var(--demo-bg)]">
-      <div className={`mx-auto max-w-6xl ${isMobile ? 'px-5 py-9' : 'px-6 py-12 sm:px-8 sm:py-14'}`}>
+    <section className="overflow-x-clip border-b border-[var(--demo-border)] bg-[var(--demo-bg)]">
+      <div className={`mx-auto max-w-6xl ${isMobile ? 'px-4 py-8' : 'px-5 py-12 sm:px-8 sm:py-14'}`}>
         <div className="max-w-2xl">
-          <h2 className="text-2xl font-extrabold tracking-tight text-[var(--demo-text)] text-balance [font-family:var(--demo-font-display)] sm:text-3xl">
+          <h2
+            className="font-extrabold tracking-tight text-[var(--demo-text)] text-balance break-words [font-family:var(--demo-font-display)]"
+            style={{ fontSize: 'clamp(1.375rem, 2.8vw, 1.95rem)', lineHeight: 1.2 }}
+          >
             {heading}
           </h2>
           {subheading && (
@@ -26,12 +29,12 @@ export function ServicesBlock({
         </div>
 
         <div
-          className={`mt-7 grid gap-5 ${
+          className={`mt-7 grid gap-4 sm:gap-5 ${
             isMobile
               ? 'grid-cols-1'
               : isNumbered
                 ? 'grid-cols-1 md:grid-cols-2'
-                : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+                : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
           }`}
         >
           {data.items.map((item, idx) => {
@@ -43,7 +46,7 @@ export function ServicesBlock({
             return (
               <article
                 key={idx}
-                className="flex flex-col overflow-hidden rounded-[var(--demo-radius)] border border-[var(--demo-border)] bg-[var(--demo-surface)] shadow-[var(--demo-shadow)]"
+                className="flex min-w-0 flex-col overflow-hidden rounded-[var(--demo-radius)] border border-[var(--demo-border)] bg-[var(--demo-surface)] shadow-[var(--demo-shadow)] transition-transform duration-200 hover:-translate-y-0.5"
               >
                 {item.imageUrl && (
                   <div className="aspect-[16/10] w-full overflow-hidden border-b border-[var(--demo-border)]">

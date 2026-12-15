@@ -23,6 +23,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '0.75rem',
     shadow: '0 1px 2px rgba(15, 23, 42, 0.06)',
     mode: 'light',
+    glassSurface: 'rgba(255, 255, 255, 0.88)',
+    heroGradient: 'radial-gradient(640px 320px at 90% 10%, rgba(37, 99, 235, 0.07), transparent 70%)',
+    cardElevation: '0 10px 28px -12px rgba(15, 23, 42, 0.12)',
+    badgeBg: 'rgba(37, 99, 235, 0.08)',
   },
   luxury_premium: {
     id: 'luxury_premium',
@@ -46,6 +50,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '0.5rem',
     shadow: '0 4px 16px rgba(28, 25, 23, 0.06)',
     mode: 'light',
+    glassSurface: 'rgba(250, 248, 245, 0.90)',
+    heroGradient: 'radial-gradient(640px 320px at 88% 8%, rgba(180, 83, 9, 0.09), transparent 72%)',
+    cardElevation: '0 14px 32px -14px rgba(28, 25, 23, 0.14)',
+    badgeBg: 'rgba(180, 83, 9, 0.09)',
   },
   nail_spa_beauty: {
     id: 'nail_spa_beauty',
@@ -69,6 +77,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '1rem',
     shadow: '0 4px 18px rgba(44, 34, 32, 0.06)',
     mode: 'light',
+    glassSurface: 'rgba(253, 251, 249, 0.90)',
+    heroGradient: 'radial-gradient(640px 320px at 85% 10%, rgba(140, 94, 88, 0.09), transparent 70%)',
+    cardElevation: '0 14px 30px -12px rgba(44, 34, 32, 0.12)',
+    badgeBg: 'rgba(140, 94, 88, 0.09)',
   },
   tech_dark: {
     id: 'tech_dark',
@@ -92,6 +104,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '0.75rem',
     shadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
     mode: 'dark',
+    glassSurface: 'rgba(17, 24, 39, 0.86)',
+    heroGradient: 'radial-gradient(680px 340px at 85% 12%, rgba(56, 189, 248, 0.14), transparent 70%)',
+    cardElevation: '0 16px 36px -12px rgba(0, 0, 0, 0.55)',
+    badgeBg: 'rgba(56, 189, 248, 0.12)',
   },
   friendly_creative: {
     id: 'friendly_creative',
@@ -115,6 +131,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '1.125rem',
     shadow: '0 6px 18px rgba(234, 88, 12, 0.08)',
     mode: 'light',
+    glassSurface: 'rgba(255, 251, 245, 0.90)',
+    heroGradient: 'radial-gradient(640px 320px at 88% 12%, rgba(234, 88, 12, 0.09), transparent 72%)',
+    cardElevation: '0 14px 30px -12px rgba(234, 88, 12, 0.14)',
+    badgeBg: 'rgba(234, 88, 12, 0.09)',
   },
   corporate_pro: {
     id: 'corporate_pro',
@@ -138,6 +158,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '0.5rem',
     shadow: '0 2px 10px rgba(11, 25, 44, 0.07)',
     mode: 'light',
+    glassSurface: 'rgba(248, 250, 252, 0.90)',
+    heroGradient: 'radial-gradient(640px 320px at 90% 8%, rgba(200, 16, 46, 0.07), transparent 70%)',
+    cardElevation: '0 12px 26px -12px rgba(11, 25, 44, 0.14)',
+    badgeBg: 'rgba(200, 16, 46, 0.08)',
   },
   real_estate_gold: {
     id: 'real_estate_gold',
@@ -161,6 +185,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '0.5rem',
     shadow: '0 8px 24px rgba(0, 0, 0, 0.32)',
     mode: 'dark',
+    glassSurface: 'rgba(22, 34, 53, 0.88)',
+    heroGradient: 'radial-gradient(680px 340px at 85% 10%, rgba(212, 175, 55, 0.15), transparent 72%)',
+    cardElevation: '0 16px 36px -12px rgba(0, 0, 0, 0.55)',
+    badgeBg: 'rgba(212, 175, 55, 0.14)',
   },
   ocean_resort: {
     id: 'ocean_resort',
@@ -184,6 +212,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '0.875rem',
     shadow: '0 6px 20px rgba(13, 148, 136, 0.1)',
     mode: 'light',
+    glassSurface: 'rgba(244, 251, 250, 0.90)',
+    heroGradient: 'radial-gradient(640px 320px at 88% 10%, rgba(13, 148, 136, 0.11), transparent 72%)',
+    cardElevation: '0 14px 32px -12px rgba(13, 148, 136, 0.15)',
+    badgeBg: 'rgba(13, 148, 136, 0.10)',
   },
   streetwear_bold: {
     id: 'streetwear_bold',
@@ -207,6 +239,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '0.375rem',
     shadow: '0 4px 14px rgba(17, 17, 17, 0.08)',
     mode: 'light',
+    glassSurface: 'rgba(250, 250, 250, 0.90)',
+    heroGradient: 'radial-gradient(620px 300px at 90% 10%, rgba(225, 29, 72, 0.08), transparent 70%)',
+    cardElevation: '0 12px 26px -10px rgba(17, 17, 17, 0.16)',
+    badgeBg: 'rgba(225, 29, 72, 0.09)',
   },
   tech_dark_pro: {
     id: 'tech_dark_pro',
@@ -230,6 +266,10 @@ export const DEMO_THEMES: Record<DemoThemeId, DemoTheme> = {
     radius: '0.75rem',
     shadow: '0 10px 28px rgba(0, 0, 0, 0.42)',
     mode: 'dark',
+    glassSurface: 'rgba(20, 20, 24, 0.88)',
+    heroGradient: 'radial-gradient(680px 340px at 86% 12%, rgba(16, 185, 129, 0.14), transparent 72%)',
+    cardElevation: '0 18px 40px -14px rgba(0, 0, 0, 0.60)',
+    badgeBg: 'rgba(16, 185, 129, 0.14)',
   },
 };
 
@@ -266,5 +306,13 @@ export function themeToCssVars(theme: DemoTheme): Record<string, string> {
     '--demo-font-body': theme.fontBody,
     '--demo-radius': theme.radius,
     '--demo-shadow': theme.shadow,
+    '--demo-glass':
+      theme.glassSurface ||
+      (theme.mode === 'dark' ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.88)'),
+    '--demo-hero-gradient': theme.heroGradient || 'none',
+    '--demo-card-elevation': theme.cardElevation || theme.shadow,
+    '--demo-badge-bg':
+      theme.badgeBg ||
+      (theme.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.05)'),
   };
 }

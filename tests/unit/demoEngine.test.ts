@@ -21,7 +21,14 @@ import {
 } from '../../src/types/demoEngine';
 import { loadAllSeedDemoPacks, SEED_DEMO_PACK_SLUGS } from '../../src/data/demoPacks';
 import { resolveBlueprint } from '../../src/demoEngine/resolveBlueprint';
-import { DEMO_THEMES, DEMO_THEME_LIST } from '../../src/demoEngine/themes';
+import { DEMO_THEMES, DEMO_THEME_LIST, themeToCssVars } from '../../src/demoEngine/themes';
+import {
+  ADVANCED_FEATURE_CATALOG,
+  ALL_BLUEPRINT_FEATURES,
+  POPULAR_CORE_FEATURES,
+  getAdvancedFeaturesForIndustry,
+  findCatalogFeatureById,
+} from '../../src/data/demoFeatureCatalog';
 import { matchPack } from '../../src/demoEngine/matchPack';
 import { matchXrayIndustryPack } from '../../src/edge/websiteXrayEngine';
 import { parseNaturalBrief } from '../../src/utils/naturalBriefParser';
@@ -318,5 +325,39 @@ describe('interactiveUtils pure calculators', () => {
     expect(pts1).toBe(pts2);
     expect(pts1).toBeGreaterThanOrEqual(1);
     expect(pts1).toBeLessThan(10);
+  });
+});
+
+describe('demoFeatureCatalog & modern theme visual tokens', () => {
+  it('defines complete Core (popular) and 4-group Advanced specs with Clean Architecture metadata', () => {
+    expect(POPULAR_CORE_FEATURES.length).toBeGreaterThanOrEqual(5);
+    expect(ADVANCED_FEATURE_CATALOG.length).toBeGreaterThanOrEqual(10);
+
+    const groups = new Set(ADVANCED_FEATURE_CATALOG.map((item) => item.group));
+    expect(groups).toEqual(new Set(['conversion', 'operations', 'retention', 'cloudflare_infra']));
+
+    for (const item of ALL_BLUEPRINT_FEATURES) {
+      expect(item.shortDescVi.trim().length).toBeGreaterThan(10);
+      expect(item.detailExplainVi.trim().length).toBeGreaterThan(20);
+      expect(item.userFlowExampleVi.trim().length).toBeGreaterThan(15);
+      expect(item.cleanArchModule.trim().length).toBeGreaterThan(3);
+      expect(Array.isArray(item.cfBindings) && item.cfBindings.length > 0).toBe(true);
+    }
+
+    const sortedForNail = getAdvancedFeaturesForIndustry('nail-spa', 'nail_spa');
+    expect(sortedForNail[0].id).toBe('adv-booking-realtime');
+    expect(findCatalogFeatureById('adv-vietqr-checkout')?.cleanArchModule).toBe(
+      'modules/orders-vietqr'
+    );
+  });
+
+  it('emits glassSurface, heroGradient, cardElevation, and badgeBg CSS variables for all 10 themes', () => {
+    for (const theme of DEMO_THEME_LIST) {
+      const vars = themeToCssVars(theme);
+      expect(vars['--demo-glass']).toBeTruthy();
+      expect(vars['--demo-hero-gradient']).toBeTruthy();
+      expect(vars['--demo-card-elevation']).toBeTruthy();
+      expect(vars['--demo-badge-bg']).toBeTruthy();
+    }
   });
 });

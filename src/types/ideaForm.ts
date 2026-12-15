@@ -360,6 +360,7 @@ export interface IdeaFormData {
   // Step 3: Freeform Notes & Optional Referral Attribution
   freeformNotes: string;
   referralCode?: string;
+  selectedDemoFeatureIds?: string[];
 }
 
 export interface EncryptedPiiEnvelope {

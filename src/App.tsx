@@ -1959,6 +1959,8 @@ export default function App() {
             heroSubheadline,
             fromInstantSandbox,
             fromCoEdit,
+            selectedFeatureIds,
+            selectedFeatureTitles,
           }) => {
             const coEditLines: string[] = [];
             if (fromCoEdit || heroHeadline || heroSubheadline) {
@@ -1969,6 +1971,11 @@ export default function App() {
               if (heroSubheadline) coEditLines.push(`- Phụ đề Hero: ${heroSubheadline}`);
               if (instantAccentHex) coEditLines.push(`- Màu chủ đạo: ${instantAccentHex}`);
               if (instantPhone) coEditLines.push(`- Hotline/Zalo: ${instantPhone}`);
+            }
+            if (selectedFeatureTitles && selectedFeatureTitles.length > 0) {
+              coEditLines.push(
+                `[Tính năng nâng cao khách chọn trên Demo]: ${selectedFeatureTitles.join('; ')}`
+              );
             }
             const noteLine =
               coEditLines.length > 0
@@ -1986,6 +1993,10 @@ export default function App() {
               const nextBrandColors = instantAccentHex
                 ? [instantAccentHex, ...prev.brandColors.filter((c) => c !== instantAccentHex)].slice(0, 3)
                 : prev.brandColors;
+              const nextOtherFeature =
+                selectedFeatureTitles && selectedFeatureTitles.length > 0
+                  ? selectedFeatureTitles.join(', ')
+                  : prev.otherFeature;
               return {
                 ...prev,
                 brandName: instantBrandName || prev.brandName,
@@ -1994,6 +2005,8 @@ export default function App() {
                 websiteType: pack.suggestedWebsiteType,
                 visualStyle: mapDemoThemeToBaseStyle(themeId),
                 brandColors: nextBrandColors,
+                otherFeature: nextOtherFeature,
+                selectedDemoFeatureIds: selectedFeatureIds || prev.selectedDemoFeatureIds,
                 freeformNotes: nextNotes,
               };
             });

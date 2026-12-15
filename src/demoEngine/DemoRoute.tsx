@@ -35,10 +35,35 @@ import {
   trackDemoInteraction,
   trackInstantSandboxConvertClick,
 } from '../services/analyticsService';
+import { findCatalogFeatureById } from '../data/demoFeatureCatalog';
 
 const QUICK_ACCENT_SWATCHES = ['#0B192C', '#C8102E', '#0F766E', '#B45309', '#6D28D9'] as const;
 
 const COEDIT_STORAGE_PREFIX = 'demoweb0d_coedit:';
+const FEATURES_STORAGE_PREFIX = 'demoweb0d_features:';
+
+function readSelectedFeaturesDraft(slug: string): string[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(`${FEATURES_STORAGE_PREFIX}${slug}:v1`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSelectedFeaturesDraft(slug: string, ids: string[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(`${FEATURES_STORAGE_PREFIX}${slug}:v1`, JSON.stringify(ids));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function readCoEditDraft(slug: string): InstantPersonalizationInput | null {
   try {
@@ -84,6 +109,8 @@ export interface DemoRouteUsePackPayload {
   industrySlug?: string;
   fromInstantSandbox?: boolean;
   fromCoEdit?: boolean;
+  selectedFeatureIds?: string[];
+  selectedFeatureTitles?: string[];
 }
 
 export interface DemoRouteProps {
@@ -129,6 +156,9 @@ export default function DemoRoute({
     return parseInstantParamsFromSearch(window.location.search).isInstantMode;
   });
   const [isCoEditMode, setIsCoEditMode] = useState(false);
+  const [selectedFeatureIds, setSelectedFeatureIds] = useState<string[]>(() =>
+    readSelectedFeaturesDraft(slug)
+  );
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editBrand, setEditBrand] = useState(instantInput.brandName || '');
   const [editPhone, setEditPhone] = useState(instantInput.phone || '');
@@ -148,6 +178,7 @@ export default function DemoRoute({
       ...(parsed.input.city ? { city: parsed.input.city } : {}),
     };
     setInstantInput(merged);
+    setSelectedFeatureIds(readSelectedFeaturesDraft(slug));
     setIsInstantMode(parsed.isInstantMode || Boolean(saved && sanitizeInstantPersonalization(saved).hasAnyOverride));
     setEditBrand(merged.brandName || '');
     setEditPhone(merged.phone || '');
@@ -291,9 +322,21 @@ export default function DemoRoute({
     setIsInstantMode(true);
   };
 
+  const handleToggleFeature = (featureId: string) => {
+    setSelectedFeatureIds((prev) => {
+      const next = prev.includes(featureId)
+        ? prev.filter((id) => id !== featureId)
+        : [...prev, featureId];
+      saveSelectedFeaturesDraft(slug, next);
+      return next;
+    });
+  };
+
   const handleResetCoEdit = () => {
     clearCoEditDraft(slug);
+    saveSelectedFeaturesDraft(slug, []);
     setInstantInput({});
+    setSelectedFeatureIds([]);
     setEditBrand('');
     setEditPhone('');
     setEditCity('');
@@ -358,6 +401,13 @@ export default function DemoRoute({
     if (isInstantMode || sanitizedInstant.hasAnyOverride) {
       trackInstantSandboxConvertClick(effectivePack.slug, resolved.theme.id, lang);
     }
+    const selectedFeatureTitles = selectedFeatureIds
+      .map((id) => {
+        const spec = findCatalogFeatureById(id);
+        return spec ? (isEn ? spec.titleEn : spec.title) : '';
+      })
+      .filter(Boolean);
+
     onUsePack({
       pack: effectivePack,
       themeId: resolved.theme.id,
@@ -373,6 +423,8 @@ export default function DemoRoute({
       fromCoEdit:
         isCoEditMode ||
         Boolean(sanitizedInstant.heroHeadline || sanitizedInstant.heroSubheadline || sanitizedInstant.hasAnyOverride),
+      selectedFeatureIds: selectedFeatureIds.length > 0 ? selectedFeatureIds : undefined,
+      selectedFeatureTitles: selectedFeatureTitles.length > 0 ? selectedFeatureTitles : undefined,
     });
   };
 
@@ -512,10 +564,10 @@ export default function DemoRoute({
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {isCoEditMode || sanitizedInstant.hasAnyOverride
+                {isCoEditMode || sanitizedInstant.hasAnyOverride || selectedFeatureIds.length > 0
                   ? isEn
-                    ? 'Lock setup -> Get $0 Quote'
-                    : 'Chốt cấu hình này -> Nhận báo giá 0đ'
+                    ? `Lock setup${selectedFeatureIds.length > 0 ? ` (+${selectedFeatureIds.length})` : ''} -> $0 Quote`
+                    : `Chốt cấu hình${selectedFeatureIds.length > 0 ? ` (+${selectedFeatureIds.length} tính năng)` : ''} -> Báo giá 0đ`
                   : isEn
                     ? 'Use this template'
                     : 'Dùng mẫu này'}
@@ -620,12 +672,125 @@ export default function DemoRoute({
               <span>{isEn ? 'Back to homepage' : 'Quay về trang chủ'}</span>
             </button>
           </div>
+        ) : viewport === 'mobile' ? (
+          <div className="mx-auto flex flex-col items-center">
+            {/* Smartphone Bezel Simulator (desktop/tablet screens) */}
+            <div
+              data-testid="demo-smartphone-bezel"
+              className="w-full max-w-[412px] overflow-hidden bg-slate-900 shadow-2xl sm:rounded-[44px] sm:border-[10px] sm:border-slate-800 sm:ring-1 sm:ring-slate-700/80"
+            >
+              {/* Status Bar + Dynamic Island */}
+              <div
+                aria-hidden="true"
+                className="hidden sm:flex items-center justify-between bg-[#090D16] px-6 py-2.5 text-[11px] font-semibold text-slate-200 select-none"
+              >
+                <span className="tabular-nums">9:41</span>
+                <div className="h-5 w-24 rounded-full bg-black ring-1 ring-slate-800" />
+                <div className="flex items-center gap-1.5 text-[10px] text-slate-300">
+                  <span>5G</span>
+                  <span className="inline-block h-2.5 w-4 rounded-sm border border-slate-400 p-[1px]">
+                    <span className="block h-full w-3/4 rounded-[1px] bg-emerald-400" />
+                  </span>
+                </div>
+              </div>
+
+              {/* Scrollable Smartphone Screen */}
+              <div className="w-full overflow-x-clip bg-[var(--demo-bg)] sm:max-h-[78vh] sm:overflow-y-auto">
+                <DemoRenderer
+                  resolved={resolved}
+                  viewport={viewport}
+                  interactive={true}
+                  lang={lang}
+                  framedPreview={true}
+                  selectedFeatureIds={selectedFeatureIds}
+                  onToggleFeature={handleToggleFeature}
+                  onApplyFeatures={handleUseThisPack}
+                  onAction={handlePreviewAction}
+                  onTrackInteraction={(blockType, action) =>
+                    trackDemoInteraction(resolved.slug, blockType, action, resolved.theme.id, lang, viewport)
+                  }
+                  coEdit={
+                    isCoEditMode && heroBlock
+                      ? {
+                          enabled: true,
+                          brandName: instantInput.brandName ?? resolved.brandName,
+                          headline:
+                            instantInput.heroHeadline ?? pickLocalizedText(heroBlock.headline, lang),
+                          subheadline:
+                            instantInput.heroSubheadline ??
+                            pickLocalizedText(heroBlock.subheadline, lang),
+                          phone: instantInput.phone ?? '',
+                          onChange: handleCoEditPatch,
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+
+              {/* Home Indicator */}
+              <div
+                aria-hidden="true"
+                className="hidden sm:flex items-center justify-center bg-[#090D16] py-2"
+              >
+                <div className="h-1 w-28 rounded-full bg-slate-600" />
+              </div>
+            </div>
+          </div>
+        ) : viewport === 'tablet' ? (
+          <div className="mx-auto flex flex-col items-center">
+            {/* Tablet Frame Simulator */}
+            <div
+              data-testid="demo-tablet-frame"
+              className="w-full max-w-[792px] overflow-hidden bg-slate-900 shadow-2xl sm:rounded-[30px] sm:border-[12px] sm:border-slate-800 sm:ring-1 sm:ring-slate-700/80"
+            >
+              <div
+                aria-hidden="true"
+                className="hidden sm:flex items-center justify-center bg-[#090D16] py-2"
+              >
+                <div className="h-2 w-2 rounded-full bg-slate-700" />
+              </div>
+              <div className="w-full overflow-x-clip bg-[var(--demo-bg)] sm:max-h-[80vh] sm:overflow-y-auto">
+                <DemoRenderer
+                  resolved={resolved}
+                  viewport={viewport}
+                  interactive={true}
+                  lang={lang}
+                  framedPreview={true}
+                  selectedFeatureIds={selectedFeatureIds}
+                  onToggleFeature={handleToggleFeature}
+                  onApplyFeatures={handleUseThisPack}
+                  onAction={handlePreviewAction}
+                  onTrackInteraction={(blockType, action) =>
+                    trackDemoInteraction(resolved.slug, blockType, action, resolved.theme.id, lang, viewport)
+                  }
+                  coEdit={
+                    isCoEditMode && heroBlock
+                      ? {
+                          enabled: true,
+                          brandName: instantInput.brandName ?? resolved.brandName,
+                          headline:
+                            instantInput.heroHeadline ?? pickLocalizedText(heroBlock.headline, lang),
+                          subheadline:
+                            instantInput.heroSubheadline ??
+                            pickLocalizedText(heroBlock.subheadline, lang),
+                          phone: instantInput.phone ?? '',
+                          onChange: handleCoEditPatch,
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            </div>
+          </div>
         ) : (
           <DemoRenderer
             resolved={resolved}
             viewport={viewport}
             interactive={true}
             lang={lang}
+            selectedFeatureIds={selectedFeatureIds}
+            onToggleFeature={handleToggleFeature}
+            onApplyFeatures={handleUseThisPack}
             onAction={handlePreviewAction}
             onTrackInteraction={(blockType, action) =>
               trackDemoInteraction(resolved.slug, blockType, action, resolved.theme.id, lang, viewport)

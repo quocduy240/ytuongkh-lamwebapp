@@ -69,6 +69,10 @@ export interface DemoTheme {
   radius: string;
   shadow: string;
   mode: 'light' | 'dark';
+  glassSurface?: string;
+  heroGradient?: string;
+  cardElevation?: string;
+  badgeBg?: string;
 }
 
 export const DEMO_BLOCK_TYPES = [
@@ -383,7 +387,13 @@ export interface ContactBlockData {
 export interface HeroDemoBlock {
   id: string;
   type: 'hero';
-  variant?: 'split' | 'editorial' | 'centered';
+  variant?:
+    | 'split'
+    | 'editorial'
+    | 'centered'
+    | 'split_editorial'
+    | 'immersive_glass'
+    | 'bento_showcase';
   data: HeroBlockData;
 }
 
