@@ -75,6 +75,8 @@ import {
 } from '../../utils/aiStudioDemoBlueprint';
 import { normalizeZaloDirectUrl } from '../../utils/packageEstimator';
 import { downloadTextFile } from '../../utils/promptGenerator';
+import { buildDomainFeaturesFromCatalog } from '../../data/demoFeatureCatalog';
+import { AdminFeatureMatrixPanel } from './AdminFeatureMatrixPanel';
 
 export type AiStudioWorkbenchTab =
   | 'blueprint'
@@ -97,6 +99,7 @@ interface AiStudioDemoBlueprintModalProps {
   demoSite?: DemoSiteRecord;
   demoFeedbacks?: DemoFeedbackRecord[];
   domainFeatures?: DomainAdvancedFeature[];
+  onChangeDomainFeatures?: (next: DomainAdvancedFeature[]) => void;
   adminReviewFeedback?: string;
   onSyncDemoUrlToWorkflow?: (demoUrl: string) => void;
   onSaveToPortfolioLibrary?: (project: CompletedWebProject) => Promise<void> | void;
@@ -138,6 +141,7 @@ export function AiStudioDemoBlueprintModal({
   demoSite,
   demoFeedbacks = [],
   domainFeatures = [],
+  onChangeDomainFeatures,
   adminReviewFeedback = '',
   onSyncDemoUrlToWorkflow,
   onSaveToPortfolioLibrary,
@@ -198,6 +202,18 @@ export function AiStudioDemoBlueprintModal({
   const [refinementRound, setRefinementRound] = useState<number>(2);
   const [markingBatchDone, setMarkingBatchDone] = useState(false);
   const [customAddonIds, setCustomAddonIds] = useState<CloudflareAddonServiceId[] | null>(null);
+  const [localDomainFeatures, setLocalDomainFeatures] = useState<DomainAdvancedFeature[]>(() =>
+    domainFeatures.length > 0
+      ? domainFeatures
+      : buildDomainFeaturesFromCatalog({
+          industry: displayFormData.industry,
+          businessSummary: displayFormData.businessSummary,
+          websiteType: displayFormData.websiteType,
+          visualStyle: displayFormData.visualStyle,
+          selectedDemoFeatureIds: displayFormData.selectedDemoFeatureIds,
+          lang,
+        })
+  );
 
   // Progressive Upgrade Loop (Gemini Audit -> .md -> AI Studio -> Deploy -> Round N+1)
   const upgradeLoopStorageKey = `${UPGRADE_LOOP_STORAGE_PREFIX}${record.requestCode}`;
@@ -213,6 +229,40 @@ export function AiStudioDemoBlueprintModal({
     setCustomAddonIds(null);
     setCfProvisionResult(null);
   }, [record.requestCode]);
+
+  // Sync local feature matrix whenever parent domainFeatures or record changes
+  useEffect(() => {
+    if (domainFeatures.length > 0) {
+      setLocalDomainFeatures(domainFeatures);
+      return;
+    }
+    setLocalDomainFeatures(
+      buildDomainFeaturesFromCatalog({
+        industry: displayFormData.industry,
+        businessSummary: displayFormData.businessSummary,
+        websiteType: displayFormData.websiteType,
+        visualStyle: displayFormData.visualStyle,
+        selectedDemoFeatureIds: displayFormData.selectedDemoFeatureIds,
+        lang,
+      })
+    );
+  }, [
+    record.requestCode,
+    domainFeatures,
+    displayFormData.industry,
+    displayFormData.businessSummary,
+    displayFormData.websiteType,
+    displayFormData.visualStyle,
+    displayFormData.selectedDemoFeatureIds,
+    lang,
+  ]);
+
+  const handleUpdateDomainFeatures = (next: DomainAdvancedFeature[]) => {
+    setLocalDomainFeatures(next);
+    if (onChangeDomainFeatures) {
+      onChangeDomainFeatures(next);
+    }
+  };
 
   // Hydrate per-project Progressive Upgrade Loop state
   useEffect(() => {
@@ -445,7 +495,7 @@ export function AiStudioDemoBlueprintModal({
         formData: displayFormData,
         projectSlug: cleanSlug,
         infra: infraConfig,
-        domainFeatures,
+        domainFeatures: localDomainFeatures,
         baseDomain,
         refinementHub: {
           projectKey: refinementProjectKey,
@@ -458,7 +508,7 @@ export function AiStudioDemoBlueprintModal({
       displayFormData,
       cleanSlug,
       infraConfig,
-      domainFeatures,
+      localDomainFeatures,
       baseDomain,
       refinementProjectKey,
       refinementProject?.widgetToken,
@@ -484,7 +534,7 @@ export function AiStudioDemoBlueprintModal({
         catalog,
         projectSlug: cleanSlug,
         identity,
-        domainFeatures,
+        domainFeatures: localDomainFeatures,
         adminNotes: record.adminNotes,
         adminReviewFeedback,
         credentials,
@@ -506,7 +556,7 @@ export function AiStudioDemoBlueprintModal({
       catalog,
       cleanSlug,
       identity,
-      domainFeatures,
+      localDomainFeatures,
       adminReviewFeedback,
       credentials,
       infraConfig,
@@ -1413,9 +1463,15 @@ export function AiStudioDemoBlueprintModal({
                       </h3>
                     </div>
                     <p className="mt-0.5 text-[11px] text-slate-600">
-                      <strong className="text-[#0B192C]">Lõi bắt buộc (4):</strong> Workers + Assets · D1 (
-                      <code>{infraConfig.d1Name}</code>) · KV (<code>{infraConfig.kvTitle}</code>) · R2 (
-                      <code>{infraConfig.r2Bucket}</code>)
+                      <strong className="text-[#0B192C]">
+                        Lõi đang bật ({adaptiveStack.coreServices.length}):
+                      </strong>{' '}
+                      {adaptiveStack.coreServices.map((c, idx) => (
+                        <span key={c.bindingKey}>
+                          {idx > 0 ? ' · ' : ''}
+                          {c.bindingKey} (<code>{c.resourceName}</code>)
+                        </span>
+                      ))}
                     </p>
                   </div>
                   {customAddonIds !== null && (
@@ -1468,6 +1524,16 @@ export function AiStudioDemoBlueprintModal({
                   ))}
                 </div>
               </div>
+
+              {/* Dynamic Feature Matrix & Clean Architecture / SQL / Bindings Live Compiler */}
+              <AdminFeatureMatrixPanel
+                compact
+                features={localDomainFeatures}
+                onChange={handleUpdateDomainFeatures}
+                clientRequestedFeatureIds={displayFormData.selectedDemoFeatureIds}
+                industryLabel={displayFormData.industry}
+                lang={lang}
+              />
 
               {/* Embedded Comment + /gop-y Feedback & Demo-vs-Production Rule Strip */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">

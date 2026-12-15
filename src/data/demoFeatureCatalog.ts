@@ -862,3 +862,291 @@ export function toDomainAdvancedFeature(
     selected,
   };
 }
+
+export interface CompiledSelectedFeatureItem {
+  feature: DomainAdvancedFeature;
+  catalogSpec?: BlueprintFeatureSpec;
+  cleanArchModule: string;
+  moduleFolderName: string;
+  d1TablesSql?: string;
+  tableNames: string[];
+  apiEndpoints: string[];
+  cfBindings: CloudflareBindingTag[];
+  isClientRequested: boolean;
+}
+
+export interface CompiledFeatureArchitecture {
+  selectedItems: CompiledSelectedFeatureItem[];
+  modules: Array<{
+    cleanArchModule: string;
+    folderName: string;
+    featureTitle: string;
+    cfBindings: CloudflareBindingTag[];
+  }>;
+  d1TableNames: string[];
+  combinedD1Sql: string;
+  apiEndpoints: string[];
+  cfBindings: CloudflareBindingTag[];
+  needsR2: boolean;
+  needsCron: boolean;
+  needsTurnstile: boolean;
+}
+
+export function extractSqlTableNames(sql?: string): string[] {
+  if (!sql) return [];
+  const names: string[] = [];
+  const regex = /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([a-zA-Z0-9_]+)/gi;
+  let match: RegExpExecArray | null = regex.exec(sql);
+  while (match) {
+    if (match[1] && !names.includes(match[1])) {
+      names.push(match[1]);
+    }
+    match = regex.exec(sql);
+  }
+  return names;
+}
+
+function slugifyModuleSegment(input: string): string {
+  const clean = input
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  return clean || 'custom-feature';
+}
+
+function inferIndustrySlugFromText(raw: string): string {
+  const lower = raw.toLowerCase();
+  if (lower.includes('nail') || lower.includes('spa') || lower.includes('làm đẹp')) return 'nail-spa';
+  if (lower.includes('nha khoa') || lower.includes('dental')) return 'nha-khoa';
+  if (lower.includes('phòng khám') || lower.includes('clinic') || lower.includes('y tế')) return 'medical-clinic';
+  if (lower.includes('thú y') || lower.includes('pet')) return 'thu-y-petshop';
+  if (lower.includes('bất động sản') || lower.includes('real estate')) return 'bat-dong-san';
+  if (lower.includes('khách sạn') || lower.includes('homestay') || lower.includes('resort')) return 'khach-san-homestay';
+  if (lower.includes('du lịch') || lower.includes('tour')) return 'du-lich-tour';
+  if (lower.includes('garage') || lower.includes('ô tô') || lower.includes('auto')) return 'garage-oto';
+  if (lower.includes('nội thất') || lower.includes('xây dựng')) return 'noi-that-xay-dung';
+  if (lower.includes('cà phê') || lower.includes('cafe') || lower.includes('f&b') || lower.includes('nhà hàng')) return 'cafe-fnb';
+  if (lower.includes('bán hàng') || lower.includes('ecommerce') || lower.includes('shop') || lower.includes('thời trang')) return 'thoi-trang-localbrand';
+  if (lower.includes('kế toán') || lower.includes('luật')) return 'ke-toan-luat';
+  if (lower.includes('saas') || lower.includes('phần mềm')) return 'cong-ty-phan-mem-saas';
+  if (lower.includes('đào tạo') || lower.includes('ngoại ngữ') || lower.includes('academy')) return 'edtech-academy';
+  return '';
+}
+
+/**
+ * Builds an industry-ranked DomainAdvancedFeature list synced with ADVANCED_FEATURE_CATALOG,
+ * honoring any advanced feature IDs ticked by the client on the interactive Demo.
+ */
+export function buildDomainFeaturesFromCatalog(params: {
+  industry?: string;
+  businessSummary?: string;
+  websiteType?: string;
+  visualStyle?: string;
+  selectedDemoFeatureIds?: string[];
+  lang?: 'vi' | 'en';
+}): DomainAdvancedFeature[] {
+  const isEn = params.lang === 'en';
+  const raw = `${params.industry || ''} ${params.businessSummary || ''} ${params.websiteType || ''} ${params.visualStyle || ''}`;
+  const inferredSlug = inferIndustrySlugFromText(raw);
+  const clientPicked = new Set(params.selectedDemoFeatureIds || []);
+  const sorted = getAdvancedFeaturesForIndustry(inferredSlug, params.websiteType);
+
+  let autoSelectedCount = 0;
+  return sorted.map((spec) => {
+    const pickedByClient = clientPicked.has(spec.id);
+    const recommended = isFeatureRecommendedForIndustry(spec, inferredSlug, params.websiteType);
+    let selected = pickedByClient;
+    if (!selected && clientPicked.size === 0 && (recommended || spec.priority === 'essential') && autoSelectedCount < 3) {
+      selected = true;
+      autoSelectedCount += 1;
+    }
+
+    return {
+      id: spec.id,
+      title: isEn ? spec.titleEn : spec.title,
+      category: isEn ? FEATURE_GROUP_META[spec.group].labelEn : FEATURE_GROUP_META[spec.group].labelVi,
+      businessImpact: spec.businessImpact,
+      implementationHint: spec.implementationHint,
+      priority: spec.priority,
+      selected,
+    };
+  });
+}
+
+function inferCatalogFallbackForLegacyFeature(
+  feat: DomainAdvancedFeature
+): BlueprintFeatureSpec | undefined {
+  if (feat.id.startsWith('custom-') || feat.id.startsWith('custom_')) {
+    return undefined;
+  }
+  const byId = findCatalogFeatureById(feat.id);
+  if (byId) return byId;
+  const hay = `${feat.id} ${feat.title} ${feat.category} ${feat.implementationHint}`.toLowerCase();
+  if (hay.includes('booking') || hay.includes('đặt lịch') || hay.includes('slot') || hay.includes('chair')) {
+    return findCatalogFeatureById('adv-booking-realtime');
+  }
+  if (hay.includes('vietqr') || hay.includes('checkout') || hay.includes('giỏ hàng') || hay.includes('thanh toán')) {
+    return findCatalogFeatureById('adv-vietqr-checkout');
+  }
+  if (hay.includes('estimat') || hay.includes('dự toán') || hay.includes('báo giá') || hay.includes('quote')) {
+    return findCatalogFeatureById('adv-quote-estimator');
+  }
+  if (hay.includes('loyalty') || hay.includes('tích điểm') || hay.includes('stamp') || hay.includes('membership')) {
+    return findCatalogFeatureById('adv-loyalty-crm');
+  }
+  if (hay.includes('cron') || hay.includes('reminder') || hay.includes('nhắc lịch') || hay.includes('followup')) {
+    return findCatalogFeatureById('adv-cron-reminders');
+  }
+  if (hay.includes('r2') || hay.includes('watermark') || hay.includes('lookbook') || hay.includes('media')) {
+    return findCatalogFeatureById('adv-r2-media-watermark');
+  }
+  if (hay.includes('portal') || hay.includes('tra cứu') || hay.includes('bảo hành')) {
+    return findCatalogFeatureById('adv-client-portal');
+  }
+  if (hay.includes('referral') || hay.includes('giới thiệu')) {
+    return findCatalogFeatureById('adv-referral-affiliate');
+  }
+  if (hay.includes('qr') && (hay.includes('bàn') || hay.includes('menu') || hay.includes('table'))) {
+    return findCatalogFeatureById('adv-qr-table-order');
+  }
+  if (hay.includes('telegram') || hay.includes('zalo') || hay.includes('alert') || hay.includes('webhook')) {
+    return findCatalogFeatureById('adv-webhook-alerts');
+  }
+  return undefined;
+}
+
+/**
+ * Deterministically compiles Admin-checked DomainAdvancedFeatures into Clean Architecture
+ * Modular Monolith folders, merged D1 SQL DDL, API endpoint contracts, and Cloudflare bindings.
+ */
+export function compileSelectedFeaturesArchitecture(
+  domainFeatures: DomainAdvancedFeature[],
+  clientRequestedIds?: string[]
+): CompiledFeatureArchitecture {
+  const clientSet = new Set(clientRequestedIds || []);
+  const selectedOnly = domainFeatures.filter((f) => f.selected);
+
+  const selectedItems: CompiledSelectedFeatureItem[] = [];
+  const moduleMap = new Map<
+    string,
+    { cleanArchModule: string; folderName: string; featureTitle: string; cfBindings: CloudflareBindingTag[] }
+  >();
+  const sqlChunks: string[] = [];
+  const seenTables = new Set<string>();
+  const endpointSet = new Set<string>();
+  const bindingSet = new Set<CloudflareBindingTag>(['D1', 'KV']);
+
+  for (const feat of selectedOnly) {
+    const spec = inferCatalogFallbackForLegacyFeature(feat);
+    const isClientRequested = clientSet.has(feat.id);
+
+    if (spec) {
+      const folderName = spec.cleanArchModule.replace(/^modules\//, '').replace(/^shared\//, '');
+      const tableNames = extractSqlTableNames(spec.d1TablesSql);
+      const cfBindings = spec.cfBindings || ['D1'];
+      const apiEndpoints = spec.apiEndpoints || [];
+
+      selectedItems.push({
+        feature: feat,
+        catalogSpec: spec,
+        cleanArchModule: spec.cleanArchModule,
+        moduleFolderName: folderName,
+        d1TablesSql: spec.d1TablesSql,
+        tableNames,
+        apiEndpoints,
+        cfBindings,
+        isClientRequested,
+      });
+
+      if (!moduleMap.has(spec.cleanArchModule)) {
+        moduleMap.set(spec.cleanArchModule, {
+          cleanArchModule: spec.cleanArchModule,
+          folderName,
+          featureTitle: feat.title,
+          cfBindings,
+        });
+      }
+
+      if (spec.d1TablesSql) {
+        const hasNewTable = tableNames.length === 0 || tableNames.some((t) => !seenTables.has(t));
+        if (hasNewTable) {
+          sqlChunks.push(`-- Module: ${spec.cleanArchModule} (${feat.title})\n${spec.d1TablesSql.trim()}`);
+          tableNames.forEach((t) => seenTables.add(t));
+        }
+      }
+
+      apiEndpoints.forEach((ep) => endpointSet.add(ep));
+      cfBindings.forEach((b) => bindingSet.add(b));
+    } else {
+      // Custom Admin-added feature: synthesize clean module, D1 table & API contract
+      const folderName = slugifyModuleSegment(feat.id.replace(/^custom[-_]?/, '') || feat.title);
+      const cleanArchModule = `modules/${folderName}`;
+      const tableName = `custom_${folderName.replace(/-/g, '_')}`;
+      const hay = `${feat.title} ${feat.implementationHint}`.toLowerCase();
+      const customBindings: CloudflareBindingTag[] = ['D1', 'KV'];
+      if (hay.includes('r2') || hay.includes('upload') || hay.includes('ảnh') || hay.includes('media')) {
+        customBindings.push('R2');
+      }
+      if (hay.includes('cron') || hay.includes('nhắc lịch') || hay.includes('định kỳ')) {
+        customBindings.push('CRON');
+      }
+      const customSql = `CREATE TABLE IF NOT EXISTS ${tableName} (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_${tableName}_status ON ${tableName}(status, created_at);`;
+      const customEndpoints = [
+        `GET /api/${folderName}`,
+        `POST /api/${folderName}`,
+        `PATCH /api/admin/${folderName}/:id`,
+      ];
+
+      selectedItems.push({
+        feature: feat,
+        cleanArchModule,
+        moduleFolderName: folderName,
+        d1TablesSql: customSql,
+        tableNames: [tableName],
+        apiEndpoints: customEndpoints,
+        cfBindings: customBindings,
+        isClientRequested,
+      });
+
+      if (!moduleMap.has(cleanArchModule)) {
+        moduleMap.set(cleanArchModule, {
+          cleanArchModule,
+          folderName,
+          featureTitle: feat.title,
+          cfBindings: customBindings,
+        });
+      }
+      if (!seenTables.has(tableName)) {
+        seenTables.add(tableName);
+        sqlChunks.push(`-- Custom Module: ${cleanArchModule} (${feat.title})\n${customSql}`);
+      }
+      customEndpoints.forEach((ep) => endpointSet.add(ep));
+      customBindings.forEach((b) => bindingSet.add(b));
+    }
+  }
+
+  const cfBindings = Array.from(bindingSet);
+  return {
+    selectedItems,
+    modules: Array.from(moduleMap.values()),
+    d1TableNames: Array.from(seenTables),
+    combinedD1Sql: sqlChunks.join('\n\n'),
+    apiEndpoints: Array.from(endpointSet),
+    cfBindings,
+    needsR2: bindingSet.has('R2'),
+    needsCron: bindingSet.has('CRON'),
+    needsTurnstile: bindingSet.has('TURNSTILE'),
+  };
+}
+

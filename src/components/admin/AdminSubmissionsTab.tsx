@@ -39,7 +39,9 @@ import {
   AiStudioDemoBlueprintModal,
   AiStudioWorkbenchTab,
 } from './AiStudioDemoBlueprintModal';
+import { AdminFeatureMatrixPanel } from './AdminFeatureMatrixPanel';
 import { DemoDeploymentPlaybookPanel } from './DemoDeploymentPlaybookPanel';
+import { buildDomainFeaturesFromCatalog } from '../../data/demoFeatureCatalog';
 import { ProposalPrintModal } from './ProposalPrintModal';
 import { upsertAdminDealRoom } from '../../services/dealRoomService';
 import { upsertCrmProject } from '../../services/projectCrmService';
@@ -555,12 +557,27 @@ export function AdminSubmissionsTab({
     setConfirmDeleteId(null);
     setLatestInlineRun(null);
     setAdminReviewFeedback(selectedRecord.studioPack?.lastAdminFeedback || '');
-    setDomainFeaturesDraft(selectedRecord.studioPack?.domainAdvancedFeatures || []);
+    const initialFeatures =
+      selectedRecord.studioPack?.domainAdvancedFeatures &&
+      selectedRecord.studioPack.domainAdvancedFeatures.length > 0
+        ? selectedRecord.studioPack.domainAdvancedFeatures
+        : buildDomainFeaturesFromCatalog({
+            industry: selectedRecord.formData.industry,
+            businessSummary: selectedRecord.formData.businessSummary,
+            websiteType: selectedRecord.formData.websiteType,
+            visualStyle: selectedRecord.formData.visualStyle,
+            selectedDemoFeatureIds: selectedRecord.formData.selectedDemoFeatureIds,
+            lang,
+          });
+    setDomainFeaturesDraft(initialFeatures);
     setPipelineStageText('');
   }, [selectedRecord?.id]);
 
   useEffect(() => {
-    if (selectedRecord?.studioPack?.domainAdvancedFeatures) {
+    if (
+      selectedRecord?.studioPack?.domainAdvancedFeatures &&
+      selectedRecord.studioPack.domainAdvancedFeatures.length > 0
+    ) {
       setDomainFeaturesDraft(selectedRecord.studioPack.domainAdvancedFeatures);
     }
   }, [selectedRecord?.studioPack?.generatedAt]);
@@ -797,12 +814,6 @@ export function AdminSubmissionsTab({
   const handleBuildStudioPack = async () => {
     if (!selectedRecord || !selectedDisplayFormData || !selectedIdentity || !user) return;
     await runStudioPackAnalysis(selectedRecord, selectedDisplayFormData, selectedIdentity, false);
-  };
-
-  const handleToggleDomainFeature = (featureId: string) => {
-    setDomainFeaturesDraft((prev) =>
-      prev.map((feat) => (feat.id === featureId ? { ...feat, selected: !feat.selected } : feat))
-    );
   };
 
   const handleRefineStudioPack = async () => {
@@ -2951,63 +2962,14 @@ export function AdminSubmissionsTab({
                       </div>
                     )}
 
-                    {/* Domain-Specialized Advanced Features Proposed by AI */}
-                    {domainFeaturesDraft.length > 0 && (
-                      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                          <div>
-                            <p className="text-xs font-bold uppercase tracking-wider text-[#0B192C]">
-                              {isEn
-                                ? `Domain-Specialized Advanced Features (${selectedDisplayFormData?.industry || 'Industry'})`
-                                : `Tính năng Nâng cao Chuyên sâu AI đề xuất cho lĩnh vực (${selectedDisplayFormData?.industry || 'Khách hàng'})`}
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              {isEn
-                                ? 'Toggle which advanced features to bake into the RPD and interactive Client Demo.'
-                                : 'Quản trị viên tick chọn các tính năng nâng cao muốn tích hợp vào file RPD và bản Demo.'}
-                            </p>
-                          </div>
-                          <span className="font-mono text-[11px] font-semibold text-[#0B192C] tabular-nums">
-                            {domainFeaturesDraft.filter((f) => f.selected).length}/
-                            {domainFeaturesDraft.length} {isEn ? 'selected' : 'đã chọn'}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                          {domainFeaturesDraft.map((feat) => (
-                            <label
-                              key={feat.id}
-                              className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-xs transition-colors ${
-                                feat.selected
-                                  ? 'border-[#0B192C] bg-[#F8FAFC]'
-                                  : 'border-slate-200 bg-white hover:border-slate-300'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={feat.selected}
-                                onChange={() => handleToggleDomainFeature(feat.id)}
-                                className="mt-0.5 h-4 w-4 accent-[#C8102E] shrink-0"
-                              />
-                              <div className="min-w-0 space-y-1">
-                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                  <span className="font-bold text-[#0B192C]">{feat.title}</span>
-                                  <span className="font-mono text-[10px] uppercase text-slate-500">
-                                    · {feat.category} ({feat.priority})
-                                  </span>
-                                </div>
-                                <p className="text-[11px] text-slate-700 leading-snug">
-                                  {feat.businessImpact}
-                                </p>
-                                <p className="font-mono text-[10px] text-slate-500">
-                                  {feat.implementationHint}
-                                </p>
-                              </div>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    {/* Domain-Specialized Advanced Features Matrix (4 Groups + Client Picks + Bindings/SQL Preview) */}
+                    <AdminFeatureMatrixPanel
+                      features={domainFeaturesDraft}
+                      onChange={setDomainFeaturesDraft}
+                      clientRequestedFeatureIds={selectedDisplayFormData?.selectedDemoFeatureIds}
+                      industryLabel={selectedDisplayFormData?.industry}
+                      lang={lang}
+                    />
 
                     {/* SuperAdmin Manual Review & AI Deepening Box */}
                     <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 space-y-3">
@@ -3672,6 +3634,7 @@ export function AdminSubmissionsTab({
           demoSite={selectedDemoSite}
           demoFeedbacks={selectedFeedbacks}
           domainFeatures={domainFeaturesDraft}
+          onChangeDomainFeatures={setDomainFeaturesDraft}
           adminReviewFeedback={adminReviewFeedback}
           onSyncDemoUrlToWorkflow={(url) => {
             setEditDemoUrl(url);

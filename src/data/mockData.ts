@@ -17,6 +17,7 @@ import {
   SubmittedRecord,
 } from '../types/ideaForm';
 import { generateAIStudioPrompt } from '../utils/promptGenerator';
+import { buildDomainFeaturesFromCatalog } from './demoFeatureCatalog';
 
 export function getMockIdeaFormData(lang: Language): IdeaFormData {
   if (lang === 'en') {
@@ -632,170 +633,14 @@ export function buildDomainAdvancedFeaturesForIndustry(
   formData: IdeaFormData,
   lang: Language
 ): NonNullable<StudioMasterPack['domainAdvancedFeatures']> {
-  const isEn = lang === 'en';
-  const raw = `${formData.industry || ''} ${formData.businessSummary || ''} ${formData.websiteType || ''} ${formData.visualStyle || ''}`.toLowerCase();
-
-  if (raw.includes('nail') || raw.includes('spa') || raw.includes('salon') || raw.includes('beauty') || raw.includes('làm đẹp')) {
-    return [
-      {
-        id: 'adv_nail_tech_booking',
-        title: isEn ? 'Technician & Chair Time-Slot Booking' : 'Đặt lịch chọn Kỹ thuật viên & Khung giờ Ghế',
-        category: isEn ? 'Operations' : 'Vận hành tiệm',
-        businessImpact: isEn ? '+42% repeat bookings and zero double-booked chairs' : 'Tăng +42% khách quay lại, hết trùng ghế giờ cao điểm',
-        implementationHint: isEn ? 'Service duration matrix + technician availability calendar + SMS/Zalo reminder' : 'Ma trận thời lượng làm móng + lịch trống từng thợ + nhắc lịch Zalo',
-        priority: 'essential',
-        selected: true,
-      },
-      {
-        id: 'adv_nail_art_lookbook',
-        title: isEn ? 'Interactive Nail Art Lookbook & Instant Quote' : 'Thư viện Mẫu Nail tương tác & Báo giá nhanh',
-        category: isEn ? 'Conversion' : 'Tăng chốt đơn',
-        businessImpact: isEn ? 'Higher average ticket via add-on charms, ombré & builder gel' : 'Tăng giá trị đơn trung bình nhờ chọn thêm đính đá, vẽ nghệ thuật',
-        implementationHint: isEn ? 'Filterable lookbook by shape/color with 1-tap "Book this design"' : 'Lọc mẫu theo dáng móng/màu sắc kèm nút "Đặt làm mẫu này"',
-        priority: 'essential',
-        selected: true,
-      },
-      {
-        id: 'adv_nail_membership_card',
-        title: isEn ? 'VIP Refill Cycle & Digital Stamp Card' : 'Thẻ thành viên VIP & Tự nhắc lịch Refill 21 ngày',
-        category: isEn ? 'Retention' : 'Giữ chân khách',
-        businessImpact: isEn ? 'Turns one-off walk-ins into predictable monthly revenue' : 'Chuyển khách vãng lai thành khách quen quay lại đều mỗi 3 tuần',
-        implementationHint: isEn ? 'Digital visit counter + birthday voucher + automated refill nudge' : 'Tích điểm theo SĐT + ưu đãi sinh nhật + nhắc lịch sơn gel mới',
-        priority: 'recommended',
-        selected: true,
-      },
-      {
-        id: 'adv_nail_group_gift',
-        title: isEn ? 'Bridal / Group Party & E-Gift Voucher Checkout' : 'Đặt lịch Nhóm / Tiệc & Bán E-Voucher Quà tặng',
-        category: isEn ? 'Revenue Expansion' : 'Mở rộng doanh thu',
-        businessImpact: isEn ? 'Captures high-margin gift cards and multi-guest bookings' : 'Khai thác thêm doanh thu thẻ quà tặng & đặt nhóm bạn thân',
-        implementationHint: isEn ? 'Instant PDF/QR voucher code redeemable at front desk' : 'Xuất mã E-Voucher QR gửi qua Zalo/Email, đối soát tại quầy',
-        priority: 'stretch',
-        selected: false,
-      },
-    ];
-  }
-
-  if (raw.includes('nha khoa') || raw.includes('dental') || raw.includes('clinic') || raw.includes('y tế') || raw.includes('phòng khám')) {
-    return [
-      {
-        id: 'adv_clinic_triage',
-        title: isEn ? 'Symptom Pre-Check & Doctor Matching' : 'Sàng lọc Triệu chứng & Ghép Bác sĩ Chuyên khoa',
-        category: isEn ? 'Patient UX' : 'Trải nghiệm bệnh nhân',
-        businessImpact: isEn ? 'Reduces reception call load by 50% and boosts show-up rate' : 'Giảm 50% tải tổng đài lễ tân và tăng tỷ lệ đến khám đúng hẹn',
-        implementationHint: isEn ? '3-step guided intake form routed to doctor specialty slots' : 'Form sàng lọc 3 bước gắn lịch trống theo chuyên khoa bác sĩ',
-        priority: 'essential',
-        selected: true,
-      },
-      {
-        id: 'adv_clinic_before_after',
-        title: isEn ? 'Verified Before/After Clinical Case Explorer' : 'Kho Ca lâm sàng Trước / Sau có kiểm chứng',
-        category: isEn ? 'Trust' : 'Tăng độ tin cậy',
-        businessImpact: isEn ? 'Builds immediate medical credibility for high-ticket treatments' : 'Tạo niềm tin tức thì cho các dịch vụ giá trị cao',
-        implementationHint: isEn ? 'Interactive slider comparison grouped by treatment type & duration' : 'Thanh kéo so sánh trực quan phân theo phác đồ và thời gian điều trị',
-        priority: 'essential',
-        selected: true,
-      },
-      {
-        id: 'adv_clinic_installment',
-        title: isEn ? '0% Installment & Treatment Cost Estimator' : 'Bảng dự toán Chi phí & Trả góp 0% trực tuyến',
-        category: isEn ? 'Conversion' : 'Chốt tư vấn',
-        businessImpact: isEn ? 'Eliminates price hesitation before first consultation' : 'Xóa bỏ rào cản tâm lý về giá trước khi khách đặt lịch khám',
-        implementationHint: isEn ? 'Interactive cost calculator with 6/12-month installment breakdown' : 'Bộ tính dự toán phác đồ kèm chia mốc trả góp 6–12 tháng',
-        priority: 'recommended',
-        selected: true,
-      },
-      {
-        id: 'adv_clinic_followup',
-        title: isEn ? 'Automated Post-Visit Care & Re-Exam Reminders' : 'Tự động Gửi Hướng dẫn Hậu phẫu & Nhắc tái khám',
-        category: isEn ? 'Retention' : 'Chăm sóc sau khám',
-        businessImpact: isEn ? 'Increases 5-star Google Maps reviews and referrals' : 'Tăng đánh giá 5 sao Google Maps và khách giới thiệu người thân',
-        implementationHint: isEn ? 'Scheduled Zalo/Email care sheet + 6-month checkup prompt' : 'Nhắc lịch tái khám định kỳ 6 tháng + gửi hướng dẫn chăm sóc',
-        priority: 'stretch',
-        selected: false,
-      },
-    ];
-  }
-
-  if (raw.includes('bán hàng') || raw.includes('ecommerce') || raw.includes('shop') || raw.includes('cửa hàng') || raw.includes('thời trang') || raw.includes('f&b')) {
-    return [
-      {
-        id: 'adv_ecom_bundle',
-        title: isEn ? 'Smart Bundle Builder & Tiered Volume Discount' : 'Tự phối Combo Tiết kiệm & Chiết khấu theo Số lượng',
-        category: isEn ? 'AOV Growth' : 'Tăng giá trị đơn',
-        businessImpact: isEn ? '+25–35% average order value with zero extra ad spend' : 'Tăng +25–35% giá trị giỏ hàng trung bình mà không tốn thêm quảng cáo',
-        implementationHint: isEn ? 'Dynamic cart progress bar unlocking free-ship or combo tier' : 'Thanh tiến độ giỏ hàng mở khóa freeship / giảm giá theo mốc',
-        priority: 'essential',
-        selected: true,
-      },
-      {
-        id: 'adv_ecom_quick_checkout',
-        title: isEn ? '1-Page Mobile Checkout (VietQR + COD + Apple/Google Pay)' : 'Thanh toán 1 Trang trên Mobile (VietQR + COD + Ví)',
-        category: isEn ? 'Conversion' : 'Giảm rớt giỏ hàng',
-        businessImpact: isEn ? 'Cuts mobile checkout abandonment by up to 40%' : 'Giảm tới 40% tỷ lệ bỏ giỏ hàng khi mở từ Zalo/Facebook/TikTok',
-        implementationHint: isEn ? 'Zero-login express checkout with auto-generated VietQR & shipping calc' : 'Đặt nhanh không cần tạo tài khoản, sinh VietQR tự động theo đơn',
-        priority: 'essential',
-        selected: true,
-      },
-      {
-        id: 'adv_ecom_seo_ai',
-        title: isEn ? 'AI Product Copy & Schema SEO Auto-Publisher' : 'AI Tự động Chuẩn hóa Mô tả Sản phẩm & Schema SEO',
-        category: isEn ? 'AI Automation' : 'Tự động hóa AI',
-        businessImpact: isEn ? 'Ranks product pages on Google Shopping & organic search faster' : 'Đẩy trang sản phẩm lên Google nhanh, tiết kiệm nhân sự nhập liệu',
-        implementationHint: isEn ? 'Structured JSON-LD Product schema + automated SEO meta generator' : 'Tự sinh JSON-LD Product + tiêu đề chuẩn SEO khi thêm sản phẩm',
-        priority: 'recommended',
-        selected: true,
-      },
-      {
-        id: 'adv_ecom_loyalty',
-        title: isEn ? 'Order Tracking Portal & Referral Cashback Loop' : 'Trang Tra cứu Vận đơn & Tích điểm Giới thiệu Bạn bè',
-        category: isEn ? 'Retention' : 'Khách mua lại',
-        businessImpact: isEn ? 'Drives organic repeat purchases and lowers CAC' : 'Tăng tỷ lệ mua lại tự nhiên và giảm chi phí tìm khách mới',
-        implementationHint: isEn ? 'Phone-number order lookup + shareable referral voucher link' : 'Tra cứu đơn bằng SĐT + mã giảm giá chia sẻ cho bạn bè',
-        priority: 'stretch',
-        selected: false,
-      },
-    ];
-  }
-
-  return [
-    {
-      id: 'adv_gen_smart_estimator',
-      title: isEn ? 'Interactive Service Scope & Instant Estimate Calculator' : 'Công cụ Tính nhanh Phạm vi & Báo giá Sơ bộ',
-      category: isEn ? 'Lead Conversion' : 'Tăng chốt Lead',
-      businessImpact: isEn ? 'Captures 2.3x more qualified inquiries with clear expectations' : 'Tăng gấp 2.3 lần số khách để lại thông tin đúng nhu cầu thực tế',
-      implementationHint: isEn ? 'Multi-choice scope wizard generating itemized estimate + Zalo handoff' : 'Bộ chọn nhu cầu 3 bước trả về khoảng giá minh bạch và gửi thẳng về Admin',
-      priority: 'essential',
-      selected: true,
-    },
-    {
-      id: 'adv_gen_booking_sync',
-      title: isEn ? '1-Tap Consultation Scheduler & Instant Zalo/Email Alerts' : 'Đặt lịch Tư vấn 1 Chạm & Cảnh báo Tức thì Zalo/Email',
-      category: isEn ? 'Speed to Lead' : 'Phản hồi nhanh',
-      businessImpact: isEn ? 'Sub-5-minute response rate doubles deal closing probability' : 'Phản hồi khách dưới 5 phút giúp tăng gấp đôi xác suất chốt hợp đồng',
-      implementationHint: isEn ? 'Time-slot picker + Edge Webhook + automatic calendar confirmation' : 'Chọn khung giờ trực tuyến + tự động báo qua Email/Apps Script',
-      priority: 'essential',
-      selected: true,
-    },
-    {
-      id: 'adv_gen_ai_seo',
-      title: isEn ? 'AI Auto-Pilot Content & Technical SEO Pipeline' : 'Tự động hóa Viết bài Chuẩn SEO & Tối ưu Google bằng AI',
-      category: isEn ? 'AI Automation' : 'Tự động hóa AI',
-      businessImpact: isEn ? 'Builds compounding organic traffic without full-time content staff' : 'Xây dựng lượng truy cập tự nhiên bền vững mà không tốn nhân sự viết bài',
-      implementationHint: isEn ? 'Scheduled AI article drafter + Schema.org JSON-LD + Core Web Vitals guard' : 'Lên lịch AI soạn bài theo từ khóa ngành + tự gắn Schema.org chuẩn Google',
-      priority: 'recommended',
-      selected: true,
-    },
-    {
-      id: 'adv_gen_client_portal',
-      title: isEn ? 'Self-Service Client Status & Referral Hub' : 'Cổng Khách hàng Tra cứu Tiến độ & Link Giới thiệu',
-      category: isEn ? 'Retention & Growth' : 'Chăm sóc & Lan tỏa',
-      businessImpact: isEn ? 'Elevates brand perception and turns happy clients into referrers' : 'Nâng tầm chuyên nghiệp và kích hoạt khách cũ giới thiệu khách mới',
-      implementationHint: isEn ? 'Tokenized client view with deliverables, invoices & referral rewards' : 'Link riêng bảo mật xem tiến độ, hóa đơn và nhận thưởng giới thiệu',
-      priority: 'stretch',
-      selected: false,
-    },
-  ];
+  return buildDomainFeaturesFromCatalog({
+    industry: formData.industry,
+    businessSummary: formData.businessSummary,
+    websiteType: formData.websiteType,
+    visualStyle: formData.visualStyle,
+    selectedDemoFeatureIds: formData.selectedDemoFeatureIds,
+    lang,
+  });
 }
 
 export function buildResourceAllocationForBrief(
