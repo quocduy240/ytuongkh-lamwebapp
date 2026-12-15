@@ -279,6 +279,13 @@ import {
   validateIndustryPack,
 } from '../types/demoEngine.ts';
 import type { PublicSeoConfig, SeasonalThemeConfig } from '../types/ideaForm.ts';
+import {
+  renderArticleSsrHtml,
+  renderDemoPackSsrHtml,
+  renderHomeSsrHtml,
+  sanitizePreloadImageUrl,
+  type HomeSsrPostSummary,
+} from './edgeSsrRenderer.ts';
 
 export interface EdgeEnv {
   GEMINI_API_KEY?: string;
@@ -578,9 +585,90 @@ async function loadPortfolioSnapshotCached(
   return fallback;
 }
 
+export type EdgeSsrCacheStatus = 'kv-hit' | 'd1-fresh' | 'fallback';
+
+const EDGE_SSR_KV_TTL_SECONDS = 900; // 15 minutes
+
+export function buildHomeSsrCacheKey(lang: 'vi' | 'en'): string {
+  return `edge:ssr:home:${lang === 'en' ? 'en' : 'vi'}:v1`;
+}
+
+export function buildArticleSsrCacheKey(slug: string, lang: 'vi' | 'en'): string {
+  const safeSlug = String(slug || '').trim().toLowerCase().slice(0, 140);
+  return `edge:ssr:article:${safeSlug}:${lang === 'en' ? 'en' : 'vi'}:v1`;
+}
+
+export function buildDemoSsrCacheKey(slug: string, lang: 'vi' | 'en'): string {
+  const safeSlug = String(slug || '').trim().toLowerCase().slice(0, 80);
+  return `edge:ssr:demo:${safeSlug}:${lang === 'en' ? 'en' : 'vi'}:v1`;
+}
+
+export interface EdgeSsrInvalidationTargets {
+  home?: boolean;
+  articleSlugs?: string[];
+  demoSlugs?: string[];
+  llmsTxt?: boolean;
+}
+
+/**
+ * Proactively invalidates Edge SSR KV keys (both vi & en) and /llms.txt cache when content changes.
+ * Never throws if KV is unbound or delete is unavailable.
+ */
+export async function invalidateEdgeSsrCache(
+  env: EdgeEnv,
+  targets: EdgeSsrInvalidationTargets
+): Promise<void> {
+  const kv = resolveCoreKv(env);
+  if (!kv || typeof kv.delete !== 'function') return;
+
+  const keySet = new Set<string>();
+  const langs: Array<'vi' | 'en'> = ['vi', 'en'];
+
+  if (targets.home) {
+    for (const lang of langs) {
+      keySet.add(buildHomeSsrCacheKey(lang));
+    }
+  }
+
+  if (Array.isArray(targets.articleSlugs)) {
+    for (const rawSlug of targets.articleSlugs) {
+      const clean = String(rawSlug || '').trim();
+      if (!clean) continue;
+      for (const lang of langs) {
+        keySet.add(buildArticleSsrCacheKey(clean, lang));
+      }
+    }
+  }
+
+  if (Array.isArray(targets.demoSlugs)) {
+    for (const rawSlug of targets.demoSlugs) {
+      const clean = String(rawSlug || '').trim();
+      if (!clean) continue;
+      for (const lang of langs) {
+        keySet.add(buildDemoSsrCacheKey(clean, lang));
+      }
+    }
+  }
+
+  if (
+    targets.llmsTxt ||
+    (targets.articleSlugs && targets.articleSlugs.length > 0) ||
+    (targets.demoSlugs && targets.demoSlugs.length > 0)
+  ) {
+    keySet.add('site:llms_txt:v1');
+  }
+
+  if (keySet.size === 0) return;
+
+  await Promise.allSettled(
+    Array.from(keySet).map((key) => kv.delete!(key))
+  );
+}
+
 async function invalidateCoreCaches(
   db: D1DatabaseLike,
-  env: EdgeEnv
+  env: EdgeEnv,
+  ssrTargets?: EdgeSsrInvalidationTargets
 ): Promise<{ kvPersisted: boolean }> {
   EDGE_GLOBAL_VARS_MEM_CACHE = null;
   EDGE_PORTFOLIO_MEM_CACHE = null;
@@ -600,6 +688,11 @@ async function invalidateCoreCaches(
       // Non-fatal
     }
   }
+  await invalidateEdgeSsrCache(env, {
+    home: true,
+    llmsTxt: true,
+    ...ssrTargets,
+  });
   return { kvPersisted };
 }
 
@@ -1013,6 +1106,7 @@ export async function handleEdgeApiRequest(
 
     const kvBinding = env.CORE_CACHE_KV || env.KV;
     const { config, kvBacked } = await saveSeoConfigAtEdge(body.seo, kvBinding);
+    await invalidateEdgeSsrCache(env, { home: true, llmsTxt: true });
     const audit = runDeterministicSeoAudit(config);
 
     return jsonResponse(
@@ -3066,7 +3160,14 @@ export async function handleEdgeApiRequest(
       { ...body, tokensUsed },
       auth.admin.uid
     );
-    const { kvPersisted } = await invalidateCoreCaches(db, env);
+    const articleSlugs = [saved.slug, body.slug].filter(
+      (s): s is string => typeof s === 'string' && s.trim().length > 0
+    );
+    const { kvPersisted } = await invalidateCoreCaches(db, env, {
+      home: true,
+      articleSlugs,
+      llmsTxt: true,
+    });
     return jsonResponse({ ok: true, dbMode: mode, kvPersisted, post: saved }, 200, corsHeaders);
   }
 
@@ -3077,8 +3178,23 @@ export async function handleEdgeApiRequest(
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
     const postId = decodeURIComponent(pathname.slice('/api/core/cms/'.length)).trim();
     if (!postId) return jsonResponse({ error: 'Missing post ID.' }, 400, corsHeaders);
+    let deletedSlug: string | null = null;
+    try {
+      const existingRow = await db
+        .prepare('SELECT slug FROM core_cms_posts WHERE id = ? OR slug = ? LIMIT 1')
+        .bind(postId.slice(0, 96), postId.slice(0, 140))
+        .first<{ slug?: string }>();
+      if (existingRow?.slug) deletedSlug = String(existingRow.slug);
+    } catch {
+      // Non-fatal: continue deleting post
+    }
     await deleteCoreCmsPostD1(db, postId);
     const { kvPersisted } = await rebuildAndCachePublicFeedFromD1(db, env);
+    await invalidateEdgeSsrCache(env, {
+      home: true,
+      articleSlugs: [deletedSlug, postId].filter((s): s is string => Boolean(s)),
+      llmsTxt: true,
+    });
     return jsonResponse({ ok: true, dbMode: mode, kvPersisted, deletedId: postId }, 200, corsHeaders);
   }
 
@@ -6756,7 +6872,11 @@ export async function handleEdgeApiRequest(
       existingBySlug.set(slug, postObj);
     }
 
-    const { kvPersisted } = await invalidateCoreCaches(db, env);
+    const { kvPersisted } = await invalidateCoreCaches(db, env, {
+      home: true,
+      articleSlugs: Array.from(existingBySlug.keys()),
+      llmsTxt: true,
+    });
     return jsonResponse(
       {
         ...report,
@@ -6977,7 +7097,11 @@ export async function handleEdgeApiRequest(
       else if (target.status === 'scheduled') scheduledCount += 1;
     }
 
-    const { kvPersisted } = await invalidateCoreCaches(db, env);
+    const { kvPersisted } = await invalidateCoreCaches(db, env, {
+      home: true,
+      articleSlugs: matrixPosts.map((p) => p.slug),
+      llmsTxt: true,
+    });
     return jsonResponse(
       {
         ok: true,
@@ -7116,6 +7240,11 @@ export async function handleEdgeApiRequest(
       kv,
       pack: validation.pack,
     });
+    await invalidateEdgeSsrCache(env, {
+      home: true,
+      demoSlugs: [rawSlug],
+      llmsTxt: true,
+    });
     return jsonResponse({ ok: true, pack, updatedAt }, 200, {
       ...corsHeaders,
       'Cache-Control': 'no-store',
@@ -7146,6 +7275,11 @@ export async function handleEdgeApiRequest(
       return jsonResponse({ ok: false, error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
     }
     const { deleted } = await deleteDemoPackD1({ db, kv, slug: rawSlug });
+    await invalidateEdgeSsrCache(env, {
+      home: true,
+      demoSlugs: [rawSlug],
+      llmsTxt: true,
+    });
     return jsonResponse({ ok: true, deleted, slug: rawSlug }, 200, {
       ...corsHeaders,
       'Cache-Control': 'no-store',
@@ -7434,41 +7568,168 @@ export async function handleScheduledCron(env: EdgeEnv): Promise<void> {
   try {
     const drip = await publishDueScheduledPostsD1(db, new Date().toISOString());
     if (drip.publishedCount > 0) {
-      await invalidateCoreCaches(db, env);
+      await invalidateCoreCaches(db, env, {
+        home: true,
+        articleSlugs: drip.publishedSlugs,
+        llmsTxt: true,
+      });
     }
   } catch {
     // Keep scheduled drip publishing isolated and resilient
   }
 }
 
+function scheduleKvPut(
+  kv: EdgeEnv['CORE_CACHE_KV'] | null | undefined,
+  key: string,
+  payload: unknown,
+  ctx?: EdgeExecutionContextLike
+): void {
+  if (!kv) return;
+  const task = kv
+    .put(key, JSON.stringify(payload), { expirationTtl: EDGE_SSR_KV_TTL_SECONDS })
+    .catch(() => undefined);
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(task);
+  }
+}
+
 /**
- * First-Byte Edge SEO Resolver for `/bai-viet/:slug` (100% Pure Deterministic Code)
- * Resolves dynamic title/excerpt/FAQ tokens from Cloudflare D1/KV and emits dual Article + FAQPage JSON-LD.
+ * First-Byte Edge SSR Resolver for `/` (Homepage) with 15-minute KV Cache.
  */
-export async function resolveArticleFirstByteSeo(
-  slug: string,
+export async function resolveHomeFirstByteSsr(
   origin: string,
   env: EdgeEnv,
-  lang: 'vi' | 'en' = 'vi'
+  lang: 'vi' | 'en' = 'vi',
+  ctx?: EdgeExecutionContextLike
 ): Promise<{
+  ssrBodyHtml: string;
+  cacheStatus: EdgeSsrCacheStatus;
+}> {
+  const kv = resolveCoreKv(env);
+  const cacheKey = buildHomeSsrCacheKey(lang);
+
+  if (kv) {
+    try {
+      const cachedRaw = await kv.get(cacheKey);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as { ssrBodyHtml?: unknown };
+        if (typeof parsed?.ssrBodyHtml === 'string' && parsed.ssrBodyHtml.length > 0) {
+          return { ssrBodyHtml: parsed.ssrBodyHtml, cacheStatus: 'kv-hit' };
+        }
+      }
+    } catch {
+      // Ignore malformed KV entry and rebuild cleanly
+    }
+  }
+
+  try {
+    const { db } = resolveCoreD1(env);
+    const [{ items: demoPacks }, rawPosts] = await Promise.all([
+      listDemoPacksEdge({ db, kv, includeDrafts: false }),
+      db ? listCoreCmsPostsD1(db, true).catch(() => []) : Promise.resolve([]),
+    ]);
+
+    const latestPosts: HomeSsrPostSummary[] = rawPosts
+      .filter((p) => p.status === 'published' && p.slug && p.title)
+      .slice(0, 12)
+      .map((p) => ({
+        slug: p.slug,
+        title: p.title,
+        excerpt: p.excerpt,
+        category: p.category,
+        publishedAt: p.publishedAt,
+        updatedAt: p.updatedAt,
+      }));
+
+    const ssrBodyHtml = renderHomeSsrHtml(origin, lang, demoPacks, latestPosts);
+    scheduleKvPut(kv, cacheKey, { ssrBodyHtml }, ctx);
+
+    return {
+      ssrBodyHtml,
+      cacheStatus: db ? 'd1-fresh' : 'fallback',
+    };
+  } catch {
+    return {
+      ssrBodyHtml: renderHomeSsrHtml(origin, lang, [], []),
+      cacheStatus: 'fallback',
+    };
+  }
+}
+
+export interface ResolvedArticleEdgePayload {
   title: string;
   description: string;
   canonicalUrl: string;
   ogImage: string;
   ogImageAlt: string;
   jsonLdGraph: Record<string, unknown>;
-} | null> {
+  ssrBodyHtml: string;
+  preloadImageUrl: string | null;
+  cacheStatus: EdgeSsrCacheStatus;
+}
+
+/**
+ * First-Byte Edge SEO + Semantic SSR Resolver for `/bai-viet/:slug` (100% Pure Deterministic Code)
+ * Backed by CORE_CACHE_KV (15 min TTL) with background ctx.waitUntil writes.
+ */
+export async function resolveArticleFirstByteSeo(
+  slug: string,
+  origin: string,
+  env: EdgeEnv,
+  lang: 'vi' | 'en' = 'vi',
+  ctx?: EdgeExecutionContextLike
+): Promise<ResolvedArticleEdgePayload | null> {
+  const kv = resolveCoreKv(env);
+  const cacheKey = buildArticleSsrCacheKey(slug, lang);
+
+  if (kv) {
+    try {
+      const cachedRaw = await kv.get(cacheKey);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as Partial<ResolvedArticleEdgePayload>;
+        if (
+          typeof parsed?.title === 'string' &&
+          typeof parsed?.canonicalUrl === 'string' &&
+          typeof parsed?.ssrBodyHtml === 'string' &&
+          parsed.ssrBodyHtml.length > 0
+        ) {
+          return {
+            title: parsed.title,
+            description: String(parsed.description || ''),
+            canonicalUrl: parsed.canonicalUrl,
+            ogImage: String(parsed.ogImage || `${origin.replace(/\/+$/, '')}/og-preview.jpg`),
+            ogImageAlt: String(parsed.ogImageAlt || parsed.title),
+            jsonLdGraph:
+              parsed.jsonLdGraph && typeof parsed.jsonLdGraph === 'object'
+                ? parsed.jsonLdGraph
+                : {},
+            ssrBodyHtml: parsed.ssrBodyHtml,
+            preloadImageUrl: sanitizePreloadImageUrl(parsed.preloadImageUrl),
+            cacheStatus: 'kv-hit',
+          };
+        }
+      }
+    } catch {
+      // Ignore malformed KV entry and fall through to D1
+    }
+  }
+
   try {
     const { db } = resolveCoreD1(env);
     if (!db) return null;
     const post = await getCoreCmsPostBySlugD1(db, slug, false);
     if (!post) return null;
 
-    const ctx = await buildResolverContextFromD1(db, env, lang, false);
-    const resolved = resolveCmsPostDynamic(post, ctx);
+    const [resolverCtx, allPublished] = await Promise.all([
+      buildResolverContextFromD1(db, env, lang, false),
+      listCoreCmsPostsD1(db, true).catch(() => []),
+    ]);
+
+    const resolved = resolveCmsPostDynamic(post, resolverCtx);
     const uploadedCover =
-      (post.coverMediaKey ? ctx.mediaByKey[post.coverMediaKey] : null) ||
-      ctx.mediaList.find((m) => m.postSlug === post.slug && m.role === 'cover') ||
+      (post.coverMediaKey ? resolverCtx.mediaByKey[post.coverMediaKey] : null) ||
+      resolverCtx.mediaList.find((m) => m.postSlug === post.slug && m.role === 'cover') ||
       null;
     const coverBlueprint =
       !uploadedCover && post.coverMediaKey
@@ -7477,12 +7738,62 @@ export async function resolveArticleFirstByteSeo(
 
     const cleanOrigin = origin.replace(/\/+$/, '');
     const canonicalUrl = `${cleanOrigin}/bai-viet/${encodeURIComponent(post.slug)}`;
-    const ogImage = uploadedCover
-      ? `${cleanOrigin}${buildR2ImageUrl(uploadedCover.r2Key, undefined, uploadedCover.versionTs)}`
+    const coverRelativeUrl = uploadedCover
+      ? buildR2ImageUrl(uploadedCover.r2Key, undefined, uploadedCover.versionTs)
       : coverBlueprint
-        ? `${cleanOrigin}${buildR2ImageUrl(coverBlueprint.r2Key)}`
-        : `${cleanOrigin}/og-preview.jpg`;
+        ? buildR2ImageUrl(coverBlueprint.r2Key)
+        : null;
+    const ogImage = coverRelativeUrl
+      ? `${cleanOrigin}${coverRelativeUrl}`
+      : `${cleanOrigin}/og-preview.jpg`;
     const ogImageAlt = uploadedCover?.altText || coverBlueprint?.altText || resolved.resolvedTitle;
+    const preloadImageUrl = sanitizePreloadImageUrl(coverRelativeUrl || ogImage);
+
+    // Pick 3-4 related published posts (explicit relatedSlugs first, then same category/cluster)
+    const explicitSlugs = new Set(post.relatedSlugs || []);
+    const candidates = allPublished.filter((p) => p.status === 'published' && p.slug !== post.slug);
+    const sortedRelated = [
+      ...candidates.filter((p) => explicitSlugs.has(p.slug)),
+      ...candidates.filter(
+        (p) =>
+          !explicitSlugs.has(p.slug) &&
+          ((post.category && p.category === post.category) ||
+            (post.topicCluster && p.topicCluster === post.topicCluster))
+      ),
+      ...candidates.filter(
+        (p) =>
+          !explicitSlugs.has(p.slug) &&
+          p.category !== post.category &&
+          p.topicCluster !== post.topicCluster
+      ),
+    ];
+    const relatedPosts: HomeSsrPostSummary[] = sortedRelated.slice(0, 4).map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      excerpt: p.excerpt,
+      category: p.category,
+      publishedAt: p.publishedAt,
+      updatedAt: p.updatedAt,
+    }));
+
+    const ssrBodyHtml = renderArticleSsrHtml(
+      cleanOrigin,
+      lang,
+      {
+        slug: post.slug,
+        title: resolved.resolvedTitle,
+        excerpt: resolved.resolvedExcerpt,
+        content: resolved.resolvedContent,
+        category: post.category,
+        authorName: post.authorName || 'Duy Võ Studio',
+        publishedAt: post.publishedAt || post.createdAt,
+        updatedAt: post.updatedAt,
+        coverImageUrl: coverRelativeUrl || ogImage,
+        coverImageAlt: ogImageAlt,
+        faqItems: resolved.resolvedFaq,
+      },
+      relatedPosts
+    );
 
     const graphNodes: Record<string, unknown>[] = [
       {
@@ -7498,7 +7809,7 @@ export async function resolveArticleFirstByteSeo(
         },
         publisher: {
           '@type': 'Organization',
-          name: ctx.variables.brand_name?.valueVi || 'DemoWeb0đ',
+          name: resolverCtx.variables.brand_name?.valueVi || 'DemoWeb0đ',
           url: cleanOrigin,
         },
         mainEntityOfPage: {
@@ -7522,8 +7833,8 @@ export async function resolveArticleFirstByteSeo(
       });
     }
 
-    return {
-      title: `${resolved.resolvedTitle} | ${ctx.variables.brand_name?.valueVi || 'DemoWeb0đ'}`,
+    const result: ResolvedArticleEdgePayload = {
+      title: `${resolved.resolvedTitle} | ${resolverCtx.variables.brand_name?.valueVi || 'DemoWeb0đ'}`,
       description: resolved.resolvedExcerpt.slice(0, 165),
       canonicalUrl,
       ogImage,
@@ -7532,30 +7843,77 @@ export async function resolveArticleFirstByteSeo(
         '@context': 'https://schema.org',
         '@graph': graphNodes,
       },
+      ssrBodyHtml,
+      preloadImageUrl,
+      cacheStatus: 'd1-fresh',
     };
+
+    scheduleKvPut(kv, cacheKey, result, ctx);
+    return result;
   } catch {
     return null;
   }
 }
 
-/**
- * First-Byte Edge SEO Resolver for `/mau/:slug` (Data-driven Demo Engine)
- */
-export async function resolveDemoPackFirstByteSeo(
-  slug: string,
-  origin: string,
-  env: EdgeEnv,
-  lang: 'vi' | 'en' = 'vi'
-): Promise<{
+export interface ResolvedDemoPackEdgePayload {
   title: string;
   description: string;
   canonicalUrl: string;
   ogImage: string;
   ogImageAlt: string;
-} | null> {
+  ssrBodyHtml: string;
+  preloadImageUrl: string | null;
+  cacheStatus: EdgeSsrCacheStatus;
+}
+
+/**
+ * First-Byte Edge SEO + Semantic SSR Resolver for `/mau/:slug` (Data-driven Demo Engine)
+ * Backed by CORE_CACHE_KV (15 min TTL) with background ctx.waitUntil writes.
+ */
+export async function resolveDemoPackFirstByteSeo(
+  slug: string,
+  origin: string,
+  env: EdgeEnv,
+  lang: 'vi' | 'en' = 'vi',
+  ctx?: EdgeExecutionContextLike
+): Promise<ResolvedDemoPackEdgePayload | null> {
+  const kv = resolveCoreKv(env);
+  const cacheKey = buildDemoSsrCacheKey(slug, lang);
+
+  if (kv) {
+    try {
+      const cachedRaw = await kv.get(cacheKey);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as Partial<ResolvedDemoPackEdgePayload>;
+        if (
+          typeof parsed?.title === 'string' &&
+          typeof parsed?.canonicalUrl === 'string' &&
+          typeof parsed?.ssrBodyHtml === 'string' &&
+          parsed.ssrBodyHtml.length > 0
+        ) {
+          return {
+            title: parsed.title,
+            description: String(parsed.description || ''),
+            canonicalUrl: parsed.canonicalUrl,
+            ogImage: String(parsed.ogImage || `${origin.replace(/\/+$/, '')}/og-preview.jpg`),
+            ogImageAlt: String(parsed.ogImageAlt || parsed.title),
+            ssrBodyHtml: parsed.ssrBodyHtml,
+            preloadImageUrl: sanitizePreloadImageUrl(parsed.preloadImageUrl),
+            cacheStatus: 'kv-hit',
+          };
+        }
+      }
+    } catch {
+      // Ignore malformed KV entry and rebuild cleanly
+    }
+  }
+
   try {
     const { db } = resolveCoreD1(env);
-    const { pack } = await getDemoPackEdge({ db, slug, includeDrafts: false });
+    const [{ pack }, { items: allPacks }] = await Promise.all([
+      getDemoPackEdge({ db, slug, includeDrafts: false }),
+      listDemoPacksEdge({ db, kv, includeDrafts: false }),
+    ]);
     if (!pack) return null;
 
     const cleanOrigin = origin.replace(/\/+$/, '');
@@ -7568,13 +7926,27 @@ export async function resolveDemoPackFirstByteSeo(
       ? rawOg
       : `${cleanOrigin}${rawOg.startsWith('/') ? rawOg : `/${rawOg}`}`;
 
-    return {
+    const heroBlock = pack.blocks.find((b) => b.type === 'hero');
+    const heroImg =
+      heroBlock && heroBlock.type === 'hero' && heroBlock.data.imageUrl
+        ? heroBlock.data.imageUrl
+        : pack.seo.ogImage || null;
+    const preloadImageUrl = sanitizePreloadImageUrl(heroImg);
+    const ssrBodyHtml = renderDemoPackSsrHtml(cleanOrigin, lang, pack, allPacks);
+
+    const result: ResolvedDemoPackEdgePayload = {
       title,
       description,
       canonicalUrl,
       ogImage,
       ogImageAlt: title,
+      ssrBodyHtml,
+      preloadImageUrl,
+      cacheStatus: 'd1-fresh',
     };
+
+    scheduleKvPut(kv, cacheKey, result, ctx);
+    return result;
   } catch {
     return null;
   }

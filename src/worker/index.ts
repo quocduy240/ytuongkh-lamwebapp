@@ -10,14 +10,17 @@
 
 import {
   type EdgeEnv,
+  type EdgeSsrCacheStatus,
   handleEdgeApiRequest,
   handleScheduledCron,
   resolveArticleFirstByteSeo,
   resolveDemoPackFirstByteSeo,
+  resolveHomeFirstByteSsr,
   serveDynamicLlmsTxt,
   serveDynamicRobotsTxt,
   serveDynamicSitemapXml,
 } from '../edge/router.ts';
+import { sanitizePreloadImageUrl } from '../edge/edgeSsrRenderer.ts';
 import { loadSeasonConfigAtEdge, resolveActiveSeason } from '../edge/seasonEngine.ts';
 import {
   escapeHtmlAttr,
@@ -126,7 +129,7 @@ export default {
       mutableHeaders.set(key, val);
     }
 
-    // Cloudflare Edge HTMLRewriter: first-byte SEO injection + active 4-season Zero-FOUC injection
+    // Cloudflare Edge HTMLRewriter: first-byte SEO + Semantic SSR (#root) + Route-aware LCP + 4-Season Zero-FOUC
     const contentType = mutableHeaders.get('content-type') || '';
     const isHtmlResponse = isDocumentRequest && contentType.includes('text/html');
     const isHashedViteAsset =
@@ -151,56 +154,78 @@ export default {
         const resolvedSeason = resolveActiveSeason(seasonConfig, Date.now());
         let resolvedSeo = resolveSeoForUrl(url, seoConfig);
         let ogType: 'website' | 'article' = 'website';
+        let ssrBodyHtml = '';
+        let ssrCacheStatus: EdgeSsrCacheStatus | null = null;
+        let routePreloadImageUrl: string | null = null;
 
-        // First-Byte Dynamic Article SEO for `/bai-viet/:slug` (resolved from Cloudflare D1/KV)
-        const articleMatch = url.pathname.match(/^\/bai-viet\/([a-zA-Z0-9_-]{2,140})\/?$/);
-        if (articleMatch) {
-          const articleSeo = await resolveArticleFirstByteSeo(
-            decodeURIComponent(articleMatch[1]),
-            seoConfig.canonicalOrigin || env.APP_URL || url.origin,
-            workerEnv,
-            url.searchParams.get('lang') === 'en' ? 'en' : 'vi'
-          );
-          if (articleSeo) {
-            ogType = 'article';
-            resolvedSeo = {
-              ...resolvedSeo,
-              title: articleSeo.title,
-              description: articleSeo.description,
-              canonicalUrl: articleSeo.canonicalUrl,
-              ogTitle: articleSeo.title,
-              ogDescription: articleSeo.description,
-              ogUrl: articleSeo.canonicalUrl,
-              ogImage: articleSeo.ogImage,
-              ogImageAlt: articleSeo.ogImageAlt,
-              jsonLdGraph: articleSeo.jsonLdGraph,
-              isPrivateRoute: false,
-            };
-          }
-        }
+        const lang: 'vi' | 'en' = url.searchParams.get('lang') === 'en' ? 'en' : 'vi';
+        const canonicalOrigin = seoConfig.canonicalOrigin || env.APP_URL || url.origin;
 
-        // First-Byte Dynamic Demo Engine SEO for `/mau/:slug`
-        const demoPackMatch = url.pathname.match(/^\/mau\/([a-zA-Z0-9_-]{2,80})\/?$/);
-        if (demoPackMatch) {
-          const demoSeo = await resolveDemoPackFirstByteSeo(
-            decodeURIComponent(demoPackMatch[1]),
-            seoConfig.canonicalOrigin || env.APP_URL || url.origin,
-            workerEnv,
-            url.searchParams.get('lang') === 'en' ? 'en' : 'vi'
-          );
-          if (demoSeo) {
-            resolvedSeo = {
-              ...resolvedSeo,
-              title: demoSeo.title,
-              description: demoSeo.description,
-              canonicalUrl: demoSeo.canonicalUrl,
-              ogTitle: demoSeo.title,
-              ogDescription: demoSeo.description,
-              ogUrl: demoSeo.canonicalUrl,
-              ogImage: demoSeo.ogImage,
-              ogImageAlt: demoSeo.ogImageAlt,
-              isPrivateRoute: false,
-            };
+        // Public Edge SSR + KV Cache resolution (never runs on private/admin/client/deal routes)
+        if (!resolvedSeo.isPrivateRoute) {
+          const articleMatch = url.pathname.match(/^\/bai-viet\/([a-zA-Z0-9_-]{2,140})\/?$/);
+          const demoPackMatch = url.pathname.match(/^\/mau\/([a-zA-Z0-9_-]{2,80})\/?$/);
+
+          if (url.pathname === '/') {
+            const homeSsr = await resolveHomeFirstByteSsr(canonicalOrigin, workerEnv, lang, ctx);
+            ssrBodyHtml = homeSsr.ssrBodyHtml;
+            ssrCacheStatus = homeSsr.cacheStatus;
+          } else if (articleMatch) {
+            const articleSeo = await resolveArticleFirstByteSeo(
+              decodeURIComponent(articleMatch[1]),
+              canonicalOrigin,
+              workerEnv,
+              lang,
+              ctx
+            );
+            if (articleSeo) {
+              ogType = 'article';
+              ssrBodyHtml = articleSeo.ssrBodyHtml;
+              ssrCacheStatus = articleSeo.cacheStatus;
+              routePreloadImageUrl = sanitizePreloadImageUrl(articleSeo.preloadImageUrl);
+              resolvedSeo = {
+                ...resolvedSeo,
+                title: articleSeo.title,
+                description: articleSeo.description,
+                canonicalUrl: articleSeo.canonicalUrl,
+                ogTitle: articleSeo.title,
+                ogDescription: articleSeo.description,
+                ogUrl: articleSeo.canonicalUrl,
+                ogImage: articleSeo.ogImage,
+                ogImageAlt: articleSeo.ogImageAlt,
+                jsonLdGraph: articleSeo.jsonLdGraph,
+                isPrivateRoute: false,
+              };
+            } else {
+              ssrCacheStatus = 'fallback';
+            }
+          } else if (demoPackMatch) {
+            const demoSeo = await resolveDemoPackFirstByteSeo(
+              decodeURIComponent(demoPackMatch[1]),
+              canonicalOrigin,
+              workerEnv,
+              lang,
+              ctx
+            );
+            if (demoSeo) {
+              ssrBodyHtml = demoSeo.ssrBodyHtml;
+              ssrCacheStatus = demoSeo.cacheStatus;
+              routePreloadImageUrl = sanitizePreloadImageUrl(demoSeo.preloadImageUrl);
+              resolvedSeo = {
+                ...resolvedSeo,
+                title: demoSeo.title,
+                description: demoSeo.description,
+                canonicalUrl: demoSeo.canonicalUrl,
+                ogTitle: demoSeo.title,
+                ogDescription: demoSeo.description,
+                ogUrl: demoSeo.canonicalUrl,
+                ogImage: demoSeo.ogImage,
+                ogImageAlt: demoSeo.ogImageAlt,
+                isPrivateRoute: false,
+              };
+            } else {
+              ssrCacheStatus = 'fallback';
+            }
           }
         }
         const durMs = Math.max(0, Date.now() - edgeStartMs);
@@ -217,12 +242,23 @@ export default {
           mutableHeaders.set('X-CF-SEO', resolvedSeo.isPrivateRoute ? 'noindex-private' : 'edge-rewritten');
           timingParts.push(`cf-seo;dur=${durMs}`);
         }
+        if (ssrCacheStatus) {
+          mutableHeaders.set('X-CF-SSR', ssrCacheStatus);
+        }
         if (timingParts.length > 0) {
           mutableHeaders.set('Server-Timing', timingParts.join(', '));
         }
 
         const shouldRewriteSeo = seoConfig.enabled && seoConfig.enableEdgeHtmlRewriter;
-        if (resolvedSeason.enabled || shouldRewriteSeo) {
+        const shouldStripHomeHeroPreload = url.pathname !== '/';
+        const shouldInjectSsrRoot = Boolean(ssrBodyHtml) && !resolvedSeo.isPrivateRoute;
+
+        if (
+          resolvedSeason.enabled ||
+          shouldRewriteSeo ||
+          shouldStripHomeHeroPreload ||
+          shouldInjectSsrRoot
+        ) {
           const baseResp = new Response(assetResponse.body, {
             status: assetResponse.status,
             statusText: assetResponse.statusText,
@@ -239,6 +275,15 @@ export default {
               }
             },
           });
+
+          // Route-aware LCP optimization: remove homepage Hero WebP preload on non-home routes
+          if (shouldStripHomeHeroPreload) {
+            rewriter = rewriter.on('link[rel="preload"][as="image"]', {
+              element(el) {
+                el.remove();
+              },
+            });
+          }
 
           if (shouldRewriteSeo) {
             // Cleanly replace static head tags with Edge-resolved route-accurate SEO metadata
@@ -267,6 +312,12 @@ export default {
                 // Allowlisted scalar season identifier only
                 el.append(
                   `<meta name="cf-season-edge" content="${resolvedSeason.season}" data-remaining-ms="${resolvedSeason.remainingMs}" data-server-ms="${resolvedSeason.serverNowMs}" />`,
+                  { html: true }
+                );
+              }
+              if (routePreloadImageUrl && !resolvedSeo.isPrivateRoute) {
+                el.append(
+                  `<link rel="preload" as="image" href="${escapeHtmlAttr(routePreloadImageUrl)}" fetchpriority="high" />`,
                   { html: true }
                 );
               }
@@ -328,6 +379,14 @@ export default {
               }
             },
           });
+
+          if (shouldInjectSsrRoot) {
+            rewriter = rewriter.on('div#root', {
+              element(el) {
+                el.setInnerContent(ssrBodyHtml, { html: true });
+              },
+            });
+          }
 
           return rewriter.transform(baseResp);
         }
