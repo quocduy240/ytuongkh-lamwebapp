@@ -1,26 +1,42 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowUpRight,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   ExternalLink,
   Gift,
+  Layers,
   Loader2,
+  MessageCircle,
   QrCode,
   ShieldCheck,
   Sparkles,
   Star,
   TrendingUp,
 } from 'lucide-react';
+import { useAppContext } from '../../context/AppContext';
 import {
   fetchPublicDealRoom,
   sendDealRoomBeacon,
   submitDealRoomClientAction,
 } from '../../services/dealRoomService';
-import type { DealRoomRecord } from '../../types/dealRoom';
+import {
+  generateVietQrUrl,
+  sanitizeVietQrDescription,
+} from '../../services/paymentService';
+import {
+  computeDealRoomEffectivePricing,
+  type DealRoomRecord,
+} from '../../types/dealRoom';
 import { APP_DOMAIN } from '../../types/ideaForm';
+import {
+  buildZaloContactUrl,
+  buildZaloPrefillMessage,
+} from '../../utils/zaloDeepLink';
 import { BeforeAfterSlider } from '../BeforeAfterSlider';
 
 interface DealRoomPageProps {
@@ -42,10 +58,14 @@ function formatCountdown(targetIso: string, nowMs: number): string {
 }
 
 export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
+  const { siteSettings } = useAppContext();
   const [room, setRoom] = useState<DealRoomRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Deal Room 2.0: À la carte selected add-on IDs
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
 
   // 1-Click Approval & Deposit states
   const [signerName, setSignerName] = useState('');
@@ -54,6 +74,8 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
   const [depositRef, setDepositRef] = useState('');
   const [submittingDeposit, setSubmittingDeposit] = useState(false);
   const [copiedTransfer, setCopiedTransfer] = useState(false);
+  const [copiedAccount, setCopiedAccount] = useState(false);
+  const [copiedZaloNote, setCopiedZaloNote] = useState(false);
 
   // Post-Launch Rating & Referral Flywheel
   const [rating, setRating] = useState(5);
@@ -67,7 +89,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
 
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3000);
+    window.setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3200);
   };
 
   useEffect(() => {
@@ -79,6 +101,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
         const res = await fetchPublicDealRoom(dealToken);
         if (!active) return;
         setRoom(res.dealRoom);
+        setSelectedAddonIds(res.dealRoom.selectedAddonIds || []);
         setSignerName(res.dealRoom.approvedByName || res.dealRoom.clientName || '');
         if (res.dealRoom.clientRating > 0) setRating(res.dealRoom.clientRating);
         if (res.dealRoom.clientTestimonial) setTestimonialText(res.dealRoom.clientTestimonial);
@@ -125,24 +148,31 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
     };
   }, [dealToken]);
 
+  const pricing = useMemo(() => {
+    if (!room) return null;
+    return computeDealRoomEffectivePricing(room, selectedAddonIds);
+  }, [room, selectedAddonIds]);
+
   const transferContent = useMemo(() => {
     if (!room) return '';
-    return `COC ${room.requestCode} ${room.brandName}`
-      .replace(/[^A-Za-z0-9 ]/g, '')
-      .toUpperCase()
-      .slice(0, 40);
+    return sanitizeVietQrDescription(`COC ${room.requestCode}`, 40).toUpperCase();
   }, [room]);
 
   const vietQrUrl = useMemo(() => {
-    if (!room) return '';
-    return `https://img.vietqr.io/image/${encodeURIComponent(
-      room.bankCode || 'MB'
-    )}-${encodeURIComponent(room.accountNumber.replace(/\s+/g, '') || '0987654321')}-compact2.png?amount=${
-      room.depositVnd
-    }&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(
-      room.accountName || ''
-    )}`;
-  }, [room, transferContent]);
+    if (!room || !pricing) return '';
+    return (
+      generateVietQrUrl({
+        orderAmount: pricing.effectiveDepositVnd,
+        description: transferContent,
+        bankAccount: {
+          bankBin: room.bankCode || 'MB',
+          accountNumber: room.accountNumber || '0987654321',
+          accountName: room.accountName || '',
+        },
+        template: 'compact2',
+      }) || ''
+    );
+  }, [room, pricing, transferContent]);
 
   const referralShareUrl = useMemo(() => {
     if (!room) return '';
@@ -150,18 +180,57 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
     return `${origin}/?ref=${encodeURIComponent(room.referralCode || room.requestCode)}`;
   }, [room]);
 
+  const currentDealUrl = useMemo(() => {
+    try {
+      return window.location.href;
+    } catch {
+      return `https://${APP_DOMAIN}/?deal=${encodeURIComponent(dealToken)}`;
+    }
+  }, [dealToken]);
+
+  const zaloContactUrl = useMemo(
+    () => buildZaloContactUrl(siteSettings.contactZalo || '0908 000 000'),
+    [siteSettings.contactZalo]
+  );
+
+  const zaloDepositMessage = useMemo(() => {
+    if (!room || !pricing) return '';
+    return buildZaloPrefillMessage({
+      requestCode: room.requestCode,
+      brandName: room.brandName,
+      action:
+        room.status === 'deposit_reported' || room.status === 'approved'
+          ? 'deposit_confirm'
+          : 'deal_approve',
+      amountVnd: pricing.effectiveDepositVnd,
+      dealUrl: currentDealUrl,
+      selectedAddonTitles: pricing.selectedAddons.map((a) => a.titleVi),
+    });
+  }, [room, pricing, currentDealUrl]);
+
+  const toggleAddon = (addonId: string) => {
+    if (room?.status === 'completed') return;
+    setSelectedAddonIds((prev) =>
+      prev.includes(addonId) ? prev.filter((id) => id !== addonId) : [...prev, addonId]
+    );
+  };
+
   const handleApprove = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!room) return;
+    if (!room || !pricing) return;
     setSubmittingApprove(true);
     try {
       const res = await submitDealRoomClientAction(dealToken, {
         action: 'approve',
         signerName: signerName.trim() || room.clientName,
         note: approvalNote.trim(),
+        selectedAddonIds: pricing.validSelectedIds,
+        effectiveTotalVnd: pricing.effectiveTotalVnd,
+        effectiveDepositVnd: pricing.effectiveDepositVnd,
       });
       setRoom(res.dealRoom);
-      showToast('Đã ghi nhận xác nhận duyệt bản Demo! Mời anh/chị quét mã VietQR đặt cọc bên dưới.');
+      setSelectedAddonIds(res.dealRoom.selectedAddonIds || pricing.validSelectedIds);
+      showToast('Đã ghi nhận cấu hình & xác nhận duyệt! Mời anh/chị quét mã VietQR đặt cọc bên dưới.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể xác nhận lúc này.');
     } finally {
@@ -170,14 +239,18 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
   };
 
   const handleReportDeposit = async () => {
-    if (!room) return;
+    if (!room || !pricing) return;
     setSubmittingDeposit(true);
     try {
       const res = await submitDealRoomClientAction(dealToken, {
         action: 'report_deposit',
         depositReference: depositRef.trim() || transferContent,
+        selectedAddonIds: pricing.validSelectedIds,
+        effectiveTotalVnd: pricing.effectiveTotalVnd,
+        effectiveDepositVnd: pricing.effectiveDepositVnd,
       });
       setRoom(res.dealRoom);
+      setSelectedAddonIds(res.dealRoom.selectedAddonIds || pricing.validSelectedIds);
       showToast('Đã báo chuyển khoản thành công! Studio sẽ xác nhận và khởi tạo hạ tầng ngay.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Lỗi gửi xác nhận chuyển khoản.');
@@ -194,7 +267,8 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
       const res = await submitDealRoomClientAction(dealToken, {
         action: 'testimonial',
         rating,
-        testimonial: testimonialText.trim() || 'Giao diện sắc nét, tốc độ tải rất nhanh và hỗ trợ tận tâm.',
+        testimonial:
+          testimonialText.trim() || 'Giao diện sắc nét, tốc độ tải rất nhanh và hỗ trợ tận tâm.',
         allowPublicCaseStudy: allowPublic,
       });
       setRoom(res.dealRoom);
@@ -217,13 +291,11 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
     );
   }
 
-  if (errorMsg || !room) {
+  if (errorMsg || !room || !pricing) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAFBFD] p-6">
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center space-y-4">
-          <p className="text-xs font-semibold text-[#C8102E]">
-            Hồ sơ dự án
-          </p>
+          <p className="text-xs font-semibold text-[#C8102E]">Hồ sơ dự án</p>
           <h1 className="font-display text-lg font-extrabold text-[#0B192C]">
             {errorMsg || 'Liên kết không tồn tại hoặc đã hết hạn'}
           </h1>
@@ -245,7 +317,8 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
   const isApprovedOrBeyond =
     room.status === 'approved' || room.status === 'deposit_reported' || room.status === 'completed';
   const remainingClock = formatCountdown(room.offerExpiresAt, nowMs);
-  const finalVnd = Math.max(0, room.totalVnd - room.depositVnd);
+  const revisionUsed = room.revisionRoundUsed ?? 0;
+  const revisionLimit = room.revisionRoundLimit ?? 2;
 
   return (
     <div className="min-h-screen bg-[#FAFBFD] text-[#0B192C]">
@@ -282,25 +355,44 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
 
       <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8 space-y-6">
         {toast && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900"
+          >
             {toast}
           </div>
         )}
 
-        {/* Section 1: Live Demo Launch Card */}
+        {/* Section 1: Live Demo Launch Card + Revision Round Counter */}
         <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 space-y-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-                01 · BẢN DEMO TƯƠNG TÁC TRỰC TUYẾN
-              </p>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                  01 · BẢN DEMO TƯƠNG TÁC TRỰC TUYẾN
+                </p>
+                <span
+                  data-testid="deal-revision-badge"
+                  className="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800 tabular-nums"
+                >
+                  Vòng góp ý miễn phí: {revisionUsed} / {revisionLimit}
+                </span>
+              </div>
               <h2 className="font-display text-lg font-extrabold text-[#0B192C]">
                 Chào {room.clientName}, bản Demo cho {room.brandName} đã sẵn sàng!
               </h2>
               <p className="text-xs leading-relaxed text-slate-600">
-                Anh/chị bấm mở bản Demo bên phải để trải nghiệm trực tiếp trên điện thoại và máy tính.
-                Gói đề xuất: <strong className="text-[#0B192C]">{room.tierName}</strong> · Hoàn thiện:{' '}
-                <strong className="text-[#0B192C]">{room.launchEtaLabel}</strong>.
+                Anh/chị bấm mở bản Demo bên phải để trải nghiệm trực tiếp trên điện thoại và máy
+                tính. Gói đề xuất: <strong className="text-[#0B192C]">{room.tierName}</strong> ·
+                Hoàn thiện: <strong className="text-[#0B192C]">{room.launchEtaLabel}</strong>
+                {pricing.extraDays > 0 && (
+                  <span className="font-semibold text-[#C8102E]">
+                    {' '}
+                    (+{pricing.extraDays} ngày cho module nâng cao)
+                  </span>
+                )}
+                .
               </p>
             </div>
 
@@ -341,19 +433,27 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                 <div className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-3.5">
                   <p className="text-[11px] font-semibold text-slate-500">Web hiện tại</p>
                   <p className="mt-1 font-display text-2xl font-extrabold text-slate-600">
-                    {room.qaComparison.oldScore !== null ? `${room.qaComparison.oldScore}/100` : 'Chưa có'}
+                    {room.qaComparison.oldScore !== null
+                      ? `${room.qaComparison.oldScore}/100`
+                      : 'Chưa có'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-500">
-                    {room.qaComparison.oldTtfbMs ? `Phản hồi: ${room.qaComparison.oldTtfbMs} ms` : 'Website cũ / chưa tối ưu'}
+                    {room.qaComparison.oldTtfbMs
+                      ? `Phản hồi: ${room.qaComparison.oldTtfbMs} ms`
+                      : 'Website cũ / chưa tối ưu'}
                   </p>
                 </div>
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
                   <p className="text-[11px] font-semibold text-emerald-700">Bản Demo mới</p>
                   <p className="mt-1 font-display text-2xl font-extrabold text-emerald-800">
-                    {room.qaComparison.demoScore !== null ? `${room.qaComparison.demoScore}/100` : '94/100'}
+                    {room.qaComparison.demoScore !== null
+                      ? `${room.qaComparison.demoScore}/100`
+                      : '94/100'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-emerald-700 font-semibold">
-                    {room.qaComparison.demoTtfbMs ? `Phản hồi: ${room.qaComparison.demoTtfbMs} ms` : 'Tốc độ tải siêu nhanh'}
+                    {room.qaComparison.demoTtfbMs
+                      ? `Phản hồi: ${room.qaComparison.demoTtfbMs} ms`
+                      : 'Tốc độ tải siêu nhanh'}
                     {room.qaComparison.speedGainPct && room.qaComparison.speedGainPct > 0
                       ? ` · Nhanh hơn ${room.qaComparison.speedGainPct}%`
                       : ''}
@@ -364,7 +464,8 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
               <div className="rounded-xl border border-slate-200/80 bg-[#FAFBFD] p-4 text-xs leading-relaxed text-slate-600 space-y-1">
                 <p className="font-semibold text-[#0B192C]">Chuẩn tốc độ cao & Bảo mật toàn diện</p>
                 <p>
-                  Giao diện hiển thị sắc nét trên mọi thiết bị, mở trang dưới 1 giây trên di động và sẵn sàng mở rộng tính năng bán hàng, đặt lịch theo nhu cầu.
+                  Giao diện hiển thị sắc nét trên mọi thiết bị, mở trang dưới 1 giây trên di động và
+                  sẵn sàng mở rộng tính năng bán hàng, đặt lịch theo nhu cầu.
                 </p>
               </div>
             )}
@@ -400,7 +501,10 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
             </div>
             <p className="text-[11px] text-slate-500 tabular-nums">
               Giá trị vận hành & đơn hàng tăng thêm dự kiến:{' '}
-              <strong className="text-[#0B192C]">{VND_FMT.format(room.roiEstimate.monthlyValueVnd)} đ/tháng</strong>.
+              <strong className="text-[#0B192C]">
+                {VND_FMT.format(room.roiEstimate.monthlyValueVnd)} đ/tháng
+              </strong>
+              .
             </p>
           </div>
         </section>
@@ -412,8 +516,12 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
             data={{
               beforeLabel: `TRƯỚC · ${room.brandName} (Bản cũ / Chưa tối ưu)`,
               afterLabel: `SAU · ${room.brandName} (${room.tierName})`,
-              beforeSpeed: room.qaComparison?.oldTtfbMs ? `${room.qaComparison.oldTtfbMs}ms TTFB` : '5.4s LCP',
-              afterSpeed: room.qaComparison?.demoTtfbMs ? `${room.qaComparison.demoTtfbMs}ms TTFB` : '0.7s LCP',
+              beforeSpeed: room.qaComparison?.oldTtfbMs
+                ? `${room.qaComparison.oldTtfbMs}ms TTFB`
+                : '5.4s LCP',
+              afterSpeed: room.qaComparison?.demoTtfbMs
+                ? `${room.qaComparison.demoTtfbMs}ms TTFB`
+                : '0.7s LCP',
               beforeMobileScore:
                 room.qaComparison?.oldScore !== null && room.qaComparison?.oldScore !== undefined
                   ? `${room.qaComparison.oldScore}/100`
@@ -426,29 +534,136 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
           />
         </section>
 
-        {/* Section 3: Transparent Pricing + 1-Click Approval + Dynamic VietQR Deposit */}
+        {/* Section 3 (Deal Room 2.0): À la carte Add-ons Toggle + Realtime Pricing + Dynamic VietQR */}
         <section className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
           <div className="border-b border-slate-200/80 bg-[#FAFBFD] px-5 py-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <QrCode className="h-4 w-4 text-[#C8102E]" />
               <h2 className="font-display text-sm font-bold text-[#0B192C]">
-                02 · Duyệt Phương Án & Đặt Cọc Khởi Tạo Hạ Tầng ({room.depositPct}%)
+                02 · Tùy Chọn Module Nâng Cao, Duyệt Phương Án & VietQR Cọc Động ({room.depositPct}%)
               </h2>
             </div>
-            <span className="font-mono text-xs font-bold text-[#0B192C] tabular-nums">
-              Trọn gói: {VND_FMT.format(room.totalVnd)} đ
+            <span
+              data-testid="deal-effective-total"
+              className="font-mono text-xs font-bold text-[#0B192C] tabular-nums"
+            >
+              Tổng cấu hình: {VND_FMT.format(pricing.effectiveTotalVnd)} đ
             </span>
           </div>
 
           <div className="p-5 sm:p-6 space-y-5">
+            {/* À la carte Add-on Toggles */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Layers className="h-4 w-4 text-[#0B192C]" aria-hidden="true" />
+                  <h3 className="font-display text-xs sm:text-sm font-bold text-[#0B192C]">
+                    Chọn thêm Module Nâng Cao (tuỳ chọn — giá & mã VietQR tự cập nhật ngay)
+                  </h3>
+                </div>
+                {pricing.addonsTotalVnd > 0 && (
+                  <span className="text-xs font-semibold text-emerald-700 tabular-nums">
+                    +{VND_FMT.format(pricing.addonsTotalVnd)} đ
+                    {pricing.extraDays > 0 ? ` · +${pricing.extraDays} ngày` : ''}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {pricing.availableAddons.map((addon) => {
+                  const isChecked = pricing.validSelectedIds.includes(addon.id);
+                  return (
+                    <button
+                      key={addon.id}
+                      type="button"
+                      role="switch"
+                      aria-checked={isChecked}
+                      data-testid={`deal-addon-toggle-${addon.id}`}
+                      disabled={room.status === 'completed'}
+                      onClick={() => toggleAddon(addon.id)}
+                      className={`group flex items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-all ${
+                        isChecked
+                          ? 'border-[#0B192C] bg-[#0B192C]/[0.03] ring-1 ring-[#0B192C]/15'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      } disabled:opacity-60`}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-[#0B192C] leading-snug">
+                            {addon.titleVi}
+                          </span>
+                          {addon.recommended && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              Đề xuất
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] leading-relaxed text-slate-600">
+                          {addon.descVi}
+                        </p>
+                        <p className="font-mono text-[11px] font-bold text-[#C8102E] tabular-nums">
+                          +{VND_FMT.format(addon.priceVnd)} đ
+                          {addon.etaExtraDays > 0 ? (
+                            <span className="ml-1.5 font-sans font-medium text-slate-500">
+                              · +{addon.etaExtraDays} ngày
+                            </span>
+                          ) : (
+                            <span className="ml-1.5 font-sans font-medium text-emerald-700">
+                              · Không tăng thời gian
+                            </span>
+                          )}
+                        </p>
+                      </div>
+
+                      {/* Accessible toggle pill */}
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                          isChecked ? 'bg-[#0B192C]' : 'bg-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+                            isChecked ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Price Summary Line */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs tabular-nums flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600">
+                <span>
+                  Gói gốc ({room.tierName}):{' '}
+                  <strong className="text-[#0B192C]">{VND_FMT.format(room.totalVnd)} đ</strong>
+                </span>
+                <span>
+                  Module thêm ({pricing.selectedAddons.length}):{' '}
+                  <strong className="text-[#0B192C]">
+                    +{VND_FMT.format(pricing.addonsTotalVnd)} đ
+                  </strong>
+                </span>
+              </div>
+              <div className="font-mono text-sm font-extrabold text-[#0B192C]">
+                Tổng: {VND_FMT.format(pricing.effectiveTotalVnd)} đ
+              </div>
+            </div>
+
             {/* Financial Milestone Breakdown */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs tabular-nums">
               <div className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-4">
                 <p className="font-mono text-[10px] font-bold uppercase text-[#C8102E]">
                   ĐỢT 1 · ĐẶT CỌC TRIỂN KHAI ({room.depositPct}%)
                 </p>
-                <p className="mt-1 font-display text-xl font-extrabold text-[#0B192C]">
-                  {VND_FMT.format(room.depositVnd)} đ
+                <p
+                  data-testid="deal-effective-deposit"
+                  className="mt-1 font-display text-xl font-extrabold text-[#0B192C]"
+                >
+                  {VND_FMT.format(pricing.effectiveDepositVnd)} đ
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
                   Khóa lịch triển khai, cấu hình tên miền & bảo mật và hoàn thiện đầy đủ tính năng.
@@ -459,7 +674,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                   ĐỢT 2 · NGHIỆM THU BÀN GIAO ({100 - room.depositPct}%)
                 </p>
                 <p className="mt-1 font-display text-xl font-extrabold text-[#0B192C]">
-                  {VND_FMT.format(finalVnd)} đ
+                  {VND_FMT.format(pricing.finalVnd)} đ
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
                   Thanh toán sau khi anh/chị kiểm tra vận hành hoàn chỉnh trên tên miền thật.
@@ -473,7 +688,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                 className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-4 sm:p-5 space-y-3"
               >
                 <p className="text-xs font-bold text-[#0B192C]">
-                  Bước xác nhận nhanh (mở ngay mã VietQR đặt cọc tự động):
+                  Bước xác nhận nhanh (lưu cấu hình & mở ngay mã VietQR đặt cọc tự động):
                 </p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <input
@@ -494,6 +709,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                 </div>
                 <button
                   type="submit"
+                  data-testid="deal-approve-btn"
                   disabled={submittingApprove}
                   className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-6 py-3 text-xs font-bold text-white hover:bg-[#A50D26] disabled:opacity-60"
                 >
@@ -502,7 +718,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                   ) : (
                     <CheckCircle2 className="h-4 w-4" />
                   )}
-                  <span>Tôi Duyệt Bản Demo Này & Mở Mã VietQR Đặt Cọc</span>
+                  <span>Duyệt cấu hình & Chốt báo giá ({VND_FMT.format(pricing.effectiveTotalVnd)} đ)</span>
                 </button>
               </form>
             ) : (
@@ -512,25 +728,52 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     <span>
                       Đã xác nhận duyệt bởi {room.approvedByName || room.clientName}
-                      {room.approvedAt ? ` (${new Date(room.approvedAt).toLocaleString('vi-VN')})` : ''}
+                      {room.approvedAt
+                        ? ` (${new Date(room.approvedAt).toLocaleString('vi-VN')})`
+                        : ''}
                     </span>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-1.5 tabular-nums">
-                    <p>
-                      Ngân hàng: <strong className="text-[#0B192C]">{room.bankCode}</strong> · STK:{' '}
-                      <strong className="font-mono text-[#0B192C]">{room.accountNumber}</strong>
-                    </p>
+                  <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2 tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p>
+                        Ngân hàng: <strong className="text-[#0B192C]">{room.bankCode}</strong> ·
+                        STK:{' '}
+                        <strong className="font-mono text-[#0B192C]">{room.accountNumber}</strong>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await navigator.clipboard
+                            .writeText(room.accountNumber.replace(/\s+/g, ''))
+                            .catch(() => {});
+                          setCopiedAccount(true);
+                          window.setTimeout(() => setCopiedAccount(false), 1800);
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-[#FAFBFD] px-2 py-0.5 text-[11px] font-semibold text-[#0B192C]"
+                      >
+                        {copiedAccount ? (
+                          <Check className="h-3 w-3 text-emerald-700" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        <span>{copiedAccount ? 'Đã chép STK' : 'Copy STK'}</span>
+                      </button>
+                    </div>
+
                     <p>
                       Chủ tài khoản: <strong className="text-[#0B192C]">{room.accountName}</strong>
                     </p>
                     <p>
-                      Số tiền cọc:{' '}
-                      <strong className="font-mono text-[#C8102E]">{VND_FMT.format(room.depositVnd)} đ</strong>
+                      Số tiền cọc ({room.depositPct}%):{' '}
+                      <strong className="font-mono text-[#C8102E]">
+                        {VND_FMT.format(pricing.effectiveDepositVnd)} đ
+                      </strong>
                     </p>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
                       <span>
-                        Nội dung CK: <strong className="font-mono text-[#0B192C]">{transferContent}</strong>
+                        Nội dung CK:{' '}
+                        <strong className="font-mono text-[#0B192C]">{transferContent}</strong>
                       </span>
                       <button
                         type="button"
@@ -541,15 +784,20 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                         }}
                         className="inline-flex items-center gap-1 rounded border border-slate-300 bg-[#FAFBFD] px-2 py-0.5 text-[11px] font-semibold text-[#0B192C]"
                       >
-                        {copiedTransfer ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                        <span>{copiedTransfer ? 'Đã chép' : 'Copy'}</span>
+                        {copiedTransfer ? (
+                          <Check className="h-3 w-3 text-emerald-700" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        <span>{copiedTransfer ? 'Đã chép' : 'Copy nội dung CK'}</span>
                       </button>
                     </div>
                   </div>
 
                   {room.status === 'deposit_reported' || room.status === 'completed' ? (
                     <div className="rounded-lg border border-emerald-300 bg-emerald-100/70 px-3.5 py-2.5 font-semibold text-emerald-900">
-                      ✓ Đã ghi nhận thông báo chuyển khoản ({room.depositReference || transferContent}). Studio đang triển khai dự án!
+                      ✓ Đã ghi nhận thông báo chuyển khoản ({room.depositReference || transferContent}
+                      ). Studio đang triển khai dự án!
                     </div>
                   ) : (
                     <div className="flex flex-col gap-2 sm:flex-row">
@@ -562,26 +810,84 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                       />
                       <button
                         type="button"
+                        data-testid="deal-report-deposit-btn"
                         disabled={submittingDeposit}
                         onClick={() => void handleReportDeposit()}
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0B192C] px-4 py-2 text-xs font-bold text-white hover:bg-[#132845] whitespace-nowrap"
                       >
                         {submittingDeposit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        <span>Tôi Đã Chuyển Khoản Cọc</span>
+                        <span>Xác nhận đã chuyển cọc</span>
                       </button>
+                    </div>
+                  )}
+
+                  {/* Zalo-First 1-Tap Receipt & Confirmation Loop */}
+                  {zaloContactUrl && (
+                    <div className="rounded-lg border border-sky-200 bg-sky-50/80 p-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#0B192C]">
+                          Gửi ảnh biên lai & trao đổi nhanh qua Zalo Studio
+                        </p>
+                        <p className="text-[11px] text-slate-600">
+                          Tự động sao chép sẵn tin nhắn kèm mã {room.requestCode} và số tiền cọc.
+                        </p>
+                      </div>
+                      <a
+                        href={zaloContactUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="deal-zalo-confirm-btn"
+                        onClick={() => {
+                          if (zaloDepositMessage) {
+                            void navigator.clipboard.writeText(zaloDepositMessage).catch(() => {});
+                            setCopiedZaloNote(true);
+                            showToast('Đã sao chép nội dung xác nhận — chỉ cần dán vào Zalo!');
+                            window.setTimeout(() => setCopiedZaloNote(false), 2600);
+                          }
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0068FF] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0057D9] whitespace-nowrap shrink-0"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {copiedZaloNote ? 'Đã chép · Đang mở Zalo' : 'Mở Zalo xác nhận'}
+                        </span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
                     </div>
                   )}
                 </div>
 
-                <div className="md:col-span-5 flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4">
-                  <img
-                    src={vietQrUrl}
-                    alt={`VietQR ${transferContent}`}
-                    className="h-48 w-48 object-contain"
-                  />
-                  <p className="mt-2 text-center text-[11px] text-slate-500">
-                    Quét VietQR tự điền sẵn số tiền cọc & nội dung
-                  </p>
+                <div className="md:col-span-5 flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
+                  {vietQrUrl ? (
+                    <>
+                      <img
+                        data-testid="deal-vietqr-img"
+                        src={vietQrUrl}
+                        alt={`VietQR ${transferContent}`}
+                        className="h-52 w-52 object-contain"
+                      />
+                      <p className="text-center text-[11px] text-slate-500">
+                        Quét VietQR tự điền sẵn{' '}
+                        <strong className="text-[#0B192C]">
+                          {VND_FMT.format(pricing.effectiveDepositVnd)} đ
+                        </strong>
+                      </p>
+                      <a
+                        href={vietQrUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={`vietqr-${room.requestCode}.png`}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAFBFD] px-3 py-1.5 text-[11px] font-semibold text-[#0B192C] hover:border-[#0B192C]"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Tải ảnh mã QR</span>
+                      </a>
+                    </>
+                  ) : (
+                    <p className="text-xs text-slate-500 text-center">
+                      Chưa đủ thông tin ngân hàng để tạo mã VietQR.
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -633,7 +939,10 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                   onChange={(e) => setAllowPublic(e.target.checked)}
                   className="h-3.5 w-3.5 accent-[#0B192C]"
                 />
-                <span>Cho phép hiển thị dự án làm Case Study tiêu biểu (tặng thêm 1 tháng bảo trì miễn phí)</span>
+                <span>
+                  Cho phép hiển thị dự án làm Case Study tiêu biểu (tặng thêm 1 tháng bảo trì miễn
+                  phí)
+                </span>
               </label>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -656,7 +965,11 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAFBFD] px-3.5 py-2 text-xs font-semibold text-[#0B192C] hover:border-[#0B192C]"
                 >
-                  {copiedRefLink ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedRefLink ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-700" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                   <span>Copy Link Giới Thiệu ({room.referralCode})</span>
                 </button>
               </div>

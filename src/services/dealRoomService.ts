@@ -45,6 +45,11 @@ export async function upsertAdminDealRoom(payload: {
   offerHours?: number;
   status?: DealRoomStatus;
   runBeforeAfterQa?: boolean;
+  addons?: DealRoomRecord['addons'];
+  selectedAddonIds?: string[];
+  revisionRoundUsed?: number;
+  revisionRoundLimit?: number;
+  sourceAuditId?: string;
 }): Promise<{ ok: boolean; dealRoom: DealRoomRecord; dealPath: string }> {
   const headers = await getAdminAuthHeaders();
   const res = await fetch('/api/deals/admin/upsert', {
@@ -110,8 +115,21 @@ export async function sendDealRoomBeacon(
 export async function submitDealRoomClientAction(
   dealToken: string,
   payload:
-    | { action: 'approve'; signerName: string; note?: string }
-    | { action: 'report_deposit'; depositReference?: string }
+    | {
+        action: 'approve';
+        signerName: string;
+        note?: string;
+        selectedAddonIds?: string[];
+        effectiveTotalVnd?: number;
+        effectiveDepositVnd?: number;
+      }
+    | {
+        action: 'report_deposit';
+        depositReference?: string;
+        selectedAddonIds?: string[];
+        effectiveTotalVnd?: number;
+        effectiveDepositVnd?: number;
+      }
     | {
         action: 'testimonial';
         rating: number;

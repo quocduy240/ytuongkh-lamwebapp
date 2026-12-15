@@ -1,21 +1,25 @@
 /**
- * Cloudflare D1 / Local SQLite Persistence for Interactive 1-Link Deal Rooms,
+ * Cloudflare D1 / Local SQLite Persistence for Interactive 1-Link Deal Rooms (v2.0),
  * Live Demo Telemetry Beacons, Before/After QA Comparisons, and Public Case-Study Flywheel.
- * Strictly parameterized SQL queries (`?`).
+ * Strictly parameterized SQL queries (`?`) with safe backward-compatible column migration.
  */
 
-import type {
-  DealRoomQaComparison,
-  DealRoomRecord,
-  DealRoomRoiEstimate,
-  DealRoomStatus,
-  DealTelemetryEventRecord,
-  DealTelemetryEventType,
-  PublicCaseStudyItem,
+import {
+  computeDealRoomEffectivePricing,
+  DEFAULT_DEAL_ROOM_ADDONS,
+  type DealRoomAddonOption,
+  type DealRoomQaComparison,
+  type DealRoomRecord,
+  type DealRoomRoiEstimate,
+  type DealRoomStatus,
+  type DealTelemetryEventRecord,
+  type DealTelemetryEventType,
+  type PublicCaseStudyItem,
 } from '../types/dealRoom.ts';
 import type { D1DatabaseLike } from './cloudflareDb.ts';
 
 const INITIALIZED_DEAL_DBS = new WeakSet<D1DatabaseLike>();
+const DEAL_ROOM_HAS_V2_COLS = new WeakMap<D1DatabaseLike, boolean>();
 
 const DEAL_ROOM_SCHEMA: string[] = [
   `CREATE TABLE IF NOT EXISTS deal_rooms (
@@ -50,6 +54,11 @@ const DEAL_ROOM_SCHEMA: string[] = [
     client_testimonial TEXT NOT NULL DEFAULT '',
     allow_public_case_study INTEGER NOT NULL DEFAULT 0,
     referral_code TEXT NOT NULL DEFAULT '',
+    addons_json TEXT NOT NULL DEFAULT '[]',
+    selected_addon_ids_json TEXT NOT NULL DEFAULT '[]',
+    revision_round_used INTEGER NOT NULL DEFAULT 0,
+    revision_round_limit INTEGER NOT NULL DEFAULT 2,
+    source_audit_id TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
@@ -68,12 +77,77 @@ const DEAL_ROOM_SCHEMA: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_deal_telemetry_created ON deal_telemetry_events (created_at DESC)`,
 ];
 
+const DEAL_ROOM_V2_ALTER_STATEMENTS: string[] = [
+  `ALTER TABLE deal_rooms ADD COLUMN addons_json TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE deal_rooms ADD COLUMN selected_addon_ids_json TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE deal_rooms ADD COLUMN revision_round_used INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE deal_rooms ADD COLUMN revision_round_limit INTEGER NOT NULL DEFAULT 2`,
+  `ALTER TABLE deal_rooms ADD COLUMN source_audit_id TEXT NOT NULL DEFAULT ''`,
+];
+
 export async function ensureDealRoomSchema(db: D1DatabaseLike): Promise<void> {
   if (INITIALIZED_DEAL_DBS.has(db)) return;
   for (const stmt of DEAL_ROOM_SCHEMA) {
     await db.prepare(stmt).run();
   }
+  let v2Ready = true;
+  for (const alterStmt of DEAL_ROOM_V2_ALTER_STATEMENTS) {
+    try {
+      await db.prepare(alterStmt).run();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+      if (!msg.includes('duplicate column')) {
+        // Older or restricted SQLite/D1 instance without ALTER privileges — degrade gracefully
+        v2Ready = false;
+      }
+    }
+  }
+  DEAL_ROOM_HAS_V2_COLS.set(db, v2Ready);
   INITIALIZED_DEAL_DBS.add(db);
+}
+
+export function sanitizeDealRoomAddons(raw: unknown): DealRoomAddonOption[] {
+  if (!Array.isArray(raw)) return [];
+  const cleaned: DealRoomAddonOption[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < Math.min(raw.length, 12); i++) {
+    const item = raw[i] as Partial<DealRoomAddonOption> | null;
+    if (!item || typeof item !== 'object') continue;
+    const id = String(item.id || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 48);
+    const titleVi = String(item.titleVi || '').trim().slice(0, 120);
+    if (!id || !titleVi || seen.has(id)) continue;
+    seen.add(id);
+    cleaned.push({
+      id,
+      titleVi,
+      ...(item.titleEn ? { titleEn: String(item.titleEn).trim().slice(0, 120) } : {}),
+      descVi: String(item.descVi || '').trim().slice(0, 260),
+      priceVnd: Math.max(0, Math.min(200_000_000, Math.round(Number(item.priceVnd) || 0))),
+      etaExtraDays: Math.max(0, Math.min(60, Math.round(Number(item.etaExtraDays) || 0))),
+      ...(item.recommended ? { recommended: true } : {}),
+    });
+  }
+  return cleaned;
+}
+
+export function sanitizeSelectedAddonIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < Math.min(raw.length, 12); i++) {
+    const id = String(raw[i] || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 48);
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
 }
 
 /**
@@ -97,7 +171,10 @@ export function computeDealRoiEstimate(totalVnd: number, industry = ''): DealRoo
   const avgOrderValue = isHighTicket ? 2_200_000 : 480_000;
   const extraOrders = Math.max(4, Math.round((monthlyLeadsEst * conversionLiftPct) / 100 / 2));
   const monthlyValueVnd = extraOrders * avgOrderValue + hoursSavedPerMonth * 120_000;
-  const paybackWeeks = Math.max(2, Math.min(24, Math.round((safeTotal / Math.max(1, monthlyValueVnd)) * 4.3)));
+  const paybackWeeks = Math.max(
+    2,
+    Math.min(24, Math.round((safeTotal / Math.max(1, monthlyValueVnd)) * 4.3))
+  );
 
   return {
     monthlyLeadsEst,
@@ -153,11 +230,37 @@ function mapDealRoomRow(r: Record<string, unknown>): DealRoomRecord {
     roiEstimate = computeDealRoiEstimate(Number(r.total_vnd) || 9_500_000, String(r.industry || ''));
   }
 
+  let addons: DealRoomAddonOption[] = [];
+  try {
+    const rawAddons = String(r.addons_json || '').trim();
+    if (rawAddons) {
+      addons = sanitizeDealRoomAddons(JSON.parse(rawAddons));
+    }
+  } catch {
+    addons = [];
+  }
+
+  let selectedAddonIds: string[] = [];
+  try {
+    const rawSelected = String(r.selected_addon_ids_json || '').trim();
+    if (rawSelected) {
+      selectedAddonIds = sanitizeSelectedAddonIds(JSON.parse(rawSelected));
+    }
+  } catch {
+    selectedAddonIds = [];
+  }
+
   const rawStatus = String(r.status || 'active');
   const status: DealRoomStatus =
     rawStatus === 'approved' || rawStatus === 'deposit_reported' || rawStatus === 'completed'
       ? rawStatus
       : 'active';
+
+  const revisionRoundUsed = Math.max(0, Math.min(20, Number(r.revision_round_used) || 0));
+  const rawLimit = Number(r.revision_round_limit);
+  const revisionRoundLimit =
+    Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(20, Math.round(rawLimit)) : 2;
+  const sourceAuditId = String(r.source_audit_id || '').trim().slice(0, 32);
 
   return {
     id: String(r.id || ''),
@@ -191,6 +294,11 @@ function mapDealRoomRow(r: Record<string, unknown>): DealRoomRecord {
     clientTestimonial: String(r.client_testimonial || ''),
     allowPublicCaseStudy: Number(r.allow_public_case_study) !== 0,
     referralCode: String(r.referral_code || ''),
+    addons: addons.length > 0 ? addons : [...DEFAULT_DEAL_ROOM_ADDONS],
+    selectedAddonIds,
+    revisionRoundUsed,
+    revisionRoundLimit,
+    sourceAuditId,
     createdAt: String(r.created_at || ''),
     updatedAt: String(r.updated_at || ''),
   };
@@ -239,6 +347,11 @@ export async function upsertDealRoomD1(
     offerHours?: number;
     status?: DealRoomStatus;
     qaComparison?: DealRoomQaComparison | null;
+    addons?: DealRoomAddonOption[];
+    selectedAddonIds?: string[];
+    revisionRoundUsed?: number;
+    revisionRoundLimit?: number;
+    sourceAuditId?: string;
   }
 ): Promise<DealRoomRecord> {
   await ensureDealRoomSchema(db);
@@ -247,12 +360,16 @@ export async function upsertDealRoomD1(
   const nowIso = now.toISOString();
 
   const totalVnd = Math.max(1_000_000, Math.round(Number(input.totalVnd) || 9_500_000));
-  const depositPct = Math.max(10, Math.min(100, Math.round(Number(input.depositPct ?? existing?.depositPct ?? 40))));
+  const depositPct = Math.max(
+    10,
+    Math.min(100, Math.round(Number(input.depositPct ?? existing?.depositPct ?? 40)))
+  );
   const depositVnd = Math.round((totalVnd * depositPct) / 100);
   const offerHours = Math.max(12, Math.min(336, Number(input.offerHours) || 48));
   const defaultExpiry = new Date(now.getTime() + offerHours * 3600_000).toISOString();
 
-  const id = existing?.id || `deal_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const id =
+    existing?.id || `deal_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const dealToken = existing?.dealToken || generateDealToken();
   const roiEstimate = computeDealRoiEstimate(totalVnd, input.industry ?? existing?.industry ?? '');
   const qaComparison =
@@ -261,6 +378,29 @@ export async function upsertDealRoomD1(
   const nextStatus: DealRoomStatus = input.status || existing?.status || 'active';
   const referralCode =
     existing?.referralCode || generateReferralCode(input.brandName, input.requestCode);
+
+  const sanitizedAddons =
+    input.addons !== undefined
+      ? sanitizeDealRoomAddons(input.addons)
+      : existing?.addons && existing.addons.length > 0
+        ? existing.addons
+        : [...DEFAULT_DEAL_ROOM_ADDONS];
+  const sanitizedSelectedIds =
+    input.selectedAddonIds !== undefined
+      ? sanitizeSelectedAddonIds(input.selectedAddonIds)
+      : existing?.selectedAddonIds || [];
+  const revisionRoundUsed = Math.max(
+    0,
+    Math.min(20, Math.round(Number(input.revisionRoundUsed ?? existing?.revisionRoundUsed ?? 0)))
+  );
+  const revisionRoundLimit = Math.max(
+    1,
+    Math.min(20, Math.round(Number(input.revisionRoundLimit ?? existing?.revisionRoundLimit ?? 2)))
+  );
+  const sourceAuditId = (input.sourceAuditId ?? existing?.sourceAuditId ?? '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 32);
 
   await db
     .prepare(
@@ -309,7 +449,9 @@ export async function upsertDealRoomD1(
       (input.accountName ?? existing?.accountName ?? 'VO THUC DUONG').trim().slice(0, 80),
       (input.demoUrl ?? existing?.demoUrl ?? '').trim().slice(0, 320),
       (input.oldSiteUrl ?? existing?.oldSiteUrl ?? '').trim().slice(0, 320),
-      (input.launchEtaLabel ?? existing?.launchEtaLabel ?? '8 – 14 ngày làm việc').trim().slice(0, 80),
+      (input.launchEtaLabel ?? existing?.launchEtaLabel ?? '8 – 14 ngày làm việc')
+        .trim()
+        .slice(0, 80),
       existing?.offerExpiresAt || defaultExpiry,
       nextStatus,
       existing?.approvedAt || '',
@@ -329,6 +471,33 @@ export async function upsertDealRoomD1(
       nowIso
     )
     .run();
+
+  // Persist Deal Room 2.0 columns with safe fallback if DB migration hasn't run yet
+  if (DEAL_ROOM_HAS_V2_COLS.get(db) !== false) {
+    try {
+      await db
+        .prepare(
+          `UPDATE deal_rooms
+           SET addons_json = ?,
+               selected_addon_ids_json = ?,
+               revision_round_used = ?,
+               revision_round_limit = ?,
+               source_audit_id = ?
+           WHERE id = ?`
+        )
+        .bind(
+          JSON.stringify(sanitizedAddons),
+          JSON.stringify(sanitizedSelectedIds),
+          revisionRoundUsed,
+          revisionRoundLimit,
+          sourceAuditId,
+          id
+        )
+        .run();
+    } catch {
+      DEAL_ROOM_HAS_V2_COLS.set(db, false);
+    }
+  }
 
   const saved = await getDealRoomByTokenD1(db, dealToken);
   if (!saved) {
@@ -429,12 +598,54 @@ export async function recordDealTelemetryD1(
   return getDealRoomByTokenD1(db, room.dealToken);
 }
 
+async function persistSelectedAddonsSafe(
+  db: D1DatabaseLike,
+  dealToken: string,
+  validSelectedIds: string[],
+  effectiveDepositVnd: number
+): Promise<void> {
+  if (DEAL_ROOM_HAS_V2_COLS.get(db) !== false) {
+    try {
+      await db
+        .prepare(
+          `UPDATE deal_rooms
+           SET selected_addon_ids_json = ?,
+               deposit_vnd = ?
+           WHERE deal_token = ?`
+        )
+        .bind(JSON.stringify(validSelectedIds), effectiveDepositVnd, dealToken)
+        .run();
+      return;
+    } catch {
+      DEAL_ROOM_HAS_V2_COLS.set(db, false);
+    }
+  }
+  // Fallback when v2 columns are not yet present in DB: still sync authoritative deposit_vnd
+  try {
+    await db
+      .prepare(`UPDATE deal_rooms SET deposit_vnd = ? WHERE deal_token = ?`)
+      .bind(effectiveDepositVnd, dealToken)
+      .run();
+  } catch {
+    // Non-fatal
+  }
+}
+
 export async function updateDealRoomClientActionD1(
   db: D1DatabaseLike,
   dealToken: string,
   action:
-    | { type: 'approve'; signerName: string; note?: string }
-    | { type: 'report_deposit'; depositReference?: string }
+    | {
+        type: 'approve';
+        signerName: string;
+        note?: string;
+        selectedAddonIds?: string[];
+      }
+    | {
+        type: 'report_deposit';
+        depositReference?: string;
+        selectedAddonIds?: string[];
+      }
     | {
         type: 'testimonial';
         rating: number;
@@ -449,6 +660,13 @@ export async function updateDealRoomClientActionD1(
   const nowIso = new Date().toISOString();
 
   if (action.type === 'approve') {
+    // Authoritative server-side pricing recomputation from validated addon IDs
+    const nextSelectedIds =
+      action.selectedAddonIds !== undefined
+        ? sanitizeSelectedAddonIds(action.selectedAddonIds)
+        : room.selectedAddonIds || [];
+    const pricing = computeDealRoomEffectivePricing(room, nextSelectedIds);
+
     await db
       .prepare(
         `UPDATE deal_rooms
@@ -468,12 +686,25 @@ export async function updateDealRoomClientActionD1(
       )
       .run();
 
+    await persistSelectedAddonsSafe(
+      db,
+      room.dealToken,
+      pricing.validSelectedIds,
+      pricing.effectiveDepositVnd
+    );
+
     await recordDealTelemetryD1(db, {
       dealToken: room.dealToken,
       eventType: 'approve',
       deviceHint: 'client_approval',
     });
   } else if (action.type === 'report_deposit') {
+    const nextSelectedIds =
+      action.selectedAddonIds !== undefined
+        ? sanitizeSelectedAddonIds(action.selectedAddonIds)
+        : room.selectedAddonIds || [];
+    const pricing = computeDealRoomEffectivePricing(room, nextSelectedIds);
+
     await db
       .prepare(
         `UPDATE deal_rooms
@@ -488,6 +719,13 @@ export async function updateDealRoomClientActionD1(
         room.dealToken
       )
       .run();
+
+    await persistSelectedAddonsSafe(
+      db,
+      room.dealToken,
+      pricing.validSelectedIds,
+      pricing.effectiveDepositVnd
+    );
 
     await recordDealTelemetryD1(db, {
       dealToken: room.dealToken,

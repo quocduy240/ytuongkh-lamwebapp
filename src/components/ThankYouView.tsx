@@ -22,8 +22,11 @@ import {
   buildZaloFastTrackMessage,
   computeInstantPackageEstimate,
   isValidZaloNumber,
-  normalizeZaloDirectUrl,
 } from '../utils/packageEstimator';
+import {
+  buildZaloContactUrl,
+  buildZaloPrefillMessage,
+} from '../utils/zaloDeepLink';
 import {
   downloadTextFile,
   generateClientSummaryText,
@@ -121,12 +124,19 @@ export function ThankYouView({
     [siteSettings.contactZalo]
   );
   const zaloDirectUrl = useMemo(
-    () => (hasValidZalo ? normalizeZaloDirectUrl(siteSettings.contactZalo) : ''),
+    () => (hasValidZalo ? buildZaloContactUrl(siteSettings.contactZalo) : ''),
     [hasValidZalo, siteSettings.contactZalo]
   );
   const zaloFastTrackText = useMemo(
-    () => buildZaloFastTrackMessage(record, estimate, lang),
-    [record, estimate, lang]
+    () =>
+      buildZaloFastTrackMessage(record, estimate, lang) ||
+      buildZaloPrefillMessage({
+        requestCode,
+        brandName: formData.brandName,
+        action: 'demo_request',
+        dealUrl: publicTrackingUrl || undefined,
+      }),
+    [record, estimate, lang, requestCode, formData.brandName, publicTrackingUrl]
   );
 
   const handleCopyZaloMessage = async () => {
