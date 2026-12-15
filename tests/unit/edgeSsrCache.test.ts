@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EDGE_SSR_CRITICAL_CSS,
   SSR_MAX_BYTES,
   escapeHtml,
   markdownToSafeSemanticHtml,
@@ -62,11 +63,24 @@ describe('Bước 2 — Edge SSR Semantic HTML, KV Cache, Route-Aware LCP & Tigh
 
       const html = renderHomeSsrHtml('https://ytuongkh.duyvo.win', 'vi', summaries, posts);
       expect(html).toContain('data-edge-ssr="home"');
+      expect(html).toContain('class="essr-shell"');
+      expect(html).toContain('class="essr-header"');
+      expect(html).toContain('class="essr-hero"');
+      expect(html).toContain('class="essr-hero-stage"');
+      expect(html).toContain('class="essr-grid"');
       expect(html).toContain('<h1>');
       expect(html).toContain('/mau/nail-spa');
       expect(html).toContain('/mau/nha-khoa');
       expect(html).toContain('/bai-viet/tai-sao-web-tai-cham-mat-khach');
       expect(new TextEncoder().encode(html).byteLength).toBeLessThanOrEqual(SSR_MAX_BYTES);
+
+      // Verify compact critical CSS with isolated .essr-* prefix
+      expect(EDGE_SSR_CRITICAL_CSS).toContain('.essr-header{');
+      expect(EDGE_SSR_CRITICAL_CSS).toContain('.essr-hero{');
+      expect(EDGE_SSR_CRITICAL_CSS).toContain('.essr-hero-stage{');
+      expect(EDGE_SSR_CRITICAL_CSS).toContain('.essr-grid{');
+      expect(EDGE_SSR_CRITICAL_CSS).toContain('.essr-article');
+      expect(new TextEncoder().encode(EDGE_SSR_CRITICAL_CSS).byteLength).toBeLessThan(3500);
     });
 
     it('renders Article semantic HTML cleanly, strips CMS_BLOCK markers, and neutralizes XSS payloads', () => {
@@ -234,6 +248,12 @@ describe('Bước 2 — Edge SSR Semantic HTML, KV Cache, Route-Aware LCP & Tigh
         transform(resp: Response): Response {
           for (const h of this.handlers) {
             const el = {
+              getAttribute(k: string) {
+                if (h.selector === 'link[rel="preload"][as="image"]' && k === 'href') {
+                  return '/assets/hero_slide_infinite_build_1796448073080.webp';
+                }
+                return null;
+              },
               setAttribute(k: string, v: string) {
                 recordedOps.push({ selector: h.selector, action: 'setAttribute', arg: `${k}=${v}` });
                 return el;
@@ -302,7 +322,48 @@ describe('Bước 2 — Edge SSR Semantic HTML, KV Cache, Route-Aware LCP & Tigh
           )
         ).toBe(true);
 
-        // 2. /admin (private route) must NOT inject SSR into div#root or emit X-CF-SSR
+        expect(
+          recordedOps.some(
+            (op) =>
+              op.selector === 'head' &&
+              op.action === 'append' &&
+              Boolean(op.arg?.includes('<style id="edge-ssr-critical">'))
+          )
+        ).toBe(true);
+
+        // 1b. `/` homepage should inject #edge-ssr-critical AND sync Vite-preloaded Hero image into SSR <img>
+        recordedOps.length = 0;
+        const homeRes = await workerEntry.fetch(
+          new Request('https://ytuongkh.duyvo.win/', {
+            headers: { 'user-agent': 'Mozilla/5.0' },
+          }),
+          { ASSETS: assets, CORE_CACHE_KV: mem.kv },
+          ctx
+        );
+        await Promise.all(pending);
+        expect(homeRes.status).toBe(200);
+        expect(
+          recordedOps.some(
+            (op) =>
+              op.selector === 'head' &&
+              op.action === 'append' &&
+              Boolean(op.arg?.includes('<style id="edge-ssr-critical">'))
+          )
+        ).toBe(true);
+        expect(
+          recordedOps.some(
+            (op) =>
+              op.selector === 'div#root' &&
+              op.action === 'setInnerContent' &&
+              Boolean(
+                op.arg?.includes(
+                  'src="/assets/hero_slide_infinite_build_1796448073080.webp"'
+                )
+              )
+          )
+        ).toBe(true);
+
+        // 2. /admin (private route) must NOT inject SSR into div#root or #edge-ssr-critical
         recordedOps.length = 0;
         const adminRes = await workerEntry.fetch(
           new Request('https://ytuongkh.duyvo.win/admin', {
@@ -315,6 +376,14 @@ describe('Bước 2 — Edge SSR Semantic HTML, KV Cache, Route-Aware LCP & Tigh
         expect(adminRes.headers.get('X-CF-SSR')).toBeNull();
         expect(adminRes.headers.get('X-Robots-Tag')).toContain('noindex');
         expect(recordedOps.some((op) => op.selector === 'div#root')).toBe(false);
+        expect(
+          recordedOps.some(
+            (op) =>
+              op.selector === 'head' &&
+              op.action === 'append' &&
+              Boolean(op.arg?.includes('edge-ssr-critical'))
+          )
+        ).toBe(false);
       } finally {
         globalAny.HTMLRewriter = prevRewriter;
       }

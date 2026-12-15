@@ -88,6 +88,11 @@ export default defineConfig(({ command }) => {
     ],
     build: {
       target: 'es2022',
+      modulePreload: {
+        resolveDependencies(_filename, deps) {
+          return deps.filter((dep) => !dep.includes('vendor-firebase'));
+        },
+      },
       rollupOptions: {
         output: {
           manualChunks(id) {

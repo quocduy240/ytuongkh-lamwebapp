@@ -22,3 +22,9 @@ createRoot(document.getElementById('root')!).render(
     </MotionConfig>
   </ErrorBoundary>
 );
+
+if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+  window.requestAnimationFrame(() => {
+    document.getElementById('edge-ssr-critical')?.remove();
+  });
+}

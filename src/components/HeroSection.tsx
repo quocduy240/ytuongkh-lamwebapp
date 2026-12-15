@@ -291,10 +291,10 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
                 </div>
               </div>
 
-              <AnimatePresence mode="wait">
+              <AnimatePresence initial={false} mode="wait">
                 <m.div
                   key={activeSlide.id}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                  initial={prefersReducedMotion || isFirstHeroSlide ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
                   transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
@@ -406,7 +406,7 @@ export function HeroSection({ onStartForm, onSelectSolutionNeed }: HeroSectionPr
           {/* Right Column: Kinetic Ken-Burns Animated Visual Stage */}
           <div className="lg:col-span-6">
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-100 shadow-sm touch-pan-y lg:aspect-auto lg:h-full lg:min-h-[420px]">
-              <AnimatePresence mode="wait">
+              <AnimatePresence initial={false} mode="wait">
                 <m.div
                   key={activeSlide.id}
                   initial={prefersReducedMotion || isFirstHeroSlide ? false : { opacity: 0.25 }}

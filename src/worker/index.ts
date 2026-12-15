@@ -21,7 +21,11 @@ import {
   serveDynamicRobotsTxt,
   serveDynamicSitemapXml,
 } from '../edge/router.ts';
-import { sanitizePreloadImageUrl } from '../edge/edgeSsrRenderer.ts';
+import {
+  EDGE_SSR_CRITICAL_CSS,
+  HOME_SSR_HERO_FALLBACK_IMG,
+  sanitizePreloadImageUrl,
+} from '../edge/edgeSsrRenderer.ts';
 import { loadSeasonConfigAtEdge, resolveActiveSeason } from '../edge/seasonEngine.ts';
 import {
   escapeHtmlAttr,
@@ -36,6 +40,7 @@ interface CloudflareAssetsBinding {
 }
 
 interface HtmlRewriterElementLike {
+  getAttribute?(name: string): string | null;
   setAttribute(name: string, value: string): HtmlRewriterElementLike;
   setInnerContent(content: string, options?: { html?: boolean }): HtmlRewriterElementLike;
   append(content: string, options?: { html?: boolean }): HtmlRewriterElementLike;
@@ -333,11 +338,22 @@ export default {
             },
           });
 
-          // Route-aware LCP optimization: remove homepage Hero WebP preload on non-home routes
+          // Route-aware LCP optimization:
+          // - On non-home routes, strip homepage Hero preload.
+          // - On `/`, capture the Vite-hashed Hero LCP preload href so SSR Hero img matches it 1:1.
+          let detectedHomeHeroImgUrl: string | null = null;
           if (shouldStripHomeHeroPreload) {
             rewriter = rewriter.on('link[rel="preload"][as="image"]', {
               element(el) {
                 el.remove();
+              },
+            });
+          } else if (shouldInjectSsrRoot) {
+            rewriter = rewriter.on('link[rel="preload"][as="image"]', {
+              element(el) {
+                if (!detectedHomeHeroImgUrl) {
+                  detectedHomeHeroImgUrl = sanitizePreloadImageUrl(el.getAttribute?.('href'));
+                }
               },
             });
           }
@@ -436,13 +452,25 @@ export default {
                 }
                 el.append(tags.join('\n'), { html: true });
               }
+              if (shouldInjectSsrRoot) {
+                el.append(`<style id="edge-ssr-critical">${EDGE_SSR_CRITICAL_CSS}</style>`, {
+                  html: true,
+                });
+              }
             },
           });
 
           if (shouldInjectSsrRoot) {
             rewriter = rewriter.on('div#root', {
               element(el) {
-                el.setInnerContent(ssrBodyHtml, { html: true });
+                const finalSsrHtml =
+                  url.pathname === '/' && detectedHomeHeroImgUrl
+                    ? ssrBodyHtml.replace(
+                        `src="${HOME_SSR_HERO_FALLBACK_IMG}"`,
+                        `src="${escapeHtmlAttr(detectedHomeHeroImgUrl)}"`
+                      )
+                    : ssrBodyHtml;
+                el.setInnerContent(finalSsrHtml, { html: true });
               },
             });
           }
