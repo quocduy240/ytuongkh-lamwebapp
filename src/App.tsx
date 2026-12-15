@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -43,113 +43,158 @@ import {
   markBehaviorExploredPricing,
   useFormBehaviorTracker,
 } from './utils/formBehaviorTracker';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
 // Lazy-load heavy routes, modals, below-the-fold sections, and secondary form steps
-const AdminPortal = lazy(() =>
-  import('./components/admin/AdminPortal').then((mod) => ({ default: mod.AdminPortal }))
+const AdminPortal = lazyWithRetry(
+  () => import('./components/admin/AdminPortal').then((mod) => ({ default: mod.AdminPortal })),
+  'AdminPortal'
 );
-const DemoShowcaseModal = lazy(() =>
-  import('./components/demos/DemoShowcaseModal').then((mod) => ({
-    default: mod.DemoShowcaseModal,
-  }))
+const DemoShowcaseModal = lazyWithRetry(
+  () =>
+    import('./components/demos/DemoShowcaseModal').then((mod) => ({
+      default: mod.DemoShowcaseModal,
+    })),
+  'DemoShowcaseModal'
 );
-const StandaloneDemoPage = lazy(() =>
-  import('./components/demos/StandaloneDemoPage').then((mod) => ({
-    default: mod.StandaloneDemoPage,
-  }))
+const StandaloneDemoPage = lazyWithRetry(
+  () =>
+    import('./components/demos/StandaloneDemoPage').then((mod) => ({
+      default: mod.StandaloneDemoPage,
+    })),
+  'StandaloneDemoPage'
 );
-const ClientCustomDemoPage = lazy(() =>
-  import('./components/demos/ClientCustomDemoPage').then((mod) => ({
-    default: mod.ClientCustomDemoPage,
-  }))
+const ClientCustomDemoPage = lazyWithRetry(
+  () =>
+    import('./components/demos/ClientCustomDemoPage').then((mod) => ({
+      default: mod.ClientCustomDemoPage,
+    })),
+  'ClientCustomDemoPage'
 );
-const ClientPortalPage = lazy(() =>
-  import('./components/client/ClientPortalPage').then((mod) => ({
-    default: mod.ClientPortalPage,
-  }))
+const ClientPortalPage = lazyWithRetry(
+  () =>
+    import('./components/client/ClientPortalPage').then((mod) => ({
+      default: mod.ClientPortalPage,
+    })),
+  'ClientPortalPage'
 );
-const DealRoomPage = lazy(() =>
-  import('./components/client/DealRoomPage').then((mod) => ({
-    default: mod.DealRoomPage,
-  }))
+const DealRoomPage = lazyWithRetry(
+  () =>
+    import('./components/client/DealRoomPage').then((mod) => ({
+      default: mod.DealRoomPage,
+    })),
+  'DealRoomPage'
 );
-const CoreLiveWorkspacePage = lazy(() =>
-  import('./components/core/CoreLiveWorkspacePage').then((mod) => ({
-    default: mod.CoreLiveWorkspacePage,
-  }))
+const CoreLiveWorkspacePage = lazyWithRetry(
+  () =>
+    import('./components/core/CoreLiveWorkspacePage').then((mod) => ({
+      default: mod.CoreLiveWorkspacePage,
+    })),
+  'CoreLiveWorkspacePage'
 );
-const CmsArticleDetailPage = lazy(() =>
-  import('./components/core/CmsArticleDetailPage').then((mod) => ({
-    default: mod.CmsArticleDetailPage,
-  }))
+const CmsArticleDetailPage = lazyWithRetry(
+  () =>
+    import('./components/core/CmsArticleDetailPage').then((mod) => ({
+      default: mod.CmsArticleDetailPage,
+    })),
+  'CmsArticleDetailPage'
 );
-const DemoRoute = lazy(() => import('./demoEngine/DemoRoute'));
-const SketchRoute = lazy(() => import('./demoEngine/SketchRoute'));
-const AuditReportPage = lazy(() => import('./components/AuditReportPage'));
-const CompletedProjectsSection = lazy(() =>
-  import('./components/CompletedProjectsSection').then((mod) => ({
-    default: mod.CompletedProjectsSection,
-  }))
+const DemoRoute = lazyWithRetry(() => import('./demoEngine/DemoRoute'), 'DemoRoute');
+const SketchRoute = lazyWithRetry(() => import('./demoEngine/SketchRoute'), 'SketchRoute');
+const AuditReportPage = lazyWithRetry(
+  () => import('./components/AuditReportPage'),
+  'AuditReportPage'
 );
-const BeforeAfterSlider = lazy(() =>
-  import('./components/BeforeAfterSlider').then((mod) => ({
-    default: mod.BeforeAfterSlider,
-  }))
+const CompletedProjectsSection = lazyWithRetry(
+  () =>
+    import('./components/CompletedProjectsSection').then((mod) => ({
+      default: mod.CompletedProjectsSection,
+    })),
+  'CompletedProjectsSection'
 );
-const IcebergArchitectureSection = lazy(() =>
-  import('./components/IcebergArchitectureSection').then((mod) => ({
-    default: mod.IcebergArchitectureSection,
-  }))
+const BeforeAfterSlider = lazyWithRetry(
+  () =>
+    import('./components/BeforeAfterSlider').then((mod) => ({
+      default: mod.BeforeAfterSlider,
+    })),
+  'BeforeAfterSlider'
 );
-const MetricStripAndProcess = lazy(() =>
-  import('./components/MetricStripAndProcess').then((mod) => ({
-    default: mod.MetricStripAndProcess,
-  }))
+const IcebergArchitectureSection = lazyWithRetry(
+  () =>
+    import('./components/IcebergArchitectureSection').then((mod) => ({
+      default: mod.IcebergArchitectureSection,
+    })),
+  'IcebergArchitectureSection'
 );
-const PublicCaseStudiesStrip = lazy(() =>
-  import('./components/PublicCaseStudiesStrip').then((mod) => ({
-    default: mod.PublicCaseStudiesStrip,
-  }))
+const MetricStripAndProcess = lazyWithRetry(
+  () =>
+    import('./components/MetricStripAndProcess').then((mod) => ({
+      default: mod.MetricStripAndProcess,
+    })),
+  'MetricStripAndProcess'
 );
-const PricingGuide = lazy(() =>
-  import('./components/PricingGuide').then((mod) => ({
-    default: mod.PricingGuide,
-  }))
+const PublicCaseStudiesStrip = lazyWithRetry(
+  () =>
+    import('./components/PublicCaseStudiesStrip').then((mod) => ({
+      default: mod.PublicCaseStudiesStrip,
+    })),
+  'PublicCaseStudiesStrip'
 );
-const TestimonialsSection = lazy(() =>
-  import('./components/TestimonialsSection').then((mod) => ({
-    default: mod.TestimonialsSection,
-  }))
+const PricingGuide = lazyWithRetry(
+  () =>
+    import('./components/PricingGuide').then((mod) => ({
+      default: mod.PricingGuide,
+    })),
+  'PricingGuide'
 );
-const FaqSection = lazy(() =>
-  import('./components/FaqSection').then((mod) => ({
-    default: mod.FaqSection,
-  }))
+const TestimonialsSection = lazyWithRetry(
+  () =>
+    import('./components/TestimonialsSection').then((mod) => ({
+      default: mod.TestimonialsSection,
+    })),
+  'TestimonialsSection'
 );
-const Step2ExtendedInfo = lazy(() =>
-  import('./components/Step2ExtendedInfo').then((mod) => ({
-    default: mod.Step2ExtendedInfo,
-  }))
+const FaqSection = lazyWithRetry(
+  () =>
+    import('./components/FaqSection').then((mod) => ({
+      default: mod.FaqSection,
+    })),
+  'FaqSection'
 );
-const Step3ReviewConfirm = lazy(() =>
-  import('./components/Step3ReviewConfirm').then((mod) => ({
-    default: mod.Step3ReviewConfirm,
-  }))
+const Step2ExtendedInfo = lazyWithRetry(
+  () =>
+    import('./components/Step2ExtendedInfo').then((mod) => ({
+      default: mod.Step2ExtendedInfo,
+    })),
+  'Step2ExtendedInfo'
 );
-const ThankYouView = lazy(() =>
-  import('./components/ThankYouView').then((mod) => ({
-    default: mod.ThankYouView,
-  }))
+const Step3ReviewConfirm = lazyWithRetry(
+  () =>
+    import('./components/Step3ReviewConfirm').then((mod) => ({
+      default: mod.Step3ReviewConfirm,
+    })),
+  'Step3ReviewConfirm'
 );
-const PlaybookDrawer = lazy(() =>
-  import('./components/PlaybookDrawer').then((mod) => ({
-    default: mod.PlaybookDrawer,
-  }))
+const ThankYouView = lazyWithRetry(
+  () =>
+    import('./components/ThankYouView').then((mod) => ({
+      default: mod.ThankYouView,
+    })),
+  'ThankYouView'
 );
-const SeasonalThemeControl = lazy(() =>
-  import('./components/SeasonalThemeControl').then((mod) => ({
-    default: mod.SeasonalThemeControl,
-  }))
+const PlaybookDrawer = lazyWithRetry(
+  () =>
+    import('./components/PlaybookDrawer').then((mod) => ({
+      default: mod.PlaybookDrawer,
+    })),
+  'PlaybookDrawer'
+);
+const SeasonalThemeControl = lazyWithRetry(
+  () =>
+    import('./components/SeasonalThemeControl').then((mod) => ({
+      default: mod.SeasonalThemeControl,
+    })),
+  'SeasonalThemeControl'
 );
 
 import type { CoreWorkspaceTab } from './components/core/CoreLiveWorkspacePage';

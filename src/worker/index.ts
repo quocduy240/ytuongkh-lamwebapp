@@ -133,15 +133,27 @@ export default {
     // Cloudflare Edge HTMLRewriter: first-byte SEO + Semantic SSR (#root) + Route-aware LCP + 4-Season Zero-FOUC
     const contentType = mutableHeaders.get('content-type') || '';
     const isHtmlResponse = isDocumentRequest && contentType.includes('text/html');
-    const isHashedViteAsset =
-      assetResponse.status === 200 &&
-      !isHtmlResponse &&
-      url.pathname.startsWith('/assets/');
+    const isAssetPath = url.pathname.startsWith('/assets/');
+
+    // Never serve SPA index.html or immutable cache headers for missing/stale hashed Vite chunks
+    if (isAssetPath && (isHtmlResponse || assetResponse.status >= 400)) {
+      return new Response('Asset not found (stale build chunk).', {
+        status: 404,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'no-store, max-age=0',
+          ...secHeaders,
+        },
+      });
+    }
+
+    const isHashedViteAsset = assetResponse.status === 200 && !isHtmlResponse && isAssetPath;
 
     if (isHashedViteAsset) {
       mutableHeaders.set('Cache-Control', 'public, max-age=31536000, immutable');
     } else if (isHtmlResponse) {
-      mutableHeaders.set('Cache-Control', 'no-cache');
+      mutableHeaders.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      mutableHeaders.set('Pragma', 'no-cache');
     }
 
     if (isHtmlResponse && typeof HTMLRewriter === 'function') {

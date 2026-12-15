@@ -1,5 +1,11 @@
 # Cloudflare Workers Static Assets Caching & Security Headers (ytuongkh.duyvo.win)
 
+/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
   X-Content-Type-Options: nosniff
