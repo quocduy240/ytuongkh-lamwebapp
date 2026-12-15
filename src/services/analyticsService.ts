@@ -44,6 +44,10 @@ const VALID_EVENT_TYPES: readonly AnalyticsEventType[] = [
   'sketch_view',
   'sketch_theme_change',
   'sketch_share',
+  'instant_sandbox_created',
+  'instant_sandbox_convert_click',
+  'xray_audit_completed',
+  'xray_to_sandbox_click',
 ];
 
 export const TRACKED_DEMO_STYLE_IDS: readonly DemoStyleId[] = [
@@ -779,6 +783,74 @@ export function trackSketchShare(
     language,
     source,
     meta: { reason: sanitizeSketchSlugForAnalytics(slug) },
+  });
+}
+
+/**
+ * Bước 3 Conversion Funnel Analytics — strictly PII-free (never transmits phone, email, or raw brand text).
+ */
+export function trackInstantSandboxCreated(
+  industrySlug: string,
+  hasPhone: boolean,
+  language: Language = 'vi'
+): void {
+  const safeSlug = sanitizeSketchSlugForAnalytics(industrySlug);
+  trackEvent({
+    eventType: 'instant_sandbox_created',
+    pagePath: `/mau/${safeSlug}`,
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { reason: `${safeSlug}:phone_${hasPhone ? 'yes' : 'no'}`.slice(0, 60) },
+  });
+}
+
+export function trackInstantSandboxConvertClick(
+  industrySlug: string,
+  themeId: string,
+  language: Language = 'vi'
+): void {
+  const safeSlug = sanitizeSketchSlugForAnalytics(industrySlug);
+  const safeTheme = sanitizeStyleId(themeId);
+  trackEvent({
+    eventType: 'instant_sandbox_convert_click',
+    pagePath: `/mau/${safeSlug}`,
+    styleId: safeTheme,
+    language,
+    source: 'standalone',
+    meta: { reason: `${safeSlug}:${safeTheme || 'custom'}`.slice(0, 60) },
+  });
+}
+
+export function trackXrayAuditCompleted(
+  score: number,
+  suggestedPack: string,
+  language: Language = 'vi'
+): void {
+  const clampedScore = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
+  const safeSlug = sanitizeSketchSlugForAnalytics(suggestedPack);
+  trackEvent({
+    eventType: 'xray_audit_completed',
+    pagePath: '/audit/:id',
+    styleId: '',
+    language,
+    source: 'app',
+    meta: { reason: `s${clampedScore}:${safeSlug}`.slice(0, 60) },
+  });
+}
+
+export function trackXrayToSandboxClick(
+  suggestedPack: string,
+  language: Language = 'vi'
+): void {
+  const safeSlug = sanitizeSketchSlugForAnalytics(suggestedPack);
+  trackEvent({
+    eventType: 'xray_to_sandbox_click',
+    pagePath: '/audit/:id',
+    styleId: '',
+    language,
+    source: 'standalone',
+    meta: { reason: safeSlug },
   });
 }
 

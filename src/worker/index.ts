@@ -14,6 +14,7 @@ import {
   handleEdgeApiRequest,
   handleScheduledCron,
   resolveArticleFirstByteSeo,
+  resolveAuditFirstByteMeta,
   resolveDemoPackFirstByteSeo,
   resolveHomeFirstByteSsr,
   serveDynamicLlmsTxt,
@@ -154,6 +155,7 @@ export default {
         const resolvedSeason = resolveActiveSeason(seasonConfig, Date.now());
         let resolvedSeo = resolveSeoForUrl(url, seoConfig);
         let ogType: 'website' | 'article' = 'website';
+        let allowSocialPreviewOnNoindex = false;
         let ssrBodyHtml = '';
         let ssrCacheStatus: EdgeSsrCacheStatus | null = null;
         let routePreloadImageUrl: string | null = null;
@@ -161,7 +163,31 @@ export default {
         const lang: 'vi' | 'en' = url.searchParams.get('lang') === 'en' ? 'en' : 'vi';
         const canonicalOrigin = seoConfig.canonicalOrigin || env.APP_URL || url.origin;
 
-        // Public Edge SSR + KV Cache resolution (never runs on private/admin/client/deal routes)
+        // Shareable Website X-Ray report (/audit/:id): strict noindex + dynamic OpenGraph preview for Zalo/FB
+        const auditMatch = url.pathname.match(/^\/audit\/(xray-[a-z0-9]{8,16})\/?$/i);
+        if (auditMatch) {
+          const auditMeta = await resolveAuditFirstByteMeta(
+            auditMatch[1],
+            canonicalOrigin,
+            workerEnv,
+            lang
+          );
+          allowSocialPreviewOnNoindex = true;
+          resolvedSeo = {
+            ...resolvedSeo,
+            title: auditMeta.title,
+            description: auditMeta.description,
+            robots: 'noindex, nofollow',
+            ogTitle: auditMeta.title,
+            ogDescription: auditMeta.description,
+            ogUrl: auditMeta.ogUrl,
+            ogImage: auditMeta.ogImage,
+            ogImageAlt: auditMeta.ogImageAlt,
+            isPrivateRoute: true,
+          };
+        }
+
+        // Public Edge SSR + KV Cache resolution (never runs on private/admin/client/deal/audit routes)
         if (!resolvedSeo.isPrivateRoute) {
           const articleMatch = url.pathname.match(/^\/bai-viet\/([a-zA-Z0-9_-]{2,140})\/?$/);
           const demoPackMatch = url.pathname.match(/^\/mau\/([a-zA-Z0-9_-]{2,80})\/?$/);
@@ -331,15 +357,7 @@ export default {
                     `<meta name="keywords" content="${escapeHtmlAttr(resolvedSeo.keywords)}" />`
                   );
                 }
-                if (!resolvedSeo.isPrivateRoute) {
-                  tags.push(
-                    `<link rel="canonical" href="${escapeHtmlAttr(resolvedSeo.canonicalUrl)}" />`
-                  );
-                  for (const alt of resolvedSeo.hreflangLinks) {
-                    tags.push(
-                      `<link rel="alternate" hreflang="${escapeHtmlAttr(alt.hreflang)}" href="${escapeHtmlAttr(alt.href)}" />`
-                    );
-                  }
+                if (!resolvedSeo.isPrivateRoute || allowSocialPreviewOnNoindex) {
                   tags.push(
                     `<meta property="og:type" content="${ogType}" />`,
                     `<meta property="og:site_name" content="${escapeHtmlAttr(resolvedSeo.ogSiteName)}" />`,
@@ -354,6 +372,16 @@ export default {
                     `<meta name="twitter:description" content="${escapeHtmlAttr(resolvedSeo.ogDescription)}" />`,
                     `<meta name="twitter:image" content="${escapeHtmlAttr(resolvedSeo.ogImage)}" />`
                   );
+                }
+                if (!resolvedSeo.isPrivateRoute) {
+                  tags.push(
+                    `<link rel="canonical" href="${escapeHtmlAttr(resolvedSeo.canonicalUrl)}" />`
+                  );
+                  for (const alt of resolvedSeo.hreflangLinks) {
+                    tags.push(
+                      `<link rel="alternate" hreflang="${escapeHtmlAttr(alt.hreflang)}" href="${escapeHtmlAttr(alt.href)}" />`
+                    );
+                  }
                   if (resolvedSeo.twitterSite) {
                     tags.push(
                       `<meta name="twitter:site" content="${escapeHtmlAttr(resolvedSeo.twitterSite)}" />`

@@ -265,6 +265,13 @@ import {
   upsertDemoPackD1,
 } from './demoPacksDb.ts';
 import {
+  analyzeWebsiteXray,
+  buildXrayReportKvKey,
+  type WebsiteXrayReport,
+  XRAY_AUDIT_ID_REGEX,
+  XRAY_KV_TTL_SECONDS,
+} from './websiteXrayEngine.ts';
+import {
   createDemoSketchD1,
   getDemoSketchByTokenD1,
   isValidSketchToken,
@@ -7464,7 +7471,190 @@ export async function handleEdgeApiRequest(
     });
   }
 
+  // ROUTE 83: POST /api/xray/analyze — Pure-code SSRF-safe Website X-Ray Analyzer (5/min/IP)
+  if (pathname === '/api/xray/analyze' && method === 'POST') {
+    const xrayRl = checkSlidingWindowRateLimit(`xray:${clientIp}`, 5);
+    if (!xrayRl.allowed) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'Bạn đã quét quá 5 website trong 1 phút. Vui lòng thử lại sau ít giây.',
+        },
+        429,
+        {
+          ...corsHeaders,
+          'Retry-After': String(Math.max(5, xrayRl.retryAfterSeconds)),
+          'Cache-Control': 'no-store',
+        }
+      );
+    }
+
+    const body = await safeReadJson<{ url?: string }>(request);
+    if (!body?.url || typeof body.url !== 'string') {
+      return jsonResponse(
+        { ok: false, error: 'Vui lòng nhập đường dẫn website cần kiểm tra.' },
+        400,
+        { ...corsHeaders, 'Cache-Control': 'no-store' }
+      );
+    }
+
+    const analysis = await analyzeWebsiteXray(body.url);
+    if (!analysis.ok) {
+      return jsonResponse(
+        { ok: false, error: analysis.error },
+        analysis.status,
+        { ...corsHeaders, 'Cache-Control': 'no-store' }
+      );
+    }
+
+    const { report } = analysis;
+    const kv = resolveCoreKv(env);
+    const kvKey = buildXrayReportKvKey(report.id);
+    if (kv) {
+      try {
+        await kv.put(kvKey, JSON.stringify(report), { expirationTtl: XRAY_KV_TTL_SECONDS });
+      } catch {
+        // Non-fatal: fallback memory map still holds report for current isolate
+      }
+    }
+    storeLocalXrayReport(report);
+
+    const origin = (env.APP_URL || url.origin).replace(/\/+$/, '');
+    return jsonResponse(
+      {
+        ok: true,
+        id: report.id,
+        shareUrl: `${origin}/audit/${report.id}`,
+        report,
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      }
+    );
+  }
+
+  // ROUTE 84: GET /api/xray/report/:id — Retrieve cached Website X-Ray report from KV
+  const xrayReportMatch = pathname.match(/^\/api\/xray\/report\/([a-zA-Z0-9_-]{4,32})\/?$/);
+  if (xrayReportMatch && method === 'GET') {
+    const auditId = xrayReportMatch[1].toLowerCase();
+    if (!XRAY_AUDIT_ID_REGEX.test(auditId)) {
+      return jsonResponse(
+        { ok: false, error: 'Mã báo cáo X-Quang không hợp lệ.' },
+        400,
+        { ...corsHeaders, 'Cache-Control': 'no-store' }
+      );
+    }
+
+    const report = await loadXrayReportFromEdge(auditId, env);
+    if (!report) {
+      return jsonResponse(
+        { ok: false, error: 'Báo cáo X-Quang không tồn tại hoặc đã hết hạn lưu trữ (14 ngày).' },
+        404,
+        { ...corsHeaders, 'Cache-Control': 'no-store' }
+      );
+    }
+
+    return jsonResponse(
+      { ok: true, report },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'private, max-age=300',
+        'X-Robots-Tag': 'noindex, nofollow',
+      }
+    );
+  }
+
   return jsonResponse({ error: 'API route not found.' }, 404, corsHeaders);
+}
+
+const LOCAL_XRAY_REPORT_CACHE = new Map<string, WebsiteXrayReport>();
+
+function storeLocalXrayReport(report: WebsiteXrayReport): void {
+  if (LOCAL_XRAY_REPORT_CACHE.size >= 100) {
+    const oldestKey = LOCAL_XRAY_REPORT_CACHE.keys().next().value;
+    if (oldestKey) LOCAL_XRAY_REPORT_CACHE.delete(oldestKey);
+  }
+  LOCAL_XRAY_REPORT_CACHE.set(report.id, report);
+}
+
+async function loadXrayReportFromEdge(
+  auditId: string,
+  env: EdgeEnv
+): Promise<WebsiteXrayReport | null> {
+  if (!XRAY_AUDIT_ID_REGEX.test(auditId)) return null;
+  const kv = resolveCoreKv(env);
+  if (kv) {
+    try {
+      const raw = await kv.get(buildXrayReportKvKey(auditId));
+      if (raw) {
+        const parsed = JSON.parse(raw) as WebsiteXrayReport;
+        if (parsed && parsed.id === auditId && typeof parsed.overallScore === 'number') {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore malformed KV entry
+    }
+  }
+  return LOCAL_XRAY_REPORT_CACHE.get(auditId) || null;
+}
+
+export interface ResolvedAuditEdgeMeta {
+  title: string;
+  description: string;
+  ogUrl: string;
+  ogImage: string;
+  ogImageAlt: string;
+}
+
+/**
+ * Resolve dynamic OpenGraph preview metadata for /audit/:id links shared on Zalo/Facebook
+ * while keeping X-Robots-Tag: noindex, nofollow for search crawlers.
+ */
+export async function resolveAuditFirstByteMeta(
+  auditId: string,
+  origin: string,
+  env: EdgeEnv,
+  lang: Language = 'vi'
+): Promise<ResolvedAuditEdgeMeta> {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const cleanId = auditId.toLowerCase();
+  const report = await loadXrayReportFromEdge(cleanId, env);
+  const ogImage = `${cleanOrigin}/og-cover.jpg`;
+  const ogUrl = `${cleanOrigin}/audit/${encodeURIComponent(cleanId)}`;
+
+  if (!report) {
+    const title =
+      lang === 'en'
+        ? 'Website X-Ray Audit Report | DemoWeb0đ'
+        : 'Báo cáo X-Quang Website | DemoWeb0đ';
+    const description =
+      lang === 'en'
+        ? 'Live 5-pillar speed, mobile, image, SEO & security audit with an instant upgrade demo.'
+        : 'Kết quả kiểm tra 5 trụ cột tốc độ, mobile, ảnh, SEO & bảo mật kèm bản demo nâng cấp tức thì.';
+    return { title, description, ogUrl, ogImage, ogImageAlt: title };
+  }
+
+  const title =
+    lang === 'en'
+      ? `Website X-Ray Report — ${report.domain} (${report.overallScore}/100) | DemoWeb0đ`
+      : `Báo cáo X-Quang Website — ${report.domain} (${report.overallScore}/100) | DemoWeb0đ`;
+  const description =
+    lang === 'en'
+      ? `${report.domain} scored ${report.overallScore}/100 (TTFB ${report.metrics.ttfbMs}ms). View all 5 pillars and preview an instant upgraded demo.`
+      : `${report.domain} đạt ${report.overallScore}/100 điểm (phản hồi máy chủ ${report.metrics.ttfbMs}ms). Xem chi tiết 5 trụ cột và bản demo nâng cấp tức thì.`;
+
+  return {
+    title,
+    description,
+    ogUrl,
+    ogImage,
+    ogImageAlt: title,
+  };
 }
 
 /**

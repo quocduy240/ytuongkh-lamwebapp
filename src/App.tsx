@@ -15,6 +15,7 @@ import { Footer } from './components/Footer';
 import { FrontendCustomBlocks } from './components/FrontendCustomBlocks';
 import { Header } from './components/Header';
 import { HeroSection, type SolutionNeedId } from './components/HeroSection';
+import { InstantSandboxBar } from './components/InstantSandboxBar';
 import { QuickIntakeForm } from './components/QuickIntakeForm';
 import { SeasonalAtmosphereCanvas } from './components/SeasonalAtmosphereCanvas';
 import { type SeoActiveView, useSeoHead } from './components/SeoHeadManager';
@@ -79,6 +80,7 @@ const CmsArticleDetailPage = lazy(() =>
 );
 const DemoRoute = lazy(() => import('./demoEngine/DemoRoute'));
 const SketchRoute = lazy(() => import('./demoEngine/SketchRoute'));
+const AuditReportPage = lazy(() => import('./components/AuditReportPage'));
 const CompletedProjectsSection = lazy(() =>
   import('./components/CompletedProjectsSection').then((mod) => ({
     default: mod.CompletedProjectsSection,
@@ -160,6 +162,8 @@ import {
 import type { DemoTemplateDefinition, DemoTemplateId } from './types/demoSandbox';
 import type { AiIntakeAutofillFields } from './types/refinement';
 import type { ThankYouSketchState } from './demoEngine/ThankYouSketchCard';
+import type { WebsiteXrayReport } from './edge/websiteXrayEngine';
+import { buildInstantSandboxUrl } from './demoEngine/personalizePack';
 import { computeInstantPackageEstimate } from './utils/packageEstimator';
 import { resolveFirstErrorKey, scrollToFirstError } from './utils/scrollToFirstError';
 import {
@@ -436,6 +440,17 @@ function detectSketchRouteFromLocation(): { token: string; embed: boolean } | nu
   }
 }
 
+function detectAuditRouteFromLocation(): { auditId: string } | null {
+  try {
+    const clean = window.location.pathname.replace(/\/+$/, '');
+    const m = clean.match(/^\/audit\/(xray-[a-z0-9]{8,16})$/i);
+    if (!m || !m[1]) return null;
+    return { auditId: m[1].toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
 const CTA_PRESET_WEBSITE_TYPE_MAP: Record<string, { websiteType: string; labelVi: string; labelEn: string }> = {
   spa: { websiteType: 'nail_spa', labelVi: 'Website Spa / Làm đẹp', labelEn: 'Spa & Beauty Website' },
   nail_spa: { websiteType: 'nail_spa', labelVi: 'Website Nail & Spa', labelEn: 'Nail & Spa Website' },
@@ -511,6 +526,10 @@ export default function App() {
     token: string;
     embed: boolean;
   } | null>(() => detectSketchRouteFromLocation());
+  const [auditRoute, setAuditRoute] = useState<{ auditId: string } | null>(() =>
+    detectAuditRouteFromLocation()
+  );
+  const [cachedAuditReport, setCachedAuditReport] = useState<WebsiteXrayReport | null>(null);
   const [sketchState, setSketchState] = useState<ThankYouSketchState>({ status: 'idle' });
   const [modalDemoStyle, setModalDemoStyle] = useState<DemoStyleId | null>(null);
   const [isPlaybookOpen, setIsPlaybookOpen] = useState(false);
@@ -680,15 +699,17 @@ export default function App() {
     articleRoute.active,
     demoPackRoute?.slug,
     sketchRoute?.token,
+    auditRoute?.auditId,
     siteSettings.frontendCms?.sectionVisibility?.showIdeaForm,
   ]);
 
-  // Sync browser Back/Forward for /bai-viet, /bai-viet/:slug, /mau/:slug, and /phac-thao/:token
+  // Sync browser Back/Forward for /bai-viet, /bai-viet/:slug, /mau/:slug, /phac-thao/:token, and /audit/:id
   useEffect(() => {
     const onPopState = () => {
       setArticleRoute(detectArticleRouteFromPathname(window.location.pathname));
       setDemoPackRoute(detectDemoPackRouteFromLocation());
       setSketchRoute(detectSketchRouteFromLocation());
+      setAuditRoute(detectAuditRouteFromLocation());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -2015,8 +2036,19 @@ export default function App() {
             }
             window.scrollTo({ top: 0 });
           }}
-          onUsePack={({ pack, themeId, themeName }) => {
-            const noteLine = `Thích mẫu: ${pack.brandName} · ${themeName}`;
+          onUsePack={({
+            pack,
+            themeId,
+            themeName,
+            brandName: instantBrandName,
+            phone: instantPhone,
+            accentHex: instantAccentHex,
+            city: instantCity,
+            fromInstantSandbox,
+          }) => {
+            const noteLine = fromInstantSandbox
+              ? `Từ Demo Sống 15s: ${pack.industry.vi} · ${themeName}${instantCity ? ` (${instantCity})` : ''}`
+              : `Thích mẫu: ${pack.brandName} · ${themeName}`;
             setFormData((prev) => {
               const existing = (prev.freeformNotes || '').trim();
               const nextNotes = existing.includes(noteLine)
@@ -2024,20 +2056,29 @@ export default function App() {
                 : existing
                   ? `${existing}\n${noteLine}`
                   : noteLine;
+              const nextBrandColors = instantAccentHex
+                ? [instantAccentHex, ...prev.brandColors.filter((c) => c !== instantAccentHex)].slice(0, 3)
+                : prev.brandColors;
               return {
                 ...prev,
+                brandName: instantBrandName || prev.brandName,
+                phoneZalo: instantPhone || prev.phoneZalo,
+                industry: pack.industry[lang] || pack.industry.vi || prev.industry,
                 websiteType: pack.suggestedWebsiteType,
                 visualStyle: themeId,
+                brandColors: nextBrandColors,
                 freeformNotes: nextNotes,
               };
             });
             setErrors((prev) => {
               const next = { ...prev };
               delete next.websiteType;
+              delete next.brandName;
+              delete next.phoneZalo;
               return next;
             });
             setSubmittedRecord(null);
-            setIntakeMode('full');
+            setIntakeMode(fromInstantSandbox ? 'quick' : 'full');
             setCurrentStep(1);
             setDemoPackRoute(null);
             try {
@@ -2047,8 +2088,8 @@ export default function App() {
             }
             showToast(
               lang === 'en'
-                ? `Applied template "${pack.brandName}" (${themeName}) to your brief.`
-                : `Đã áp dụng "${pack.brandName} · ${themeName}" vào phiếu ý tưởng.`
+                ? `Applied "${instantBrandName || pack.brandName}" (${themeName}) to your brief.`
+                : `Đã điền sẵn thông tin "${instantBrandName || pack.brandName} · ${themeName}" vào phiếu nhận Demo 0đ.`
             );
             window.setTimeout(scrollToFormTop, 160);
           }}
@@ -2079,6 +2120,81 @@ export default function App() {
               // ignore
             }
             window.scrollTo({ top: 0 });
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 1D: Shareable Website X-Ray Audit Report (/audit/:id)
+  if (auditRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#FAFBFD] text-[#0B192C]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#C8102E]" />
+          </div>
+        }
+      >
+        <AuditReportPage
+          auditId={auditRoute.auditId}
+          initialReport={cachedAuditReport}
+          lang={lang}
+          onBackHome={() => {
+            setAuditRoute(null);
+            try {
+              window.history.pushState({}, '', '/');
+            } catch {
+              // ignore
+            }
+            window.scrollTo({ top: 0 });
+          }}
+          onOpenUpgradeSandbox={(report) => {
+            const sandboxUrl = buildInstantSandboxUrl(report.suggestedPack, {
+              brandName: report.detectedBrandName,
+            });
+            try {
+              window.history.pushState({}, '', sandboxUrl);
+            } catch {
+              // ignore
+            }
+            setAuditRoute(null);
+            setDemoPackRoute({ slug: report.suggestedPack, themeId: null });
+            window.scrollTo({ top: 0 });
+          }}
+          onRequestCustomUpgrade={(report) => {
+            const issuesSummary = (lang === 'en' ? report.topIssuesEn : report.topIssuesVi)
+              .slice(0, 4)
+              .join('; ');
+            const auditLine =
+              lang === 'en'
+                ? `[Website X-Ray ${report.overallScore}/100 — ${report.domain}] Key findings: ${issuesSummary || 'Needs speed & mobile modernization'}`
+                : `[Nâng cấp từ X-Quang ${report.overallScore}/100 — ${report.domain}] Điểm cần xử lý: ${issuesSummary || 'Tối ưu tốc độ, mobile & SEO'}`;
+            setFormData((prev) => ({
+              ...prev,
+              brandName: report.detectedBrandName || prev.brandName,
+              domainStatus: 'have_domain',
+              existingDomain: report.finalUrl || report.domain,
+              websiteType: prev.websiteType || 'company_profile',
+              freeformNotes: prev.freeformNotes
+                ? `${prev.freeformNotes}\n${auditLine}`
+                : auditLine,
+            }));
+            setSubmittedRecord(null);
+            setIntakeMode('quick');
+            setCurrentStep(1);
+            setAuditRoute(null);
+            try {
+              window.history.pushState({}, '', '/#bieu-mau');
+            } catch {
+              // ignore
+            }
+            showToast(
+              lang === 'en'
+                ? `Loaded X-Ray findings for ${report.domain} into your upgrade brief.`
+                : `Đã gắn kết quả X-Quang của ${report.domain} vào phiếu nhận Demo nâng cấp 0đ.`
+            );
+            window.setTimeout(scrollToFormTop, 160);
           }}
         />
       </Suspense>
@@ -2214,6 +2330,34 @@ export default function App() {
               onSelectSolutionNeed={handleSelectSolutionNeed}
             />
           )}
+
+          <InstantSandboxBar
+            lang={lang}
+            onLaunchSandbox={(sandboxUrl) => {
+              try {
+                window.history.pushState({}, '', sandboxUrl);
+              } catch {
+                // ignore
+              }
+              const nextRoute = detectDemoPackRouteFromLocation();
+              if (nextRoute) {
+                setDemoPackRoute(nextRoute);
+                window.scrollTo({ top: 0 });
+              }
+            }}
+            onOpenAuditReport={(auditId, initialReport) => {
+              if (initialReport && typeof initialReport === 'object') {
+                setCachedAuditReport(initialReport as WebsiteXrayReport);
+              }
+              try {
+                window.history.pushState({}, '', `/audit/${encodeURIComponent(auditId)}`);
+              } catch {
+                // ignore
+              }
+              setAuditRoute({ auditId });
+              window.scrollTo({ top: 0 });
+            }}
+          />
 
           <FrontendCustomBlocks placement="after_hero" onFallbackAction={scrollToFormTop} />
 

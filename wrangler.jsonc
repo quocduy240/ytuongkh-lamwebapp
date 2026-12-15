@@ -32,6 +32,7 @@
       "/bai-viet/*",
       "/deal/*",
       "/phac-thao/*",
+      "/audit/*",
       "/preview/*",
       "/client/*",
       "/admin",

@@ -198,7 +198,11 @@ export type AnalyticsEventType =
   | 'demo_interaction'
   | 'sketch_view'
   | 'sketch_theme_change'
-  | 'sketch_share';
+  | 'sketch_share'
+  | 'instant_sandbox_created'
+  | 'instant_sandbox_convert_click'
+  | 'xray_audit_completed'
+  | 'xray_to_sandbox_click';
 
 export type AnalyticsViewport = '' | 'desktop' | 'tablet' | 'mobile';
 export type AnalyticsSource = 'modal' | 'standalone' | 'portal' | 'app';

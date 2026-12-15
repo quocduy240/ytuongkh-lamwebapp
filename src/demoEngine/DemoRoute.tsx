@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, Loader2, Monitor, Smartphone, Sparkles, Tablet } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Loader2,
+  Monitor,
+  Pencil,
+  Smartphone,
+  Sparkles,
+  Tablet,
+  X,
+} from 'lucide-react';
 import {
   isDemoThemeId,
   pickLocalizedText,
@@ -13,12 +24,29 @@ import { DEMO_THEME_LIST } from './themes';
 import { resolveBlueprint } from './resolveBlueprint';
 import { DemoRenderer } from './DemoRenderer';
 import { loadSeedDemoPack } from '../data/demoPacks';
-import { trackDemoInteraction } from '../services/analyticsService';
+import {
+  parseInstantParamsFromSearch,
+  personalizeDemoPack,
+  sanitizeInstantPersonalization,
+  type InstantPersonalizationInput,
+} from './personalizePack';
+import {
+  trackDemoInteraction,
+  trackInstantSandboxConvertClick,
+} from '../services/analyticsService';
+
+const QUICK_ACCENT_SWATCHES = ['#0B192C', '#C8102E', '#0F766E', '#B45309', '#6D28D9'] as const;
 
 export interface DemoRouteUsePackPayload {
   pack: DemoIndustryPack;
   themeId: DemoThemeId;
   themeName: string;
+  brandName?: string;
+  phone?: string;
+  accentHex?: string;
+  city?: string;
+  industrySlug?: string;
+  fromInstantSandbox?: boolean;
 }
 
 export interface DemoRouteProps {
@@ -45,6 +73,33 @@ export default function DemoRoute({
   );
   const [viewport, setViewport] = useState<DemoViewportMode>('desktop');
   const [actionToast, setActionToast] = useState<string | null>(null);
+
+  // Instant Live Sandbox state initialized from URL query params
+  const [instantInput, setInstantInput] = useState<InstantPersonalizationInput>(() => {
+    if (typeof window === 'undefined') return {};
+    return parseInstantParamsFromSearch(window.location.search).input;
+  });
+  const [isInstantMode, setIsInstantMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return parseInstantParamsFromSearch(window.location.search).isInstantMode;
+  });
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editBrand, setEditBrand] = useState(instantInput.brandName || '');
+  const [editPhone, setEditPhone] = useState(instantInput.phone || '');
+  const [editCity, setEditCity] = useState(instantInput.city || '');
+  const [editAccent, setEditAccent] = useState(instantInput.accentHex || '');
+
+  // Re-sync Instant query params if slug changes via SPA navigation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const parsed = parseInstantParamsFromSearch(window.location.search);
+    setInstantInput(parsed.input);
+    setIsInstantMode(parsed.isInstantMode);
+    setEditBrand(parsed.input.brandName || '');
+    setEditPhone(parsed.input.phone || '');
+    setEditCity(parsed.input.city || '');
+    setEditAccent(parsed.input.accentHex || '');
+  }, [slug]);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,10 +156,23 @@ export default function DemoRoute({
     };
   }, [slug, initialThemeId, isEn]);
 
-  const resolved = useMemo(() => {
+  const sanitizedInstant = useMemo(
+    () => sanitizeInstantPersonalization(instantInput),
+    [instantInput]
+  );
+
+  const effectivePack = useMemo(() => {
     if (!pack) return null;
-    return resolveBlueprint(pack, activeThemeId);
-  }, [pack, activeThemeId]);
+    if (!isInstantMode && !sanitizedInstant.hasAnyOverride) {
+      return pack;
+    }
+    return personalizeDemoPack(pack, sanitizedInstant);
+  }, [pack, isInstantMode, sanitizedInstant]);
+
+  const resolved = useMemo(() => {
+    if (!effectivePack) return null;
+    return resolveBlueprint(effectivePack, activeThemeId);
+  }, [effectivePack, activeThemeId]);
 
   // Sync document title when resolved
   useEffect(() => {
@@ -119,40 +187,112 @@ export default function DemoRoute({
     };
   }, [resolved, lang]);
 
-  const handleSelectTheme = (nextThemeId: DemoThemeId) => {
-    setActiveThemeId(nextThemeId);
+  const showToastMessage = (msg: string) => {
+    setActionToast(msg);
+    window.setTimeout(() => {
+      setActionToast((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  };
+
+  const syncInstantUrl = (next: InstantPersonalizationInput, themeIdOverride?: DemoThemeId) => {
     try {
+      const clean = sanitizeInstantPersonalization(next);
       const url = new URL(window.location.href);
-      url.searchParams.set('theme', nextThemeId);
+      if (clean.brandName) url.searchParams.set('brand', clean.brandName);
+      else url.searchParams.delete('brand');
+      if (clean.phone) url.searchParams.set('phone', clean.phone);
+      else url.searchParams.delete('phone');
+      if (clean.accentHex) url.searchParams.set('accent', clean.accentHex);
+      else url.searchParams.delete('accent');
+      if (clean.city) url.searchParams.set('city', clean.city);
+      else url.searchParams.delete('city');
+      if (themeIdOverride) {
+        url.searchParams.set('theme', themeIdOverride);
+      }
+      if (isInstantMode || clean.hasAnyOverride) {
+        url.searchParams.set('instant', '1');
+      }
       window.history.replaceState({}, '', url.pathname + url.search + url.hash);
     } catch {
       // Ignore history errors in restricted frames
     }
   };
 
-  const handlePreviewAction = (label: string) => {
-    setActionToast(
-      isEn
-        ? `Sample interaction: "${label}"`
-        : `Tương tác minh họa: "${label}"`
+  const handleSelectTheme = (nextThemeId: DemoThemeId) => {
+    setActiveThemeId(nextThemeId);
+    syncInstantUrl(instantInput, nextThemeId);
+  };
+
+  const handleApplyQuickEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next = sanitizeInstantPersonalization({
+      brandName: editBrand,
+      phone: editPhone,
+      city: editCity,
+      accentHex: editAccent,
+    });
+    setInstantInput(next);
+    setEditBrand(next.brandName);
+    setEditPhone(next.phone);
+    setEditCity(next.city);
+    setEditAccent(next.accentHex);
+    setIsInstantMode(true);
+    syncInstantUrl(next, activeThemeId);
+    setIsEditOpen(false);
+    showToastMessage(
+      isEn ? 'Updated live draft preview.' : 'Đã cập nhật bản nháp tức thì.'
     );
-    window.setTimeout(() => {
-      setActionToast((prev) => (prev && prev.includes(label) ? null : prev));
-    }, 2400);
+  };
+
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToastMessage(
+        isEn ? 'Draft link copied to clipboard.' : 'Đã sao chép link bản nháp'
+      );
+    } catch {
+      showToastMessage(
+        isEn ? 'Copy the URL from your browser bar.' : 'Hãy sao chép đường dẫn trên thanh địa chỉ.'
+      );
+    }
+  };
+
+  const handlePreviewAction = (label: string) => {
+    showToastMessage(
+      isEn ? `Sample interaction: "${label}"` : `Tương tác minh họa: "${label}"`
+    );
   };
 
   const handleUseThisPack = () => {
-    if (!pack || !resolved) return;
-    trackDemoInteraction(pack.slug, 'toolbar', 'use_pack', resolved.theme.id, lang, viewport);
+    if (!effectivePack || !resolved) return;
+    trackDemoInteraction(
+      effectivePack.slug,
+      'toolbar',
+      'use_pack',
+      resolved.theme.id,
+      lang,
+      viewport
+    );
+    if (isInstantMode || sanitizedInstant.hasAnyOverride) {
+      trackInstantSandboxConvertClick(effectivePack.slug, resolved.theme.id, lang);
+    }
     onUsePack({
-      pack,
+      pack: effectivePack,
       themeId: resolved.theme.id,
       themeName: pickLocalizedText(resolved.theme.name, lang),
+      brandName: sanitizedInstant.brandName || undefined,
+      phone: sanitizedInstant.phone || undefined,
+      accentHex: sanitizedInstant.accentHex || undefined,
+      city: sanitizedInstant.city || undefined,
+      industrySlug: effectivePack.slug,
+      fromInstantSandbox: isInstantMode || sanitizedInstant.hasAnyOverride,
     });
   };
 
+  const showInstantBar = Boolean(resolved && (isInstantMode || sanitizedInstant.hasAnyOverride));
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#0F172A] text-white">
+    <div className={`min-h-screen flex flex-col bg-[#0F172A] text-white ${showInstantBar ? 'pb-24 sm:pb-20' : ''}`}>
       {/* Top Interactive Demo Toolbar */}
       <div
         data-testid="demo-route-toolbar"
@@ -293,11 +433,166 @@ export default function DemoRoute({
         )}
       </main>
 
+      {/* Instant Live Sandbox Sticky Conversion Bar */}
+      {showInstantBar && resolved && (
+        <div
+          data-testid="instant-sandbox-sticky-bar"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-700/80 bg-[#0B192C]/95 px-3 py-2.5 backdrop-blur-md shadow-2xl sm:px-6"
+        >
+          <div className="mx-auto flex max-w-7xl flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-snug text-slate-200 sm:text-sm">
+              {isEn ? (
+                <>
+                  Instant draft for <strong className="font-bold text-white">{resolved.brandName}</strong> — Every booking/quote button is live to test
+                </>
+              ) : (
+                <>
+                  Bản nháp tức thì cho <strong className="font-bold text-white">{resolved.brandName}</strong> — Mọi nút đặt lịch/báo giá đều bấm thử được
+                </>
+              )}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="instant-edit-toggle-btn"
+                onClick={() => setIsEditOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-800 transition-colors"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isEn ? 'Quick edit' : 'Chỉnh nhanh'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="instant-copy-link-btn"
+                onClick={handleCopyShareLink}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-800 transition-colors"
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isEn ? 'Copy share link' : 'Copy link gửi đồng đội'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="instant-upgrade-cta-btn"
+                onClick={handleUseThisPack}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#C8102E] px-3.5 py-1.5 text-xs font-bold text-white shadow hover:bg-[#a60d26] transition-colors"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isEn ? 'Upgrade to 100% Custom ($0)' : 'Nâng cấp thành bản Custom 100% (0đ)'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Inline Quick Edit Popover */}
+          {isEditOpen && (
+            <div
+              role="dialog"
+              aria-label={isEn ? 'Quick customize draft' : 'Chỉnh nhanh bản nháp'}
+              className="mx-auto mt-3 max-w-4xl rounded-xl border border-slate-700 bg-slate-900 p-4 text-left shadow-xl"
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-xs font-bold text-white">
+                  {isEn
+                    ? 'Customize live preview (updates URL instantly)'
+                    : 'Chỉnh tên thương hiệu, SĐT và màu chủ đạo ngay lập tức'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsEditOpen(false)}
+                  aria-label={isEn ? 'Close' : 'Đóng'}
+                  className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <form
+                onSubmit={handleApplyQuickEdit}
+                className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end"
+              >
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    {isEn ? 'Brand Name' : 'Tên thương hiệu'}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={editBrand}
+                    onChange={(e) => setEditBrand(e.target.value)}
+                    placeholder={isEn ? 'e.g. An Tam Dental' : 'VD: Nha khoa An Tâm'}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    {isEn ? 'Phone / Zalo' : 'SĐT / Zalo'}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={20}
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    placeholder="090x xxx xxx"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    {isEn ? 'City / Area' : 'Khu vực (tùy chọn)'}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={editCity}
+                    onChange={(e) => setEditCity(e.target.value)}
+                    placeholder={isEn ? 'Ho Chi Minh City' : 'TP.HCM / Hà Nội'}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {QUICK_ACCENT_SWATCHES.map((hex) => {
+                      const active = editAccent.toUpperCase() === hex;
+                      return (
+                        <button
+                          key={hex}
+                          type="button"
+                          onClick={() => setEditAccent(active ? '' : hex)}
+                          aria-label={hex}
+                          className={`h-6 w-6 rounded-full border ${
+                            active ? 'border-white ring-2 ring-white/50 scale-110' : 'border-slate-600'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#0B192C] hover:bg-slate-100 transition-colors"
+                  >
+                    {isEn ? 'Apply changes' : 'Áp dụng ngay'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+
       {actionToast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 right-4 z-50 rounded-lg border border-slate-700 bg-[#0B192C] px-4 py-2.5 text-xs font-medium text-white shadow-xl"
+          className={`fixed right-4 z-50 rounded-lg border border-slate-700 bg-[#0B192C] px-4 py-2.5 text-xs font-medium text-white shadow-xl ${
+            showInstantBar ? 'bottom-20 sm:bottom-16' : 'bottom-4'
+          }`}
         >
           {actionToast}
         </div>
