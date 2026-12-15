@@ -394,6 +394,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const isAdmin = useMemo(() => isAdminUser(user), [user]);
 
+  // Once an Admin signs in, re-fetch /api/health with Admin Bearer token to populate secret flags
+  useEffect(() => {
+    if (isAdmin) {
+      void refreshEdgeStatus();
+    }
+  }, [isAdmin, refreshEdgeStatus]);
+
   const loadCfPublicState = useCallback(async () => {
     const boot = await fetchCfPublicBootstrap();
     if (!boot || !boot.ok) return;

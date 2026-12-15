@@ -128,7 +128,7 @@ export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   },
   seasonalTheme: {
     enabled: true,
-    mode: 'interval_cycle',
+    mode: 'time_schedule',
     intervalMinutes: 1,
     enabledSeasons: ['spring', 'summer', 'autumn', 'winter'],
     fixedSeason: 'spring',
@@ -140,7 +140,7 @@ export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
     ],
     timezone: 'Asia/Ho_Chi_Minh',
     allowManualSwitch: true,
-    enableAmbientParticles: true,
+    enableAmbientParticles: false,
     syncWithCloudflareEdge: true,
     cycleAnchorMs: 1735689600000,
   },

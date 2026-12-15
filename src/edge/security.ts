@@ -101,16 +101,13 @@ export const DEFAULT_ALLOWED_WEBHOOK_HOSTS = [
   'hooks.zapier.com',
 ];
 
+// AI Training scrapers & raw automation clients (blocked on HTML + API)
 const AI_SCRAPER_PATTERNS = [
   'gptbot',
-  'chatgpt-user',
-  'oai-searchbot',
-  'claudebot',
   'claude-web',
   'anthropic-ai',
   'ccbot',
   'bytespider',
-  'perplexitybot',
   'google-extended',
   'amazonbot',
   'applebot-extended',
@@ -122,6 +119,14 @@ const AI_SCRAPER_PATTERNS = [
   'curl/',
   'wget/',
 ];
+
+// AI Search & citation bots (allowed on public GET pages/llms.txt/sitemap, blocked on mutating API routes)
+export const AI_SEARCH_BOT_PATTERNS = [
+  'oai-searchbot',
+  'chatgpt-user',
+  'perplexitybot',
+  'claudebot',
+] as const;
 
 interface RateWindow {
   timestamps: number[];
@@ -217,7 +222,10 @@ export function buildCorsHeaders(
   };
 }
 
-export function detectAiScraperOrBot(userAgent: string | null): {
+export function detectAiScraperOrBot(
+  userAgent: string | null,
+  options?: { blockAiSearchBots?: boolean }
+): {
   blocked: boolean;
   matchedSignature: string | null;
 } {
@@ -228,6 +236,13 @@ export function detectAiScraperOrBot(userAgent: string | null): {
   for (const sig of AI_SCRAPER_PATTERNS) {
     if (lower.includes(sig)) {
       return { blocked: true, matchedSignature: sig };
+    }
+  }
+  if (options?.blockAiSearchBots) {
+    for (const sig of AI_SEARCH_BOT_PATTERNS) {
+      if (lower.includes(sig)) {
+        return { blocked: true, matchedSignature: sig };
+      }
     }
   }
   return { blocked: false, matchedSignature: null };

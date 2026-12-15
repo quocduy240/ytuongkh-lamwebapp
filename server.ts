@@ -102,6 +102,7 @@ const LOCAL_R2_ADAPTER = createLocalR2DiskAdapter();
 interface LoadedEdgeModules {
   createCloudflareD1RestAdapter: typeof import('./src/edge/cloudflareDb.ts').createCloudflareD1RestAdapter;
   handleEdgeApiRequest: typeof import('./src/edge/router.ts').handleEdgeApiRequest;
+  serveDynamicLlmsTxt: typeof import('./src/edge/router.ts').serveDynamicLlmsTxt;
   serveDynamicRobotsTxt: typeof import('./src/edge/router.ts').serveDynamicRobotsTxt;
   serveDynamicSitemapXml: typeof import('./src/edge/router.ts').serveDynamicSitemapXml;
   buildSecurityHeaders: typeof import('./src/edge/security.ts').buildSecurityHeaders;
@@ -124,6 +125,7 @@ function loadEdgeModules(): Promise<LoadedEdgeModules> {
         return {
           createCloudflareD1RestAdapter: dbMod.createCloudflareD1RestAdapter,
           handleEdgeApiRequest: routerMod.handleEdgeApiRequest,
+          serveDynamicLlmsTxt: routerMod.serveDynamicLlmsTxt,
           serveDynamicRobotsTxt: routerMod.serveDynamicRobotsTxt,
           serveDynamicSitemapXml: routerMod.serveDynamicSitemapXml,
           buildSecurityHeaders: secMod.buildSecurityHeaders,
@@ -275,6 +277,16 @@ function startServer() {
       .catch((error) => {
         console.error('[server] sitemap.xml error:', error);
         if (!res.headersSent) res.status(500).type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>');
+      });
+  });
+
+  app.get('/llms.txt', (req, res) => {
+    void loadEdgeModules()
+      .then((mods) => mods.serveDynamicLlmsTxt(toWebRequest(req), getRuntimeEnv(mods)))
+      .then((r) => sendWebResponse(r, res))
+      .catch((error) => {
+        console.error('[server] llms.txt error:', error);
+        if (!res.headersSent) res.status(500).type('text/plain').send('# DemoWeb0đ\n');
       });
   });
 

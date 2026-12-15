@@ -20,7 +20,7 @@ export const SEASON_KV_STORAGE_KEY = 'site:season_theme_config:v1';
 
 export const DEFAULT_EDGE_SEASON_CONFIG: SeasonalThemeConfig = {
   enabled: true,
-  mode: 'interval_cycle',
+  mode: 'time_schedule',
   intervalMinutes: 1,
   enabledSeasons: ['spring', 'summer', 'autumn', 'winter'],
   fixedSeason: 'spring',
@@ -32,7 +32,7 @@ export const DEFAULT_EDGE_SEASON_CONFIG: SeasonalThemeConfig = {
   ],
   timezone: 'Asia/Ho_Chi_Minh',
   allowManualSwitch: true,
-  enableAmbientParticles: true,
+  enableAmbientParticles: false,
   syncWithCloudflareEdge: true,
   cycleAnchorMs: 1735689600000,
 };
@@ -73,9 +73,11 @@ export function sanitizeSeasonalThemeConfig(
   }
 
   const enabled = typeof raw.enabled === 'boolean' ? raw.enabled : DEFAULT_EDGE_SEASON_CONFIG.enabled;
+  const rawModeStr: string = typeof raw.mode === 'string' ? raw.mode : '';
+  const normalizedMode = rawModeStr === 'time_windows' ? 'time_schedule' : rawModeStr;
   const mode: SeasonalThemeMode =
-    typeof raw.mode === 'string' && VALID_MODE_SET.has(raw.mode)
-      ? (raw.mode as SeasonalThemeMode)
+    normalizedMode && VALID_MODE_SET.has(normalizedMode)
+      ? (normalizedMode as SeasonalThemeMode)
       : DEFAULT_EDGE_SEASON_CONFIG.mode;
 
   const numInterval = Number(raw.intervalMinutes);

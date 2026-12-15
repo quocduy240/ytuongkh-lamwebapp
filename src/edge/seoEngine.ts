@@ -189,21 +189,26 @@ export const DEFAULT_SEO_CONFIG: PublicSeoConfig = {
   ],
 };
 
-const AI_SCRAPER_AGENTS = [
+// AI Training scrapers: blocked when blockAiScrapersInRobots is enabled
+export const AI_TRAINING_SCRAPER_AGENTS = [
   'GPTBot',
-  'ChatGPT-User',
-  'OAI-SearchBot',
-  'ClaudeBot',
-  'Claude-Web',
-  'anthropic-ai',
   'CCBot',
   'Bytespider',
-  'PerplexityBot',
+  'Claude-Web',
+  'anthropic-ai',
   'Google-Extended',
   'Amazonbot',
   'Applebot-Extended',
   'Meta-ExternalAgent',
-];
+] as const;
+
+// AI Search & citation bots: explicitly allowed on public pages & /llms.txt, disallowed on private routes
+export const AI_SEARCH_BOT_AGENTS = [
+  'OAI-SearchBot',
+  'ChatGPT-User',
+  'PerplexityBot',
+  'ClaudeBot',
+] as const;
 
 const ALWAYS_PRIVATE_ROBOTS_PATHS = [
   '/api/',
@@ -679,19 +684,31 @@ export function buildRobotsTxt(
     return `${lines.join('\n')}\n`;
   }
 
-  if (config.blockAiScrapersInRobots) {
+  const disallowSet = new Set<string>([
+    ...ALWAYS_PRIVATE_ROBOTS_PATHS,
+    ...config.customRobotsDisallow,
+  ]);
+
+  lines.push(`# LLMs.txt: ${origin}/llms.txt`);
+
+  // Explicitly allow AI Search & citation bots on public pages while protecting private routes
+  lines.push('', '# AI Search & Citation Bots (GEO/AEO Enabled)');
+  for (const searchBot of AI_SEARCH_BOT_AGENTS) {
+    lines.push(`User-agent: ${searchBot}`, 'Allow: /');
+    for (const pathItem of disallowSet) {
+      lines.push(`Disallow: ${pathItem}`);
+    }
     lines.push('');
-    for (const bot of AI_SCRAPER_AGENTS) {
+  }
+
+  if (config.blockAiScrapersInRobots) {
+    lines.push('# AI Training Scrapers (Blocked)');
+    for (const bot of AI_TRAINING_SCRAPER_AGENTS) {
       lines.push(`User-agent: ${bot}`, 'Disallow: /', '');
     }
   }
 
   lines.push('User-agent: *', 'Allow: /');
-
-  const disallowSet = new Set<string>([
-    ...ALWAYS_PRIVATE_ROBOTS_PATHS,
-    ...config.customRobotsDisallow,
-  ]);
   for (const pathItem of disallowSet) {
     lines.push(`Disallow: ${pathItem}`);
   }

@@ -11,14 +11,14 @@ Yêu cầu cài đặt (chỉ cần 1 thư viện):
 Ví dụ sử dụng:
     # 1. Xử lý ảnh thật có sẵn trong thư mục ./raw_images (khớp cấu trúc cms/p1/.../cover.png|jpg|webp)
     python3 scripts/r2_media_pipeline_demoweb0d.py \\
-        --manifests public/assets/aistudio/phase1-20-bai-viet-cms-d1-import_742f885e.json public/assets/aistudio/phase2-20-bai-viet-cms-d1-import_47c9db11.json public/assets/aistudio/phase3-20-bai-viet-cms-d1-import_059aa38d.json \\
+        --manifests docs/aistudio/phase1-20-bai-viet-cms-d1-import_742f885e.json docs/aistudio/phase2-20-bai-viet-cms-d1-import_47c9db11.json docs/aistudio/phase3-20-bai-viet-cms-d1-import_059aa38d.json \\
         --mode process \\
         --input-dir ./raw_images \\
         --output-dir ./r2_ready_webp
 
     # 2. Hoặc tự sinh nhanh 190 ảnh đồ họa chuẩn nhận diện DemoWeb0đ (độc nhất 100%) để deploy ngay
     python3 scripts/r2_media_pipeline_demoweb0d.py \\
-        --manifests public/assets/aistudio/phase1-20-bai-viet-cms-d1-import_742f885e.json public/assets/aistudio/phase2-20-bai-viet-cms-d1-import_47c9db11.json public/assets/aistudio/phase3-20-bai-viet-cms-d1-import_059aa38d.json \\
+        --manifests docs/aistudio/phase1-20-bai-viet-cms-d1-import_742f885e.json docs/aistudio/phase2-20-bai-viet-cms-d1-import_47c9db11.json docs/aistudio/phase3-20-bai-viet-cms-d1-import_059aa38d.json \\
         --mode generate-branded \\
         --output-dir ./r2_ready_webp
 

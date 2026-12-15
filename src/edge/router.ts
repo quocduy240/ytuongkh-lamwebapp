@@ -793,7 +793,10 @@ export async function handleEdgeApiRequest(
 
   // Layer 1: Anti-AI-Scraper check on API endpoints (keep /api/health open for uptime probes)
   if (pathname !== '/api/health') {
-    const botCheck = detectAiScraperOrBot(request.headers.get('user-agent'));
+    const isMutatingMethod = method !== 'GET' && method !== 'HEAD';
+    const botCheck = detectAiScraperOrBot(request.headers.get('user-agent'), {
+      blockAiSearchBots: isMutatingMethod,
+    });
     if (botCheck.blocked) {
       return jsonResponse(
         {
@@ -820,44 +823,75 @@ export async function handleEdgeApiRequest(
     );
   }
 
-  // Route 1: GET/HEAD /api/health — Edge readiness probe (never exposes secret values)
+  const projectId = env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853';
+
+  // Route 1: GET/HEAD /api/health — Edge readiness probe
+  // Public callers receive minimal status only; full *Configured secret flags require verified Admin Bearer token.
   if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
-    const status: EdgeRuntimeStatus = {
-      online: true,
-      runtime: env.RUNTIME_NAME || 'cloudflare-worker',
-      encryptionKeyConfigured: Boolean(
-        env.ENCRYPTION_MASTER_KEY && env.ENCRYPTION_MASTER_KEY.trim().length >= 8
-      ),
-      geminiKeyConfigured: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10),
-      turnstileSecretConfigured: Boolean(
-        env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SECRET_KEY.trim().length > 5
-      ),
-      webhookSecretConfigured: Boolean(
-        env.WEBHOOK_URL && env.WEBHOOK_URL.trim().startsWith('https://')
-      ),
-      resendKeyConfigured: Boolean(env.RESEND_API_KEY && env.RESEND_API_KEY.trim().length > 8),
-      githubTokenConfigured: Boolean(env.GITHUB_TOKEN && env.GITHUB_TOKEN.trim().length > 8),
-      cloudflareTokenConfigured: Boolean(
-        env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_API_TOKEN.trim().length > 10
-      ),
-      cloudflareAccountConfigured: Boolean(
-        env.CLOUDFLARE_ACCOUNT_ID && /^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID.trim())
-      ),
-      cloudflareZoneConfigured: Boolean(
-        env.CLOUDFLARE_ZONE_ID && /^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ZONE_ID.trim())
-      ),
-      antiScraperActive: true,
-    };
     if (method === 'HEAD') {
       return new Response(null, {
         status: 200,
         headers: { ...buildSecurityHeaders(true), ...corsHeaders },
       });
     }
-    return jsonResponse(status, 200, corsHeaders);
-  }
 
-  const projectId = env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853';
+    const runtimeName: EdgeRuntimeStatus['runtime'] =
+      env.RUNTIME_NAME === 'node-express' ? 'node-express' : 'cloudflare-worker';
+    const authHeader = request.headers.get('authorization');
+
+    if (authHeader && authHeader.toLowerCase().startsWith('bearer ')) {
+      const adminAuth = await verifyFirebaseAdminBearer(
+        authHeader,
+        projectId,
+        resolveCoreKv(env)
+      );
+      if (adminAuth.ok) {
+        const adminStatus: EdgeRuntimeStatus = {
+          online: true,
+          runtime: runtimeName,
+          encryptionKeyConfigured: Boolean(
+            env.ENCRYPTION_MASTER_KEY && env.ENCRYPTION_MASTER_KEY.trim().length >= 8
+          ),
+          geminiKeyConfigured: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10),
+          turnstileSecretConfigured: Boolean(
+            env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SECRET_KEY.trim().length > 5
+          ),
+          webhookSecretConfigured: Boolean(
+            env.WEBHOOK_URL && env.WEBHOOK_URL.trim().startsWith('https://')
+          ),
+          resendKeyConfigured: Boolean(env.RESEND_API_KEY && env.RESEND_API_KEY.trim().length > 8),
+          githubTokenConfigured: Boolean(env.GITHUB_TOKEN && env.GITHUB_TOKEN.trim().length > 8),
+          cloudflareTokenConfigured: Boolean(
+            env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_API_TOKEN.trim().length > 10
+          ),
+          cloudflareAccountConfigured: Boolean(
+            env.CLOUDFLARE_ACCOUNT_ID && /^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID.trim())
+          ),
+          cloudflareZoneConfigured: Boolean(
+            env.CLOUDFLARE_ZONE_ID && /^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ZONE_ID.trim())
+          ),
+          antiScraperActive: true,
+        };
+        return jsonResponse(adminStatus, 200, {
+          ...corsHeaders,
+          'Cache-Control': 'no-store',
+        });
+      }
+    }
+
+    return jsonResponse(
+      {
+        online: true,
+        runtime: runtimeName,
+        antiScraperActive: true,
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+      }
+    );
+  }
 
   // Route 1B: GET /api/edge/season-state — Cloudflare Edge Clock + KV-cached 4-Season state
   if (pathname === '/api/edge/season-state' && (method === 'GET' || method === 'HEAD')) {
@@ -7599,4 +7633,135 @@ export async function serveDynamicSitemapXml(request: Request, env: EdgeEnv): Pr
   }
   return new Response(xml, { status: 200, headers });
 }
+
+const LLMS_TXT_KV_KEY = 'site:llms_txt:v1';
+const LLMS_TXT_TTL_SEC = 900;
+
+function sanitizeLlmsSingleLine(raw: string | undefined, maxLen = 180): string {
+  if (!raw) return '';
+  const cleaned = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, maxLen - 1).trim()}…`;
+}
+
+/**
+ * Dynamic Edge /llms.txt generator (GEO / AEO) backed by Cloudflare KV cache (900s),
+ * 12 Demo Industry Packs, and up to 25 published CMS posts from Cloudflare D1.
+ * Gracefully degrades to static service intro + 12 Demo Packs if D1 is unbound/unavailable.
+ */
+export async function serveDynamicLlmsTxt(request: Request, env: EdgeEnv): Promise<Response> {
+  const kvBinding = env.CORE_CACHE_KV || env.KV;
+  const baseHeaders: Record<string, string> = {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': `public, max-age=${LLMS_TXT_TTL_SEC}, stale-while-revalidate=3600`,
+    'X-Content-Type-Options': 'nosniff',
+  };
+
+  if (request.method.toUpperCase() === 'HEAD') {
+    return new Response(null, { status: 200, headers: baseHeaders });
+  }
+
+  // 1. Try KV cache first (fast edge hit)
+  if (kvBinding) {
+    try {
+      const cached = await kvBinding.get(LLMS_TXT_KV_KEY);
+      if (cached && cached.trim().length > 40) {
+        return new Response(cached, {
+          status: 200,
+          headers: { ...baseHeaders, 'X-LLMs-Cache': 'HIT' },
+        });
+      }
+    } catch {
+      // Ignore KV read error and regenerate dynamically
+    }
+  }
+
+  const { config } = await loadSeoConfigAtEdge(kvBinding);
+  const origin = (config.canonicalOrigin || env.APP_URL || new URL(request.url).origin).replace(
+    /\/+$/,
+    ''
+  );
+  const { db } = resolveCoreD1(env);
+
+  // 2. Load published Demo Industry Packs (12 seed packs + D1 overrides; never fails)
+  let demoPackLines: string[] = [];
+  try {
+    const { items } = await listDemoPacksEdge({
+      db,
+      kv: kvBinding,
+      includeDrafts: false,
+    });
+    demoPackLines = items.map((pack) => {
+      const industryVi = sanitizeLlmsSingleLine(pack.industry.vi, 80);
+      const brand = sanitizeLlmsSingleLine(pack.brandName, 60);
+      const taglineVi = sanitizeLlmsSingleLine(pack.tagline.vi, 160);
+      return `- [${industryVi} — ${brand}](${origin}/mau/${encodeURIComponent(pack.slug)}): ${taglineVi}`;
+    });
+  } catch {
+    demoPackLines = [];
+  }
+
+  // 3. Load up to 25 published CMS posts from D1 (safe fallback when D1 is unbound)
+  let articleLines: string[] = [];
+  if (db) {
+    try {
+      const posts = await listCoreCmsPostsD1(db, true);
+      const published = posts
+        .filter((p) => p.status === 'published' && p.slug && p.title)
+        .slice(0, 25);
+      articleLines = published.map((post) => {
+        const title = sanitizeLlmsSingleLine(post.title, 140);
+        const summary = sanitizeLlmsSingleLine(post.excerpt || '', 180);
+        const url = `${origin}/bai-viet/${encodeURIComponent(post.slug)}`;
+        return summary ? `- [${title}](${url}): ${summary}` : `- [${title}](${url})`;
+      });
+    } catch {
+      articleLines = [];
+    }
+  }
+
+  const sections: string[] = [
+    `# DemoWeb0đ (${origin.replace(/^https?:\/\//, '')})`,
+    '',
+    '> Dịch vụ thiết kế Website & Webapp theo yêu cầu cho doanh nghiệp, cửa hàng, phòng khám và trung tâm đào tạo tại Việt Nam. Cam kết dựng bản Demo chạy thật 0đ trong 24–48 giờ trước khi đặt cọc, vận hành tốc độ cao trên hạ tầng Cloudflare Edge (Workers, D1, KV, R2).',
+    '',
+    '## Liên kết chính',
+    `- [Trang chủ & Gửi ý tưởng nhận Demo 0đ](${origin}/): Gửi nhu cầu trong 30 giây hoặc phiếu chi tiết 3 bước để nhận bản phác thảo tức thì và Demo hoàn chỉnh sau 24–48h.`,
+    `- [Không gian trải nghiệm Core CMS & Bán hàng](${origin}/core): Trải nghiệm trực tiếp hệ thống CMS, bán hàng và quản lý đơn hàng chạy trên Cloudflare Edge.`,
+    `- [Kho bài viết kiến thức & hướng dẫn](${origin}/bai-viet): Tổng hợp bài viết chuyên sâu về thiết kế web, SEO First-Byte, bảo mật và vận hành hệ thống số.`,
+    `- [Sitemap XML](${origin}/sitemap.xml): Bản đồ toàn bộ các trang công khai và bài viết đã xuất bản.`,
+  ];
+
+  if (demoPackLines.length > 0) {
+    sections.push(
+      '',
+      `## Mẫu Demo Tương tác Theo Ngành (${demoPackLines.length} ngành × 6 phong cách)`,
+      ...demoPackLines
+    );
+  }
+
+  if (articleLines.length > 0) {
+    sections.push(
+      '',
+      `## Bài viết kiến thức mới nhất (${articleLines.length} bài viết nổi bật)`,
+      ...articleLines
+    );
+  }
+
+  const markdown = `${sections.join('\n')}\n`;
+
+  if (kvBinding) {
+    try {
+      await kvBinding.put(LLMS_TXT_KV_KEY, markdown, { expirationTtl: LLMS_TXT_TTL_SEC });
+    } catch {
+      // Ignore KV write error
+    }
+  }
+
+  return new Response(markdown, {
+    status: 200,
+    headers: { ...baseHeaders, 'X-LLMs-Cache': 'MISS' },
+  });
+}
+
 

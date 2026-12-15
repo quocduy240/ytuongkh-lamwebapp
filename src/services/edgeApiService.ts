@@ -40,11 +40,34 @@ async function getAdminBearerHeader(): Promise<Record<string, string>> {
 
 export async function fetchEdgeHealth(): Promise<EdgeRuntimeStatus> {
   try {
-    const resp = await fetch('/api/health', { method: 'GET' });
+    const headers: Record<string, string> = {};
+    const token = await getFirebaseIdToken(false);
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const resp = await fetch('/api/health', { method: 'GET', headers });
     if (!resp.ok) {
       throw new Error('Health endpoint unavailable');
     }
-    return (await resp.json()) as EdgeRuntimeStatus;
+    const raw = (await resp.json()) as Partial<EdgeRuntimeStatus>;
+    const runtime: EdgeRuntimeStatus['runtime'] =
+      raw.runtime === 'cloudflare-worker' || raw.runtime === 'node-express'
+        ? raw.runtime
+        : 'offline';
+    return {
+      online: Boolean(raw.online),
+      runtime,
+      encryptionKeyConfigured: Boolean(raw.encryptionKeyConfigured),
+      geminiKeyConfigured: Boolean(raw.geminiKeyConfigured),
+      turnstileSecretConfigured: Boolean(raw.turnstileSecretConfigured),
+      webhookSecretConfigured: Boolean(raw.webhookSecretConfigured),
+      resendKeyConfigured: Boolean(raw.resendKeyConfigured),
+      githubTokenConfigured: Boolean(raw.githubTokenConfigured),
+      cloudflareTokenConfigured: Boolean(raw.cloudflareTokenConfigured),
+      cloudflareAccountConfigured: Boolean(raw.cloudflareAccountConfigured),
+      cloudflareZoneConfigured: Boolean(raw.cloudflareZoneConfigured),
+      antiScraperActive: Boolean(raw.antiScraperActive),
+    };
   } catch {
     return {
       online: false,

@@ -14,6 +14,7 @@ import {
   handleScheduledCron,
   resolveArticleFirstByteSeo,
   resolveDemoPackFirstByteSeo,
+  serveDynamicLlmsTxt,
   serveDynamicRobotsTxt,
   serveDynamicSitemapXml,
 } from '../edge/router.ts';
@@ -77,6 +78,11 @@ export default {
     // Dynamic Edge /sitemap.xml synced with Backend SEO Studio (KV) + D1 Published CMS Posts
     if (url.pathname === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveDynamicSitemapXml(request, workerEnv);
+    }
+
+    // Dynamic Edge /llms.txt for AI Search & Citation (GEO/AEO) backed by KV + D1 + 12 Demo Packs
+    if (url.pathname === '/llms.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveDynamicLlmsTxt(request, workerEnv);
     }
 
     // Route all /api/* traffic to unified platform-agnostic Edge API router
