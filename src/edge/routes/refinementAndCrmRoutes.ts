@@ -20,9 +20,6 @@ import {
 } from '../leadAlertNotifier.ts';
 import { listDealRoomsD1 } from '../dealRoomDb.ts';
 import { computeDealRoomEffectivePricing } from '../../types/dealRoom.ts';
-import {
-  Type,
-} from '@google/genai';
 import type {
   Language,
 } from '../../types/ideaForm.ts';
@@ -398,7 +395,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/refinement/admin/overview' && method === 'GET') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -456,7 +454,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/refinement/admin/project' && method === 'PUT') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -499,7 +498,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/refinement/admin/settings' && method === 'PUT') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -554,7 +554,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/refinement/admin/compile-launch' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -642,7 +643,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/refinement/admin/batch-status' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -705,7 +707,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/overview' && method === 'GET') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -744,7 +747,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/blueprint' && method === 'PUT') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -778,7 +782,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/pos/inventory' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -826,7 +831,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/pos/order' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -871,7 +877,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/radar/scan' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -901,7 +908,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/radar/adopt' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -943,7 +951,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/radar/settings' && method === 'PUT') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -963,7 +972,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/preflight-qa' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -987,7 +997,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/backup' && method === 'GET') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -1005,7 +1016,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/architect/restore' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -1068,7 +1080,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/project-crm/projects' && method === 'GET') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -1097,7 +1110,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (pathname === '/api/project-crm/projects' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -1134,7 +1148,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (crmProjectMatch && (method === 'GET' || method === 'PATCH' || method === 'DELETE')) {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -1193,7 +1208,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (crmProjectEventMatch && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -1227,7 +1243,8 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
   if (crmEventMatch && (method === 'PATCH' || method === 'DELETE')) {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);

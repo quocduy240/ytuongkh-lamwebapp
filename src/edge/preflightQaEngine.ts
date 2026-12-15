@@ -74,23 +74,49 @@ export async function runPreflightDemoQa(rawUrl: string): Promise<PreflightQaRep
     throw new Error(validation.error);
   }
 
-  const targetUrl = validation.url.toString();
+  let currentUrl = validation.url.toString();
   const startedAt = Date.now();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8500);
 
-  let response: Response;
+  let response: Response | null = null;
   try {
-    response = await fetch(targetUrl, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (compatible; StudioPreflightQA/1.0; +https://ytuongkh.duyvo.win)',
-        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
-      },
-    });
+    for (let hop = 0; hop <= 3; hop += 1) {
+      const res = await fetch(currentUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (compatible; StudioPreflightQA/1.0; +https://ytuongkh.duyvo.win)',
+          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+        },
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (!location || hop === 3) {
+          response = res;
+          break;
+        }
+        let nextResolved: string;
+        try {
+          nextResolved = new URL(location, currentUrl).toString();
+        } catch {
+          throw new Error('URL chuyển hướng không hợp lệ.');
+        }
+        const hopCheck = validatePublicHttpsUrl(nextResolved);
+        if (!hopCheck.ok) {
+          throw new Error(hopCheck.error);
+        }
+        currentUrl = hopCheck.url.toString();
+        continue;
+      }
+      response = res;
+      break;
+    }
+    if (!response) {
+      throw new Error('Không nhận được phản hồi hợp lệ từ máy chủ đích.');
+    }
   } catch (err) {
     clearTimeout(timeout);
     const msg = err instanceof Error ? err.message : 'Connection error';
@@ -98,6 +124,7 @@ export async function runPreflightDemoQa(rawUrl: string): Promise<PreflightQaRep
   } finally {
     clearTimeout(timeout);
   }
+  const targetUrl = currentUrl;
 
   const ttfbMs = Math.max(1, Date.now() - startedAt);
   const rawHtml = await response.text().catch(() => '');

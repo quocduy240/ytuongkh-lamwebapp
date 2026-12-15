@@ -146,7 +146,7 @@ export function buildSecurityHeaders(isApiRoute: boolean): Record<string, string
   const headers: Record<string, string> = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(), payment=()',
     'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   };
 
@@ -215,7 +215,7 @@ export function buildCorsHeaders(
 
   return {
     'Access-Control-Allow-Origin': parsedOrigin.origin,
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Cron-Secret',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
@@ -368,16 +368,22 @@ export function validateSafeWebhookUrl(
     return { valid: false, reason: 'Webhook URL must use HTTPS.' };
   }
 
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   const blockedPatterns = [
     /^localhost$/,
+    /\.localhost$/,
     /^127\./,
-    /^0\.0\.0\.0$/,
-    /^::1$/,
+    /^0\./,
+    /^::1?$/,
+    /^fc[0-9a-f]{2}:/,
+    /^fd[0-9a-f]{2}:/,
+    /^fe80:/,
+    /^::ffff:(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[0-1])\.)/,
     /^169\.254\./,
     /^10\./,
     /^192\.168\./,
     /^172\.(1[6-9]|2\d|3[0-1])\./,
+    /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./,
     /\.internal$/,
     /\.local$/,
   ];

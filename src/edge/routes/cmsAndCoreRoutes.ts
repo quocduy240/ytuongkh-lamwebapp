@@ -29,9 +29,6 @@ import {
 } from './routeContext.ts';
 import { scheduleLeadAlert } from '../leadAlertNotifier.ts';
 import {
-  Type,
-} from '@google/genai';
-import {
   syncMediaManifestToD1,
 } from '../adminCmsMediaSync.ts';
 import {
@@ -285,7 +282,8 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
   if (pathname === '/api/sandbox/sessions' && request.method === 'GET') {
     const auth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!auth.ok) {
       return jsonResponse({ error: auth.error || 'Unauthorized' }, 401, corsHeaders);
@@ -378,7 +376,8 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
   if (pathname === '/api/core/public-feed/sync' && request.method === 'POST') {
     const auth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!auth.ok) {
       return jsonResponse({ error: auth.error || 'Unauthorized' }, 401, corsHeaders);
@@ -490,7 +489,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
     const authHeader = request.headers.get('authorization');
     const adminCheck = authHeader
-      ? await verifyFirebaseAdminBearer(authHeader, projectId)
+      ? await verifyFirebaseAdminBearer(authHeader, projectId, resolveCoreKv(env))
       : { ok: false as const, error: '' };
     const [rawPosts, mediaList] = await Promise.all([
       listCoreCmsPostsD1(db, adminCheck.ok),
@@ -505,7 +504,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
   }
 
   if (pathname === '/api/core/cms' && (request.method === 'POST' || request.method === 'PUT')) {
-    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
@@ -531,7 +530,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
   }
 
   if (pathname.startsWith('/api/core/cms/') && request.method === 'DELETE') {
-    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
@@ -563,14 +562,14 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
     const authHeader = request.headers.get('authorization');
     const adminCheck = authHeader
-      ? await verifyFirebaseAdminBearer(authHeader, projectId)
+      ? await verifyFirebaseAdminBearer(authHeader, projectId, resolveCoreKv(env))
       : { ok: false as const, error: '' };
     const products = await listCoreProductsD1(db, adminCheck.ok);
     return jsonResponse({ ok: true, dbMode: mode, products }, 200, corsHeaders);
   }
 
   if (pathname === '/api/core/products' && (request.method === 'POST' || request.method === 'PUT')) {
-    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
@@ -584,7 +583,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
   }
 
   if (pathname.startsWith('/api/core/products/') && request.method === 'DELETE') {
-    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
@@ -597,7 +596,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
 
   // ROUTE 18F: /api/core/orders — Cloudflare D1 Orders (3-Role RBAC + Server Total Integrity)
   if (pathname === '/api/core/orders' && request.method === 'GET') {
-    const auth = await verifyFirebaseUserBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseUserBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) {
       return jsonResponse({ error: 'Đăng nhập Google để xem lịch sử đơn hàng.' }, 401, corsHeaders);
     }
@@ -634,7 +633,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
     // Never trust client-supplied memberUid — derive strictly from verified Google JWT when present
     const authHeader = request.headers.get('authorization');
     const verifiedUser = authHeader
-      ? await verifyFirebaseUserBearer(authHeader, projectId)
+      ? await verifyFirebaseUserBearer(authHeader, projectId, resolveCoreKv(env))
       : { ok: false as const, error: '' };
     const authoritativeUid = verifiedUser.ok ? verifiedUser.user.uid : '';
 
@@ -651,7 +650,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
     pathname.endsWith('/status') &&
     (request.method === 'POST' || request.method === 'PUT')
   ) {
-    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
@@ -676,7 +675,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
 
   // ROUTE 18G: /api/core/workspace — Authenticated Google Member Workspace on Cloudflare D1
   if (pathname === '/api/core/workspace' && request.method === 'GET') {
-    const auth = await verifyFirebaseUserBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseUserBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
@@ -685,7 +684,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
   }
 
   if (pathname === '/api/core/workspace' && (request.method === 'POST' || request.method === 'PUT')) {
-    const auth = await verifyFirebaseUserBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseUserBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
@@ -715,7 +714,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
   }
 
   if (pathname === '/api/core/plugins' && (request.method === 'POST' || request.method === 'PUT')) {
-    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);
@@ -730,7 +729,7 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
 
   // ROUTE 18I: POST /api/core/seed — Admin-only Idempotent Seed Pack into Cloudflare D1 + KV
   if (pathname === '/api/core/seed' && request.method === 'POST') {
-    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId);
+    const auth = await verifyFirebaseAdminBearer(request.headers.get('authorization'), projectId, resolveCoreKv(env));
     if (!auth.ok) return jsonResponse({ error: auth.error }, 401, corsHeaders);
     const { db, mode } = resolveCoreD1(env);
     if (!db) return jsonResponse({ error: 'Cloudflare D1 not bound.' }, 503, corsHeaders);

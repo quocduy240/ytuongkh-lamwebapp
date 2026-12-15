@@ -256,7 +256,8 @@ export async function verifyAdminOrReject(
 ): Promise<{ ok: true; email?: string } | { ok: false; response: Response }> {
   const auth = await verifyFirebaseAdminBearer(
     c.request.headers.get('authorization'),
-    c.projectId
+    c.projectId,
+    resolveCoreKv(c.env)
   );
   if (!auth.ok) {
     return {

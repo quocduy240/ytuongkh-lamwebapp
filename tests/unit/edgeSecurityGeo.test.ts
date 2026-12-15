@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { handleEdgeApiRequest, serveDynamicLlmsTxt } from '../../src/edge/router';
-import { detectAiScraperOrBot } from '../../src/edge/security';
+import {
+  buildCorsHeaders,
+  buildSecurityHeaders,
+  detectAiScraperOrBot,
+  validateSafeWebhookUrl,
+} from '../../src/edge/security';
 import { buildRobotsTxt } from '../../src/edge/seoEngine';
 import {
   DEFAULT_EDGE_SEASON_CONFIG,
@@ -179,6 +184,38 @@ describe('Bước 1 Production Security, GEO/AEO (/llms.txt) & Season UX', () =>
       expect(s1.season).toBe('spring');
       expect(s2.season).toBe('spring');
       expect(s1.mode).toBe('time_schedule');
+    });
+  });
+
+  describe('Security & Runtime Hardening Regression Guards', () => {
+    it('allows same-origin microphone for Web Speech API while blocking cross-origin iframes', () => {
+      const htmlHeaders = buildSecurityHeaders(false);
+      expect(htmlHeaders['Permissions-Policy']).toContain('microphone=(self)');
+      expect(htmlHeaders['Permissions-Policy']).not.toContain('microphone=()');
+    });
+
+    it('includes PATCH in CORS Access-Control-Allow-Methods for allowlisted origins', () => {
+      const req = new Request('https://ytuongkh.duyvo.win/api/core/orders/ord-1', {
+        method: 'OPTIONS',
+        headers: { origin: 'https://ytuongkh.duyvo.win' },
+      });
+      const cors = buildCorsHeaders(req, 'https://ytuongkh.duyvo.win');
+      expect(cors['Access-Control-Allow-Origin']).toBe('https://ytuongkh.duyvo.win');
+      expect(cors['Access-Control-Allow-Methods']).toContain('PATCH');
+    });
+
+    it('blocks bracketed IPv6 loopback, private IPv6, and CGNAT hosts in validateSafeWebhookUrl', () => {
+      for (const badUrl of [
+        'https://[::1]/hook',
+        'https://[fe80::1]/hook',
+        'https://[fc00::1]/hook',
+        'https://[::ffff:169.254.169.254]/latest',
+        'https://100.64.0.1/hook',
+        'https://sub.localhost/hook',
+      ]) {
+        const res = validateSafeWebhookUrl(badUrl, ['[::1]', '100.64.0.1', 'sub.localhost']);
+        expect(res.valid).toBe(false);
+      }
     });
   });
 });

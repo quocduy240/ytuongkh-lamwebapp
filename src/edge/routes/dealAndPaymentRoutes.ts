@@ -14,9 +14,6 @@ import {
   safeReadJson,
 } from './routeContext.ts';
 import {
-  Type,
-} from '@google/genai';
-import {
   decryptSensitiveValue,
   encryptSensitiveValue,
   maskEmailForStorage,
@@ -175,7 +172,7 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
     let isVerifiedAdmin = false;
     const authHeader = request.headers.get('authorization');
     if (authHeader && authHeader.startsWith('Bearer ')) {
-      const adminCheck = await verifyFirebaseAdminBearer(authHeader, projectId);
+      const adminCheck = await verifyFirebaseAdminBearer(authHeader, projectId, resolveCoreKv(env));
       isVerifiedAdmin = adminCheck.ok;
     }
 
@@ -462,7 +459,8 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
       if (Array.isArray(body.allowedHosts) && body.allowedHosts.length > 0) {
         const authCheck = await verifyFirebaseAdminBearer(
           request.headers.get('authorization'),
-          projectId
+          projectId,
+          resolveCoreKv(env)
         );
         if (authCheck.ok) {
           effectiveAllowedHosts = body.allowedHosts;
@@ -588,7 +586,8 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
   if (pathname === '/api/webhook/logs' && method === 'GET') {
     const authResult = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!authResult.ok) {
       return jsonResponse({ error: authResult.error }, 401, corsHeaders);
@@ -604,7 +603,8 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
   if (pathname === '/api/security/decrypt-batch' && method === 'POST') {
     const authResult = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!authResult.ok) {
       return jsonResponse({ error: authResult.error }, 401, corsHeaders);
@@ -836,7 +836,8 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
   if (dealPathname === '/api/deals/admin/upsert' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -945,7 +946,8 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
   if (dealPathname === '/api/deals/admin/list' && method === 'GET') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);
@@ -966,7 +968,8 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
   if (dealPathname === '/api/deals/admin/compare-qa' && method === 'POST') {
     const adminAuth = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853'
+      env.FIREBASE_PROJECT_ID || 'gen-lang-client-0128606853',
+      resolveCoreKv(env)
     );
     if (!adminAuth.ok) {
       return jsonResponse({ error: adminAuth.error || 'Admin access required.' }, 401, corsHeaders);

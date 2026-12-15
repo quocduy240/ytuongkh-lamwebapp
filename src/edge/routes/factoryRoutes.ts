@@ -80,7 +80,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/edge/cf-provision-demo' && method === 'POST') {
     const adminCheck = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!adminCheck.ok) {
       return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
@@ -130,7 +131,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/agent/execute' && method === 'POST') {
     const adminCheck = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!adminCheck.ok) {
       return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
@@ -213,7 +215,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/agent/telemetry' && method === 'GET') {
     const adminCheck = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!adminCheck.ok) {
       return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
@@ -249,7 +252,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/agent/self-test' && method === 'POST') {
     const adminCheck = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!adminCheck.ok) {
       return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
@@ -279,7 +283,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/ai/run' && method === 'POST') {
     const authResult = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!authResult.ok) {
       return jsonResponse({ error: authResult.error }, 401, corsHeaders);
@@ -340,7 +345,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
     if (!authorizedByCronSecret) {
       const authResult = await verifyFirebaseAdminBearer(
         request.headers.get('authorization'),
-        projectId
+        projectId,
+        resolveCoreKv(env)
       );
       if (!authResult.ok) {
         return jsonResponse({ error: authResult.error }, 401, corsHeaders);
@@ -645,7 +651,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/factory/build-pack' && method === 'POST') {
     const authResult = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!authResult.ok) {
       return jsonResponse({ error: authResult.error }, 401, corsHeaders);
@@ -717,7 +724,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/factory/build-demo' && method === 'POST') {
     const authResult = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!authResult.ok) {
       return jsonResponse({ error: authResult.error }, 401, corsHeaders);
@@ -853,7 +861,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/factory/push-github' && method === 'POST') {
     const authResult = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!authResult.ok) {
       return jsonResponse({ error: authResult.error }, 401, corsHeaders);
@@ -895,7 +904,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/factory/send-email' && method === 'POST') {
     const authResult = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!authResult.ok) {
       return jsonResponse({ error: authResult.error }, 401, corsHeaders);
@@ -937,7 +947,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/factory/refine-pack' && method === 'POST') {
     const authResult = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!authResult.ok) {
       return jsonResponse({ error: authResult.error }, 401, corsHeaders);
@@ -1014,7 +1025,8 @@ export async function handleFactoryRoutes(c: RouteDispatchContext): Promise<Resp
   if (pathname === '/api/factory/deploy-cloudflare' && method === 'POST') {
     const authResult = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!authResult.ok) {
       return jsonResponse({ error: authResult.error }, 401, corsHeaders);

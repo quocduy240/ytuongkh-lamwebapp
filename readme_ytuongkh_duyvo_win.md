@@ -1,438 +1,317 @@
-# Tài liệu Kiến trúc Kỹ thuật & Vận hành Toàn diện — `ytuongkh.duyvo.win`
+# Tài liệu Kiến trúc Kỹ thuật & Vận hành Toàn diện — `ytuongkh.duyvo.win` (DemoWeb0đ)
 
-> **Phiên bản tài liệu:** Cập nhật toàn diện theo kiểm toán trực tiếp từ mã nguồn thực tế (Code-Audited — chỉ mô tả đúng các phân hệ, bảng dữ liệu, route API, binding Cloudflare và luồng vận hành đang thực sự chạy trong dự án).
+> **Phiên bản tài liệu:** v4.0 — **Code-Audited & AI-Onboarding Ready** (kiểm toán trực tiếp từ mã nguồn thực tế). Tài liệu này giúp lập trình viên hoặc AI Agent mới nắm toàn bộ kiến trúc, tuyến đường (routes), API, bảng D1/KV/R2, tính năng tăng trưởng/chuyển đổi, quy tắc bất biến và cổng kiểm thử CI trước khi chỉnh sửa mã nguồn.
 
 ---
 
-# 1. Tổng quan & Giá trị Cốt lõi của Dự án
+# 1. Tổng quan & Định vị Sản phẩm
 
-- **Tên dự án:** `ytuongkh.duyvo.win` (tên Cloudflare Worker trong `wrangler.jsonc`: `ytuongkh-duyvo-win`; tài nguyên hạ tầng Cloudflare đang đấu nối thực tế: D1 `ytuongkh-lamwebap-db`, KV `ytuongkh-lamwebap-kv`, R2 `ytuongkh-lamwebap-r2`).
+- **Tên dự án / Thương hiệu:** `ytuongkh.duyvo.win` (**DemoWeb0đ**) — Studio thiết kế Website & Webapp chuẩn Fullstack Edge, cam kết **0đ có bản Demo chạy thật trong 24–48 giờ** trước khi đặt cọc.
+- **Hạ tầng Production (Cloudflare Workers):**
+  - Worker Name: `ytuongkh-duyvo-win` (`wrangler.jsonc`)
+  - Custom Domain: `https://ytuongkh.duyvo.win`
+  - Bindings kích hoạt thực tế: `ASSETS` (`./dist`), D1 `CORE_DB` (`ytuongkh-lamwebap-db`), KV `CORE_CACHE_KV` (`ytuongkh-lamwebap-kv`), R2 `R2` (`ytuongkh-lamwebap-r2`), Cron `"0 1 * * *"`.
 - **Tư duy sản phẩm cốt lõi — Nguyên lý Tảng băng 3/10 Phần nổi & 7/10 Phần chìm (`IcebergArchitectureSection`):**
-  - **3/10 Phần nổi:** Giao diện trực quan, cảm xúc thương hiệu, trải nghiệm đa thiết bị, hiệu ứng 4 mùa mượt mà giúp khách hàng chốt cảm nhận ngay lần chạm đầu tiên.
-  - **7/10 Phần chìm:** Kiến trúc Fullstack Clean Architecture, bảo mật Edge/AES-256-GCM/SSRF/HMAC, SEO First-Byte bằng `HTMLRewriter`, D1/KV/R2 Cloudflare Edge, CRM 360°, tự động đối soát thanh toán và quy trình nâng cấp dần không phá vỡ hệ thống.
-- **Mục tiêu vận hành khép kín trên 1 nền tảng duy nhất:**
-  1. **Tiếp nhận Ý tưởng 3 bước Song ngữ (VI/EN):** `Step1BasicInfo` (kèm bộ chọn loại hình trực quan **Visual Mindmap / Visual Cards** `WebsiteTypeVisualSelector`) → `Step2ExtendedInfo` → `Step3ReviewConfirm`, hỗ trợ điền nhanh bằng AI (`AiIntakeAutoFillBar`), tự nén ảnh thương hiệu & trích màu tại trình duyệt, upload trực tiếp lên Cloudflare R2 (`/api/upload`), cấp ngay **Link theo dõi tiến độ Demo 24–48h** (`/api/crm/public/register-intake`).
-  2. **Chuỗi Sản xuất, Tinh chỉnh & Nâng cấp Demo 7 Bước Chuẩn hóa:** Từ hồ sơ khách → Giải trình nhu cầu Admin → **Khởi tạo hạ tầng Cloudflare 1-Click** (`/api/edge/cf-provision-demo`) + **Sinh bộ `.md` Fullstack Clean Architecture thích ứng Cloudflare** → Đẩy AI Studio → GitHub → Cloudflare Auto-Deploy → QA 6 trụ cột → **Tự quét lưu Thư viện Dự án Web đã làm & Xem Live đa thiết bị** → **Nhận góp ý Pin-to-Comment / `/gop-y` của khách → Sinh `.md` tinh chỉnh tức thì** → **Vòng lặp Nâng cấp dần (Progressive Kaizen Loop: Demo Live → Gemini phân tích → `.md` nâng cấp #1, #2, #3... → AI Studio → Deploy)**.
-  3. **Chuyển đổi & Quản trị Agency 360°:** Deal Room 1-Link (`/deal/:token`) có đo nhiệt tương tác & thanh toán VietQR (kèm webhook đối soát HMAC-SHA256) / Stripe Checkout → Client Portal (`/client/:token`) → Hợp đồng/Hóa đơn song ngữ → CRM Dự án 6 giai đoạn & Dòng thời gian hợp nhất.
-  4. **Trải nghiệm Edge Hiệu năng cao:** Giao diện 4 Mùa (Xuân · Hạ · Thu · Đông) đồng bộ đồng hồ Edge + `HTMLRewriter` Zero-FOUC (chuyển mùa không làm re-render form), SEO First-Byte toàn diện kèm `/robots.txt` & `/sitemap.xml` động.
-  5. **Nền tảng Mở rộng (Core Platform & Clean Architecture Studio):** CMS, E-Commerce/Giỏ hàng, Đơn hàng, Member Workspace, Plugin Registry, Menu kéo-thả, POS/Tồn kho/Thuế VN TT78, Preflight QA Code Thuần và Idle Tech Radar.
-- **3 nhóm đối tượng người dùng:**
-  1. **Khách hàng vãng lai / Tiềm năng (Public Client):** Xem slideshow 5 chủ đề, tìm hiểu tư duy Tảng băng 3/10–7/10, xem trực tiếp các dự án Web đã làm trên khung mô phỏng đa thiết bị (Desktop/Tablet/Mobile), gửi ý tưởng 3 bước, theo dõi tiến độ Demo 24–48h, xem Demo & ghim góp ý trực tiếp, chốt đơn qua Deal Room và tra cứu Client Portal bằng mã bí mật (`portalAccessToken`).
-  2. **Thành viên đăng nhập Google (Authenticated Member):** Sử dụng `CoreLiveWorkspacePage`, đồng bộ danh sách yêu thích/cấu hình, đặt & theo dõi đơn hàng cá nhân.
-  3. **Quản trị viên (Verified Admin):** Đăng nhập Google bằng tài khoản thuộc danh sách Admin (kết hợp `AUTHORIZED_ADMIN_EMAILS` gốc + danh sách Admin động lưu trong Cloudflare KV `/api/security/dynamic-admins`) để điều hành **17 phân hệ** trong `AdminPortal`:
-     - `submissions` (Hồ sơ & Cẩm nang Tạo Demo 7 bước)
-     - `project_crm` (CRM Dự án 360°)
-     - `refinement_hub` (Refinement Launchpad Pin-to-Comment)
-     - `architect_studio` (Clean Architecture Studio, POS & Tech Radar)
-     - `demo_sandbox` (Demo Sandbox & Phiên thử nghiệm)
-     - `portfolio_projects` (Dự án Web đã làm + Plugin Quét URL + Khung Xem Live Đa thiết bị)
-     - `core_hub` (Core Platform: CMS, Sản phẩm, Đơn hàng, Plugins)
-     - `crm_devops` (Khách hàng Agency & DevOps Registry)
-     - `contracts_invoices` (Hợp đồng & Hóa đơn song ngữ)
-     - `packages_promo` (Gói dịch vụ, Ưu đãi & Cổng thanh toán)
-     - `referrals_care` (Giới thiệu 2 chiều & Chăm sóc khách hàng)
-     - `ai_agents` (AI Agents Orchestrator, Isolated Edge Agent Telemetry & Self-Test)
-     - `seo_studio` (SEO & Sitemap Toàn diện + Audit 100 điểm)
-     - `security_edge` (Bảo mật, Dynamic Admins, Webhook Monitor & Hạ tầng Edge)
-     - `config` (Cấu hình Site & Lịch chuyển 4 Mùa)
-     - `catalog` (Danh mục Loại hình, Tính năng, Phong cách)
-     - `playbook` (Cẩm nang Vận hành Backend toàn diện + Nút đồng bộ 1-Click)
-- **Môi trường triển khai:**
-  - **Production:** Cloudflare Workers + Cloudflare Static Assets (`wrangler.jsonc`), Custom Domain `ytuongkh.duyvo.win`, tự động CI/CD qua `.github/workflows/deploy-cloudflare.yml` mỗi khi đẩy lên nhánh `main`.
-  - **Local / Preview Full-stack:** Node.js + Express (`server.ts`, cổng `3000`) mount Vite dev middleware (hoặc `dist/` ở production) dùng chung nguyên vẹn lõi Edge Router (`src/edge/router.ts`), `/robots.txt`, `/sitemap.xml` và cầu nối SQLite cục bộ (`src/server/localD1Sqlite.ts`).
+  - **3/10 Phần nổi:** Giao diện sắc nét, 30 mẫu Demo ngành × 10 phong cách tương tác đa thiết bị, chỉnh chữ trực tiếp trên Demo, hiệu ứng 4 mùa theo đồng hồ Edge.
+  - **7/10 Phần chìm:** Kiến trúc Edge-First Modular Monolith, Code Thuần (`< 5ms`, 0 LLM) cho mọi nghiệp vụ cốt lõi (X-Quang website, bóc tách ý tưởng 1 câu, chấm điểm ý định khách, tính giá, bảo mật AES-256-GCM/HMAC/SSRF), Zero-FOUC Styled Edge SSR First-Byte, CRM 360° và hệ thống kiểm thử tự động CI/CD.
+- **Vòng đời Chuyển đổi Khép kín (End-to-End Funnel):**
+  1. **Phễu chạm đầu 0 ma sát:** Thanh **1-Câu Natural Brief & Nhập bằng Giọng nói (`vi-VN`)** (`InstantSandboxBar`) + **Website X-Quang 2.0 & So găng Đối thủ** (`/audit/:id`) + **30 Mẫu Demo Tương tác theo ngành** (`/mau/:slug`) có chế độ **Chỉnh chữ & màu trực tiếp (Co-Edit Inline)** và **Checklist Tính năng Phổ biến / Nâng cao**.
+  2. **Tiếp nhận Ý tưởng Linh hoạt:** Chế độ **Gửi nhanh 30 giây (`QuickIntakeForm`)**, **Phiếu 3 bước Song ngữ VI/EN (`Step1..3`)** kèm Mindmap chọn loại hình (`WebsiteTypeVisualSelector`), điền nhanh AI (`AiIntakeAutoFillBar`), nén ảnh & trích màu client (`imageCompressor.ts`), upload R2 Magic-Byte (`/api/upload`) và lưu tiến độ dang dở (`PartialIntakeSaveCard`).
+  3. **Chấm điểm Ý định & Auto-Demo Tức thì (`< 5ms` Code Thuần):** `leadIntentScorer.ts` + `formBehaviorTracker.ts` phân tầng lead `P1..P4` → `autoDemoPipeline.ts` dựng tức thì bản Phác thảo cá nhân hóa (`/phac-thao/:token`) + Link theo dõi tiến độ 24–48h + cảnh báo **Telegram Bot** (`leadAlertNotifier.ts`).
+  4. **Sản xuất, Tinh chỉnh & Nâng cấp Demo 7 Bước (`AdminPortal` — 17 phân hệ):** Cấp phát hạ tầng Cloudflare 1-Click (`/api/edge/cf-provision-demo`) → Sinh Blueprint `.md` chuẩn **Modular Monolith + Clean Architecture** (tự ghép SQL `migrations/0001_init.sql` & Cloudflare Bindings theo tính năng đã tick) → QA 6 trụ cột → Lưu Thư viện Dự án Web đã làm → Nhận góp ý Pin-to-Comment (`/api/refinement/*`) → Vòng lặp Nâng cấp dần (Progressive Kaizen Loop).
+  5. **Chốt Gói & Vận hành Hậu mãi:** **PricingGuide TCO & Guided Picker** → **Deal Room 2.0 (`/deal/:token`)** (Add-on tương tác, Mobile Sticky CTA, đếm ngược 48h, **Golden Radar `golden_now`** bắn cảnh báo Telegram + kịch bản Zalo Deep Link, thanh toán **VietQR HMAC-SHA256** / **Stripe USD**) → **Client Portal (`/client/:token`)** → **Bánh đà Giới thiệu 2 chiều (`referralAttribution.ts`)** → **CRM 360° & Care Digest tự động**.
 
 ---
 
-# 2. Tech Stack & Hạ tầng (Infrastructure)
+# 2. Tech Stack, Kiến trúc Runtime & Quy tắc Bất biến (AI Must-Know)
 
-## 2.1. Frontend, Backend & Runtime
-- **Frontend:**
-  - React `19.0.1` + React DOM `19.0.1`
-  - Vite `8.3.0` (`@vitejs/plugin-react` `6.1.1`)
-  - TypeScript `7.0.2`
-  - Tailwind CSS `4.3.3` (`@tailwindcss/vite` `4.3.3`)
-  - UI, Hiệu ứng & Biểu đồ: `lucide-react` `0.546.0`, `motion` `12.23.24`, `recharts` `3.11.1`
-- **Backend / Edge Runtime:**
-  - **Core API Layer:** Web Standard Fetch Router thuần (`src/edge/router.ts`, không phụ thuộc khung nặng Express/Hono), dùng chung giữa Cloudflare Workers (`src/worker/index.ts`) và Node.js (`server.ts`).
-  - **Động cơ Code Thuần Web Standard (`src/edge/`):**
-    - `seasonEngine.ts` (chu kỳ 4 mùa theo đồng hồ Edge)
-    - `seoEngine.ts` (SEO First-Byte + Sitemap + Robots + Audit 100 điểm)
-    - `portfolioScraperEngine.ts` (quét metadata URL chống SSRF + Proxy HTML Live Preview cô lập nguồn)
-    - `cfProvisioner.ts` (khởi tạo idempotent D1/KV/R2/Queue qua Cloudflare REST API)
-    - `security.ts` (Firebase JWT RS256 JWKS, CORS, CSP `frame-src 'self' https:`, Sliding-Window Rate Limit, Turnstile, SSRF, Dynamic Admins KV)
-    - `crypto.ts` (AES-256-GCM PII, HMAC-SHA256, SHA-256, masking)
-    - `preflightQaEngine.ts` (kiểm định QA tĩnh 100% code thuần)
-  - **Cloudflare CLI / Runtime:** `wrangler` `4.166.0` (`compatibility_date: "2025-09-01"`, `compatibility_flags: ["nodejs_compat"]`).
-  - **Local / Node Bridge:** Express `4.21.2`, `tsx` `4.21.0`, `dotenv` `17.2.3`, `src/server/localD1Sqlite.ts` (`node:sqlite` trên Node 22+ và fallback in-memory).
-- **AI, Firebase & Chất lượng mã:**
-  - `@google/genai` `3.6.1` (chỉ gọi tại server/edge; tách riêng lớp Isolated Edge Agent trong `src/services/agent/*`).
-  - `firebase` `13.4.0` (Firebase Auth Google Sign-In + Cloud Firestore client SDK).
-  - `eslint` `10.15.0`, `@firebase/eslint-plugin-security-rules` `0.0.2`.
+## 2.1. Tech Stack thực tế (`package.json`)
+- **Frontend SPA:** React `19.0.1`, Vite `8.3.0`, TypeScript `7.0.2`, Tailwind CSS `4.3.3` (`@tailwindcss/vite`), `lucide-react` `0.546.0`, `motion` `12.23.24`, `recharts` `3.11.1`.
+- **Edge Backend & Worker:** Web Standard Fetch API thuần (0 Express/Hono trong Worker) — dùng chung 100% giữa:
+  - **Production:** Cloudflare Workers (`src/worker/index.ts`, `wrangler` `4.166.0`, `compatibility_date: "2025-09-01"`, `nodejs_compat`).
+  - **Local / Preview:** Node.js + Express `4.21.2` (`server.ts`, port `3000`, `tsx`) mount Vite middleware + cầu nối cục bộ (`localD1Sqlite.ts`, `LOCAL_KV_ADAPTER` in-memory TTL, `LOCAL_R2_ADAPTER` disk).
+- **AI, Auth & Storage:** `@google/genai` `3.6.1` (chỉ chạy ở server/edge, tuyệt đối không lộ khóa xuống browser), `firebase` `13.4.0` (Google Sign-In + Firestore, tách chunk `vendor-firebase` và loại khỏi `modulepreload`), Cloudflare D1 / KV / R2.
+- **Testing & Quality Gates:** Vitest `5.1.2` (`tests/unit/`), Playwright `1.66.0` (`tests/e2e/`), Lighthouse CI `@lhci/cli` `0.17.0`, Bundle Budget Script (`scripts/check-bundle-budget.mjs`).
 
-## 2.2. Hạ tầng Cloudflare Đang Kích hoạt Thực tế (`wrangler.jsonc`)
-Toàn bộ các tài nguyên cốt lõi đã được **đấu nối và kích hoạt trực tiếp** trong `wrangler.jsonc`:
-- **Workers Static Assets (`ASSETS`):** Trỏ tới `./dist`, `not_found_handling: "single-page-application"`, bật `run_worker_first` cho `/`, `/index.html`, `/core`, `/core/*`, `/demo/*`, `/preview/*`, `/client/*`, `/admin`, `/api/*`, `/robots.txt`, `/sitemap.xml`.
-- **Cloudflare D1 Database (`CORE_DB`):** `ytuongkh-lamwebap-db` (`database_id: 14f0a4f6-e619-45c7-a2cc-f5877ac03abb`, `migrations_dir: "migrations"`). Đang vận hành **19 bảng SQLite** (tự động fallback D1 REST API → Local SQLite → In-memory khi chạy dev cục bộ).
-- **Cloudflare KV Namespace (`CORE_CACHE_KV`):** `ytuongkh-lamwebap-kv` (`id: 36b11cc36f5d4d9a9dee0b00b37a9e52`) phục vụ 4 khóa cấu hình/cache toàn cầu (`core:v1:public-feed`, `site:season_theme_config:v1`, `site:seo_config:v1`, `security:dynamic_admins:v1`).
-- **Cloudflare R2 Bucket (`R2`):** `ytuongkh-lamwebap-r2` phục vụ lưu trữ ảnh thương hiệu form tiếp nhận qua `POST /api/upload` (kiểm định Magic-Byte `<= 2MB`) và phát ảnh bất biến qua `GET /api/files/*`.
-- **Cloudflare `HTMLRewriter` (`src/worker/index.ts`):** Chạy 1 lượt duy nhất trên mọi phản hồi `text/html` để bơm First-Byte: `data-season`, `cf-season-edge`, `<title>`, `description`, `robots`, `canonical`, `hreflang`, OpenGraph, Twitter Card, site verification, JSON-LD kèm header `X-Robots-Tag`, `X-CF-Season`, `X-CF-SEO`, `Server-Timing`.
-- **Custom Domain Route:** `pattern: "ytuongkh.duyvo.win"`, `custom_domain: true` (kèm `workers_dev: true`, `observability: { enabled: true }`).
-- **Cron Triggers (`"0 1 * * *"` — 01:00 UTC hằng ngày):** `handleScheduledCron()` thực thi 3 tác vụ bền vững không chặn nhau:
-  1. Quét các batch Refinement đã chín để bắn webhook.
-  2. Chạy Idle Tech Radar khi còn dư ngân sách token.
-  3. Tổng hợp CRM Proactive Care Digest cho các dự án đến/quá hạn chăm sóc (`next_care_at <= today`).
-- **GitHub Actions CI/CD (`.github/workflows/deploy-cloudflare.yml`):** Tự động chạy trên `push` vào `main` hoặc `workflow_dispatch`: Node 22 → `npm ci` → `npm run lint` (`tsc --noEmit`) → `cloudflare/wrangler-action@v3` (`deploy`).
-- **Lưu ý phạm vi Cloudflare hiện tại của site chính:** Site chính `ytuongkh.duyvo.win` chưa sử dụng Durable Objects hay Queues, nhưng **bộ sinh cấu hình Demo cho khách (`aiStudioDemoBlueprint.ts` + `cfProvisioner.ts`)** tự động nhận diện hồ sơ khách để khuyến nghị & cấp phát thêm **Queues, Turnstile, Images CDN, Cron, Email Routing, Durable Objects, Stream, Web Analytics** cho từng dự án Demo con.
-
-## 2.3. Dịch vụ & API bên thứ ba
-- **Firebase Auth & Cloud Firestore:** Google Sign-In (`signInWithPopup` + fallback `signInWithRedirect`), lưu cấu hình realtime, hồ sơ intake và phân hệ Agency (`src/lib/firebase.ts`, `firebase-blueprint.json`, `firestore.rules`).
-- **Google Gemini API (`@google/genai`):** Phục vụ Isolated Edge AI Agent (`/api/agent/*`), AI Agents Orchestrator (4 agents), Quick Assist, Intake Auto-Fill, Demo Factory, Refinement Compiler và Idle Tech Radar.
-- **Google Workspace APIs (Client-side OAuth, token giữ hoàn toàn trong RAM):**
-  - Google Sheets API v4: đồng bộ 3 sheet `DoanhThu_POS`, `TonKho_SKU`, `KhaiBaoThue_VN`.
-  - Google Calendar API v3: đặt lịch tư vấn/bàn giao trực tiếp từ Admin.
-- **VietQR (`img.vietqr.io`) + Webhook đối soát tự động:** Sinh mã QR chuyển khoản VND động và đối soát tiền về tự động qua `POST /api/payments/vietqr/webhook` xác thực chữ ký HMAC-SHA256.
-- **Stripe Checkout Sessions (`api.stripe.com/v1/checkout/sessions`):** Tạo phiên thanh toán quốc tế USD (Card / Apple Pay / Google Pay).
-- **Cloudflare REST APIs:** Turnstile `siteverify`, khởi tạo tài nguyên Demo 1-Click (`/api/edge/cf-provision-demo`), deploy Worker/DNS (`/api/factory/deploy-cloudflare`), D1 REST API.
-- **Resend API (`RESEND_API_KEY`):** Gửi email xác thực chủ hồ sơ, cảnh báo SuperAdmin và thư mời nghiệm thu Demo.
-- **GitHub REST API (`GITHUB_TOKEN`):** Đẩy gói mã nguồn Demo lên nhánh GitHub (`/api/factory/push-github`).
-- **Outbound Webhooks (Apps Script / Make.com / Zapier):** Proxy chống SSRF qua `/api/webhook/proxy`.
-- **Cầu nối EdgeAudit (`phantichwebsite.duyvo.win`):** Đồng bộ dự án kiểm toán website (`/api/edgeaudit/projects`, `/api/edgeaudit/sync`).
+## 2.2. 6 Luật Bất biến Kiến trúc (Cấm vi phạm khi mở rộng)
+1. **Bundle Budget `<= 260 KB gzip` cho JS ban đầu:** Mọi trang phụ, 30 pack JSON demo (`SEED_PACK_LOADERS`), AdminPortal, Recharts, Firebase SDK phải lazy-load (`lazyWithRetry.ts` / dynamic `import()`). `vite.config.ts` cấu hình `build.modulePreload.resolveDependencies` loại bỏ `vendor-firebase`.
+2. **Code Thuần (Deterministic-First) cho mọi lõi nghiệp vụ & Edge:** `edgeSsrRenderer.ts`, `websiteXrayEngine.ts`, `leadIntentScorer.ts`, `naturalBriefParser.ts`, `seasonEngine.ts`, `seoEngine.ts`, `portfolioScraperEngine.ts`, `preflightQaEngine.ts`, `cfProvisioner.ts`, `security.ts`, `crypto.ts` chạy 100% Web Standards, 0 LLM, 0 Node built-ins.
+3. **Zero-FOUC Styled Edge SSR — Không cloaking:** Nội dung SSR bơm vào `<div id="root">` tại `src/worker/index.ts` dùng khung hiển thị `.essr-*` (`EDGE_SSR_CRITICAL_CSS`, ~2.4 KB raw / ~1 KB gzip) khớp 1:1 bố cục React (không `display: none`) và tự dọn `#edge-ssr-critical` sau `createRoot().render()` trong `src/main.tsx`.
+4. **D1 Migration chỉ mở rộng (Append-Only):** Thêm tệp mới `migrations/00xx_*.sql` (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN`), không `DROP TABLE/COLUMN` phá hủy dữ liệu.
+5. **Bảo mật Đa lớp tại Edge:** Mọi route Admin đều xác thực `verifyFirebaseAdminBearer(authHeader, projectId, resolveCoreKv(env))` (hỗ trợ cả bootstrap Admin & Dynamic Admins KV). Mọi outbound fetch đều kiểm định SSRF kèm vòng lặp `redirect: 'manual'` tối đa 3 hop.
+6. **Không gọi `window.alert` / Không hardcode bí mật:** Secrets nằm trong Cloudflare Worker Secrets / `.env` (liệt kê tên biến tại `.env.example`).
 
 ---
 
-# 3. Kiến trúc & Bản đồ Mã nguồn (Codebase Map)
-
-## 3.1. Cây thư mục chính
+# 3. Bản đồ Mã nguồn (Codebase Map)
 
 ```text
 .
 ├── .github/workflows/
-│   └── deploy-cloudflare.yml         # CI/CD tự động type-check & deploy lên Cloudflare Workers khi push main
-├── migrations/                       # Append-only SQL migrations cho Cloudflare D1
-│   ├── 0001_cloudflare_d1_core.sql   # 5 bảng lõi Core Platform
-│   └── 0002_ai_agent_telemetry.sql   # Bảng ai_usage_logs đo telemetry Isolated Edge AI Agent
-├── public/                           # Tài nguyên tĩnh phục vụ trực tiếp ở root
-│   ├── _headers                      # Security & cache headers cho static assets
-│   ├── og-cover.jpg                  # Ảnh OpenGraph 16:9 mặc định
-│   └── robots.txt                    # Fallback tĩnh (Worker/Express sinh động tại /robots.txt)
+│   ├── ci.yml                              # CI Quality Gate: tsc, vitest, vite build, check:budget, wrangler dry-run
+│   └── deploy-cloudflare.yml               # Verify (tsc + unit + budget + Playwright E2E + LHCI) → Deploy Cloudflare
+├── migrations/                             # 9 Append-Only D1 migrations + seed media
+│   ├── 0001_cloudflare_d1_core.sql         # 5 bảng lõi Core Platform (CMS, Products, Orders, Workspaces, Plugins)
+│   ├── 0002_ai_agent_telemetry.sql         # Bảng ai_usage_logs (Isolated Edge AI Agent telemetry)
+│   ├── 0003_cloudflare_live_data.sql       # cf_site_configs, cf_submissions, cf_app_records
+│   ├── 0004_cms_dynamic_and_r2_media.sql   # core_cms_media (R2), core_global_variables, cột CMS mở rộng
+│   ├── 0005_intake_mode.sql                # intake_mode, last_step trên cf_submissions
+│   ├── 0006_demo_packs.sql                 # demo_packs (lưu/override mẫu demo ngành trên D1)
+│   ├── 0007_demo_sketches.sql              # demo_sketches (phác thảo tức thì /phac-thao/:token)
+│   ├── 0008_deal_room_addons.sql           # Add-ons, giới hạn vòng chỉnh sửa, source_audit_id trên deal_rooms
+│   ├── 0009_intent_scoring_and_autodemo.sql# intent_score, intent_tier, intent_flags_json, auto_demo_url trên crm_projects
+│   └── seed_34_media_first10_d1.sql        # Seed 34 ảnh WebP R2 cho 10 bài CMS đầu tiên
+├── scripts/
+│   ├── check-bundle-budget.mjs             # Kiểm định ngân sách initial JS <= 260 KB gzip từ dist/index.html
+│   ├── optimize-images.mjs                 # Tối ưu ảnh WebP tĩnh
+│   └── r2_media_pipeline_demoweb0d.py      # Pipeline sinh/xử lý/upload 190+ ảnh CMS lên R2 & SQL D1
 ├── src/
-│   ├── App.tsx                       # SPA entry: định tuyến view, Form 3 bước, Iceberg, Portfolio Showcase, Season & SEO
-│   ├── main.tsx                      # React root mount + ErrorBoundary + AppContext/CorePlatformContext
+│   ├── main.tsx                            # React root mount + ErrorBoundary + xóa #edge-ssr-critical qua rAF
+│   ├── App.tsx                             # SPA Shell: định tuyến view, Form 3 bước/Quick, X-Ray, Demo, Deal, Portal, Admin
 │   ├── worker/
-│   │   └── index.ts                  # Cloudflare Worker entrypoint (fetch, /robots.txt, /sitemap.xml, HTMLRewriter, cron)
+│   │   └── index.ts                        # Cloudflare Worker: /robots.txt, /sitemap.xml, /llms.txt, /api/*,
+│   │                                       # Static Assets, Soft-404 guard, HTMLRewriter (SEO + 4 Mùa + Styled SSR + LCP sync), Cron
 │   ├── server/
-│   │   └── localD1Sqlite.ts          # Giả lập D1Database bằng node:sqlite / In-memory cho Node dev
-│   ├── edge/                         # 17 module API & Động cơ Web Standard dùng chung Workers & Express
-│   │   ├── router.ts                 # Bộ định tuyến ~75 endpoint /api/* + serveDynamicRobotsTxt/SitemapXml
-│   │   ├── seoEngine.ts              # Động cơ SEO thuần: sanitize, resolveSeoForUrl, robots.txt, sitemap.xml, audit 100đ
-│   │   ├── seasonEngine.ts           # Động cơ 4 mùa thuần: tính chu kỳ theo đồng hồ Edge, khung giờ, KV sync
-│   │   ├── portfolioScraperEngine.ts # Quét metadata URL chống SSRF + Proxy HTML Live Preview (opaque-origin sandbox)
-│   │   ├── cfProvisioner.ts          # Cấp phát tự động 1-Click D1/KV/R2/Queue idempotent qua Cloudflare API
-│   │   ├── security.ts               # Firebase JWT (RS256 JWKS), Dynamic Admins KV, CORS, CSP, Rate Limit, Turnstile, SSRF
-│   │   ├── crypto.ts                 # AES-256-GCM PII, HMAC-SHA256, SHA-256 hashing, masking
-│   │   ├── aiOrchestrator.ts         # Điều phối 4 AI Agents, 3 tầng model (Eco/Standard/Deep), SHA-256 hash cache
-│   │   ├── cloudflareDb.ts           # Adapter D1 + CRUD Core Platform (CMS, Products, Orders, Workspace, Plugins)
-│   │   ├── demoFactory.ts            # Master Pack, Demo HTML/Blueprint, Push GitHub, Deploy Cloudflare, Email
-│   │   ├── refinementDb.ts           # D1 CRUD Pin-to-Comment Refinement Projects/Batches/Feedback
-│   │   ├── refinementEngine.ts       # Gom batch góp ý & biên dịch Prompt sửa code
-│   │   ├── architectDb.ts            # D1 CRUD Architect Blueprint, POS, Tech Radar + Snapshot Backup/Restore
-│   │   ├── techRadarEngine.ts        # Quét RSS công nghệ & tổng hợp đề xuất nâng cấp
-│   │   ├── preflightQaEngine.ts      # Bộ kiểm định QA tĩnh 100% code thuần
-│   │   ├── dealRoomDb.ts             # D1 CRUD Phòng Chốt đơn 1-Link & Telemetry người xem
-│   │   └── projectCrmDb.ts           # D1 CRUD CRM Dự án Web 360° & Dòng thời gian hợp nhất
-│   ├── services/
-│   │   ├── agent/                    # Kiến trúc Isolated Edge AI Agent (5 files)
-│   │   │   ├── agentClient.ts        # Thực thi Agent với 3000ms guard, SSE & logging D1
-│   │   │   ├── fallback.ts           # Graceful deterministic fallback khi AI lỗi/timeout/hết ngân sách
-│   │   │   ├── guardrails.ts         # Phòng vệ Prompt Injection & kiểm soát vai trò/ngân sách
-│   │   │   ├── schemas.ts            # Hợp đồng cấu trúc I/O chặt chẽ cho từng tác vụ Agent
-│   │   │   └── tools.ts              # Danh mục công cụ nội bộ an toàn cho Agent
-│   │   └── *.ts                      # edgeApiService, firestoreService, agencyFirestoreService, paymentService,
-│   │                                 # corePlatformService, refinementService, dealRoomService, projectCrmService,
-│   │                                 # architectService, demoSandboxService, googleWorkspaceService, analyticsService,
-│   │                                 # edgeAuditGmailBridge, webhookMonitorService
+│   │   └── localD1Sqlite.ts                # Adapter giả lập D1Database bằng node:sqlite / In-memory cho Node dev
+│   ├── edge/                               # Lõi Backend Edge Web Standard (dùng chung Workers & Express)
+│   │   ├── router.ts                       # Thin Facade (< 200 dòng): CORS, Anti-Scraper, Rate Limit → 5 Sub-Routers
+│   │   ├── routes/                         # Kiến trúc Strangler Fig — 5 Sub-Router + Context dùng chung
+│   │   │   ├── routeContext.ts             # EdgeEnv, RouteDispatchContext, D1/KV/Cache helpers, verifyAdminOrReject
+│   │   │   ├── healthAndSeoRoutes.ts       # /api/health, 4 Mùa, SEO Config, Portfolio Scrape/Proxy, X-Ray 2.0, Edge SSR, /llms.txt
+│   │   │   ├── factoryRoutes.ts            # AI Orchestrator, Isolated Edge Agent, Demo Factory, CF Provisioner 1-Click
+│   │   │   ├── dealAndPaymentRoutes.ts     # prepare-submission (Intent+AutoDemo), Webhook Proxy, Deal Room 2.0, Stripe, VietQR, Dynamic Admins
+│   │   │   ├── cmsAndCoreRoutes.ts         # Sandbox, Core Platform, R2 Upload/Files, CF Bootstrap, CMS 60 bài, Demo Packs & Sketches
+│   │   │   └── refinementAndCrmRoutes.ts   # Pin-to-Comment Refinement, Architect Studio/POS/Tech Radar, CRM 360°, Cron (gồm Golden Radar)
+│   │   ├── edgeSsrRenderer.ts              # Styled Critical CSS (.essr-*) + Semantic HTML SSR cho /, /bai-viet/:slug, /mau/:slug
+│   │   ├── websiteXrayEngine.ts            # X-Quang 2.0 (5 trụ cột/100đ + compareWebsitesXray so găng đối thủ, SSRF manual redirect)
+│   │   ├── leadIntentScorer.ts             # Chấm điểm ý định P1..P4 (< 5ms, hành vi form + nội dung + referral)
+│   │   ├── autoDemoPipeline.ts             # Cấp phát Phác thảo tức thì (/phac-thao/:token) & leo thang tạo Demo
+│   │   ├── leadAlertNotifier.ts            # Telegram Bot alerts + Golden Radar (golden_now) + kịch bản Zalo 1 chạm
+│   │   ├── demoPacksDb.ts                  # Đọc/lưu/cache 30 Demo Packs (D1 + KV + seed JSON)
+│   │   ├── demoSketchesDb.ts               # CRUD bản Phác thảo tức thì trên D1
+│   │   ├── cmsMediaEngine.ts               # Quản trị & phát ảnh CMS R2 + SVG blueprint fallback
+│   │   ├── cmsMediaBlueprintSvg.ts         # Trình dựng ảnh minh họa SVG Code Thuần cho bài viết chưa upload WebP
+│   │   ├── cmsTokenResolver.ts             # Giải mã token động ({{VAR}}, bảng giá, portfolio) trong bài CMS
+│   │   ├── adminCmsMediaSync.ts            # Đồng bộ manifest ảnh R2 hàng loạt vào D1
+│   │   ├── siteDataDb.ts                   # D1 storage cho cf_site_configs, cf_submissions, cf_app_records
+│   │   ├── seasonEngine.ts                 # Đồng hồ 4 Mùa Edge (mặc định time_schedule, tắt hạt rơi, đổi thủ công)
+│   │   ├── seoEngine.ts                    # Metadata SEO, robots.txt (AI Search vs Training), sitemap.xml (30 mẫu + CMS), audit 100đ
+│   │   ├── security.ts                     # RS256 JWKS, Dynamic Admins KV, CORS (kèm PATCH), CSP, Permissions-Policy mic=(self), SSRF
+│   │   ├── crypto.ts                       # AES-256-GCM PII, HMAC-SHA256, SHA-256, masking
+│   │   ├── preflightQaEngine.ts            # QA tĩnh HTTPS công khai (manual redirect SSRF-safe)
+│   │   ├── portfolioScraperEngine.ts       # Quét metadata URL + Proxy HTML Live Preview cô lập (opaque-origin)
+│   │   ├── cfProvisioner.ts                # Cấp phát 1-Click idempotent D1/KV/R2/Queue qua Cloudflare REST API
+│   │   ├── aiOrchestrator.ts               # 4 AI Agents + 3 tầng model + SHA-256 hash cache
+│   │   ├── cloudflareDb.ts                 # D1 CRUD Core Platform + CMS Media + Global Variables
+│   │   ├── demoFactory.ts                  # Master Pack, GitHub push, Cloudflare Worker deploy, Resend email
+│   │   ├── refinementDb.ts / refinementEngine.ts  # Pin-to-Comment D1 + Prompt Compiler + Widget Shadow-DOM
+│   │   ├── architectDb.ts / techRadarEngine.ts    # Clean Architecture Studio, POS/VAT TT78, Tech Radar, Backup/Restore D1
+│   │   ├── dealRoomDb.ts                   # Deal Room 2.0 (addons, telemetry, public case studies)
+│   │   └── projectCrmDb.ts                 # CRM Dự án 6 giai đoạn, intent score, VietQR auto-reconciliation
+│   ├── demoEngine/                         # Động cơ Demo Tương tác 30 Ngành × 10 Phong cách
+│   │   ├── DemoRoute.tsx                   # Trang /mau/:slug: Multi-Device Frame (Desktop/Tablet/Phone), Sticky Pill Bar, Co-Edit Inline
+│   │   ├── SketchRoute.tsx                 # Trang /phac-thao/:token (có chế độ ?embed=1)
+│   │   ├── DemoRenderer.tsx                # Render khối theo Blueprint + Theme CSS vars
+│   │   ├── themes.ts                       # 10 Theme (6 lõi + real_estate_gold, ocean_resort, streetwear_bold, tech_dark_pro)
+│   │   ├── matchPack.ts                    # Khớp ngành hàng 100% code thuần (30 ngành + alias)
+│   │   ├── personalizePack.ts / personalize.ts / resolveBlueprint.ts  # Cá nhân hóa thương hiệu/SĐT/thành phố/Co-Edit
+│   │   ├── ThankYouSketchCard.tsx          # Thẻ hiển thị phác thảo tức thì ngay trên trang Cảm ơn
+│   │   └── blocks/                         # 18 block tương tác (HeroBlock Co-Edit, FeatureChecklistBlock, Booking, QrMenu, Estimator...)
+│   ├── data/
+│   │   ├── demoPacks/*.json + index.ts     # 30 gói JSON ngành hàng chuẩn hóa + SEED_PACK_LOADERS dynamic import()
+│   │   ├── demoFeatureCatalog.ts           # Danh mục Tính năng Core & Nâng cao (4 nhóm + SQL D1 + API + CF Bindings + CleanArch)
+│   │   ├── cms60ArticlesMatrix.ts          # Ma trận 60 bài viết SEO + 210 blueprint ảnh R2
+│   │   ├── phase1/2/3ArticlesPack.ts       # Nội dung 60 bài viết CMS chia 3 pha
+│   │   └── defaultConfig.ts, agencyDefaults.ts, mockData.ts, demoTemplates.ts, industryBlueprintPresets.ts...
 │   ├── components/
-│   │   ├── admin/                    # 28 components quản trị:
-│   │   │                             # AdminPortal (17 tabs), AdminSubmissionsTab, DemoDeploymentPlaybookPanel (7 bước),
-│   │   │                             # AiStudioDemoBlueprintModal (6 tabs gồm Vòng Nâng cấp), AdminPortfolioProjectsTab,
-│   │   │                             # AdminPlaybookTab, AdminProjectCrmTab, AdminRefinementHubTab, AdminArchitectStudioTab,
-│   │   │                             # AdminSeoStudioTab, AdminAiAgentsTab, EdgeAgentBridgePanel, AdminSecurityEdgeTab...
-│   │   ├── agency/                   # ContractDocumentView, InvoiceDocumentView
-│   │   ├── client/                   # ClientPortalPage, DealRoomPage, Payment*, Referral*
-│   │   ├── core/                     # CoreLiveWorkspacePage, RetentionUtilityHub
-│   │   ├── demos/                    # ClientCustomDemoPage, DemoFeedbackPinOverlay, InteractiveShowcaseGallery...
-│   │   └── *.tsx                     # HeroSection, IcebergArchitectureSection, CompletedProjectsSection,
-│   │                                 # CompletedProjectPreviewModal (Desktop/Tablet/Mobile Live Simulator),
-│   │                                 # WebsiteTypeVisualSelector, Step1..3, AiIntakeAutoFillBar, SeoHeadManager,
-│   │                                 # SeasonalAtmosphereCanvas, SeasonalThemeControl, Header, Footer, PlaybookDrawer
-│   ├── utils/                        # aiStudioDemoBlueprint (Generator 7 bước + CF Adaptive Stack + Kaizen Loop),
-│   │                                 # imageCompressor, packageEstimator, promptGenerator, validation, followUpCadence, agencyHelpers
-│   ├── context/                      # AppContext, CorePlatformContext, SeasonThemeContext (tách biệt chống re-render form)
-│   ├── types/                        # Hợp đồng TypeScript (ideaForm, projectCrm, dealRoom, corePlatform, refinement, agency...)
-│   ├── data/                         # defaultConfig (kèm Playbook 7 bước chuẩn), demoTemplates, industryPresets, mockData
-│   ├── lib/                          # firebase.ts (Firebase Auth/Firestore + Workspace OAuth RAM-only)
-│   └── i18n/                         # translations.ts (từ điển song ngữ VI/EN)
-├── server.ts                         # Node Express server (port 3000) bọc Edge Router, /robots.txt, /sitemap.xml + Vite
-├── wrangler.jsonc                    # Cấu hình Cloudflare Workers, Static Assets, Cron, D1 (CORE_DB), KV (CORE_CACHE_KV), R2
-├── firebase-blueprint.json           # Lược đồ 18 collection Firestore
-├── firestore.rules                   # Luật bảo mật Firestore (RBAC, schema validation, default deny)
-└── package.json                      # Scripts dev/build/lint/cf:dev/cf:check/cf:deploy và dependencies
+│   │   ├── HeroSection.tsx                 # Zero-Flash Hero Mount (initial={false}), Slideshow 5 chủ đề
+│   │   ├── InstantSandboxBar.tsx           # 1-Câu Natural Brief + Voice vi-VN + Quét X-Quang nhanh
+│   │   ├── AuditReportPage.tsx             # Trang /audit/:id: Điểm 5 trụ cột + So găng Đối thủ 2 cột + Nút nhận Demo vượt đối thủ
+│   │   ├── PricingGuide.tsx                # Mini-Quiz 3 nút chọn quy mô + Bảng TCO vs Web giá rẻ + Cam kết 3 Không
+│   │   ├── client/DealRoomPage.tsx         # Deal Room 2.0: Add-ons, Mobile Sticky CTA, Đếm ngược 48h, VietQR/Stripe
+│   │   ├── admin/                          # AdminPortal (17 tabs), AdminSubmissionsTab, AiStudioDemoBlueprintModal (preview SQL/Bindings)...
+│   │   └── core/, demos/, agency/, ...     # CmsArticleDetailPage, CoreLiveWorkspacePage, CompletedProjectPreviewModal, Step1..3...
+│   ├── services/
+│   │   ├── agent/*                         # Isolated Edge AI Agent (3000ms guard, guardrails, fallback, D1 telemetry)
+│   │   └── *.ts                            # edgeApiService, cloudflareDataService, cmsDynamicService, firestoreService, dealRoomService...
+│   └── utils/
+│       ├── aiStudioDemoBlueprint.ts        # Sinh Blueprint Modular Monolith Clean Architecture + migrations/0001_init.sql tự động
+│       ├── naturalBriefParser.ts           # Bóc tách 1 câu tự nhiên (< 2ms: brandName, phone, city, industrySlug)
+│       ├── formBehaviorTracker.ts          # Đo hành vi khách (không PII) phục vụ Lead Intent Scoring
+│       ├── referralAttribution.ts          # Theo dõi mã giới thiệu ?ref= & quy công bánh đà giới thiệu
+│       ├── zaloDeepLink.ts                 # Tạo link Zalo deep-link kèm tin nhắn mẫu theo ngữ cảnh
+│       ├── appRouteMatcher.ts              # Bộ khớp toàn bộ tuyến SPA (đồng bộ 1:1 với wrangler.jsonc)
+│       └── lazyWithRetry.ts                # Tự reload an toàn khi chunk Vite đổi hash sau deploy
+├── tests/
+│   ├── unit/                               # 11 file Vitest (95 unit tests)
+│   └── e2e/                                # 9 file Playwright E2E (mobile 390×844 & desktop 1440×900)
+├── server.ts                               # Express local bridge (port 3000, D1 SQLite, KV TTL RAM, R2 disk, Vite middleware)
+├── wrangler.jsonc                          # Cấu hình Cloudflare Workers, Static Assets, run_worker_first, Cron, D1/KV/R2
+└── vite.config.ts                          # Vite 8 build + chunk splitting + loại vendor-firebase khỏi modulePreload
 ```
 
-## 3.2. Danh sách Đầy đủ API Endpoints & Edge Routes (`src/edge/router.ts`)
+---
 
-| Nhóm | Method | Path | Quyền truy cập | Chức năng chính |
-|---|---|---|---|---|
-| **Edge SEO & 4 Mùa** | `GET/HEAD` | `/robots.txt`, `/api/edge/robots.txt` | Public | Sinh động `robots.txt` (chặn AI scraper, khóa `/admin`, `/client/`, `/deal/`, `/preview/`, trỏ `Sitemap`) |
-| | `GET/HEAD` | `/sitemap.xml`, `/api/edge/sitemap.xml` | Public | Sinh động XML Sitemap kèm `xhtml:link` hreflang VI/EN, 12 Demo mẫu và bài viết Core CMS (`published`) |
-| | `GET/HEAD` | `/api/edge/seo-config` | Public | Đọc cấu hình SEO từ KV + chấm điểm kiểm định SEO 100 điểm |
-| | `POST` | `/api/edge/seo-config` | Admin Bearer | Validate & đồng bộ cấu hình SEO Studio lên Cloudflare KV |
-| | `GET/HEAD` | `/api/edge/season-state` | Public | Trả mùa đang chạy, thời gian còn lại theo đồng hồ Cloudflare Edge & `edgeColo` |
-| | `POST` | `/api/edge/season-config` | Admin Bearer | Validate & đồng bộ lịch chuyển 4 mùa lên Cloudflare KV |
-| **Portfolio & Demo Infra** | `POST` | `/api/edge/portfolio-scrape` | Admin Bearer | Plugin Code Thuần (SSRF-guarded) quét URL live để trích Title, Mô tả, OG Image, Favicon, Tech Stack |
-| | `GET` | `/api/edge/portfolio-live-preview?url=...` | Public (Rate-limited) | Proxy HTML Code Thuần (SSRF-guarded + CSP sandbox `opaque-origin`) dự phòng xem Live các site chặn iframe |
-| | `POST` | `/api/edge/cf-provision-demo` | Admin Bearer | Khởi tạo tự động 1-Click D1 / KV / R2 / Queue (idempotent) trên Cloudflare cho dự án Demo khách |
-| **Isolated Edge AI Agent** | `POST` | `/api/agent/execute` | Admin Bearer | Thực thi tác vụ AI cô lập với bộ canh giờ 3000ms, Guardrails & Graceful Deterministic Fallback |
-| | `GET` | `/api/agent/telemetry` | Admin Bearer | Đọc thống kê D1 `ai_usage_logs` + Ma trận cân bằng Code Thuần vs. AI |
-| | `POST` | `/api/agent/self-test` | Admin Bearer | Tự kiểm thử 3 ca chuẩn (Happy Path / Fallback / Prompt Injection) |
-| **R2 Media & Hệ thống** | `GET/HEAD` | `/api/health` | Public | Kiểm tra trạng thái Worker, D1, KV, R2, khóa mã hóa, Gemini API |
-| | `POST` | `/api/upload` | Public (Rate-limited) | Upload ảnh thương hiệu (`<= 2MB`, kiểm định Magic-Byte JPEG/PNG/WebP/GIF) lên Cloudflare R2 |
-| | `GET/HEAD` | `/api/files/*` | Public | Phát ảnh từ Cloudflare R2 kèm kiểm định đường dẫn an toàn & cache `immutable` |
-| **Bảo mật & Webhook** | `POST` | `/api/security/prepare-submission` | Public + Turnstile | Kiểm định Turnstile/Honeypot/Time-Trap/Cooldown, mã hóa PII AES-256-GCM |
-| | `POST` | `/api/security/decrypt-batch` | Admin Bearer | Giải mã hàng loạt PII của hồ sơ khách hàng |
-| | `GET/POST` | `/api/security/dynamic-admins` | Admin Bearer | Đọc/cập nhật danh sách email Admin động lưu trên Cloudflare KV (`security:dynamic_admins:v1`) |
-| | `POST` | `/api/webhook/proxy` | Public / Admin | Chuyển tiếp webhook (Apps Script/Make/Zapier) chống SSRF & ghi log |
-| | `GET` | `/api/webhook/logs` | Admin Bearer | Xem tối đa 60 log giao nhận webhook gần nhất |
-| **AI Orchestrator & Form** | `POST` | `/api/ai/run` | Admin Bearer | Chạy 1 trong 4 AI Agents (`triage_spam`, `brief_analyzer`, `executive_digest`, `architecture_advisor`) |
-| | `POST` | `/api/ai/cron-run` | `x-cron-secret` / Admin | Chạy định kỳ tổng hợp AI digest |
-| | `POST` | `/api/ai/quick-assist` | Public (Rate-limited) | Trợ lý tối ưu mô tả ý tưởng ở form khách |
-| | `POST` | `/api/ai/intake-autofill` | Public (Rate-limited) | Phân tích đoạn mô tả tự do để điền nhanh form 3 bước |
-| **Demo Factory & Email** | `POST` | `/api/factory/send-verification`, `/verify-email`, `/notify-client-action` | Public | Xác thực chủ hồ sơ qua email (HMAC) & gửi cảnh báo tương tác khách |
-| | `POST` | `/api/factory/build-pack`, `/build-demo`, `/refine-pack`, `/push-github`, `/deploy-cloudflare`, `/send-email` | Admin Bearer | Dựng Master Pack/Demo, đẩy GitHub, deploy Cloudflare Worker/DNS, gửi email Resend |
-| **Thanh toán** | `POST` | `/api/payments/stripe/create-checkout-session` | Public / Client | Tạo Stripe Checkout Session (USD) cho hóa đơn/cọc |
-| | `POST` | `/api/payments/vietqr/webhook` | HMAC-SHA256 | Webhook đối soát chuyển khoản VietQR tự động theo mã `DVW-` / `REQ-` / `PRJ-` / `ORD-` |
-| **Theo dõi Tiến độ Công khai** | `POST` | `/api/crm/public/register-intake` | Public | Cấp tức thì link theo dõi Demo 24–48h & kích hoạt phân loại Lead chạy nền (non-blocking) |
-| | `GET` | `/api/crm/public/progress/:token` | Public (Token) | Tra cứu tiến độ 6 giai đoạn đã lọc sạch PII cho khách hàng |
-| **Sandbox & Core Platform** | `GET/POST` | `/api/sandbox/sessions` | Public / Admin | Ghi nhận & liệt kê phiên khách thử nghiệm Demo Sandbox |
-| | `GET/POST` | `/api/core/public-feed`, `/public-feed/sync` | Public / Admin | Lấy & làm nóng cache feed CMS + Sản phẩm + Plugins (KV → RAM → D1) |
-| | `GET` | `/api/core/db-status` | Admin Bearer | Kiểm tra chế độ D1 (`native` / `rest` / `local-sqlite` / `memory`) |
-| | `GET/POST/PUT/DELETE` | `/api/core/cms`, `/cms/:id`, `/products`, `/products/:id` | Public GET / Admin Write | CRUD bài viết CMS & sản phẩm/gói dịch vụ trên D1 |
-| | `GET/POST/PATCH` | `/api/core/orders`, `/orders/:id` | User / Admin | Tạo đơn hàng & cập nhật trạng thái đơn |
-| | `GET/POST/PUT` | `/api/core/workspace`, `/api/core/plugins`, `/api/core/seed` | Member / Admin | Lưu workspace thành viên, bật/tắt plugin, seed dữ liệu mẫu D1 |
-| **EdgeAudit Bridge** | `GET/POST` | `/api/edgeaudit/projects`, `/api/edgeaudit/sync` | Admin Bearer | Đọc và đồng bộ dự án kiểm toán từ `phantichwebsite.duyvo.win` |
-| **Refinement Launchpad** | `GET/POST/DELETE` | `/api/refinement/widget.js`, `/public/project`, `/public/pin`, `/public/pin/:id`, `/public/flush` | Public (Token) | Nhúng widget Pin-to-Comment, ghim/xóa góp ý theo `(x%, y%)`, chốt gửi batch |
-| | `GET/PUT/POST` | `/api/refinement/admin/*` (`overview`, `project`, `settings`, `compile-launch`, `batch-status`) | Admin Bearer | Quản trị dự án Refinement, biên dịch Prompt AI Studio, đổi trạng thái batch |
-| **Architect Studio & POS** | `GET/PUT/POST` | `/api/architect/*` (`overview`, `blueprint`, `pos/inventory`, `pos/order`, `radar/*`, `preflight-qa`, `backup`, `restore`) | Admin Bearer | Clean Architecture, POS + VAT TT78, Tech Radar, Preflight QA, Backup/Restore D1 JSON |
-| **Deal Room 1-Link** | `GET/POST` | `/api/deals/admin/*` & `/api/deals/public/*` | Admin / Public Token | Tạo Phòng Chốt đơn, so sánh QA, đo beacon tương tác & chốt đặt cọc |
-| **Project CRM 360°** | `GET/POST/PATCH/DELETE` | `/api/project-crm/projects`, `/projects/:id`, `/projects/:id/events`, `/events/:eventId` | Admin Bearer | Quản trị dự án 6 giai đoạn & dòng thời gian hợp nhất |
+# 4. Tuyến đường Công khai / Riêng tư & Bảng API Đầy đủ
+
+## 4.1. Định tuyến SPA & Đồng bộ Edge (`appRouteMatcher.ts` ↔ `wrangler.jsonc` ↔ `src/worker/index.ts`)
+
+| Route Pattern | Đối tượng | Chính sách SEO / Edge SSR | Chức năng |
+|---|---|---|---|
+| `/` | Public | **Indexable · Styled Edge SSR (KV 900s) + Hero LCP Sync** | Trang chủ, 1-Câu Natural Brief/Voice, Pricing TCO, Portfolio Live, Form 3 bước / Nhanh |
+| `/mau/:slug` (`?theme=...`) | Public | **Indexable · Styled Edge SSR (KV 900s) + Route LCP Preload** | 30 Mẫu Demo Ngành × 10 Theme, Multi-Device Frame, Co-Edit Inline, Checklist Tính năng |
+| `/bai-viet`, `/bai-viet/:slug` | Public | **Indexable · Styled Edge SSR (KV 900s) + Article JSON-LD** | Kho 60 bài viết CMS động (R2 WebP + SVG fallback + Token giá/biến toàn cục) |
+| `/core`, `/core/:tab` | Public / Member | **Indexable** | Không gian trải nghiệm Core CMS, Storefront, Đơn hàng & Plugins |
+| `/demo/:templateId` | Public | **Indexable** | Thư viện Standalone Demo Templates |
+| `/phac-thao/:token` (`?embed=1`) | Public (Token) | `noindex, nofollow, noarchive` | Bản phác thảo cá nhân hóa tức thì từ Auto-Demo Pipeline / Natural Brief |
+| `/audit/:id` (`xray-...` / `xcmp-...`) | Public (Token) | `noindex, nofollow` + **Dynamic OG Preview Zalo/FB** | Báo cáo Website X-Quang 5 trụ cột & Bảng đối đầu 2 cột So găng Đối thủ |
+| `/deal/:token` | Client (Token) | `noindex, nofollow, noarchive` | Deal Room 2.0 (Add-ons, đếm ngược 48h, Mobile Sticky CTA, VietQR/Stripe, Golden Radar) |
+| `/client/:token` | Client (Token) | `noindex, nofollow, noarchive` | Client Portal (tiến độ 6 giai đoạn, hợp đồng, hóa đơn, góp ý nâng cấp) |
+| `/preview/demoweb-*` | Client (Token) | `noindex, nofollow, noarchive` | Bản xem trước Demo riêng của khách |
+| `/admin` | Verified Admin | `noindex, nofollow, noarchive` (không bơm Edge SSR) | Cổng Quản trị Agency 17 phân hệ |
+| `/robots.txt`, `/sitemap.xml`, `/llms.txt` | Public / Bots | Edge Dynamic (KV + D1) | Khai báo SEO & GEO/AEO cho Googlebot và AI Search Bots |
+| `/assets/aistudio/*`, `/*.md`, `/*.sql`, `/*.map` | Blocked | **404 Not Found** (`noindex`) | Chặn Soft-404 & rò rỉ tài liệu nội bộ ở Edge |
+
+## 4.2. Tổng hợp 5 Sub-Routers API (`/api/*` trong `src/edge/routes/`)
+
+| Sub-Router | Endpoints tiêu biểu | Quyền | Chức năng chính |
+|---|---|---|---|
+| **1. `healthAndSeoRoutes.ts`** | `GET/HEAD /api/health`; `GET/POST /api/edge/season-state`, `season-config`, `seo-config`; `POST /api/edge/portfolio-scrape`; `GET /api/edge/portfolio-live-preview`; `POST /api/xray/analyze`, `POST /api/xray/compare`, `GET /api/xray/report/:id` | Public / Rate-limited / Admin | Health probe (tối giản cho public, đầy đủ flag cho Admin), 4 Mùa, SEO Studio, Quét & Proxy Live Portfolio, **Website X-Ray 2.0 & So găng Đối thủ** (4 req/phút/IP, lưu KV 14 ngày) |
+| **2. `factoryRoutes.ts`** | `POST /api/agent/execute`, `GET /api/agent/telemetry`, `POST /api/agent/self-test`; `POST /api/ai/run`, `cron-run`, `quick-assist`, `intake-autofill`; `POST /api/edge/cf-provision-demo`; `POST /api/factory/*` (`send-verification`, `verify-email`, `notify-client-action`, `build-pack`, `build-demo`, `refine-pack`, `push-github`, `deploy-cloudflare`, `send-email`) | Public (Rate-limited) / Admin Bearer | Isolated Edge AI Agent (timeout 3000ms + fallback + D1 telemetry), AI Orchestrator 4 Agents, Cấp phát Cloudflare 1-Click idempotent, Demo Factory, Resend & GitHub push |
+| **3. `dealAndPaymentRoutes.ts`** | `POST /api/security/prepare-submission`, `decrypt-batch`, `GET/POST /api/security/dynamic-admins`; `POST /api/webhook/proxy`, `GET /api/webhook/logs`; `POST /api/payments/stripe/create-checkout-session`, `POST /api/payments/vietqr/webhook`; `GET/POST /api/deals/admin/*` & `/api/deals/public/*` (alias `/api/deal-room/*`) | Public / HMAC / Admin Bearer | Tiếp nhận chống spam + mã hóa AES-256-GCM + **Lead Intent Scorer + Auto-Demo + Telegram Alert**, Deal Room 2.0 (addons, beacon, **Golden Radar `golden_now`**, case studies), Stripe USD & VietQR HMAC-SHA256 |
+| **4. `cmsAndCoreRoutes.ts`** | `GET/POST /api/sandbox/sessions`; `GET/POST /api/core/public-feed`, `db-status`, `cms`, `products`, `orders`, `workspace`, `plugins`, `seed`, `variables`, `media`, `media/upload`, `cms/batch-import`, `cms/audit-integrity`, `cms/seed-60-matrix`, `portfolio-snapshot/sync`; `POST /api/upload`, `GET /api/files/*`; `GET/POST /api/cf/*`; `GET/PUT/DELETE /api/demo-packs/*`; `POST/GET /api/demo-sketch`, `/api/admin/demo-sketches`; `GET/POST /api/edgeaudit/*` | Public / Member / Admin Bearer | Core Platform D1/KV, upload & phát R2 Magic-Byte, CMS 60 bài + 210 ảnh R2 + biến toàn cục, quản trị **30 Demo Packs** & **Demo Sketches (`/phac-thao/:token`)**, cầu nối EdgeAudit |
+| **5. `refinementAndCrmRoutes.ts`** | `GET/POST/DELETE /api/refinement/*`; `GET/PUT/POST /api/architect/*` (`overview`, `blueprint`, `pos/*`, `radar/*`, `preflight-qa`, `backup`, `restore`); `GET/POST/PATCH/DELETE /api/project-crm/projects/*`; `POST /api/crm/public/register-intake`, `GET /api/crm/public/progress/:token` | Public (Token) / Admin Bearer | Widget Pin-to-Comment Shadow-DOM, Clean Architecture Studio, POS/VAT TT78, Tech Radar, Preflight QA, Backup/Restore D1 JSON, CRM Dự án 360° & Tiến độ 24–48h |
 
 ---
 
-# 4. Mô hình Dữ liệu & Lưu trữ (Dual-Store Architecture)
+# 5. Mô hình Dữ liệu (Cloudflare D1 + KV + R2 + Firestore)
 
-Hệ thống vận hành đồng bộ theo mô hình **Dual-Store + Edge Cache + R2 Object Storage**:
-- **Cloudflare D1 (`ytuongkh-lamwebap-db`)**: Lưu dữ liệu quan hệ tốc độ cao tại Edge.
-- **Cloud Firestore**: Lưu cấu hình realtime (Site, 4 Mùa, SEO, Thư viện Dự án Web đã làm, Playbook), hồ sơ intake và tài liệu Agency.
-- **Cloudflare KV (`ytuongkh-lamwebap-kv`)**: Cache toàn cầu siêu nhanh cho First-Byte `HTMLRewriter`, Public Feed và Dynamic Admins.
-- **Cloudflare R2 (`ytuongkh-lamwebap-r2`)**: Lưu trữ tệp ảnh thương hiệu của khách hàng.
+## 5.1. Cloudflare D1 (`ytuongkh-lamwebap-db` — 26 bảng SQLite)
+- **Core Platform & CMS Động (`0001`, `0004`):** `core_cms_posts`, `core_products`, `core_orders`, `member_workspaces`, `core_plugin_registry`, `core_cms_media`, `core_global_variables`.
+- **AI Agent Telemetry (`0002`):** `ai_usage_logs`.
+- **Cloudflare Live Site Data (`0003`, `0005`):** `cf_site_configs`, `cf_submissions` (có `intake_mode`, `last_step`), `cf_app_records`.
+- **DemoEngine & Phác thảo Tức thì (`0006`, `0007`):** `demo_packs`, `demo_sketches`.
+- **Refinement Pin-to-Comment (`refinementDb.ts`):** `refinement_projects`, `refinement_batches`, `refinement_feedback_items`, `refinement_settings`.
+- **Architect Studio, POS & Tech Radar (`architectDb.ts`):** `architect_blueprint_config`, `pos_inventory_items`, `pos_orders`, `tech_radar_insights`, `tech_radar_settings`.
+- **Deal Room 2.0 (`dealRoomDb.ts`, `0008`):** `deal_rooms` (có `addons_json`, `selected_addon_ids_json`, `revision_round_used/limit`, `source_audit_id`), `deal_telemetry_events`.
+- **CRM Dự án 360° & Intent Scoring (`projectCrmDb.ts`, `0009`):** `crm_projects` (có `intent_score`, `intent_tier`, `intent_flags_json`, `intent_summary`, `auto_demo_url`), `crm_project_events`.
 
-## 4.1. Cơ sở dữ liệu quan hệ Cloudflare D1 / SQLite (19 bảng)
+## 5.2. Cloudflare KV (`CORE_CACHE_KV` — `ytuongkh-lamwebap-kv`)
+- `site:season_theme_config:v1`, `site:seo_config:v1`, `security:dynamic_admins:v1`
+- `site:llms_txt:v1` (TTL 900s)
+- `edge:ssr:home:{vi|en}:v1`, `edge:ssr:article:{slug}:{vi|en}:v1`, `edge:ssr:demo:{slug}:{vi|en}:v1` (TTL 900s, tự xóa chủ động khi Admin cập nhật CMS/Demo/Site)
+- `core:v1:public-feed`, `core:v1:global-vars`, `core:v1:portfolio-snapshot`
+- `xray:report:{xray-...}`, `xray:compare:{xcmp-...}` (TTL 14 ngày)
+- `alert:golden_moment:{dealToken}` (chống bắn lặp Telegram trong 12 giờ)
 
-### A. Core Multi-Purpose Platform (`migrations/0001_cloudflare_d1_core.sql`)
-- **`core_cms_posts`**: Bài viết CMS (`published` tự động vào `/sitemap.xml`).
-- **`core_products`**: Sản phẩm / gói dịch vụ storefront (`sku`, `price_vnd`, `stock_qty`, `featured`).
-- **`core_orders`**: Đơn hàng (`order_code`, `member_uid`, `items_json`, `payment_status`, `order_status`).
-- **`member_workspaces`**: Không gian làm việc riêng của thành viên đăng nhập Google.
-- **`core_plugin_registry`**: Sổ đăng ký bật/tắt module & plugin mở rộng.
-
-### B. AI Agent Edge Telemetry (`migrations/0002_ai_agent_telemetry.sql`)
-- **`ai_usage_logs`**: Ghi vết toàn bộ lượt gọi Isolated Edge AI Agent (`id`, `task_id`, `agent_group`, `model_used`, `caller_role`, `caller_id`, `prompt_token_count`, `candidates_token_count`, `latency_ms`, `fallback_triggered`, `degraded_mode`, `cache_hit`, `blocked_reason`, `tools_used_json`, `r2_artifact_key`, `created_at`).
-
-### C. Refinement Launchpad (`src/edge/refinementDb.ts`)
-- **`refinement_projects`**, **`refinement_batches`**, **`refinement_feedback_items`**, **`refinement_settings`**: Quản lý dự án ghim góp ý theo tọa độ `(x%, y%)`, gom batch và biên dịch Prompt sửa code.
-
-### D. Clean Architecture Studio, POS & Tech Radar (`src/edge/architectDb.ts`)
-- **`architect_blueprint_config`**, **`pos_inventory_items`**, **`pos_orders`**, **`tech_radar_insights`**, **`tech_radar_settings`**: Blueprint Clean Architecture, bán hàng/tồn kho/thuế VAT TT78, và radar quét RSS công nghệ định kỳ.
-
-### E. Deal Rooms 1-Link (`src/edge/dealRoomDb.ts`)
-- **`deal_rooms`**, **`deal_telemetry_events`**: Phòng chốt đơn 1-Link, bảng so sánh Trước/Sau & QA, đo lượt xem và thời gian dừng từng mục.
-
-### F. Project CRM 360° & Unified Timeline (`src/edge/projectCrmDb.ts`)
-- **`crm_projects`**, **`crm_project_events`**: Quản lý dự án 6 giai đoạn (`received` → `consulting` → `demo` → `deposit` → `upgrading` → `warranty`), nhắc lịch chăm sóc (`next_care_at`) và dòng thời gian hợp nhất.
-
-## 4.2. Cloud Firestore Collections (`firebase-blueprint.json` & `firestore.rules`)
-Gồm **18 collection** (cộng thêm `admins/{uid}`):
-- **Cấu hình công khai:** `public_config` (`site_settings` gồm `seasonalTheme`, `seo`, `portfolioProjects`; `catalog`; `playbook` — public get, admin write), `agency_config` (`commerce`).
-- **Cấu hình quản trị:** `admin_settings` (chứa cấu hình Webhook, Bảo mật Edge, Demo Factory, AI Orchestration, Backend Playbook — admin only).
-- **Tiếp nhận & AI:** `submissions` (public create có kiểm định schema + admin quản trị), `ai_runs` (immutable, admin only).
-- **Demo & Phản hồi:** `demo_sites` (public single-doc get theo `demoId`), `demo_feedback` (public create ràng buộc vào `demoId` tồn tại).
-- **Vận hành Agency & Client Portal:** `agency_clients`, `agency_contracts`, `agency_invoices`, `agency_referrals`, `client_portals` (public single-doc get theo token 24–96 ký tự, cho khách ký duyệt hợp đồng & gửi ghi chú nâng cấp).
-- **Phân tích:** `analytics_events` (cookie-free, zero-PII).
-- **Mirror/Backup Core Platform:** `core_cms_posts`, `core_products`, `core_orders`, `member_workspaces`, `core_plugin_registry`.
-
-## 4.3. Cloudflare KV, R2, Edge RAM & Browser Storage
-- **Cloudflare KV (`CORE_CACHE_KV`):**
-  - `core:v1:public-feed`: cache JSON tổng hợp bài viết CMS, sản phẩm công khai và plugins (TTL 120s).
-  - `site:season_theme_config:v1`: cấu hình lịch chuyển đổi giao diện 4 mùa cho `HTMLRewriter` & `/api/edge/season-state`.
-  - `site:seo_config:v1`: cấu hình SEO toàn diện cho `HTMLRewriter`, `/robots.txt`, `/sitemap.xml`.
-  - `security:dynamic_admins:v1`: danh sách email quản trị viên bổ sung động không cần sửa mã nguồn.
-- **Cloudflare R2 (`R2` — `ytuongkh-lamwebap-r2`):** Lưu ảnh thương hiệu tải lên qua `POST /api/upload` (kiểm định Magic-Byte `<= 2MB`) và phục vụ qua `GET /api/files/*`.
-- **Trình duyệt (`localStorage`):**
-  - `ytuongkh_duyvo_win_draft_v2`, `ytuongkh_duyvo_win_cooldown_v1`, `ytuongkh_duyvo_win_lang_v2`, `ytuongkh_season_particles_pref_v1`.
-  - `ytuongkh_demo_sop_v2_<requestCode>` & `ytuongkh_demo_sop_panel_collapsed_v1`: trạng thái hoàn thành Checklist Cẩm nang 7 bước theo từng hồ sơ khách.
-  - `ytuongkh_cf_demo_infra_v1_<requestCode>`: lưu kết quả khởi tạo hạ tầng Cloudflare 1-Click (D1 ID, KV ID, R2 Bucket, Queue, ADMIN_TOKEN) theo từng hồ sơ.
-  - `ytuongkh_upgrade_loop_v1_<requestCode>`: lịch sử các vòng Nâng cấp dần (#1, #2, #3...) và liên kết Task Gemini phân tích.
-  - `duyvo_core_cart_v1`, `duyvo_core_guest_workspace_v1`, `dv_demo_sandbox_drafts_v1`, `dv_demo_sandbox_visitor_v1`, `dv_demo_sandbox_visitors_dir_v1`, `ytuongkh_analytics_events_v1`, `ytuongkh_architect_dna_md_v1`, `dv_webhook_delivery_logs_v1`.
-- **Trình duyệt (`sessionStorage`):** `ytuongkh_analytics_session_v1`.
-- **RAM-only (không lưu storage):** Google Workspace OAuth Access Token (`cachedWorkspaceAccessToken`).
+## 5.3. Cloudflare R2 (`ytuongkh-lamwebap-r2`) & Cloud Firestore
+- **R2:** Ảnh thương hiệu khách upload (`intake/*`, kiểm định Magic-Byte `<= 2MB`) và thư viện ảnh bài viết CMS WebP (`/api/files/*`, `immutable`).
+- **Firestore (`firebase-blueprint.json` + `firestore.rules`):** 18 collection (cấu hình realtime, `submissions`, `demo_sites`, `demo_feedback`, `agency_*`, `client_portals`, `analytics_events` zero-PII, mirror Core Platform). Database ID: `ai-studio-f7e55ef4-7dab-43e7-8410-e9007f0f0c14` trên project `gen-lang-client-0128606853`.
 
 ---
 
-# 5. Các Luồng Vận hành Cốt lõi (End-to-End Workflows)
+# 6. Các Phân hệ Nổi bật & Nâng cấp Mới nhất
 
-## 5.1. First-Byte Edge SEO & Giao diện 4 Mùa Zero-FOUC
-1. Cloudflare Worker (`src/worker/index.ts`) chặn AI scraper, đọc đồng thời `site:season_theme_config:v1` và `site:seo_config:v1` từ KV, tính mùa đang chạy + metadata SEO đúng đường dẫn (cưỡng chế `noindex, nofollow, noarchive` cho `/admin`, `/client/*`, `/deal/*`, `/preview/*`).
-2. `HTMLRewriter` bơm ngay từ byte đầu tiên `<html data-season="..." lang="...">`, `<title>`, meta, canonical, `hreflang`, OG/Twitter và JSON-LD.
-3. React mount `SeasonThemeProvider` (tách riêng Context nên chuyển mùa mỗi 1 phút không làm re-render form, tự tạm hoãn khi khách đang gõ) và `useSeoHead` cập nhật `<head>` theo ngôn ngữ VI/EN.
+## 6.1. Hệ thống DemoEngine 30 Ngành × 10 Phong cách & Co-Edit Inline
+- **30 ngành hàng (`src/data/demoPacks/*.json`):** 12 ngành gốc (`nail-spa`, `medical-clinic`, `edtech-academy`, `organic-store`, `cafe-fnb`, `nha-khoa`, `gym-yoga`, `garage-oto`, `ke-toan-luat`, `noi-that-xay-dung`, `nong-san-thuc-duong`, `tiec-cuoi-su-kien`) + **18 ngành mở rộng** (`bat-dong-san`, `khach-san-homestay`, `du-lich-tour`, `thu-y-petshop`, `salon-toc-barber`, `thoi-trang-localbrand`, `my-pham-skincare`, `nha-thuoc-tpcn`, `vat-lieu-xay-dung`, `dien-lanh-sua-chua`, `van-tai-logistics`, `in-an-bao-bi`, `studio-chup-anh`, `hoa-tuoi-qua-tang`, `nha-hang-lau-nuong`, `tiem-banh-kem`, `trung-tam-ngoai-ngu`, `cong-ty-phan-mem-saas`). Tất cả lazy-load qua `SEED_PACK_LOADERS` nên không tăng initial JS.
+- **10 Theme (`src/demoEngine/themes.ts`):** `minimal_modern`, `luxury_premium`, `nail_spa_beauty`, `tech_dark`, `friendly_creative`, `corporate_pro`, `real_estate_gold`, `ocean_resort`, `streetwear_bold`, `tech_dark_pro`.
+- **Trải nghiệm đa thiết bị & Tương tác sâu (`DemoRoute.tsx`, `HeroBlock.tsx`, `FeatureChecklistBlock.tsx`):**
+  - Khung **Smartphone Bezel / Tablet Frame / Desktop** + **Sticky Section Pill Bar** cuộn mượt.
+  - **Co-Edit Inline:** Bật chế độ sửa trực tiếp tên thương hiệu, tiêu đề Hero, phụ đề, hotline ngay trên Demo → bấm **"Chốt cấu hình này → Nhận báo giá 0đ"** đổ toàn bộ dữ liệu sửa + tính năng đã tick vào `intakeBrief`.
+  - **Feature Checklist (Core + Nâng cao 4 nhóm):** Giải thích dạng Accordion + badge hạ tầng Cloudflare (D1/KV/R2) để khách chọn nhu cầu thật.
 
-## 5.2. Tiếp nhận Ý tưởng 3 bước, R2 Upload, Mã hóa PII & Theo dõi Tiến độ 24–48h
-1. Khách xem slideshow 5 chủ đề (`HeroSection`), nắm rõ giá trị 3/10–7/10 (`IcebergArchitectureSection`), xem thử dự án đã làm (`CompletedProjectsSection`), chọn loại hình qua Mindmap (`WebsiteTypeVisualSelector`) và hoàn tất Form 3 bước (hoặc dán mô tả vào `AiIntakeAutoFillBar`).
-2. Ảnh thương hiệu được nén tại trình duyệt (`imageCompressor.ts` — JPEG `1024px`, trích 2 mã màu trong `< 25ms`) và tải lên Cloudflare R2 (`POST /api/upload`, kiểm định Magic-Byte).
-3. Gửi form qua `POST /api/security/prepare-submission` (Turnstile + Honeypot + Time-Trap + Cooldown + mã hóa PII AES-256-GCM) → lưu Firestore `submissions` → chuyển tiếp webhook chống SSRF → cấp **Link theo dõi tiến độ 24–48h** (`POST /api/crm/public/register-intake`) đồng thời kích hoạt phân loại Lead chạy nền bằng Isolated Edge AI Agent.
+## 6.2. Danh mục Tính năng & Trình Sinh Blueprint Modular Monolith Clean Architecture
+- **`src/data/demoFeatureCatalog.ts`:** Định nghĩa `BlueprintFeatureSpec` gồm Core & Advanced (4 nhóm: `conversion`, `operations`, `retention`, `cloudflare_infra`), mỗi mục khai báo đầy đủ `cleanArchModule`, `d1TablesSql`, `apiEndpoints`, `cfBindings`.
+- **`AdminSubmissionsTab.tsx` + `AiStudioDemoBlueprintModal.tsx` + `src/utils/aiStudioDemoBlueprint.ts`:**
+  - Hiển thị các tính năng khách đã chọn từ Demo, cho phép Admin tick bổ sung hoặc thêm custom feature, xem trước **Cloudflare Bindings** và **bảng SQL** sẽ sinh ra.
+  - Tự động xuất cấu trúc **Modular Monolith + Clean Architecture** (`src/modules/<module>/{domain,application,infrastructure,presentation}`) và ghép sẵn file `migrations/0001_init.sql` chạy ngay trên Cloudflare D1.
 
-## 5.3. Quy trình 7 Bước Chuẩn hóa: Tạo Demo → Cloudflare → Tinh chỉnh Khách → Vòng lặp Nâng cấp dần
-Toàn bộ quy trình được tích hợp trực tiếp trong Tab **Hồ sơ** (`DemoDeploymentPlaybookPanel.tsx` + `AiStudioDemoBlueprintModal.tsx` 6 tab + `src/utils/aiStudioDemoBlueprint.ts` + `src/edge/cfProvisioner.ts`):
+## 6.3. Tính năng Tăng trưởng: Website X-Quang 2.0, Natural Brief Voice & Bánh đà Giới thiệu
+- **Website X-Quang 2.0 & So găng Đối thủ (`websiteXrayEngine.ts`, `AuditReportPage.tsx`):**
+  - Chấm điểm 5 trụ cột (Tốc độ, Mobile, Ảnh, SEO/AI, Bảo mật — tổng 100 điểm), kiểm tra SSRF chặt và manual redirect chain tối đa 3 hop.
+  - `POST /api/xray/compare` (4 req/phút/IP): tái sử dụng `primaryAuditId` từ KV, quét đối thủ, tính delta 5 trụ cột, sinh `competitorAdvantagesVi` & `winningPlanVi`, lưu `xcmp-...` TTL 14 ngày và chia sẻ qua `/audit/xcmp-...` có thẻ OpenGraph động cho Zalo/Facebook.
+- **1-Câu Natural Brief & Voice (`naturalBriefParser.ts`, `InstantSandboxBar.tsx`):** Bóc tách `< 2ms` `brandName`, `phone`, `city`, `industrySlug` từ 1 câu nói/nhập tự nhiên; tích hợp Web Speech API (`vi-VN`, đã mở quyền same-origin `Permissions-Policy: microphone=(self)`).
+- **Bánh đà Giới thiệu (`referralAttribution.ts`):** Bắt mã `?ref=` từ URL (tách biệt với `preset`), gắn vào hồ sơ intake và tăng điểm ưu tiên Lead Intent.
 
-- **Bước 01 — Đọc giải trình & Quy ước URL `demo`:** Giải mã PII AES-256-GCM 1-Click, xem bảng giải trình trực quan nhu cầu khách hàng, tự động đối chiếu cặp URL chuẩn có chữ **`demo` đứng đầu** (`demo.<tenmien>` ↔ `<tenmien>` hoặc `demo-<slug>.duyvo.win` ↔ `<slug>.duyvo.win`).
-- **Bước 02 — Cấp phát Hạ tầng Cloudflare 1-Click & Sinh `.md` Bản Đầu (Tab 01 & Tab 03):**
-  - Bấm **Khởi tạo hạ tầng Cloudflare 1-Click** (`POST /api/edge/cf-provision-demo` qua `cfProvisioner.ts`) để tự tạo/tái sử dụng idempotent **D1 + KV + R2 (+ Queue nếu cần)** và sinh `ADMIN_TOKEN` cục bộ bằng Web Crypto (giữ lệnh CLI `./init-cf-project.sh <slug>` làm phương án dự phòng).
-  - Bộ phân tích **Adaptive Cloudflare Stack** tự động bật các dịch vụ Cloudflare phù hợp hồ sơ khách (Lõi Workers + Static Assets + D1 + KV + R2, cộng mở rộng Turnstile, Edge Rate Limit, Images CDN, Cron, Queues, Email Routing, Durable Objects, Stream, Web Analytics).
-  - Bật **1-Click Token Góp ý Trực tiếp** để nhúng cứng nút Ghim góp ý nổi + trang `/gop-y` ngay từ bản Demo đầu tiên.
-  - Xuất 1 tệp `.md` duy nhất (kèm `.github/workflows/deploy-cloudflare.yml`, `migrations/0001_init.sql`, `ensureD1Schema()`, Fullstack Clean Architecture, Zero-LLM core).
-- **Bước 03 — AI Studio → Push GitHub → Cloudflare Auto-Deploy:** Dán `.md` vào Google AI Studio → Push GitHub → Cloudflare Workers Builds / GitHub Actions tự build & phát hành bản Demo online.
-- **Bước 04 — Kiểm định QA 6 Trụ cột & Chạy thực tế:** Chấm kỹ thuật ở Temperature `0.1–0.2` (Bảo mật/RBAC, Giao diện/Responsive, Logic nghiệp vụ, Dữ liệu/D1, SEO/Hiệu năng, Góp ý Demo).
-- **Bước 05 — Tự quét lưu Thư viện Dự án & Gửi Zalo (Tab 04 & Tab 05):** Dán link Demo vừa live → gọi `/api/edge/portfolio-scrape` tự quét ảnh bìa/tiêu đề/mô tả + gắn mã hồ sơ `clientRequestCode`, `productionUrl`, cờ `isDemoProject` → lưu thẳng vào Thư viện Dự án Web đã làm → copy tin nhắn Zalo bàn giao theo ngữ cảnh.
-- **Bước 06 — Thu thập Góp ý Khách → Sinh `.md` Tinh chỉnh Tức thì (Tab 02):** Gom tự động góp ý Pin-to-Comment trên D1, trang `/gop-y`, `demo_feedback` Firestore và ghi chú Zalo → xuất ngay `refine-demo-<slug>-v<N>-aistudio.md` → dán vào AI Studio cập nhật → Deploy lại → đánh dấu `resolved` → chốt đơn & chuyển sang tên miền chính thức (bỏ chữ `demo`).
-- **Bước 07 — Vòng lặp Nâng cấp dần (Progressive Kaizen Upgrade Loop — Tab 06 `upgrade`):**
-  1. Copy link Demo đang chạy kèm Prompt kiểm toán chuyên sâu (biết rõ lịch sử các vòng trước) → dán sang Task Gemini phân tích (`https://gemini.google.com/app/f3481b8ea9661b4f?hl=vi`, có thể tùy chỉnh URL).
-  2. Nhận bản đề xuất nâng cấp `.md` từ Gemini → dán ngược vào Tab `06 · Vòng Nâng cấp`.
-  3. Hệ thống biên dịch tự động tệp `upgrade-demo-<slug>-nangcap-<N>-aistudio.md` kèm rào chắn chống phá vỡ hệ thống (Anti-Regression, không làm hỏng D1/API/UI đang chạy) → copy cho AI Studio nâng cấp → Deploy → lưu nhật ký vòng và tự động tiến sang **Nâng cấp #2, #3...**.
+## 6.4. Tối ưu Chuyển đổi: Pricing TCO, Deal Room 2.0, Golden Radar & Auto-Demo
+- **PricingGuide (`PricingGuide.tsx`):** Mini-Quiz 3 nút chọn quy mô tự động highlight gói phù hợp + bảng so sánh **Chi phí thực tế (TCO)** giữa Web giá rẻ truyền thống vs DemoWeb0đ Cloudflare Edge + Cam kết **3 Không**.
+- **Deal Room 2.0 & Golden Radar (`DealRoomPage.tsx`, `leadAlertNotifier.ts`, `zaloDeepLink.ts`):**
+  - Thanh chốt cọc dính đáy màn hình trên mobile, đếm ngược giữ suất ưu đãi 48h, chọn Add-on cộng dồn tự động vào VietQR/Stripe.
+  - Khi khách xem Deal Room `>= 2` lần hoặc dừng `> 90s` chưa duyệt, trigger `golden_now` (realtime + Cron `0 1 * * *`) tự gửi cảnh báo Telegram kèm kịch bản mở lời Zalo 1 chạm (chống trùng 12h trên KV).
+- **Lọc Hành vi & Auto-Demo (`leadIntentScorer.ts`, `autoDemoPipeline.ts`):** Phân loại `P1_HOT_VIP` / `P2_HIGH_INTENT` / `P3_EXPLORING` / `P4_LOW_PRIORITY`, cấp ngay link `/phac-thao/:token` và bắn thông báo Telegram cho lead chất lượng cao.
 
-## 5.4. Thư viện Dự án Web đã làm & Khung Xem Sản phẩm Live Đa Thiết Bị
-- **Plugin Quét URL Code Thuần (`POST /api/edge/portfolio-scrape`):** Tự bóc tách Title, Description, OG Image, Favicon, Schema & công nghệ của bất kỳ website HTTPS hợp lệ nào (có kiểm tra chống SSRF chặt chẽ, 0 token AI).
-- **Khung Xem Sản phẩm Live Đa Thiết Bị (`CompletedProjectPreviewModal.tsx`):**
-  - Dùng `ResizeObserver` tính tỷ lệ scale chính xác cho **Desktop (`1280px`)**, **Tablet (`768×1024`)**, **Mobile (`390×844`)** và chế độ **Toàn khung (Full-Frame)**.
-  - **Chế độ Trực tiếp ↔ Proxy Dự phòng:** Mở trực tiếp qua CSP `frame-src 'self' https:`; nếu site đích gửi `X-Frame-Options: DENY` / `frame-ancestors`, watchdog `5.5s` hỗ trợ chuyển 1-Click sang `GET /api/edge/portfolio-live-preview?url=...` (bơm `<base href>`, gỡ meta refresh/script cản trở và khóa `sandbox` opaque-origin an toàn).
+## 6.5. Zero-FOUC Styled Edge SSR, Zero-Flash Hero & Hiệu năng
+- **`src/edge/edgeSsrRenderer.ts` + `src/worker/index.ts` + `src/main.tsx`:**
+  - Bơm `<style id="edge-ssr-critical">` (~2.4 KB raw / ~1 KB gzip, prefix `.essr-*`) cùng HTML ngữ nghĩa có bố cục Header + Hero 2 cột (ảnh Hero đồng bộ 1:1 với `<link rel="preload" as="image">` của bản build Vite) + Lưới thẻ / Khung bài viết.
+  - `src/main.tsx` tự xóa `#edge-ssr-critical` trong `requestAnimationFrame` ngay sau khi React render.
+- **`src/components/HeroSection.tsx`:** Thêm `initial={false}` cho 2 `<AnimatePresence>` và slide đầu tiên để lần mount đầu hiển thị ở `opacity: 1` không chớp.
+- **`src/utils/lazyWithRetry.ts` & `vite.config.ts`:** Chống lỗi `Failed to fetch dynamically imported module` khi người dùng đang mở tab cũ gặp bản deploy mới; loại `vendor-firebase` khỏi `modulepreload` giữ initial JS tại **`251.6 KB <= 260 KB gzip`**.
 
-## 5.5. Deal Room 1-Link, Thanh toán, CRM 360° & Core Platform
-- **Deal Room 1-Link (`/deal/:token`):** So sánh Trước/Sau & QA, gửi nhịp đo tương tác (`/beacon`), thanh toán **VietQR** (đối soát tự động qua webhook `POST /api/payments/vietqr/webhook` xác thực HMAC-SHA256 khớp mã `DVW-` / `REQ-` / `PRJ-` / `ORD-`) hoặc **Stripe Checkout** (`/api/payments/stripe/create-checkout-session`).
-- **CRM Dự án 360°:** Quản lý 6 giai đoạn, dòng thời gian sự kiện hợp nhất (`idea`, `revision`, `technical`, `care`, `stage_change`, `deposit`), nhắc chăm sóc tự động qua Cron `0 1 * * *`, sao lưu/khôi phục JSON toàn bộ D1 (`/api/architect/backup`, `/restore`).
-- **Core Platform & Clean Architecture Studio:** Quản lý CMS/Sản phẩm/Đơn hàng/Plugins cache tại KV (`core:v1:public-feed`), POS + tồn kho + VAT TT78 đồng bộ Google Sheets/Calendar, Preflight QA tĩnh và Idle Tech Radar.
-
-## 5.6. Kiến trúc Isolated Edge AI Agent (`src/services/agent/*`)
-- Mọi lời gọi Agent đi qua `POST /api/agent/execute` với:
-  - **Guardrails (`guardrails.ts`):** Phát hiện Prompt Injection, kiểm tra vai trò và giới hạn ngân sách.
-  - **Timeout Guard `3000ms` & Graceful Fallback (`fallback.ts`):** Tự động chuyển mượt về xử lý Code Thuần khi AI chậm/lỗi/quá tải.
-  - **Telemetry D1 (`ai_usage_logs`):** Ghi nhận token, độ trễ, cache hit, trạng thái fallback tại `GET /api/agent/telemetry`.
-  - **Self-Test tự động (`POST /api/agent/self-test`):** Kiểm chứng 3 kịch bản (Happy Path, Fallback, Prompt Injection) ngay trong giao diện Admin.
+## 6.6. Cron Định kỳ (`0 1 * * *` — `handleScheduledCron`)
+Thực thi đồng thời 5 tác vụ nền an toàn (không chặn nhau):
+1. Tự động xuất bản bài viết CMS đã tới lịch (`publishDueScheduledPostsD1`) và xóa cache SSR liên quan.
+2. Quét batch góp ý Refinement đã chín để bắn webhook.
+3. Quét Idle Tech Radar khi còn dư ngân sách token.
+4. Quét **Golden Radar** các Deal Room nóng chưa duyệt để bắn Telegram kèm kịch bản Zalo.
+5. Tổng hợp **CRM Proactive Care Digest** cho dự án đến/quá hạn chăm sóc.
 
 ---
 
-# 6. Phân tách Code Thuần (Deterministic) vs. AI & Điểm Tối ưu Tiếp theo
+# 7. Bảo mật, Biến môi trường & Hướng dẫn Chạy / Kiểm thử / Deploy
 
-## 6.1. Nguyên tắc Phân tách Bắt buộc
+## 7.1. Lớp Phòng vệ Bảo mật Đã Kiểm định
+- **Xác thực Admin & Member (`src/edge/security.ts`):** Xác minh Firebase ID Token bằng Web Crypto RS256 JWKS (cache 30 phút), `email_verified === true`. **100% route Admin** truyền `resolveCoreKv(env)` để hỗ trợ đồng thời bootstrap Admin và Dynamic Admins KV (`security:dynamic_admins:v1`).
+- **Headers & CORS:** `Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()` (cho phép Web Speech API same-origin, chặn cross-origin), `Cross-Origin-Opener-Policy: same-origin-allow-popups` (Firebase popup), CSP không dùng `unsafe-eval`, CORS chặt theo allowlist origin hỗ trợ đủ `GET, POST, PUT, PATCH, DELETE, OPTIONS`.
+- **Chống SSRF toàn diện:** Áp dụng trên `websiteXrayEngine.ts`, `portfolioScraperEngine.ts`, `preflightQaEngine.ts`, `refinementEngine.ts` và `validateSafeWebhookUrl` — chặn loopback, RFC1918, link-local/cloud metadata (`169.254.169.254`), CGNAT (`100.64.0.0/10`), IPv6 nội bộ (`[::1]`, `fe80:`, `fc/fd`, `::ffff:`), ép `redirect: 'manual'` kiểm định từng hop chuyển hướng (tối đa 3 hop).
+- **Bảo vệ Dữ liệu & Tệp:** Mã hóa PII AES-256-GCM, ký xác thực HMAC-SHA256 (VietQR webhook, email verification), kiểm định Magic-Byte thực tế khi upload ảnh R2 (`<= 2MB`), cưỡng chế `X-Robots-Tag: noindex, nofollow, noarchive` trên mọi tuyến nội bộ.
 
-| Bắt buộc giữ 100% bằng Code Thuần (Deterministic — Không giao AI) | Phần dùng AI có kiểm soát (Adapter + Fallback) |
-|---|---|
-| **Xác thực, Bảo mật & SEO Kỹ thuật:** Firebase JWT RS256 JWKS, Dynamic Admins KV, `firestore.rules`, AES-256-GCM PII, HMAC-SHA256 (VietQR/Email), chống SSRF, Magic-Byte Upload R2, Sliding-Window Rate Limit, Turnstile, `HTMLRewriter` SEO/4 Mùa, `/sitemap.xml`, `/robots.txt`, Audit SEO 100 điểm. | **Tư vấn & Điền nhanh Intake:** `quick-assist`, `intake-autofill` (bóc tách mô tả tự do sang form 3 bước). |
-| **Hạ tầng Demo & Bộ Sinh `.md` Chuẩn hóa:** Khởi tạo Cloudflare 1-Click (`cfProvisioner.ts`), Adaptive Cloudflare Stack, sinh `.md` bản đầu / tinh chỉnh / nâng cấp dần (`aiStudioDemoBlueprint.ts`), quét metadata URL & Proxy Live Preview (`portfolioScraperEngine.ts`). | **Phân tích & Điều phối AI Agents:** `triage_spam` (chạy nền khi nhận hồ sơ mới), `brief_analyzer`, `executive_digest`, `architecture_advisor`, biên dịch Prompt Refinement, quét Tech Radar khi dư ngân sách. |
-| **Tài chính, Dữ liệu & QA Tĩnh:** Định giá gói (`packageEstimator.ts`), POS trừ kho & VAT TT78, đối soát VietQR Webhook, Stripe Checkout, CRUD D1/Firestore, Backup/Restore JSON, nén ảnh Canvas JPEG & trích màu (`imageCompressor.ts`), `preflightQaEngine.ts`. | **Vòng lặp Nâng cấp dần ngoài hệ thống (Human-in-the-Loop):** Sử dụng Task Gemini phân tích link Demo thực tế rồi biên dịch ngược vào `.md` nâng cấp có kiểm soát chống hồi quy. |
-
-## 6.2. Các Hạng mục Đã Hoàn thiện & Cơ hội Mở rộng Tiếp theo
-- **Đã hoàn thiện so với phiên bản trước:** Đấu nối hoàn chỉnh D1 (`CORE_DB`), KV (`CORE_CACHE_KV`) và R2 (`R2`) trong `wrangler.jsonc`; hoàn thiện upload/phát ảnh R2 Magic-Byte; hoàn thiện webhook đối soát VietQR HMAC-SHA256; hỗ trợ Dynamic Admin Emails qua KV; kích hoạt Auto Lead Triage chạy nền & Link theo dõi tiến độ 24–48h; tích hợp Cron CRM Proactive Care Digest; hoàn thiện CI/CD GitHub Actions; hoàn thiện Quy trình 7 Bước Tạo Demo + Cấp phát Cloudflare 1-Click + Vòng lặp Nâng cấp dần + Khung Xem Live Đa thiết bị.
-- **Cơ hội mở rộng tiếp theo:**
-  1. Tự động gửi thông báo Zalo OA / Telegram cho Admin & Khách từ CRM Proactive Care Digest hằng ngày.
-  2. Tích hợp trực tiếp tạo Pull Request GitHub từ kết quả biên dịch Refinement / Progressive Upgrade (giảm thao tác copy-paste qua AI Studio khi khách muốn chỉnh sửa nhỏ).
-  3. Theo dõi tự động trạng thái uptime & SSL của các dự án trong Thư viện Dự án Web đã làm (`portfolioProjects`).
-
----
-
-# 7. Bảo mật, Biến môi trường & Hướng dẫn Chạy / Deploy
-
-## 7.1. Cơ chế Xác thực, Phân quyền & Phòng vệ Edge
-- **Frontend Auth:** Firebase Auth Google Sign-In (`signInWithPopup` + fallback `signInWithRedirect`); Google Workspace OAuth giữ access token hoàn toàn trong RAM.
-- **Edge API Auth (`src/edge/security.ts`):**
-  - Xác minh `Authorization: Bearer <Firebase ID Token>` bằng Web Crypto RS256 JWKS (cache 30 phút), kiểm tra `exp`, `aud`/`iss`, `email_verified === true`.
-  - **Phân quyền 3 cấp:** `public` (form, demo, SEO feeds, portfolio live preview, Deal Room/Refinement/Progress/Portal bằng token), `member` (tài khoản Google đã xác thực email), `admin` (email thuộc `AUTHORIZED_ADMIN_EMAILS` hoặc `security:dynamic_admins:v1` trên KV).
-- **Bảo mật Nội dung & Iframe Preview:**
-  - CSP cho phép `frame-src 'self' https:` để khung xem sản phẩm tải trang đích HTTPS; tuyến `/api/edge/portfolio-live-preview` khóa `Content-Security-Policy` cô lập (`sandbox allow-scripts allow-forms`) tránh thực thi trên cùng origin `ytuongkh.duyvo.win`.
-  - Chặn SSRF (cấm `localhost`, IP nội bộ `10.x`, `127.x`, `169.254.x`, `192.168.x`, `::1`, non-HTTP/HTTPS) trên `/api/webhook/proxy`, `/api/edge/portfolio-scrape`, `/api/edge/portfolio-live-preview`.
-  - Kiểm định Magic-Byte thực tế của tệp ảnh khi upload lên R2 (`<= 2MB`).
-  - Escape nghiêm ngặt mọi chuỗi SEO (`escapeHtmlAttr`, `escapeXml`, `safeJsonLdStringify`) và cưỡng chế `X-Robots-Tag: noindex, nofollow, noarchive` cho tuyến riêng tư.
-
-## 7.2. Biến môi trường & Secrets (Chỉ liệt kê TÊN biến theo `.env.example` & `wrangler.jsonc`)
+## 7.2. Biến môi trường & Secrets (Tên biến theo `.env.example` & `wrangler.jsonc`)
 - **Ứng dụng & AI:** `GEMINI_API_KEY`, `APP_URL`, `FIREBASE_PROJECT_ID`, `NODE_ENV`, `DISABLE_HMR`
 - **Bảo mật & Mã hóa:** `ENCRYPTION_MASTER_KEY`, `TURNSTILE_SECRET_KEY`, `VERIFY_SIGNING_SECRET`, `CRON_SECRET`, `VIETQR_WEBHOOK_SECRET`
 - **Hạ tầng Cloudflare:** `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_D1_DATABASE_ID`
-- **Tích hợp Bên thứ ba:** `WEBHOOK_URL`, `RESEND_API_KEY`, `GITHUB_TOKEN`, `STRIPE_SECRET_KEY`
-- **Bindings đang chạy trong `wrangler.jsonc`:** `ASSETS`, `CORE_DB` (`ytuongkh-lamwebap-db`), `CORE_CACHE_KV` (`36b11cc36f5d4d9a9dee0b00b37a9e52`), `R2` (`ytuongkh-lamwebap-r2`).
+- **Thông báo & Tích hợp:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `WEBHOOK_URL`, `RESEND_API_KEY`, `GITHUB_TOKEN`, `STRIPE_SECRET_KEY`
+- **Bindings Cloudflare (`wrangler.jsonc`):** `ASSETS`, `CORE_DB`, `CORE_CACHE_KV`, `R2`.
 
-## 7.3. Lệnh Chạy, Kiểm thử & Deploy nhanh (`package.json`)
+## 7.3. Lệnh Chạy, Kiểm thử & Deploy (`package.json`)
 
 ```bash
-# 1. Cài đặt phụ thuộc & chạy phát triển full-stack cục bộ (Express + Vite, port 3000)
+# 1. Phát triển full-stack cục bộ (Express + Vite + SQLite D1 + RAM KV + Disk R2, port 3000)
 npm install
 npm run dev
 
-# 2. Kiểm tra kiểu TypeScript & đóng gói production
-npm run lint          # tsc --noEmit
-npm run build         # vite build
+# 2. Bộ kiểm chứng bắt buộc trước khi commit / deploy
+npm run lint          # tsc --noEmit (0 lỗi)
+npm run test:unit     # Vitest: 11 file, 95 unit tests
+npm run build         # Vite production build
+npm run check:budget  # Bắt buộc <= 260 KB gzip (hiện ~251.6 KB)
+npm run cf:check      # wrangler deploy --dry-run (kiểm tra Worker bundle & bindings)
 
-# 3. Chạy thử & kiểm tra cấu hình trên môi trường Cloudflare Workers cục bộ
-npm run cf:dev        # wrangler dev
-npm run cf:check      # wrangler deploy --dry-run
+# 3. Kiểm thử E2E & Lighthouse CI (chạy trên CI trước khi deploy)
+npm run test:e2e      # Playwright: 9 bộ test trên mobile (390×844) & desktop (1440×900)
+npm run test:lhci     # Lighthouse CI mobile (Perf >= 0.85, CLS <= 0.1, LCP <= 2500ms, A11y >= 0.9)
 
-# 4. Áp dụng SQL migrations lên Cloudflare D1 (khi có migration mới)
+# 4. Áp dụng SQL migrations lên Cloudflare D1 (khi có file migrations/00xx_*.sql mới)
 npx wrangler d1 migrations apply ytuongkh-lamwebap-db --remote
 
-# 5. Thiết lập Secrets trên Cloudflare Worker (chỉ cần làm 1 lần hoặc khi đổi khóa)
+# 5. Thiết lập Secrets trên Cloudflare Worker & Deploy
 npx wrangler secret put GEMINI_API_KEY
 npx wrangler secret put ENCRYPTION_MASTER_KEY
-npx wrangler secret put CLOUDFLARE_API_TOKEN
-npx wrangler secret put VIETQR_WEBHOOK_SECRET
-
-# 6. Deploy thủ công (hoặc tự động khi git push main qua GitHub Actions)
-npm run cf:deploy     # wrangler deploy
+npx wrangler secret put TELEGRAM_BOT_TOKEN
+npx wrangler secret put TELEGRAM_CHAT_ID
+npm run cf:deploy     # Hoặc git push main để GitHub Actions chạy verify → deploy tự động
 ```
 
-## 7.4. Kiểm thử bắt buộc (Playwright E2E, Ngân sách Bundle & Lighthouse CI)
-
-> **Quy tắc cứng cho mọi phiên nâng cấp (từ Bước 8 trở đi):**
-> - Mọi thay đổi mã nguồn **bắt buộc phải giữ xanh cả 6 bộ kiểm thử E2E** trong `tests/e2e/` trên cả hai viewport `mobile` (`390×844`) và `desktop` (`1440×900`).
-> - **Mỗi tính năng mới bắt buộc đi kèm test E2E của chính tính năng đó** trong `tests/e2e/` (chọn phần tử bằng `data-testid`, không chọn bằng class Tailwind, không gọi Firebase/Turnstile thật).
-> - Không sửa giao diện hay hành vi thực tế của trang chỉ để test "dễ qua".
-> - GitHub Actions (`.github/workflows/deploy-cloudflare.yml`) chạy job `verify` (`lint` → `build` → `check:budget` → `test:e2e` → `test:lhci`) **trước** job `deploy` (`needs: verify`). Nếu bất kỳ bước nào đỏ, pipeline sẽ **chặn deploy** và tải lên `playwright-report/` để kiểm tra.
-
-```bash
-# Kiểm tra ngân sách JS ban đầu (bắt buộc <= 260 KB gzip)
-npm run check:budget
-
-# Cài Chromium cho Playwright (chỉ cần 1 lần trên máy mới)
-npx playwright install --with-deps chromium
-
-# Chạy toàn bộ 6 test E2E (mobile + desktop, chạy offline không phụ thuộc mạng ngoài)
-npm run test:e2e
-
-# Chạy Lighthouse CI (mobile, 3 lần chạy; chặn nếu Perf < 0.85, CLS > 0.1, LCP > 2500ms, A11y < 0.9)
-npm run test:lhci
-```
-
-Danh sách 6 bộ test E2E bắt buộc trong `tests/e2e/`:
-1. `cta-scroll.spec.ts` — Bấm CTA **"Nhận Demo 0đ"** (thanh dính mobile, header, hero) phải cuộn `#bieu-mau` dừng trong `0–120px` tính từ đỉnh viewport.
-2. `sticky-bar.spec.ts` — Trên mobile, ở hero thanh dính chỉ hiện CTA nhận Demo; trong phiếu chi tiết khi cuộn sâu (`+800/+2000/+3500px`) luôn giữ nút chuyển bước.
-3. `quick-intake.spec.ts` — Gửi trống hiện đủ 3 lỗi (nhu cầu, tên, Zalo/SĐT); điền đủ gửi thành công tới trang cảm ơn, payload `register-intake` có `intakeMode: 'quick'` và không chứa chuỗi `undefined`.
-4. `full-intake.spec.ts` — Bước 1 chưa chọn loại hình mà bấm tiếp thì `#websiteType-error` nằm gọn trong viewport; đi đủ 3 bước với email bỏ trống gửi thành công.
-5. `analytics-privacy.spec.ts` — Ghi đủ `form_view`, `form_start`, `form_submit_success` trong `localStorage['ytuongkh_analytics_events_v1']` và tuyệt đối không rò rỉ tên, SĐT hay email.
-6. `zalo-placeholder.spec.ts` — Với cấu hình mặc định `0908 000 000`, trang không hiển thị bất kỳ link `zalo.me` nào.
-
-> **Lưu ý cấu hình Firebase hiện tại:** `firebase-applet-config.json` trỏ tới `projectId: "gen-lang-client-0128606853"`, `firestoreDatabaseId: "ai-studio-f7e55ef4-7dab-43e7-8410-e9007f0f0c14"`, đã đồng bộ luật bảo mật `firestore.rules`.
+## 7.4. Danh mục Kiểm thử Tự động Hiện có (`tests/`)
+- **Unit Tests (`tests/unit/` — 11 files):**
+  1. `edgeSsrCache.test.ts` — Styled Edge SSR (`.essr-*`, CSS size guard, KV cache, route-aware LCP sync, CSP no `unsafe-eval`, `/admin` isolation).
+  2. `edgeSecurityGeo.test.ts` — `/api/health` lockdown, AI Search vs Training bots, `/llms.txt`, SeasonEngine, `Permissions-Policy: microphone=(self)`, CORS `PATCH`, IPv6/CGNAT SSRF guard.
+  3. `naturalBriefAndXrayCompare.test.ts` — `naturalBriefParser` (`< 2ms`), X-Ray 2.0 `compareWebsitesXray`, `/api/xray/compare` & `/api/xray/report/:id`.
+  4. `instantSandboxAndXray.test.ts` — Website X-Ray 5 trụ cột, SSRF validation, Instant Sandbox.
+  5. `demoEngine.test.ts` — Kiểm định 30 Demo Packs, 10 Themes, `matchPack`, `personalizePack`, `resolveBlueprint`.
+  6. `demoSketch.test.ts` — Tạo & truy xuất Phác thảo tức thì `/api/demo-sketch`.
+  7. `aiStudioBlueprintFeatures.test.ts` — `demoFeatureCatalog`, ánh xạ Modular Monolith Clean Architecture & SQL D1 tự động.
+  8. `conversionAndGoldenRadar.test.ts` — Pricing TCO, Deal Room Golden Radar (`golden_now`), Zalo script.
+  9. `dealRoomAndRouterSplit.test.ts` — Deal Room 2.0 add-ons, tính giá & định tuyến 5 sub-routers.
+  10. `leadIntentScorer.test.ts` — Chấm điểm ý định `P1..P4` & bộ lọc hành vi.
+  11. `appRouteMatcher.test.ts` — Khớp toàn bộ tuyến đường SPA (`/mau`, `/bai-viet`, `/audit`, `/phac-thao`, `/deal`, `/client`, `/admin`).
+- **Playwright E2E (`tests/e2e/` — 9 files):** `cta-scroll`, `sticky-bar`, `quick-intake`, `full-intake`, `analytics-privacy`, `zalo-placeholder`, `demo-engine`, `demo-interactive`, `demo-sketch`.

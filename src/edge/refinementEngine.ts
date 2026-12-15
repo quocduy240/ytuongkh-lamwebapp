@@ -140,26 +140,44 @@ export async function fetchSafePublicUrlMetadata(rawUrl: string): Promise<{
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5500);
   try {
-    const resp = await fetch(check.normalized, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; DuyVoStudioBriefAnalyzer/1.0)',
-        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
-      },
-    });
-
-    // Verify final redirected URL is still public/safe
-    if (resp.url) {
-      const finalCheck = isPublicSafeFetchUrl(resp.url);
-      if (!finalCheck.ok) return { ok: false };
+    let currentUrl = check.normalized;
+    let resp: Response | null = null;
+    for (let hop = 0; hop <= 3; hop += 1) {
+      const res = await fetch(currentUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; DuyVoStudioBriefAnalyzer/1.0)',
+          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
+        },
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (!location || hop === 3) {
+          resp = res;
+          break;
+        }
+        let nextResolved: string;
+        try {
+          nextResolved = new URL(location, currentUrl).toString();
+        } catch {
+          return { ok: false };
+        }
+        const hopCheck = isPublicSafeFetchUrl(nextResolved);
+        if (!hopCheck.ok || !hopCheck.normalized) return { ok: false };
+        currentUrl = hopCheck.normalized;
+        continue;
+      }
+      resp = res;
+      break;
     }
-    if (!resp.ok) return { ok: false, url: check.normalized };
+
+    if (!resp || !resp.ok) return { ok: false, url: currentUrl };
 
     const contentType = resp.headers.get('content-type') || '';
     if (!contentType.includes('text/html') && !contentType.includes('text/plain')) {
-      return { ok: true, url: check.normalized };
+      return { ok: true, url: currentUrl };
     }
 
     const rawHtml = (await resp.text()).slice(0, 120_000);

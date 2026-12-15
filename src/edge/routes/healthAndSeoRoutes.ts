@@ -17,9 +17,6 @@ import {
   jsonResponse,
   safeReadJson,
 } from './routeContext.ts';
-import {
-  Type,
-} from '@google/genai';
 import type {
   EdgeRuntimeStatus,
   Language,
@@ -214,7 +211,8 @@ export async function handleHealthAndSeoRoutes(c: RouteDispatchContext): Promise
   if (pathname === '/api/edge/season-config' && method === 'POST') {
     const adminCheck = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!adminCheck.ok) {
       return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
@@ -276,7 +274,8 @@ export async function handleHealthAndSeoRoutes(c: RouteDispatchContext): Promise
   if (pathname === '/api/edge/seo-config' && method === 'POST') {
     const adminCheck = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!adminCheck.ok) {
       return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);
@@ -320,7 +319,8 @@ export async function handleHealthAndSeoRoutes(c: RouteDispatchContext): Promise
   if (pathname === '/api/edge/portfolio-scrape' && method === 'POST') {
     const adminCheck = await verifyFirebaseAdminBearer(
       request.headers.get('authorization'),
-      projectId
+      projectId,
+      resolveCoreKv(env)
     );
     if (!adminCheck.ok) {
       return jsonResponse({ error: adminCheck.error || 'Admin access required.' }, 403, corsHeaders);

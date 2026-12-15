@@ -29,7 +29,7 @@ const LOCAL_R2_UPLOAD_DIR = path.resolve(process.cwd(), '.data', 'r2');
 const FALLBACK_SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(), payment=()',
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
 };
@@ -99,6 +99,34 @@ function createLocalR2DiskAdapter(): R2BucketLike {
 
 const LOCAL_R2_ADAPTER = createLocalR2DiskAdapter();
 
+function createLocalMemoryKvAdapter(): NonNullable<EdgeEnv['CORE_CACHE_KV']> {
+  const store = new Map<string, { value: string; expiresAt: number | null }>();
+  return {
+    async get(key: string) {
+      const entry = store.get(key);
+      if (!entry) return null;
+      if (entry.expiresAt !== null && entry.expiresAt <= Date.now()) {
+        store.delete(key);
+        return null;
+      }
+      return entry.value;
+    },
+    async put(key: string, value: string, options?: { expirationTtl?: number }) {
+      const ttlSec = options?.expirationTtl;
+      const expiresAt =
+        typeof ttlSec === 'number' && Number.isFinite(ttlSec) && ttlSec > 0
+          ? Date.now() + ttlSec * 1000
+          : null;
+      store.set(key, { value, expiresAt });
+    },
+    async delete(key: string) {
+      store.delete(key);
+    },
+  };
+}
+
+const LOCAL_KV_ADAPTER = createLocalMemoryKvAdapter();
+
 interface LoadedEdgeModules {
   createCloudflareD1RestAdapter: typeof import('./src/edge/cloudflareDb.ts').createCloudflareD1RestAdapter;
   handleEdgeApiRequest: typeof import('./src/edge/router.ts').handleEdgeApiRequest;
@@ -154,6 +182,8 @@ function getRuntimeEnv(mods: LoadedEdgeModules): EdgeEnv {
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     ENCRYPTION_MASTER_KEY: process.env.ENCRYPTION_MASTER_KEY,
     WEBHOOK_URL: process.env.WEBHOOK_URL,
+    TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+    TELEGRAM_CHAT_ID: process.env.TELEGRAM_CHAT_ID,
     TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
     CRON_SECRET: process.env.CRON_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
@@ -170,6 +200,7 @@ function getRuntimeEnv(mods: LoadedEdgeModules): EdgeEnv {
     RUNTIME_NAME: 'node-express',
     CORE_DB: coreDb,
     CORE_DB_MODE: useRemoteD1 ? 'cloudflare-d1-rest' : 'local-d1-sqlite',
+    CORE_CACHE_KV: LOCAL_KV_ADAPTER,
     R2: LOCAL_R2_ADAPTER,
   };
 }

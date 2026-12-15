@@ -44,6 +44,7 @@ import {
   useFormBehaviorTracker,
 } from './utils/formBehaviorTracker';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { generateAIStudioPrompt, generateRequestCode } from './utils/promptGenerator';
 import {
   captureReferralFromUrl,
   clearReferralCode,
@@ -1256,7 +1257,6 @@ export default function App() {
     }
 
     setIsSubmitting(true);
-    const { generateAIStudioPrompt, generateRequestCode } = await import('./utils/promptGenerator');
     const requestCode = generateRequestCode();
     const submittedAt = new Date().toISOString();
     const uploadedAssetsMeta = effectiveFormData.uploadedAssets.map((a) => ({
