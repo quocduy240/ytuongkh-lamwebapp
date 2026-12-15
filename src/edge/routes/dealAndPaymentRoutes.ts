@@ -114,6 +114,7 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
         contractValueVnd?: number;
         clientVisionSummary?: string;
         existingDomain?: string;
+        referralCode?: string;
       };
     }>(request);
 
@@ -215,6 +216,14 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
       const cleanWebsiteType = String(brief.websiteType || '').trim().slice(0, 48);
       const cleanPreferredStyle = String(brief.preferredStyle || '').trim().slice(0, 48);
       const cleanTimeline = String(brief.timeline || '').trim().slice(0, 64);
+      const rawReferralCode = String(brief.referralCode || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '')
+        .slice(0, 40);
+      const cleanReferralCode = /^[A-Z0-9_-]{4,40}$/.test(rawReferralCode)
+        ? rawReferralCode
+        : '';
       const estValue =
         typeof brief.contractValueVnd === 'number' &&
         Number.isFinite(brief.contractValueVnd) &&
@@ -234,6 +243,7 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
         existingDomain: cleanDomain,
         packageScope: cleanScope,
         timeline: cleanTimeline,
+        referralCode: cleanReferralCode,
         elapsedSeconds: body.elapsedSeconds,
         behaviorTelemetry: body.behaviorTelemetry,
       });
@@ -276,6 +286,10 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
           else if (intentAssessment.tier === 'P3_EXPLORING') crmTags.push('tham-khao', 'auto-demo');
           else crmTags.push('noise');
 
+          if (cleanReferralCode) {
+            crmTags.push('referral', `ref:${cleanReferralCode}`);
+          }
+
           const crmPayload: ProjectCrmUpsertPayload = {
             requestCode: cleanCode,
             dealToken: autoDemo?.dealToken || '',
@@ -285,7 +299,7 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
             phoneZalo: phone.slice(0, 80),
             email: email.slice(0, 140),
             contactChannel: cleanChannel,
-            leadSource: 'website_intake_form',
+            leadSource: cleanReferralCode ? 'client_referral' : 'website_intake_form',
             priority: intentAssessment.crmPriority,
             tags: crmTags,
             stage: autoDemo?.provisioned ? 'demo' : 'intake',
@@ -320,9 +334,12 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
                 [
                   cleanSummary ||
                     `Thương hiệu ${cleanBrand}${cleanIndustry ? ` · Ngành ${cleanIndustry}` : ''}${cleanScope ? ` · Dự kiến ${cleanScope}` : ''}.`,
+                  cleanReferralCode ? `Mã đối tác giới thiệu: ${cleanReferralCode} (+10đ tin cậy)` : '',
                   `Phân loại hành vi: ${intentAssessment.summaryReasonVi}`,
                   autoDemo?.provisioned ? `Auto-Demo Cloudflare: ${autoDemo.demoUrl}` : 'Không cấp phát Auto-Demo (P4 Noise)',
-                ].join('\n'),
+                ]
+                  .filter(Boolean)
+                  .join('\n'),
               actorName: cleanClient || 'Khách hàng',
             });
           }

@@ -13,6 +13,8 @@
 import type { SeedDemoPackSlug } from '../data/demoPacks/index.ts';
 
 export const XRAY_AUDIT_ID_REGEX = /^xray-[a-z0-9]{8,16}$/;
+export const XRAY_COMPARE_ID_REGEX = /^xcmp-[a-z0-9]{8,16}$/;
+export const XRAY_ANY_ID_REGEX = /^(?:xray|xcmp)-[a-z0-9]{8,16}$/;
 export const XRAY_KV_TTL_SECONDS = 14 * 24 * 60 * 60; // 14 days (1,209,600s)
 const XRAY_FETCH_TIMEOUT_MS = 8000;
 const XRAY_MAX_BODY_BYTES = 260 * 1024; // 260 KB
@@ -75,6 +77,30 @@ export interface WebsiteXrayReport {
   pillars: XrayPillarResult[];
   topIssuesVi: string[];
   topIssuesEn: string[];
+}
+
+export interface XrayComparisonDeltas {
+  /** Positive means primary site is slower (higher TTFB) than competitor. */
+  ttfbDeltaMs: number;
+  /** Positive means primary site scores higher; negative means primary trails competitor. */
+  overallDelta: number;
+  speedDelta: number;
+  mobileDelta: number;
+  imageDelta: number;
+  seoDelta: number;
+  securityDelta: number;
+}
+
+export interface WebsiteXrayComparisonReport {
+  id: string;
+  comparedAt: string;
+  primaryReport: WebsiteXrayReport;
+  competitorReport: WebsiteXrayReport;
+  deltas: XrayComparisonDeltas;
+  competitorAdvantagesVi: string[];
+  competitorAdvantagesEn: string[];
+  winningPlanVi: string[];
+  winningPlanEn: string[];
 }
 
 export interface WebsiteXrayRawSnapshot {
@@ -216,8 +242,23 @@ export function generateXrayAuditId(): string {
   return `xray-${suffix}`;
 }
 
+export function generateXrayCompareId(): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  let suffix = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    suffix += alphabet[bytes[i] % alphabet.length];
+  }
+  return `xcmp-${suffix}`;
+}
+
 export function buildXrayReportKvKey(auditId: string): string {
   return `xray:report:${auditId}:v1`;
+}
+
+export function buildXrayCompareKvKey(compareId: string): string {
+  return `xray:compare:${compareId}:v1`;
 }
 
 // =========================================================================
@@ -1115,4 +1156,150 @@ export async function analyzeWebsiteXray(rawUrl: string): Promise<{
 
   const report = scoreWebsiteXraySnapshot(fetched.snapshot);
   return { ok: true, report };
+}
+
+// =========================================================================
+// 4. X-RAY 2.0 — PURE DETERMINISTIC COMPETITOR COMPARISON ENGINE
+// =========================================================================
+
+function getPillarScore(report: WebsiteXrayReport, id: XrayPillarId): number {
+  const found = report.pillars.find((p) => p.id === id);
+  return found ? found.score : 0;
+}
+
+/**
+ * Pure deterministic head-to-head comparison between primary site and a competitor site.
+ * Runs in < 1ms with zero network or LLM calls.
+ */
+export function compareWebsitesXray(
+  primaryReport: WebsiteXrayReport,
+  competitorReport: WebsiteXrayReport,
+  compareId = generateXrayCompareId()
+): WebsiteXrayComparisonReport {
+  const speedDelta = getPillarScore(primaryReport, 'speed') - getPillarScore(competitorReport, 'speed');
+  const mobileDelta = getPillarScore(primaryReport, 'mobile') - getPillarScore(competitorReport, 'mobile');
+  const imageDelta = getPillarScore(primaryReport, 'images') - getPillarScore(competitorReport, 'images');
+  const seoDelta = getPillarScore(primaryReport, 'seo') - getPillarScore(competitorReport, 'seo');
+  const securityDelta =
+    getPillarScore(primaryReport, 'security') - getPillarScore(competitorReport, 'security');
+
+  const deltas: XrayComparisonDeltas = {
+    ttfbDeltaMs: Math.round(primaryReport.metrics.ttfbMs - competitorReport.metrics.ttfbMs),
+    overallDelta: Math.round(primaryReport.overallScore - competitorReport.overallScore),
+    speedDelta,
+    mobileDelta,
+    imageDelta,
+    seoDelta,
+    securityDelta,
+  };
+
+  const competitorAdvantagesVi: string[] = [];
+  const competitorAdvantagesEn: string[] = [];
+
+  if (deltas.ttfbDeltaMs >= 80) {
+    competitorAdvantagesVi.push(
+      `Đối thủ phản hồi máy chủ nhanh hơn ${deltas.ttfbDeltaMs} ms (${competitorReport.metrics.ttfbMs} ms so với ${primaryReport.metrics.ttfbMs} ms).`
+    );
+    competitorAdvantagesEn.push(
+      `Competitor responds ${deltas.ttfbDeltaMs} ms faster (${competitorReport.metrics.ttfbMs} ms vs ${primaryReport.metrics.ttfbMs} ms).`
+    );
+  }
+
+  if (competitorReport.metrics.hasJsonLd && !primaryReport.metrics.hasJsonLd) {
+    competitorAdvantagesVi.push(
+      'Đối thủ đã có dữ liệu có cấu trúc Schema JSON-LD giúp Google & AI Search hiểu và đề xuất dịch vụ.'
+    );
+    competitorAdvantagesEn.push(
+      'Competitor already ships Schema JSON-LD structured data for Google Rich Results and AI Search.'
+    );
+  }
+
+  if (competitorReport.metrics.hasOpenGraph && !primaryReport.metrics.hasOpenGraph) {
+    competitorAdvantagesVi.push(
+      'Đối thủ có đủ ảnh/tiêu đề OpenGraph chuẩn khi gửi link qua Zalo và Facebook.'
+    );
+    competitorAdvantagesEn.push(
+      'Competitor has complete OpenGraph previews (og:title & og:image) when shared on social channels.'
+    );
+  }
+
+  if (seoDelta < 0) {
+    competitorAdvantagesVi.push(
+      `Đối thủ dẫn trước ${Math.abs(seoDelta)} điểm ở trụ cột SEO & AI Search (${getPillarScore(competitorReport, 'seo')}/20 so với ${getPillarScore(primaryReport, 'seo')}/20).`
+    );
+    competitorAdvantagesEn.push(
+      `Competitor leads by ${Math.abs(seoDelta)} pts in SEO & AI Search (${getPillarScore(competitorReport, 'seo')}/20 vs ${getPillarScore(primaryReport, 'seo')}/20).`
+    );
+  }
+
+  if (imageDelta < 0) {
+    competitorAdvantagesVi.push(
+      `Hình ảnh của đối thủ tối ưu tốt hơn ${Math.abs(imageDelta)} điểm (tỷ lệ ảnh chưa tối ưu ${competitorReport.metrics.unoptimizedImagePct}% so với ${primaryReport.metrics.unoptimizedImagePct}%).`
+    );
+    competitorAdvantagesEn.push(
+      `Competitor leads by ${Math.abs(imageDelta)} pts in image optimization (${competitorReport.metrics.unoptimizedImagePct}% unoptimized vs ${primaryReport.metrics.unoptimizedImagePct}%).`
+    );
+  }
+
+  if (mobileDelta < 0) {
+    competitorAdvantagesVi.push(
+      `Trải nghiệm di động của đối thủ cao hơn ${Math.abs(mobileDelta)} điểm — ít rào cản thao tác trên điện thoại.`
+    );
+    competitorAdvantagesEn.push(
+      `Competitor scores ${Math.abs(mobileDelta)} pts higher on mobile friendliness.`
+    );
+  }
+
+  if (securityDelta < 0) {
+    competitorAdvantagesVi.push(
+      `Đối thủ bật nhiều lớp bảo mật trình duyệt hơn (+${Math.abs(securityDelta)} điểm HSTS/CSP/HTTPS).`
+    );
+    competitorAdvantagesEn.push(
+      `Competitor enforces stronger browser security headers (+${Math.abs(securityDelta)} pts).`
+    );
+  }
+
+  // Fallback when primary is ahead or tied across metrics — still highlight top concrete gaps to widen the lead
+  if (competitorAdvantagesVi.length === 0) {
+    if (primaryReport.topIssuesVi.length > 0) {
+      for (let i = 0; i < Math.min(3, primaryReport.topIssuesVi.length); i += 1) {
+        competitorAdvantagesVi.push(`Điểm cần gia cố ngay: ${primaryReport.topIssuesVi[i]}`);
+        competitorAdvantagesEn.push(
+          `Priority gap to fix: ${primaryReport.topIssuesEn[i] || primaryReport.topIssuesVi[i]}`
+        );
+      }
+    } else {
+      competitorAdvantagesVi.push(
+        `Website của bạn đang dẫn trước ${Math.max(0, deltas.overallDelta)} điểm — tối ưu thêm Cloudflare Edge sẽ tạo khoảng cách áp đảo với đối thủ.`
+      );
+      competitorAdvantagesEn.push(
+        `Your site currently leads by ${Math.max(0, deltas.overallDelta)} pts — upgrading to Cloudflare Edge will lock in a decisive advantage.`
+      );
+    }
+  }
+
+  const targetSpeedMs = Math.min(150, Math.max(80, Math.round(competitorReport.metrics.ttfbMs * 0.45)));
+  const winningPlanVi: string[] = [
+    `Đưa toàn bộ trang lên Cloudflare Edge SSR + nén Brotli giúp TTFB đạt < ${targetSpeedMs} ms (vượt cả ${competitorReport.domain} hiện ${competitorReport.metrics.ttfbMs} ms).`,
+    `Tự động tích hợp Schema JSON-LD, OpenGraph Zalo/Facebook và /llms.txt chuẩn AI Search để chiếm ưu thế tìm kiếm trước ${competitorReport.domain}.`,
+    'Chuẩn hóa 100% ảnh WebP + lazy-load chống nhảy khung (CLS), bật trọn bộ HTTPS/HSTS/CSP và giữ nguyên thứ hạng Google cũ qua chuyển hướng 301.',
+  ];
+
+  const winningPlanEn: string[] = [
+    `Deploy on Cloudflare Edge SSR + Brotli compression to push TTFB under ${targetSpeedMs} ms (outpacing ${competitorReport.domain} at ${competitorReport.metrics.ttfbMs} ms).`,
+    `Ship built-in Schema JSON-LD, rich OpenGraph social previews, and /llms.txt so Search & AI assistants cite your brand ahead of ${competitorReport.domain}.`,
+    'Deliver 100% WebP/lazy-loaded images with zero layout shift (CLS), full HSTS/CSP security headers, and 301 redirect preservation for existing rankings.',
+  ];
+
+  return {
+    id: compareId,
+    comparedAt: new Date().toISOString(),
+    primaryReport,
+    competitorReport,
+    deltas,
+    competitorAdvantagesVi: competitorAdvantagesVi.slice(0, 4),
+    competitorAdvantagesEn: competitorAdvantagesEn.slice(0, 4),
+    winningPlanVi,
+    winningPlanEn,
+  };
 }

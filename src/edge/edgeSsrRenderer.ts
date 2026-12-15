@@ -31,6 +31,17 @@ export interface HomeSsrPostSummary {
   updatedAt?: string;
 }
 
+export interface HomeSsrCaseStudySummary {
+  brandName: string;
+  industry?: string;
+  demoUrl?: string;
+  demoScore?: number;
+  oldScore?: number;
+  speedGainPct?: number;
+  clientRating: number;
+  clientTestimonial?: string;
+}
+
 export interface ArticleSsrInput {
   slug: string;
   title: string;
@@ -246,7 +257,8 @@ export function renderHomeSsrHtml(
   origin: string,
   lang: 'vi' | 'en',
   demoPacks: DemoIndustryPackSummary[],
-  latestPosts: HomeSsrPostSummary[]
+  latestPosts: HomeSsrPostSummary[],
+  caseStudies: HomeSsrCaseStudySummary[] = []
 ): string {
   const isEn = lang === 'en';
   const cleanOrigin = (sanitizeSafeUrl(origin) || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '');
@@ -318,12 +330,46 @@ export function renderHomeSsrHtml(
       ].join('\n')
     : '';
 
+  const caseStudyItemsHtml = caseStudies
+    .filter((cs) => cs && cs.brandName && cs.clientRating >= 4)
+    .slice(0, 5)
+    .map((cs) => {
+      const safeDemoUrl = sanitizeSafeUrl(cs.demoUrl);
+      const titleHtml = safeDemoUrl
+        ? `<a href="${escapeHtml(safeDemoUrl)}"><strong>${escapeHtml(cs.brandName)}</strong></a>`
+        : `<strong>${escapeHtml(cs.brandName)}</strong>`;
+      const metaParts: string[] = [];
+      if (cs.industry) metaParts.push(cs.industry);
+      metaParts.push(`${cs.clientRating}/5★`);
+      if (typeof cs.demoScore === 'number' && cs.demoScore > 0) {
+        metaParts.push(
+          typeof cs.oldScore === 'number' && cs.oldScore > 0
+            ? `${cs.oldScore} → ${cs.demoScore}/100`
+            : `${cs.demoScore}/100`
+        );
+      }
+      const quote = cs.clientTestimonial
+        ? ` — “${escapeHtml(cs.clientTestimonial.slice(0, 160))}”`
+        : '';
+      return `<li>${titleHtml} (${escapeHtml(metaParts.join(' · '))})${quote}</li>`;
+    })
+    .join('\n');
+
+  const caseStudiesSection = caseStudyItemsHtml
+    ? [
+        `<section aria-label="${escapeHtml(isEn ? 'Verified Client Case Studies' : 'Dự án khách hàng đã nghiệm thu')}">`,
+        `<h2>${escapeHtml(isEn ? 'Verified Client Case Studies' : 'Dự án khách hàng đã nghiệm thu')}</h2>`,
+        `<ul>\n${caseStudyItemsHtml}\n</ul>`,
+        '</section>',
+      ].join('\n')
+    : '';
+
   const footerSection = `<footer><p>${escapeHtml(`DemoWeb0đ (${cleanOrigin.replace(/^https?:\/\//, '')})`)} · <a href="/sitemap.xml">Sitemap</a> · <a href="/llms.txt">LLMs.txt</a></p></footer>`;
 
   return clampSectionsWithinBudget(
     '<main data-edge-ssr="home">',
     '</main>',
-    [headerSection, demoNavSection, postsSection, footerSection],
+    [headerSection, demoNavSection, caseStudiesSection, postsSection, footerSection],
     SSR_MAX_BYTES
   );
 }

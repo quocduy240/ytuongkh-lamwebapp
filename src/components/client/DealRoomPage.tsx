@@ -36,6 +36,7 @@ import { APP_DOMAIN } from '../../types/ideaForm';
 import {
   buildZaloContactUrl,
   buildZaloPrefillMessage,
+  buildZaloReferralShareMessage,
 } from '../../utils/zaloDeepLink';
 import { BeforeAfterSlider } from '../BeforeAfterSlider';
 
@@ -179,6 +180,15 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
     const origin = window.location.origin || `https://${APP_DOMAIN}`;
     return `${origin}/?ref=${encodeURIComponent(room.referralCode || room.requestCode)}`;
   }, [room]);
+
+  const referralZaloMessage = useMemo(() => {
+    if (!room) return '';
+    return buildZaloReferralShareMessage({
+      referralCode: room.referralCode || room.requestCode,
+      brandName: room.brandName,
+      shareUrl: referralShareUrl,
+    });
+  }, [room, referralShareUrl]);
 
   const currentDealUrl = useMemo(() => {
     try {
@@ -974,6 +984,79 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                 </button>
               </div>
             </form>
+
+            {/* Thẻ Đối tác Giới thiệu (Referral Partner Card) */}
+            {room.referralCode &&
+              (room.status === 'approved' ||
+                room.status === 'deposit_reported' ||
+                room.status === 'completed' ||
+                (room.clientRating ?? 0) >= 4) && (
+                <div
+                  data-testid="deal-referral-partner-card"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                      <h3 className="font-display text-sm font-bold text-[#0B192C]">
+                        Giới thiệu bạn bè làm Web — Nhận ngay ưu đãi bảo trì / hoa hồng
+                      </h3>
+                    </div>
+                    <span className="rounded-md border border-emerald-300 bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800">
+                      {room.referralCode}
+                    </span>
+                  </div>
+
+                  <p className="text-xs leading-relaxed text-slate-700">
+                    Mỗi đối tác / chủ doanh nghiệp đăng ký qua liên kết riêng dưới đây sẽ được ưu
+                    tiên dựng Demo 0đ, tự động ghi nhận mã{' '}
+                    <strong className="font-mono text-[#0B192C]">{room.referralCode}</strong> và
+                    tặng ngay tháng bảo trì hoặc hoa hồng khi hoàn tất đặt cọc.
+                  </p>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div className="flex-1 truncate rounded-lg border border-emerald-200 bg-white px-3 py-2 font-mono text-xs text-[#0B192C]">
+                      {referralShareUrl}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="deal-copy-ref-btn"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(referralShareUrl).catch(() => {});
+                          setCopiedRefLink(true);
+                          window.setTimeout(() => setCopiedRefLink(false), 2000);
+                          showToast('Đã sao chép link giới thiệu đối tác!');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#0B192C] bg-white px-3.5 py-2 text-xs font-bold text-[#0B192C] hover:bg-slate-50 transition-colors"
+                      >
+                        {copiedRefLink ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>{copiedRefLink ? 'Đã chép link' : 'Copy link giới thiệu'}</span>
+                      </button>
+
+                      <a
+                        href={zaloContactUrl || 'https://zalo.me'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="deal-zalo-ref-share-btn"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(referralZaloMessage).catch(() => {});
+                          showToast('Đã chép lời mời kèm link giới thiệu — dán gửi bạn bè trên Zalo!');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0068FF] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0055d4] transition-colors"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Gửi qua Zalo cho đối tác</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              )}
           </section>
         )}
       </main>

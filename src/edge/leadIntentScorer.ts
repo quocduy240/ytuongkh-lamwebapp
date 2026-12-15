@@ -34,6 +34,7 @@ export interface LeadIntentInput {
   clientVisionSummary?: string;
   existingDomain?: string;
   timeline?: string;
+  referralCode?: string;
   elapsedSeconds?: number;
   behaviorTelemetry?: Partial<FormBehaviorTelemetry> | null;
 }
@@ -191,6 +192,11 @@ export function evaluateLeadIntent(input: LeadIntentInput): LeadIntentAssessment
   const existingDomain = String(input.existingDomain || '').trim();
   const packageScope = String(input.packageScope || '').trim();
   const timeline = String(input.timeline || '').trim();
+  const referralCode = String(input.referralCode || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 40);
   const contractValueVnd = clampInt(input.contractValueVnd, 0, 5_000_000_000, 0);
 
   const rawTelemetry = input.behaviorTelemetry || null;
@@ -349,6 +355,13 @@ export function evaluateLeadIntent(input: LeadIntentInput): LeadIntentAssessment
   if (hasBudgetOrTimeline) {
     score += 5;
     flags.push('clear_budget_or_timeline');
+  }
+
+  // Client referral trust bonus (+10 pts): referred clients convert significantly higher than cold traffic
+  if (/^[A-Z0-9_-]{4,40}$/.test(referralCode)) {
+    score += 10;
+    flags.push('client_referral');
+    reasons.push('khách được đối tác giới thiệu');
   }
 
   // Clamp final score to [0, 100]

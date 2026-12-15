@@ -15,10 +15,13 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Swords,
+  Trophy,
   XCircle,
 } from 'lucide-react';
 import type { Language } from '../types/ideaForm';
 import type {
+  WebsiteXrayComparisonReport,
   WebsiteXrayReport,
   XrayGrade,
   XrayPillarId,
@@ -124,9 +127,16 @@ export default function AuditReportPage({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // X-Ray 2.0 Competitor Side-by-Side state
+  const [comparison, setComparison] = useState<WebsiteXrayComparisonReport | null>(null);
+  const [competitorUrl, setCompetitorUrl] = useState('');
+  const [comparing, setComparing] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
+
   useEffect(() => {
     if (initialReport && initialReport.id === auditId) {
       setReport(initialReport);
+      setComparison(null);
       setLoading(false);
       setError(null);
       return;
@@ -142,11 +152,13 @@ export default function AuditReportPage({
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
+          kind?: 'single' | 'comparison';
           report?: WebsiteXrayReport;
+          comparison?: WebsiteXrayComparisonReport;
           error?: string;
         } | null;
         if (cancelled) return;
-        if (!res.ok || !data?.ok || !data.report) {
+        if (!res.ok || !data?.ok || (!data.report && !data.comparison)) {
           setError(
             data?.error ||
               (isEn
@@ -154,9 +166,17 @@ export default function AuditReportPage({
                 : 'Không tìm thấy báo cáo X-Quang hoặc báo cáo đã hết hạn lưu trữ (14 ngày).')
           );
           setReport(null);
+          setComparison(null);
           return;
         }
-        setReport(data.report);
+        if (data.comparison) {
+          setComparison(data.comparison);
+          setReport(data.comparison.primaryReport);
+          setCompetitorUrl(data.comparison.competitorReport.domain);
+        } else if (data.report) {
+          setReport(data.report);
+          setComparison(null);
+        }
       })
       .catch(() => {
         if (cancelled) return;
@@ -177,14 +197,85 @@ export default function AuditReportPage({
 
   useEffect(() => {
     if (!report) return;
+    if (comparison) {
+      document.title = isEn
+        ? `X-Ray Comparison: ${comparison.primaryReport.domain} vs ${comparison.competitorReport.domain} | DemoWeb0đ`
+        : `So găng X-Quang: ${comparison.primaryReport.domain} vs ${comparison.competitorReport.domain} | DemoWeb0đ`;
+      return;
+    }
     document.title = isEn
       ? `Website X-Ray — ${report.domain} (${report.overallScore}/100) | DemoWeb0đ`
       : `Báo cáo X-Quang Website — ${report.domain} (${report.overallScore}/100) | DemoWeb0đ`;
-  }, [report, isEn]);
+  }, [report, comparison, isEn]);
+
+  const handleCompareSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!report) return;
+    const trimmed = competitorUrl.trim();
+    if (!trimmed) {
+      setCompareError(
+        isEn
+          ? 'Please enter a competitor website URL (e.g. competitor.vn).'
+          : 'Vui lòng nhập địa chỉ website đối thủ (VD: doithu.vn).'
+      );
+      return;
+    }
+
+    setComparing(true);
+    setCompareError(null);
+    try {
+      const res = await fetch('/api/xray/compare', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          primaryAuditId: report.id,
+          primaryUrl: report.finalUrl || report.requestedUrl,
+          competitorUrl: trimmed,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        id?: string;
+        comparison?: WebsiteXrayComparisonReport;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok || !data.comparison) {
+        setCompareError(
+          data?.error ||
+            (isEn
+              ? 'Could not scan competitor website. Please check the URL and try again.'
+              : 'Không thể quét website đối thủ. Vui lòng kiểm tra lại đường dẫn.')
+        );
+        return;
+      }
+
+      setComparison(data.comparison);
+      if (typeof window !== 'undefined' && data.id) {
+        try {
+          window.history.replaceState(null, '', `/audit/${encodeURIComponent(data.id)}`);
+        } catch {
+          // Non-fatal
+        }
+      }
+    } catch {
+      setCompareError(
+        isEn
+          ? 'Network error while comparing websites. Please try again.'
+          : 'Lỗi kết nối khi so găng website. Vui lòng thử lại.'
+      );
+    } finally {
+      setComparing(false);
+    }
+  };
 
   const handleCopyShareLink = async () => {
+    const activeId = comparison?.id || auditId;
     const shareUrl =
-      typeof window !== 'undefined' ? window.location.href : `/audit/${auditId}`;
+      typeof window !== 'undefined' ? window.location.href : `/audit/${activeId}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
@@ -397,6 +488,312 @@ export default function AuditReportPage({
               </button>
             </div>
           </div>
+        </section>
+
+        {/* X-Ray 2.0: Competitor Head-to-Head Bar & Side-by-Side Comparison */}
+        <section
+          aria-label={
+            isEn ? 'Compare Against an Industry Competitor' : 'So găng với 1 Website Đối thủ cùng ngành'
+          }
+          className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B192C] text-white">
+                <Swords className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="font-display text-base font-bold text-[#0B192C]">
+                  {isEn
+                    ? 'Compare Head-to-Head With 1 Industry Competitor'
+                    : 'So găng với 1 Website Đối thủ cùng ngành'}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  {isEn
+                    ? 'Enter a competitor URL to see exact 5-pillar deltas, where they outpace you, and a shareable comparison link.'
+                    : 'Nhập đường dẫn đối thủ để đo chênh lệch trực diện 5 trụ cột, phát hiện điểm họ đang hơn và nhận link báo cáo so sánh.'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => void handleCompareSubmit(e)}
+            className="mt-4 flex flex-col gap-2.5 sm:flex-row"
+          >
+            <div className="relative flex-1">
+              <Globe
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                data-testid="audit-competitor-url-input"
+                value={competitorUrl}
+                onChange={(e) => {
+                  setCompetitorUrl(e.target.value);
+                  if (compareError) setCompareError(null);
+                }}
+                placeholder={
+                  isEn
+                    ? 'Enter competitor URL (e.g. top-competitor.vn)'
+                    : 'Nhập URL website đối thủ (VD: doithu-cungnganh.vn)'
+                }
+                disabled={comparing}
+                className="w-full rounded-xl border border-slate-300 bg-[#FAFBFD] py-2.5 pl-9 pr-3.5 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              data-testid="audit-compare-submit-btn"
+              disabled={comparing}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B192C] px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60 transition-colors"
+            >
+              {comparing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>{isEn ? 'Scanning Competitor...' : 'Đang đo đối thủ...'}</span>
+                </>
+              ) : (
+                <>
+                  <Swords className="h-4 w-4" aria-hidden="true" />
+                  <span>{isEn ? 'Measure & Compare Now' : 'Đo & So sánh ngay'}</span>
+                </>
+              )}
+            </button>
+          </form>
+
+          {compareError && (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+            >
+              {compareError}
+            </p>
+          )}
+
+          {comparison && (
+            <div data-testid="audit-comparison-board" className="mt-6 space-y-5 border-t border-slate-200 pt-5">
+              {/* 2-Column Scoreboard Header */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      {isEn ? 'Your Website' : 'Website của bạn'}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-500">
+                      TTFB {comparison.primaryReport.metrics.ttfbMs}ms
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate font-display text-base font-bold text-[#0B192C]">
+                    {comparison.primaryReport.domain}
+                  </p>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="font-display text-3xl font-black text-[#0B192C]">
+                      {comparison.primaryReport.overallScore}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-500">/ 100</span>
+                    <span
+                      className={`ml-auto rounded-md px-2 py-0.5 text-xs font-bold ${
+                        comparison.deltas.overallDelta < 0
+                          ? 'bg-rose-50 text-rose-700'
+                          : comparison.deltas.overallDelta > 0
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {comparison.deltas.overallDelta > 0
+                        ? `+${comparison.deltas.overallDelta}`
+                        : comparison.deltas.overallDelta}{' '}
+                      {isEn ? 'pts' : 'điểm'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-[#FAFBFD] p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#C8102E]">
+                      {isEn ? 'Competitor' : 'Website Đối thủ'}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-500">
+                      TTFB {comparison.competitorReport.metrics.ttfbMs}ms
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate font-display text-base font-bold text-[#0B192C]">
+                    {comparison.competitorReport.domain}
+                  </p>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="font-display text-3xl font-black text-[#0B192C]">
+                      {comparison.competitorReport.overallScore}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-500">/ 100</span>
+                    {comparison.deltas.ttfbDeltaMs > 0 && (
+                      <span className="ml-auto rounded-md bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700">
+                        {isEn
+                          ? `${comparison.deltas.ttfbDeltaMs}ms faster`
+                          : `Nhanh hơn ${comparison.deltas.ttfbDeltaMs}ms`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* 5-Pillar 2-Column Progress Table */}
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <div className="grid grid-cols-12 bg-slate-50 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <div className="col-span-4">{isEn ? 'Pillar' : 'Trụ cột'}</div>
+                  <div className="col-span-3 text-center">{isEn ? 'Yours' : 'Web của bạn'}</div>
+                  <div className="col-span-3 text-center">{isEn ? 'Competitor' : 'Đối thủ'}</div>
+                  <div className="col-span-2 text-right">{isEn ? 'Delta' : 'Chênh lệch'}</div>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {comparison.primaryReport.pillars.map((primaryPillar) => {
+                    const compPillar = comparison.competitorReport.pillars.find(
+                      (p) => p.id === primaryPillar.id
+                    );
+                    const compScore = compPillar ? compPillar.score : 0;
+                    const delta = primaryPillar.score - compScore;
+                    const primaryPct = Math.round((primaryPillar.score / primaryPillar.maxScore) * 100);
+                    const compPct = Math.round((compScore / primaryPillar.maxScore) * 100);
+                    const losing = delta < 0;
+
+                    return (
+                      <div
+                        key={primaryPillar.id}
+                        className={`grid grid-cols-12 items-center gap-2 px-4 py-3 text-xs ${
+                          losing ? 'bg-rose-50/40' : 'bg-white'
+                        }`}
+                      >
+                        <div className="col-span-4 font-bold text-[#0B192C]">
+                          {isEn ? primaryPillar.titleEn : primaryPillar.titleVi}
+                        </div>
+                        <div className="col-span-3">
+                          <div className="flex items-center justify-between text-[11px] font-semibold">
+                            <span className={losing ? 'text-rose-700' : 'text-[#0B192C]'}>
+                              {primaryPillar.score}/20
+                            </span>
+                          </div>
+                          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className={`h-full rounded-full ${
+                                losing ? 'bg-rose-500' : 'bg-emerald-500'
+                              }`}
+                              style={{ width: `${primaryPct}%` }}
+                            />
+                          </div>
+                        </div>
+                        <div className="col-span-3">
+                          <div className="flex items-center justify-between text-[11px] font-semibold">
+                            <span className="text-slate-700">{compScore}/20</span>
+                          </div>
+                          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-[#0B192C]"
+                              style={{ width: `${compPct}%` }}
+                            />
+                          </div>
+                        </div>
+                        <div className="col-span-2 text-right font-bold">
+                          <span
+                            className={
+                              delta < 0
+                                ? 'text-rose-600'
+                                : delta > 0
+                                  ? 'text-emerald-700'
+                                  : 'text-slate-500'
+                            }
+                          >
+                            {delta > 0 ? `+${delta}` : delta}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Insights & Winning Edge Roadmap */}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-4">
+                  <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-rose-800">
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {isEn
+                        ? 'Where Your Competitor Leads'
+                        : 'Điểm đối thủ đang làm tốt hơn / cần cải thiện'}
+                    </span>
+                  </h3>
+                  <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-slate-800">
+                    {(isEn
+                      ? comparison.competitorAdvantagesEn
+                      : comparison.competitorAdvantagesVi
+                    ).map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-600" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+                  <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-emerald-900">
+                    <Trophy className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                    <span>
+                      {isEn
+                        ? 'Winning Plan on Cloudflare Edge'
+                        : 'Lộ trình vượt mặt đối thủ trên Cloudflare Edge'}
+                    </span>
+                  </h3>
+                  <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-slate-800">
+                    {(isEn ? comparison.winningPlanEn : comparison.winningPlanVi).map((step, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <CheckCircle2
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
+                          aria-hidden="true"
+                        />
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              {/* Comparison Conversion CTAs */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  data-testid="audit-compare-cta-sandbox"
+                  onClick={() => {
+                    trackXrayToSandboxClick(report.suggestedPack, lang);
+                    onOpenUpgradeSandbox(report);
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] transition-colors"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isEn
+                      ? 'Build a Faster Demo Than Competitor in 15s'
+                      : 'Dựng bản Demo vượt đối thủ trong 15s'}
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="audit-compare-cta-custom"
+                  onClick={() => onRequestCustomUpgrade(report)}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#0B192C] bg-white px-5 py-3 text-sm font-bold text-[#0B192C] hover:bg-slate-50 transition-colors"
+                >
+                  <span>
+                    {isEn
+                      ? 'Request Free $0 Upgrade Blueprint (24h)'
+                      : 'Nhận bản thiết kế nâng cấp 0đ'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* 5 Pillars Grid */}

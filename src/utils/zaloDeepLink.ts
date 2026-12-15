@@ -86,3 +86,21 @@ export function buildZaloPrefillMessage(payload: ZaloPrefillMessagePayload): str
   ];
   return lines.join('\n');
 }
+
+export function buildZaloReferralShareMessage(params: {
+  referralCode: string;
+  brandName?: string;
+  shareUrl: string;
+}): string {
+  const code = cleanSingleLine(params.referralCode, 40);
+  const brand = cleanSingleLine(params.brandName, 80);
+  const shareUrl = cleanSingleLine(params.shareUrl, 240);
+  return [
+    `Mình vừa làm xong website${brand ? ` cho ${brand}` : ''} tại DemoWeb0đ — họ dựng bản Demo chạy thật 0đ trước khi cọc, tốc độ rất nhanh.`,
+    `Bạn bấm link giới thiệu riêng này để được ưu tiên xử lý & nhận ưu đãi nhé: ${shareUrl}`,
+    code ? `Mã đối tác giới thiệu: ${code}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+

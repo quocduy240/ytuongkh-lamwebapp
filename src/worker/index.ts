@@ -195,7 +195,7 @@ export default {
         const canonicalOrigin = seoConfig.canonicalOrigin || env.APP_URL || url.origin;
 
         // Shareable Website X-Ray report (/audit/:id): strict noindex + dynamic OpenGraph preview for Zalo/FB
-        const auditMatch = url.pathname.match(/^\/audit\/(xray-[a-z0-9]{8,16})\/?$/i);
+        const auditMatch = url.pathname.match(/^\/audit\/((?:xray|xcmp)-[a-z0-9]{8,16})\/?$/i);
         if (auditMatch) {
           const auditMeta = await resolveAuditFirstByteMeta(
             auditMatch[1],

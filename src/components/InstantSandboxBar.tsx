@@ -1,5 +1,12 @@
-import { useState, type FormEvent } from 'react';
-import { Activity, ArrowRight, Loader2, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  Activity,
+  ArrowRight,
+  Loader2,
+  Mic,
+  MicOff,
+  Sparkles,
+} from 'lucide-react';
 import type { Language } from '../types/ideaForm';
 import type { SeedDemoPackSlug } from '../data/demoPacks';
 import {
@@ -10,6 +17,37 @@ import {
   trackInstantSandboxCreated,
   trackXrayAuditCompleted,
 } from '../services/analyticsService';
+import type { ParsedNaturalBrief } from '../utils/naturalBriefParser';
+
+interface BrowserSpeechRecognitionEvent {
+  results: ArrayLike<{
+    isFinal?: boolean;
+    0?: { transcript?: string };
+  }>;
+}
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onstart: (() => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => BrowserSpeechRecognition;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return win.SpeechRecognition || win.webkitSpeechRecognition || null;
+}
 
 interface IndustryOption {
   slug: SeedDemoPackSlug;
@@ -52,7 +90,7 @@ export function InstantSandboxBar({
   onOpenAuditReport,
 }: InstantSandboxBarProps) {
   const isEn = lang === 'en';
-  const [activeTab, setActiveTab] = useState<'sandbox' | 'xray'>('sandbox');
+  const [activeTab, setActiveTab] = useState<'sandbox' | 'natural' | 'xray'>('sandbox');
 
   // Tab 1: Instant Live Sandbox (15s)
   const [brandName, setBrandName] = useState('');
@@ -60,10 +98,50 @@ export function InstantSandboxBar({
   const [phone, setPhone] = useState('');
   const [accentHex, setAccentHex] = useState<string>('#0B192C');
 
-  // Tab 2: Website X-Ray (/audit/:id)
+  // Tab 2: 1-Sentence Natural Brief & Voice (vi-VN Web Speech API)
+  const [naturalSentence, setNaturalSentence] = useState('');
+  const [naturalError, setNaturalError] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceSupported] = useState<boolean>(() => Boolean(getSpeechRecognitionCtor()));
+  const [parsedBrief, setParsedBrief] = useState<ParsedNaturalBrief | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const parserFnRef = useRef<((input: string) => ParsedNaturalBrief) | null>(null);
+
+  // Tab 3: Website X-Ray (/audit/:id)
   const [siteUrl, setSiteUrl] = useState('');
   const [xrayLoading, setXrayLoading] = useState(false);
   const [xrayError, setXrayError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'natural') return;
+    let cancelled = false;
+    const ensureParserAndParse = async () => {
+      if (!parserFnRef.current) {
+        const mod = await import('../utils/naturalBriefParser');
+        parserFnRef.current = mod.parseNaturalBrief;
+      }
+      if (cancelled) return;
+      if (naturalSentence.trim().length >= 4 && parserFnRef.current) {
+        setParsedBrief(parserFnRef.current(naturalSentence));
+      } else {
+        setParsedBrief(null);
+      }
+    };
+    void ensureParserAndParse();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, naturalSentence]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore cleanup error
+      }
+    };
+  }, []);
 
   const handleCreateSandbox = (e: FormEvent) => {
     e.preventDefault();
@@ -74,6 +152,89 @@ export function InstantSandboxBar({
     });
     const url = buildInstantSandboxUrl(industrySlug, clean);
     trackInstantSandboxCreated(industrySlug, Boolean(clean.phone), lang);
+    onLaunchSandbox(url);
+  };
+
+  const handleToggleVoice = () => {
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
+
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      setIsListening(false);
+      return;
+    }
+
+    setNaturalError(null);
+    try {
+      const recognition = new Ctor();
+      recognition.lang = isEn ? 'en-US' : 'vi-VN';
+      recognition.continuous = false;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+      recognition.onerror = () => {
+        setIsListening(false);
+        setNaturalError(
+          isEn
+            ? 'Could not capture microphone audio. Please allow mic permission or type your sentence.'
+            : 'Chưa thu được giọng nói. Vui lòng cấp quyền micro hoặc gõ trực tiếp 1 câu mô tả.'
+        );
+      };
+      recognition.onresult = (event) => {
+        const parts: string[] = [];
+        for (let i = 0; i < event.results.length; i += 1) {
+          const t = event.results[i]?.[0]?.transcript;
+          if (t) parts.push(t);
+        }
+        const combined = parts.join(' ').trim();
+        if (combined) {
+          setNaturalSentence(combined);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setIsListening(false);
+    }
+  };
+
+  const handleLaunchFromNaturalBrief = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = naturalSentence.trim();
+    if (trimmed.length < 4) {
+      setNaturalError(
+        isEn
+          ? 'Please type or speak 1 short sentence describing your business.'
+          : 'Vui lòng gõ hoặc nói 1 câu ngắn mô tả cửa hàng / doanh nghiệp của bạn.'
+      );
+      return;
+    }
+
+    setNaturalError(null);
+    if (!parserFnRef.current) {
+      const mod = await import('../utils/naturalBriefParser');
+      parserFnRef.current = mod.parseNaturalBrief;
+    }
+    const parsed = parserFnRef.current(trimmed);
+    const clean = sanitizeInstantPersonalization({
+      brandName: parsed.brandName || (isEn ? 'Your Brand' : 'Thương hiệu của bạn'),
+      phone: parsed.phone,
+      city: parsed.city,
+      accentHex,
+    });
+    const url = buildInstantSandboxUrl(parsed.industrySlug, clean);
+    trackInstantSandboxCreated(parsed.industrySlug, Boolean(clean.phone), lang);
     onLaunchSandbox(url);
   };
 
@@ -140,7 +301,7 @@ export function InstantSandboxBar({
       <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
         {/* Segmented Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 sm:px-5">
-          <div role="tablist" className="inline-flex rounded-xl bg-slate-200/70 p-1">
+          <div role="tablist" className="inline-flex flex-wrap rounded-xl bg-slate-200/70 p-1">
             <button
               type="button"
               role="tab"
@@ -155,6 +316,29 @@ export function InstantSandboxBar({
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isEn ? 'Try Live Demo in 15s' : 'Thử ngay Demo 15s'}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'natural'}
+              data-testid="instant-bar-tab-natural"
+              onClick={() => setActiveTab('natural')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                activeTab === 'natural'
+                  ? 'bg-[#0B192C] text-white shadow-sm'
+                  : 'text-slate-600 hover:text-[#0B192C]'
+              }`}
+            >
+              <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {isEn
+                  ? voiceSupported
+                    ? '1-Sentence / Voice'
+                    : '1-Sentence Brief'
+                  : voiceSupported
+                    ? 'Mô tả 1 câu (hoặc Nói)'
+                    : 'Mô tả nhanh 1 câu'}
+              </span>
             </button>
             <button
               type="button"
@@ -177,9 +361,13 @@ export function InstantSandboxBar({
               ? isEn
                 ? '100% free · Instant interactive website with your brand name'
                 : 'Miễn phí 0đ · Mở ngay website bấm thử được mang tên thương hiệu bạn'
-              : isEn
-                ? 'Live speed, mobile, image, SEO & security check (shareable link)'
-                : 'Đo tốc độ TTFB, mobile, ảnh, SEO & bảo mật thật — có link báo cáo chia sẻ'}
+              : activeTab === 'natural'
+                ? isEn
+                  ? 'Type or speak 1 sentence — auto-extracts brand, industry, city & phone'
+                  : 'Gõ hoặc nói 1 câu tự nhiên — tự tách tên, ngành, thành phố & SĐT trong < 2ms'
+                : isEn
+                  ? 'Live speed, mobile, image, SEO & security check (shareable link)'
+                  : 'Đo tốc độ TTFB, mobile, ảnh, SEO & bảo mật thật — có link báo cáo chia sẻ'}
           </p>
         </div>
 
@@ -286,8 +474,127 @@ export function InstantSandboxBar({
               </button>
             </div>
           </form>
+        ) : activeTab === 'natural' ? (
+          /* Tab 2: 1-Sentence Natural Brief & Voice (vi-VN) */
+          <form onSubmit={handleLaunchFromNaturalBrief} className="p-4 sm:p-5">
+            <label
+              htmlFor="natural-brief-input"
+              className="mb-1.5 block text-xs font-semibold text-slate-700"
+            >
+              {isEn
+                ? 'Describe your business in 1 natural sentence (we auto-detect brand, industry, city & phone)'
+                : 'Mô tả cửa hàng / doanh nghiệp trong 1 câu (VD: "Tiệm Nail Hoa Sen ở Đà Nẵng 0905123456 cần đặt lịch")'}
+            </label>
+
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <input
+                  id="natural-brief-input"
+                  data-testid="natural-brief-input"
+                  type="text"
+                  maxLength={320}
+                  value={naturalSentence}
+                  onChange={(e) => {
+                    setNaturalSentence(e.target.value);
+                    if (naturalError) setNaturalError(null);
+                  }}
+                  placeholder={
+                    isEn
+                      ? 'e.g. An Tam Dental Clinic in Can Tho, phone 0912345678, need online booking...'
+                      : 'VD: Mình mở phòng khám nha khoa An Tâm ở Cần Thơ, số 0912345678, cần đặt lịch...'
+                  }
+                  className={`w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none ${
+                    voiceSupported ? 'pr-12' : 'pr-3.5'
+                  }`}
+                />
+                {voiceSupported && (
+                  <button
+                    type="button"
+                    data-testid="natural-voice-btn"
+                    onClick={handleToggleVoice}
+                    aria-label={
+                      isListening
+                        ? isEn
+                          ? 'Stop voice recording'
+                          : 'Dừng ghi âm giọng nói'
+                        : isEn
+                          ? 'Speak your 1-sentence brief'
+                          : 'Nhập bằng giọng nói tiếng Việt'
+                    }
+                    title={
+                      isListening
+                        ? isEn
+                          ? 'Listening... tap to stop'
+                          : 'Đang nghe... bấm để dừng'
+                        : isEn
+                          ? 'Speak in Vietnamese/English'
+                          : 'Nói 1 câu bằng tiếng Việt'
+                    }
+                    className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                      isListening
+                        ? 'bg-[#C8102E] text-white animate-pulse'
+                        : 'bg-slate-100 text-[#0B192C] hover:bg-slate-200'
+                    }`}
+                  >
+                    {isListening ? (
+                      <MicOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Mic className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                data-testid="natural-launch-btn"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#C8102E] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] transition-colors"
+              >
+                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{isEn ? 'Launch Sketch Now' : 'Dựng Sketch ngay'}</span>
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Real-time Pure-Code Extracted Chips (< 2ms) */}
+            {parsedBrief && (
+              <div
+                data-testid="natural-brief-preview"
+                className="mt-3 flex flex-wrap items-center gap-2 text-[11px]"
+              >
+                <span className="font-semibold text-slate-500">
+                  {isEn ? 'Auto-detected:' : 'Tự động nhận diện:'}
+                </span>
+                {parsedBrief.brandName && (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 font-bold text-[#0B192C]">
+                    <Sparkles className="h-3 w-3 text-[#C8102E]" aria-hidden="true" />
+                    {parsedBrief.brandName}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-bold text-emerald-800">
+                  {isEn ? parsedBrief.industryLabelEn : parsedBrief.industryLabelVi}
+                </span>
+                {parsedBrief.city && (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 font-semibold text-slate-700">
+                    {parsedBrief.city}
+                  </span>
+                )}
+                {parsedBrief.phone && (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 font-semibold text-slate-700">
+                    {parsedBrief.phone}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {naturalError && (
+              <p role="alert" className="mt-2 text-xs font-medium text-rose-600">
+                {naturalError}
+              </p>
+            )}
+          </form>
         ) : (
-          /* Tab 2: Website X-Ray Audit */
+          /* Tab 3: Website X-Ray Audit */
           <form onSubmit={handleRunXray} className="p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex-1">
@@ -344,3 +651,4 @@ export function InstantSandboxBar({
     </section>
   );
 }
+

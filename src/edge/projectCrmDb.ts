@@ -1808,7 +1808,7 @@ export async function applyVietQrDepositReconciliationD1(
 
   const row = await db
     .prepare(
-      `SELECT id, project_code, request_code, contract_value_vnd, paid_amount_vnd, stage
+      `SELECT id, project_code, request_code, brand_name, tags_json, contract_value_vnd, paid_amount_vnd, stage
        FROM crm_projects
        WHERE UPPER(project_code) = ? OR UPPER(request_code) = ? OR UPPER(deal_token) = ?
        LIMIT 1`
@@ -1854,6 +1854,54 @@ export async function applyVietQrDepositReconciliationD1(
     actorName: 'VietQR Auto-Reconcile',
     isPinned: true,
   });
+
+  // Referral Flywheel: if this project came from a partner referral code (`ref:<CODE>`),
+  // log a pinned care reminder on the referring client's CRM project so Admin grants reward on time.
+  if (prevPaid === 0) {
+    try {
+      const parsedTags = JSON.parse(String(row.tags_json || '[]')) as unknown;
+      if (Array.isArray(parsedTags)) {
+        const refTag = parsedTags.find(
+          (t): t is string => typeof t === 'string' && /^ref:[A-Z0-9_-]{4,40}$/i.test(t)
+        );
+        if (refTag) {
+          const refCode = refTag.slice(4).toUpperCase();
+          const referrerRoom = await db
+            .prepare(
+              `SELECT request_code, deal_token FROM deal_rooms WHERE UPPER(referral_code) = ? LIMIT 1`
+            )
+            .bind(refCode)
+            .first<Record<string, unknown>>()
+            .catch(() => null);
+          const refReqCode = String(referrerRoom?.request_code || '').toUpperCase();
+          const refDealToken = String(referrerRoom?.deal_token || '').toUpperCase();
+
+          if (refReqCode || refDealToken) {
+            const referrerProject = await db
+              .prepare(
+                `SELECT id FROM crm_projects WHERE UPPER(request_code) = ? OR UPPER(deal_token) = ? LIMIT 1`
+              )
+              .bind(refReqCode, refDealToken)
+              .first<Record<string, unknown>>()
+              .catch(() => null);
+            const referrerProjectId = referrerProject?.id ? String(referrerProject.id) : '';
+            if (referrerProjectId && referrerProjectId !== projectId) {
+              const referredBrand = String(row.brand_name || row.project_code || code);
+              await addCrmProjectEventD1(db, referrerProjectId, {
+                category: 'client_care',
+                title: `Thưởng giới thiệu đối tác (${refCode}) — Khách "${referredBrand}" đã đặt cọc`,
+                content: `Dự án được giới thiệu (${String(row.project_code || code)}) vừa xác nhận thanh toán cọc +${amount.toLocaleString('vi-VN')}đ. Nhắc Admin tặng tháng bảo trì / hoa hồng đối tác đúng hẹn.`,
+                actorName: 'Referral Flywheel',
+                isPinned: true,
+              });
+            }
+          }
+        }
+      }
+    } catch {
+      // Non-fatal: never interrupt payment reconciliation
+    }
+  }
 
   return {
     matched: true,

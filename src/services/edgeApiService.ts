@@ -146,6 +146,7 @@ export async function prepareSubmissionAtEdge(payload: {
     contractValueVnd?: number;
     clientVisionSummary: string;
     existingDomain?: string;
+    referralCode?: string;
   };
 }): Promise<PrepareSubmissionEdgeResponse> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };

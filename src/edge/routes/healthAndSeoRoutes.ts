@@ -68,11 +68,20 @@ import {
 } from '../demoPacksDb.ts';
 import {
   analyzeWebsiteXray,
+  buildXrayCompareKvKey,
   buildXrayReportKvKey,
+  compareWebsitesXray,
+  type WebsiteXrayComparisonReport,
   type WebsiteXrayReport,
+  validateXrayTargetUrl,
+  XRAY_ANY_ID_REGEX,
   XRAY_AUDIT_ID_REGEX,
+  XRAY_COMPARE_ID_REGEX,
   XRAY_KV_TTL_SECONDS,
 } from '../websiteXrayEngine.ts';
+import {
+  listPublicCaseStudiesD1,
+} from '../dealRoomDb.ts';
 import {
   pickLocalizedText,
 } from '../../types/demoEngine.ts';
@@ -85,6 +94,7 @@ import {
   renderDemoPackSsrHtml,
   renderHomeSsrHtml,
   sanitizePreloadImageUrl,
+  type HomeSsrCaseStudySummary,
   type HomeSsrPostSummary,
 } from '../edgeSsrRenderer.ts';
 
@@ -452,15 +462,191 @@ export async function handleHealthAndSeoRoutes(c: RouteDispatchContext): Promise
     );
   }
 
-  // ROUTE 84: GET /api/xray/report/:id — Retrieve cached Website X-Ray report from KV
+  // ROUTE 84: POST /api/xray/compare — X-Ray 2.0 Head-to-Head Competitor Comparison (Rate-limited 4 req/min/IP)
+  if (pathname === '/api/xray/compare' && method === 'POST') {
+    const rate = checkSlidingWindowRateLimit(`xray_cmp:${clientIp}`, 4);
+    if (!rate.allowed) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'Bạn đang so sánh quá nhanh. Vui lòng đợi 1 phút rồi thử lại.',
+        },
+        429,
+        {
+          ...corsHeaders,
+          'Retry-After': String(Math.max(5, rate.retryAfterSeconds)),
+          'Cache-Control': 'no-store',
+        }
+      );
+    }
+
+    const body = await safeReadJson<{
+      primaryAuditId?: string;
+      primaryUrl?: string;
+      competitorUrl?: string;
+    }>(request);
+
+    const rawCompetitorUrl = typeof body?.competitorUrl === 'string' ? body.competitorUrl.trim() : '';
+    if (!rawCompetitorUrl) {
+      return jsonResponse(
+        { ok: false, error: 'Vui lòng nhập đường dẫn website đối thủ để so găng.' },
+        400,
+        { ...corsHeaders, 'Cache-Control': 'no-store' }
+      );
+    }
+
+    // Immediate SSRF validation on competitorUrl before any outbound network I/O
+    const competitorValidated = validateXrayTargetUrl(rawCompetitorUrl);
+    if (!competitorValidated.ok) {
+      return jsonResponse(
+        { ok: false, error: competitorValidated.error },
+        400,
+        { ...corsHeaders, 'Cache-Control': 'no-store' }
+      );
+    }
+
+    const rawPrimaryAuditId =
+      typeof body?.primaryAuditId === 'string' ? body.primaryAuditId.trim().toLowerCase() : '';
+    const rawPrimaryUrl = typeof body?.primaryUrl === 'string' ? body.primaryUrl.trim() : '';
+
+    let primaryReport: WebsiteXrayReport | null = null;
+    if (rawPrimaryAuditId && XRAY_AUDIT_ID_REGEX.test(rawPrimaryAuditId)) {
+      primaryReport = await loadXrayReportFromEdge(rawPrimaryAuditId, env);
+    }
+
+    let competitorReport: WebsiteXrayReport | null = null;
+
+    if (primaryReport) {
+      const compRes = await analyzeWebsiteXray(rawCompetitorUrl);
+      if (!compRes.ok) {
+        return jsonResponse(
+          { ok: false, error: `Không thể quét website đối thủ: ${compRes.error}` },
+          compRes.status,
+          { ...corsHeaders, 'Cache-Control': 'no-store' }
+        );
+      }
+      competitorReport = compRes.report;
+    } else {
+      if (!rawPrimaryUrl) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: 'Không tìm thấy báo cáo gốc trong bộ nhớ đệm. Vui lòng gửi kèm đường dẫn website chính.',
+          },
+          400,
+          { ...corsHeaders, 'Cache-Control': 'no-store' }
+        );
+      }
+      const primaryValidated = validateXrayTargetUrl(rawPrimaryUrl);
+      if (!primaryValidated.ok) {
+        return jsonResponse(
+          { ok: false, error: primaryValidated.error },
+          400,
+          { ...corsHeaders, 'Cache-Control': 'no-store' }
+        );
+      }
+
+      const [primarySettled, compSettled] = await Promise.allSettled([
+        analyzeWebsiteXray(rawPrimaryUrl),
+        analyzeWebsiteXray(rawCompetitorUrl),
+      ]);
+
+      if (primarySettled.status !== 'fulfilled' || !primarySettled.value.ok) {
+        const errMsg =
+          primarySettled.status === 'fulfilled' && !primarySettled.value.ok
+            ? primarySettled.value.error
+            : 'Không thể quét website chính lúc này.';
+        const errStatus =
+          primarySettled.status === 'fulfilled' && !primarySettled.value.ok
+            ? primarySettled.value.status
+            : 422;
+        return jsonResponse(
+          { ok: false, error: errMsg },
+          errStatus,
+          { ...corsHeaders, 'Cache-Control': 'no-store' }
+        );
+      }
+
+      if (compSettled.status !== 'fulfilled' || !compSettled.value.ok) {
+        const errMsg =
+          compSettled.status === 'fulfilled' && !compSettled.value.ok
+            ? compSettled.value.error
+            : 'Không thể quét website đối thủ lúc này.';
+        const errStatus =
+          compSettled.status === 'fulfilled' && !compSettled.value.ok
+            ? compSettled.value.status
+            : 422;
+        return jsonResponse(
+          { ok: false, error: `Không thể quét website đối thủ: ${errMsg}` },
+          errStatus,
+          { ...corsHeaders, 'Cache-Control': 'no-store' }
+        );
+      }
+
+      primaryReport = primarySettled.value.report;
+      competitorReport = compSettled.value.report;
+    }
+
+    const comparison = compareWebsitesXray(primaryReport, competitorReport);
+    const kv = resolveCoreKv(env);
+    if (kv) {
+      try {
+        await kv.put(buildXrayCompareKvKey(comparison.id), JSON.stringify(comparison), {
+          expirationTtl: XRAY_KV_TTL_SECONDS,
+        });
+      } catch {
+        // Non-fatal: fallback memory map still holds comparison for current isolate
+      }
+    }
+    storeLocalXrayComparison(comparison);
+
+    const origin = (env.APP_URL || url.origin).replace(/\/+$/, '');
+    return jsonResponse(
+      {
+        ok: true,
+        id: comparison.id,
+        shareUrl: `${origin}/audit/${comparison.id}`,
+        comparison,
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      }
+    );
+  }
+
+  // ROUTE 85: GET /api/xray/report/:id — Retrieve cached single (xray-...) or competitor comparison (xcmp-...) report
   const xrayReportMatch = pathname.match(/^\/api\/xray\/report\/([a-zA-Z0-9_-]{4,32})\/?$/);
   if (xrayReportMatch && method === 'GET') {
     const auditId = xrayReportMatch[1].toLowerCase();
-    if (!XRAY_AUDIT_ID_REGEX.test(auditId)) {
+    if (!XRAY_ANY_ID_REGEX.test(auditId)) {
       return jsonResponse(
         { ok: false, error: 'Mã báo cáo X-Quang không hợp lệ.' },
         400,
         { ...corsHeaders, 'Cache-Control': 'no-store' }
+      );
+    }
+
+    if (XRAY_COMPARE_ID_REGEX.test(auditId)) {
+      const comparison = await loadXrayComparisonFromEdge(auditId, env);
+      if (!comparison) {
+        return jsonResponse(
+          { ok: false, error: 'Báo cáo so găng đối thủ không tồn tại hoặc đã hết hạn lưu trữ (14 ngày).' },
+          404,
+          { ...corsHeaders, 'Cache-Control': 'no-store' }
+        );
+      }
+
+      return jsonResponse(
+        { ok: true, kind: 'comparison', report: comparison.primaryReport, comparison },
+        200,
+        {
+          ...corsHeaders,
+          'Cache-Control': 'private, max-age=300',
+          'X-Robots-Tag': 'noindex, nofollow',
+        }
       );
     }
 
@@ -474,7 +660,7 @@ export async function handleHealthAndSeoRoutes(c: RouteDispatchContext): Promise
     }
 
     return jsonResponse(
-      { ok: true, report },
+      { ok: true, kind: 'single', report },
       200,
       {
         ...corsHeaders,
@@ -489,6 +675,7 @@ export async function handleHealthAndSeoRoutes(c: RouteDispatchContext): Promise
 }
 
 const LOCAL_XRAY_REPORT_CACHE = new Map<string, WebsiteXrayReport>();
+const LOCAL_XRAY_COMPARE_CACHE = new Map<string, WebsiteXrayComparisonReport>();
 
 function storeLocalXrayReport(report: WebsiteXrayReport): void {
   if (LOCAL_XRAY_REPORT_CACHE.size >= 100) {
@@ -496,6 +683,14 @@ function storeLocalXrayReport(report: WebsiteXrayReport): void {
     if (oldestKey) LOCAL_XRAY_REPORT_CACHE.delete(oldestKey);
   }
   LOCAL_XRAY_REPORT_CACHE.set(report.id, report);
+}
+
+function storeLocalXrayComparison(comparison: WebsiteXrayComparisonReport): void {
+  if (LOCAL_XRAY_COMPARE_CACHE.size >= 100) {
+    const oldestKey = LOCAL_XRAY_COMPARE_CACHE.keys().next().value;
+    if (oldestKey) LOCAL_XRAY_COMPARE_CACHE.delete(oldestKey);
+  }
+  LOCAL_XRAY_COMPARE_CACHE.set(comparison.id, comparison);
 }
 
 async function loadXrayReportFromEdge(
@@ -520,6 +715,33 @@ async function loadXrayReportFromEdge(
   return LOCAL_XRAY_REPORT_CACHE.get(auditId) || null;
 }
 
+async function loadXrayComparisonFromEdge(
+  compareId: string,
+  env: EdgeEnv
+): Promise<WebsiteXrayComparisonReport | null> {
+  if (!XRAY_COMPARE_ID_REGEX.test(compareId)) return null;
+  const kv = resolveCoreKv(env);
+  if (kv) {
+    try {
+      const raw = await kv.get(buildXrayCompareKvKey(compareId));
+      if (raw) {
+        const parsed = JSON.parse(raw) as WebsiteXrayComparisonReport;
+        if (
+          parsed &&
+          parsed.id === compareId &&
+          parsed.primaryReport &&
+          parsed.competitorReport
+        ) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore malformed KV entry
+    }
+  }
+  return LOCAL_XRAY_COMPARE_CACHE.get(compareId) || null;
+}
+
 export interface ResolvedAuditEdgeMeta {
   title: string;
   description: string;
@@ -530,7 +752,7 @@ export interface ResolvedAuditEdgeMeta {
 
 /**
  * Resolve dynamic OpenGraph preview metadata for /audit/:id links shared on Zalo/Facebook
- * while keeping X-Robots-Tag: noindex, nofollow for search crawlers.
+ * (supports both single xray-... and competitor xcmp-... reports) while keeping noindex, nofollow.
  */
 export async function resolveAuditFirstByteMeta(
   auditId: string,
@@ -540,9 +762,27 @@ export async function resolveAuditFirstByteMeta(
 ): Promise<ResolvedAuditEdgeMeta> {
   const cleanOrigin = origin.replace(/\/+$/, '');
   const cleanId = auditId.toLowerCase();
-  const report = await loadXrayReportFromEdge(cleanId, env);
   const ogImage = `${cleanOrigin}/og-cover.jpg`;
   const ogUrl = `${cleanOrigin}/audit/${encodeURIComponent(cleanId)}`;
+
+  if (XRAY_COMPARE_ID_REGEX.test(cleanId)) {
+    const comparison = await loadXrayComparisonFromEdge(cleanId, env);
+    if (comparison) {
+      const p = comparison.primaryReport;
+      const c = comparison.competitorReport;
+      const title =
+        lang === 'en'
+          ? `X-Ray Comparison: ${p.domain} (${p.overallScore}) vs ${c.domain} (${c.overallScore}) | DemoWeb0đ`
+          : `So găng X-Quang: ${p.domain} (${p.overallScore}đ) vs ${c.domain} (${c.overallScore}đ) | DemoWeb0đ`;
+      const description =
+        lang === 'en'
+          ? `5-pillar side-by-side audit comparing ${p.domain} (${p.metrics.ttfbMs}ms) against ${c.domain} (${c.metrics.ttfbMs}ms) with an Edge upgrade plan.`
+          : `So sánh trực diện 5 trụ cột giữa ${p.domain} (${p.metrics.ttfbMs}ms) và đối thủ ${c.domain} (${c.metrics.ttfbMs}ms) kèm lộ trình vượt mặt trên Cloudflare Edge.`;
+      return { title, description, ogUrl, ogImage, ogImageAlt: title };
+    }
+  }
+
+  const report = await loadXrayReportFromEdge(cleanId, env);
 
   if (!report) {
     const title =
@@ -620,9 +860,10 @@ export async function resolveHomeFirstByteSsr(
 
   try {
     const { db } = resolveCoreD1(env);
-    const [{ items: demoPacks }, rawPosts] = await Promise.all([
+    const [{ items: demoPacks }, rawPosts, rawCaseStudies] = await Promise.all([
       listDemoPacksEdge({ db, kv, includeDrafts: false }),
       db ? listCoreCmsPostsD1(db, true).catch(() => []) : Promise.resolve([]),
+      db ? listPublicCaseStudiesD1(db, 5).catch(() => []) : Promise.resolve([]),
     ]);
 
     const latestPosts: HomeSsrPostSummary[] = rawPosts
@@ -637,7 +878,21 @@ export async function resolveHomeFirstByteSsr(
         updatedAt: p.updatedAt,
       }));
 
-    const ssrBodyHtml = renderHomeSsrHtml(origin, lang, demoPacks, latestPosts);
+    const caseStudies: HomeSsrCaseStudySummary[] = rawCaseStudies
+      .filter((cs) => cs && cs.brandName && cs.clientRating >= 4)
+      .slice(0, 5)
+      .map((cs) => ({
+        brandName: cs.brandName,
+        industry: cs.industry,
+        demoUrl: cs.demoUrl,
+        demoScore: typeof cs.demoScore === 'number' ? cs.demoScore : undefined,
+        oldScore: typeof cs.oldScore === 'number' ? cs.oldScore : undefined,
+        speedGainPct: typeof cs.speedGainPct === 'number' ? cs.speedGainPct : undefined,
+        clientRating: cs.clientRating,
+        clientTestimonial: cs.clientTestimonial,
+      }));
+
+    const ssrBodyHtml = renderHomeSsrHtml(origin, lang, demoPacks, latestPosts, caseStudies);
     scheduleKvPut(kv, cacheKey, { ssrBodyHtml }, ctx);
 
     return {
@@ -1087,6 +1342,38 @@ export async function serveDynamicLlmsTxt(request: Request, env: EdgeEnv): Promi
     }
   }
 
+  // 4. Load up to 5 approved public Case Studies (allow_public_case_study = 1 & client_rating >= 4) for E-E-A-T
+  let caseStudyLines: string[] = [];
+  if (db) {
+    try {
+      const publicCases = await listPublicCaseStudiesD1(db, 5);
+      caseStudyLines = publicCases
+        .filter((cs) => cs && cs.brandName && cs.clientRating >= 4)
+        .slice(0, 5)
+        .map((cs) => {
+          const brand = sanitizeLlmsSingleLine(cs.brandName, 80);
+          const industry = sanitizeLlmsSingleLine(cs.industry || 'Doanh nghiệp', 60);
+          const quote = sanitizeLlmsSingleLine(cs.clientTestimonial || '', 160);
+          const oldScore = typeof cs.oldScore === 'number' ? cs.oldScore : 0;
+          const demoScore = typeof cs.demoScore === 'number' ? cs.demoScore : 0;
+          const scoreNote =
+            oldScore > 0 && demoScore > 0
+              ? ` · điểm ${oldScore} → ${demoScore}/100`
+              : demoScore > 0
+                ? ` · đạt ${demoScore}/100`
+                : '';
+          const safeUrl =
+            cs.demoUrl && /^https?:\/\//i.test(cs.demoUrl.trim())
+              ? cs.demoUrl.trim()
+              : `${origin}/`;
+          const header = `- [${brand} (${industry})](${safeUrl}): Đánh giá ${cs.clientRating}/5 sao${scoreNote}`;
+          return quote ? `${header} — "${quote}"` : header;
+        });
+    } catch {
+      caseStudyLines = [];
+    }
+  }
+
   const sections: string[] = [
     `# DemoWeb0đ (${origin.replace(/^https?:\/\//, '')})`,
     '',
@@ -1098,6 +1385,14 @@ export async function serveDynamicLlmsTxt(request: Request, env: EdgeEnv): Promi
     `- [Kho bài viết kiến thức & hướng dẫn](${origin}/bai-viet): Tổng hợp bài viết chuyên sâu về thiết kế web, SEO First-Byte, bảo mật và vận hành hệ thống số.`,
     `- [Sitemap XML](${origin}/sitemap.xml): Bản đồ toàn bộ các trang công khai và bài viết đã xuất bản.`,
   ];
+
+  if (caseStudyLines.length > 0) {
+    sections.push(
+      '',
+      `## Dự án khách hàng đã nghiệm thu (${caseStudyLines.length} Case Study thực tế)`,
+      ...caseStudyLines
+    );
+  }
 
   if (demoPackLines.length > 0) {
     sections.push(

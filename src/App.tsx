@@ -44,6 +44,11 @@ import {
   useFormBehaviorTracker,
 } from './utils/formBehaviorTracker';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import {
+  captureReferralFromUrl,
+  clearReferralCode,
+  getActiveReferralCode,
+} from './utils/referralAttribution';
 
 // Lazy-load heavy routes, modals, below-the-fold sections, and secondary form steps
 const AdminPortal = lazyWithRetry(
@@ -327,8 +332,11 @@ export default function App() {
 
   const [formData, setFormData] = useState<IdeaFormData>(() => {
     const draft = loadDraftFromStorage();
-    const urlRef = detectInitialReferralCode();
-    return urlRef ? { ...draft, referralCode: urlRef } : draft;
+    const attributedRef =
+      captureReferralFromUrl({ cleanUrl: true }) ||
+      getActiveReferralCode() ||
+      detectInitialReferralCode();
+    return attributedRef ? { ...draft, referralCode: attributedRef } : draft;
   });
   const [intakeMode, setIntakeMode] = useState<FormUiMode>(() => loadInitialIntakeMode());
   const [currentStep, setCurrentStep] = useState<FormStep>(1);
@@ -1341,6 +1349,7 @@ export default function App() {
           packageScope: `${instantEst.tierName} (${instantEst.priceRangeLabel})`,
           clientVisionSummary: briefSummaryParts.join(' · ').slice(0, 1200),
           existingDomain: effectiveFormData.existingDomain || '',
+          referralCode: effectiveFormData.referralCode || getActiveReferralCode() || '',
         },
       });
       encryptionEnvelope = {
@@ -2308,7 +2317,10 @@ export default function App() {
                 <button
                   type="button"
                   aria-label={lang === 'en' ? 'Remove referral code' : 'Gỡ mã giới thiệu'}
-                  onClick={() => handleFieldChange('referralCode', '')}
+                  onClick={() => {
+                    clearReferralCode();
+                    handleFieldChange('referralCode', '');
+                  }}
                   className="shrink-0 rounded p-1 text-emerald-700 hover:bg-emerald-100"
                 >
                   <X className="h-3.5 w-3.5" />

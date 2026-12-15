@@ -285,7 +285,7 @@ export function detectSketchRouteFromLocation(): { token: string; embed: boolean
 export function detectAuditRoute(pathname: string): { auditId: string } | null {
   try {
     const clean = pathname.replace(/\/+$/, '');
-    const m = clean.match(/^\/audit\/(xray-[a-z0-9]{8,16})$/i);
+    const m = clean.match(/^\/audit\/((?:xray|xcmp)-[a-z0-9]{8,16})$/i);
     if (!m || !m[1]) return null;
     return { auditId: m[1].toLowerCase() };
   } catch {
