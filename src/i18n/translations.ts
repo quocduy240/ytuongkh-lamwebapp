@@ -158,9 +158,9 @@ export const UI_COPY = {
       backendBadge: 'Cẩm nang Vận hành Backend',
     },
     demo: {
-      galleryTitle: 'Thư viện 15 giao diện tương tác — 5 trang Slide trực quan',
+      galleryTitle: 'Thư viện 45 mẫu giao diện tương tác — 30 Ngành × 10 Phong cách',
       gallerySubtitle:
-        'Khám phá 15 phong cách đa ngành dạng website thu nhỏ sống động. Trải nghiệm trực tiếp, mở rộng xem thêm ngay trong khung hoặc chọn biến tấu theo đúng nguyện vọng của bạn.',
+        'Khám phá 30 mẫu Demo chuyên sâu theo ngành (chỉnh chữ trực tiếp, đa thiết bị, đặt lịch/giỏ hàng thật) cùng 15 mẫu Sandbox tương tác sống động.',
       modalLabel: 'Xem mẫu tương tác trên ytuongkh.duyvo.win',
       applyStyleBtn: 'Áp dụng phong cách này',
       copyZaloLinkBtn: 'Copy link gửi Zalo',
@@ -456,9 +456,9 @@ export const UI_COPY = {
       backendBadge: 'Backend Operations Playbook',
     },
     demo: {
-      galleryTitle: '15 Interactive Website Templates — 5 Curated Slides',
+      galleryTitle: '45 Interactive Website Demos — 30 Industries × 10 Themes',
       gallerySubtitle:
-        'Explore 15 live-rendered multi-industry miniatures. Test any template live, expand downward inside this showcase, or customize it to match your exact goals.',
+        'Explore 30 industry-tailored live demos (inline editing, multi-device preview, real booking/cart blocks) plus 15 classic interactive sandbox templates.',
       modalLabel: 'Interactive Demo Preview on ytuongkh.duyvo.win',
       applyStyleBtn: 'Apply This Style',
       copyZaloLinkBtn: 'Copy Share Link',

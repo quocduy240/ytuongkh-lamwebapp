@@ -2874,6 +2874,22 @@ export default function App() {
                 syncUrlParams({ demo: templateId });
                 window.scrollTo({ top: 0 });
               }}
+              onOpenDemoPack={(slug) => {
+                const nextUrl = `/mau/${encodeURIComponent(slug)}`;
+                try {
+                  window.history.pushState({}, '', nextUrl);
+                } catch {
+                  // ignore
+                }
+                const nextRoute = detectDemoPackRouteFromLocation();
+                if (nextRoute) {
+                  setDemoPackRoute(nextRoute);
+                  window.scrollTo({ top: 0 });
+                } else {
+                  setDemoPackRoute({ slug, themeId: null });
+                  window.scrollTo({ top: 0 });
+                }
+              }}
               onSelectTemplateForBrief={handleSelectTemplateForBrief}
               onCopyTemplateLink={(templateId) => void handleCopyTemplateLink(templateId)}
               onStartForm={scrollToFormTop}

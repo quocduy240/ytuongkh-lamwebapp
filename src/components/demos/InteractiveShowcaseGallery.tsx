@@ -8,18 +8,26 @@ import {
   ChevronUp,
   Eye,
   HeartHandshake,
+  Layers,
   Link2,
+  Search,
   Sparkles,
   Wand2,
 } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useAppContext } from '../../context/AppContext';
 import {
+  DEMO_PACK_CATALOG_30,
+  DEMO_PACK_CATEGORY_TABS,
+  type DemoPackCatalogSummary,
+} from '../../data/demoPacksCatalog';
+import {
   ALL_DEMO_TEMPLATE_IDS,
   DEMO_TEMPLATE_REGISTRY,
   SHOWCASE_CATEGORY_TABS,
   SHOWCASE_SLIDE_THEMES,
 } from '../../data/demoTemplates';
+import type { DemoPackCategoryGroup } from '../../types/demoEngine';
 import type {
   DemoDraftState,
   DemoTemplateDefinition,
@@ -30,11 +38,23 @@ import type { Language } from '../../types/ideaForm';
 
 interface InteractiveShowcaseGalleryProps {
   onOpenTemplate: (templateId: DemoTemplateId) => void;
+  onOpenDemoPack?: (slug: string) => void;
   onSelectTemplateForBrief: (template: DemoTemplateDefinition) => void;
   onCopyTemplateLink: (templateId: DemoTemplateId) => void;
 }
 
 const SLIDE_SIZE = 3;
+const PACK_SLIDE_SIZE = 6;
+
+function normalizeViSearch(raw: string): string {
+  return raw
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 interface MiniWebsiteViewportProps {
   template: DemoTemplateDefinition;
@@ -400,18 +420,74 @@ function MiniWebsiteViewport({ template, draft, lang, onOpen }: MiniWebsiteViewp
 
 export function InteractiveShowcaseGallery({
   onOpenTemplate,
+  onOpenDemoPack,
   onSelectTemplateForBrief,
   onCopyTemplateLink,
 }: InteractiveShowcaseGalleryProps) {
   const { lang, t } = useAppContext();
   const isEn = lang === 'en';
 
+  const [galleryMode, setGalleryMode] = useState<'packs30' | 'sandbox15'>('packs30');
+
+  // State for 30 Industry Demo Packs (/mau/:slug)
+  const [packCategory, setPackCategory] = useState<'all' | DemoPackCategoryGroup>('all');
+  const [packSearch, setPackSearch] = useState('');
+  const [packSlide, setPackSlide] = useState(1);
+  const [packShowAll, setPackShowAll] = useState(false);
+  const [copiedPackSlug, setCopiedPackSlug] = useState<string | null>(null);
+
+  // State for 15 Classic Sandbox Templates (/demo/:id)
   const [activeCategory, setActiveCategory] = useState<ShowcaseCategoryGroup>('all');
   const [currentSlide, setCurrentSlide] = useState<number>(1);
   const [expandLevel, setExpandLevel] = useState<'slide' | 'more' | 'all'>('slide');
   const [copiedId, setCopiedId] = useState<DemoTemplateId | null>(null);
   const swipeStartXRef = useRef<number | null>(null);
   const swipeStartYRef = useRef<number | null>(null);
+
+  const filteredPacks = useMemo(() => {
+    const q = normalizeViSearch(packSearch);
+    return DEMO_PACK_CATALOG_30.filter((pack) => {
+      if (packCategory !== 'all' && pack.group !== packCategory) return false;
+      if (!q) return true;
+      const hay = normalizeViSearch(
+        `${pack.industry.vi} ${pack.industry.en} ${pack.brandName} ${pack.tagline.vi} ${pack.slug.replace(/-/g, ' ')}`
+      );
+      return hay.includes(q);
+    });
+  }, [packCategory, packSearch]);
+
+  const totalPackSlides = Math.max(1, Math.ceil(filteredPacks.length / PACK_SLIDE_SIZE));
+  const safePackSlide = Math.min(packSlide, totalPackSlides);
+  const visiblePacks = useMemo(() => {
+    if (packShowAll) return filteredPacks;
+    const start = (safePackSlide - 1) * PACK_SLIDE_SIZE;
+    return filteredPacks.slice(start, start + PACK_SLIDE_SIZE);
+  }, [filteredPacks, packShowAll, safePackSlide]);
+
+  const handleOpenPack = (pack: DemoPackCatalogSummary) => {
+    if (onOpenDemoPack) {
+      onOpenDemoPack(pack.slug);
+    } else if (typeof window !== 'undefined') {
+      window.location.href = `/mau/${encodeURIComponent(pack.slug)}`;
+    }
+  };
+
+  const handleCopyPackLink = (slug: string) => {
+    const origin =
+      typeof window !== 'undefined' && window.location.origin
+        ? window.location.origin
+        : 'https://ytuongkh.duyvo.win';
+    const url = `${origin}/mau/${encodeURIComponent(slug)}`;
+    try {
+      void navigator.clipboard?.writeText(url);
+    } catch {
+      // ignore clipboard restriction
+    }
+    setCopiedPackSlug(slug);
+    window.setTimeout(() => {
+      setCopiedPackSlug((prev) => (prev === slug ? null : prev));
+    }, 2000);
+  };
 
   const allTemplates = useMemo(
     () => ALL_DEMO_TEMPLATE_IDS.map((id) => DEMO_TEMPLATE_REGISTRY[id]),
@@ -478,12 +554,21 @@ export function InteractiveShowcaseGallery({
       : SHOWCASE_CATEGORY_TABS.find((tab) => tab.id === activeCategory)?.label[lang] || '';
 
   const slideNumbers = Array.from({ length: totalSlides }, (_, idx) => idx + 1);
+  const packSlideNumbers = Array.from({ length: totalPackSlides }, (_, idx) => idx + 1);
 
   return (
     <section
       id="mau-demo"
       aria-label={t.demo.galleryTitle}
       onKeyDown={(e) => {
+        if (galleryMode === 'packs30') {
+          if (e.key === 'ArrowLeft' && totalPackSlides > 1 && !packShowAll) {
+            setPackSlide(safePackSlide === 1 ? totalPackSlides : safePackSlide - 1);
+          } else if (e.key === 'ArrowRight' && totalPackSlides > 1 && !packShowAll) {
+            setPackSlide(safePackSlide === totalPackSlides ? 1 : safePackSlide + 1);
+          }
+          return;
+        }
         if (e.key === 'ArrowLeft' && totalSlides > 1) {
           handleGoToSlide(safeSlide === 1 ? totalSlides : safeSlide - 1);
         } else if (e.key === 'ArrowRight' && totalSlides > 1) {
@@ -493,10 +578,12 @@ export function InteractiveShowcaseGallery({
       className="mx-auto mt-14 sm:mt-20 max-w-6xl px-3.5 sm:px-6 lg:px-8 scroll-mt-16 sm:scroll-mt-20"
     >
       {/* Editorial Section Header */}
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold tracking-wide text-[#C8102E]">
-            {isEn ? 'Interactive Gallery · 5 Curated Slides' : 'Thư viện giao diện · 5 Trang Slide Mẫu'}
+            {isEn
+              ? 'Interactive Gallery · 30 Industry Demos (×10 Themes) + 15 Sandbox Templates'
+              : 'Thư viện giao diện · 30 Mẫu Theo Ngành (×10 Phong cách) + 15 Mẫu Sandbox'}
           </p>
           <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#0B192C] sm:text-3xl text-balance">
             {t.demo.galleryTitle}
@@ -504,17 +591,304 @@ export function InteractiveShowcaseGallery({
           <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{t.demo.gallerySubtitle}</p>
         </div>
 
-        {/* Quiet Editorial Counter */}
-        <div className="flex items-center gap-3 text-xs text-slate-500 shrink-0">
-          <span className="font-mono text-sm font-bold text-[#0B192C] tabular-nums">
-            {String(safeSlide).padStart(2, '0')} / {String(totalSlides).padStart(2, '0')}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="font-medium text-slate-700">{slideThemeLabel}</span>
+        {/* Mode Switcher: 30 Industry Packs vs 15 Classic Sandbox */}
+        <div
+          role="tablist"
+          aria-label={isEn ? 'Choose gallery collection' : 'Chọn bộ sưu tập mẫu'}
+          className="inline-flex rounded-xl border border-slate-200 bg-[#F8FAFC] p-1 shrink-0 self-start lg:self-end"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={galleryMode === 'packs30'}
+            onClick={() => setGalleryMode('packs30')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+              galleryMode === 'packs30'
+                ? 'bg-[#0B192C] text-white shadow-xs'
+                : 'text-slate-600 hover:text-[#0B192C]'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isEn ? '30 Industry Demos' : '30 Mẫu Theo Ngành'}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={galleryMode === 'sandbox15'}
+            onClick={() => setGalleryMode('sandbox15')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+              galleryMode === 'sandbox15'
+                ? 'bg-[#0B192C] text-white shadow-xs'
+                : 'text-slate-600 hover:text-[#0B192C]'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isEn ? '15 Sandbox Miniatures' : '15 Mẫu Sandbox'}</span>
+          </button>
         </div>
       </div>
 
-      {/* Main Framed Showcase Container */}
+      {galleryMode === 'packs30' ? (
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          {/* 30 Industry Packs Toolbar: 6 Category Tabs + Instant Search */}
+          <div className="flex flex-col gap-3 border-b border-slate-200 bg-[#F8FAFC] px-3.5 py-3 sm:px-6">
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+              <div
+                role="tablist"
+                aria-label={isEn ? 'Filter 30 industry demos' : 'Lọc 30 mẫu theo nhóm ngành'}
+                className="no-scrollbar flex flex-nowrap snap-x snap-mandatory items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible"
+              >
+                {DEMO_PACK_CATEGORY_TABS.map((tab) => {
+                  const active = packCategory === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setPackCategory(tab.id);
+                        setPackSlide(1);
+                      }}
+                      className={`min-h-[38px] sm:min-h-[34px] snap-start rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-[#0B192C] text-white'
+                          : 'border border-slate-200/70 bg-white/80 sm:border-transparent sm:bg-transparent text-slate-600 hover:bg-white hover:text-[#0B192C]'
+                      }`}
+                    >
+                      {tab.label[lang]}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative w-full lg:w-64 shrink-0">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={packSearch}
+                  onChange={(e) => {
+                    setPackSearch(e.target.value);
+                    setPackSlide(1);
+                  }}
+                  placeholder={
+                    isEn
+                      ? 'Search 30 industries (dental, cafe...)'
+                      : 'Tìm trong 30 ngành (nha khoa, BĐS, bánh...)'
+                  }
+                  aria-label={isEn ? 'Search industry demos' : 'Tìm mẫu theo ngành'}
+                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs text-[#0B192C] placeholder:text-slate-400 focus:border-[#0B192C] focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 30 Industry Packs Grid */}
+          <div className="p-3.5 sm:p-6">
+            {visiblePacks.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center">
+                <p className="text-sm font-semibold text-[#0B192C]">
+                  {isEn ? 'No matching industry found.' : 'Chưa tìm thấy ngành khớp từ khóa này.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPackSearch('');
+                    setPackCategory('all');
+                    setPackSlide(1);
+                  }}
+                  className="mt-3 rounded-lg bg-[#0B192C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162C4A]"
+                >
+                  {isEn ? 'Show all 30 industries' : 'Xem lại toàn bộ 30 ngành'}
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {visiblePacks.map((pack, idx) => {
+                  const globalIdx =
+                    (packShowAll ? idx : (safePackSlide - 1) * PACK_SLIDE_SIZE + idx) + 1;
+                  const isCopied = copiedPackSlug === pack.slug;
+                  return (
+                    <article
+                      key={pack.slug}
+                      className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0B192C]"
+                    >
+                      <div>
+                        <a
+                          href={`/mau/${encodeURIComponent(pack.slug)}`}
+                          onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                            e.preventDefault();
+                            handleOpenPack(pack);
+                          }}
+                          className="relative block aspect-[16/10] overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+                        >
+                          <img
+                            src={pack.previewImage}
+                            alt={`${pack.industry[lang]} — ${pack.brandName}`}
+                            loading="lazy"
+                            decoding="async"
+                            width={640}
+                            height={400}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent px-3 pb-2.5 pt-7 text-white">
+                            <p className="truncate text-[11px] font-medium text-white/85">
+                              /mau/{pack.slug}
+                            </p>
+                            <p className="truncate font-display text-sm font-bold leading-snug">
+                              {pack.brandName}
+                            </p>
+                          </div>
+                        </a>
+
+                        <div className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-500">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0 border border-black/10"
+                            style={{ backgroundColor: pack.accentHex }}
+                            aria-hidden="true"
+                          />
+                          <span className="font-mono font-semibold text-[#C8102E] tabular-nums">
+                            {String(globalIdx).padStart(2, '0')}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate font-medium text-slate-700">
+                            {pack.industry[lang]}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="shrink-0">
+                            {isEn ? `${pack.blockCount} blocks` : `${pack.blockCount} khối`}
+                          </span>
+                        </div>
+
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                          {pack.tagline[lang]}
+                        </p>
+                      </div>
+
+                      <div className="mt-3.5 flex items-center gap-2 border-t border-slate-100 pt-3">
+                        <a
+                          href={`/mau/${encodeURIComponent(pack.slug)}`}
+                          onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                            e.preventDefault();
+                            handleOpenPack(pack);
+                          }}
+                          className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-2 text-xs font-semibold text-white hover:bg-[#162C4A] transition-colors whitespace-nowrap"
+                        >
+                          <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            {isEn ? 'Open Interactive Demo' : 'Mở Demo tương tác'}
+                          </span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyPackLink(pack.slug)}
+                          title={isEn ? 'Copy demo link' : 'Sao chép link gửi Zalo'}
+                          aria-label={isEn ? 'Copy demo link' : 'Sao chép link mẫu'}
+                          className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-[#0B192C] hover:text-[#0B192C] transition-colors"
+                        >
+                          {isCopied ? (
+                            <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                          ) : (
+                            <Link2 className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 30 Industry Packs Footer Pagination & View All */}
+          <div className="flex flex-col gap-3 border-t border-slate-200 bg-[#F8FAFC] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex items-center gap-2 text-xs text-slate-600">
+              <HeartHandshake className="h-4 w-4 text-[#C8102E] shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">
+                {isEn
+                  ? `Showing ${visiblePacks.length} of ${filteredPacks.length} industry demos (each supports 10 live themes & inline editing)`
+                  : `Đang hiển thị ${visiblePacks.length} / ${filteredPacks.length} mẫu theo ngành (mỗi mẫu đổi được 10 phong cách & sửa chữ trực tiếp)`}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2">
+              {!packShowAll && totalPackSlides > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPackSlide(safePackSlide === 1 ? totalPackSlides : safePackSlide - 1)
+                    }
+                    aria-label={isEn ? 'Previous page' : 'Trang trước'}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#0B192C]"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  {packSlideNumbers.map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      aria-current={num === safePackSlide ? 'page' : undefined}
+                      onClick={() => setPackSlide(num)}
+                      className={`inline-flex h-9 min-w-[34px] items-center justify-center rounded-lg px-2 font-mono text-xs font-bold tabular-nums transition-colors ${
+                        num === safePackSlide
+                          ? 'bg-[#C8102E] text-white'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:border-[#0B192C]'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPackSlide(safePackSlide === totalPackSlides ? 1 : safePackSlide + 1)
+                    }
+                    aria-label={isEn ? 'Next page' : 'Trang tiếp'}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#0B192C]"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              {filteredPacks.length > PACK_SLIDE_SIZE && (
+                <button
+                  type="button"
+                  onClick={() => setPackShowAll((prev) => !prev)}
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    packShowAll
+                      ? 'border border-slate-300 bg-white text-slate-700 hover:border-[#0B192C]'
+                      : 'bg-[#0B192C] text-white hover:bg-[#162C4A]'
+                  }`}
+                >
+                  {packShowAll ? (
+                    <>
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isEn ? 'Collapse to Pages' : 'Thu gọn theo trang'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {isEn
+                          ? `View All ${filteredPacks.length} Industries`
+                          : `Mở toàn bộ ${filteredPacks.length} ngành`}
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+      /* Main Framed Showcase Container (15 Classic Sandbox Templates) */
       <div className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         {/* Top Toolbar: Swipeable Category Filter on Mobile + Slide Quick Nav */}
         <div className="flex flex-col gap-3 border-b border-slate-200 bg-[#F8FAFC] px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6">
@@ -725,6 +1099,7 @@ export function InteractiveShowcaseGallery({
               {isEn
                 ? `Showing ${visibleTemplates.length} of ${filteredTemplates.length} live templates`
                 : `Đang hiển thị ${visibleTemplates.length} / ${filteredTemplates.length} mẫu tương tác`}
+              {slideThemeLabel ? ` · ${slideThemeLabel}` : ''}
             </span>
           </div>
 
@@ -824,13 +1199,14 @@ export function InteractiveShowcaseGallery({
           </div>
         </div>
       </div>
+      )}
 
       {/* Warm Bespoke Listening Invitation Line */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
         <span>
           {isEn
-            ? 'Have a unique concept outside these 15 templates? Tell us in your own words — we listen carefully and craft bespoke layouts from scratch.'
-            : 'Chưa thấy đúng ngành của bạn trong 15 mẫu trên? Cứ chia sẻ tự nhiên bằng lời của bạn — Studio luôn lắng nghe và thiết kế mới hoàn toàn theo ý riêng.'}
+            ? 'Have a unique concept outside these 45 demos? Tell us in your own words — we listen carefully and craft bespoke layouts from scratch.'
+            : 'Chưa thấy đúng ngành của bạn trong 45 mẫu trên? Cứ chia sẻ tự nhiên bằng lời của bạn — Studio luôn lắng nghe và thiết kế mới hoàn toàn theo ý riêng.'}
         </span>
         <a
           href="#bieu-mau"

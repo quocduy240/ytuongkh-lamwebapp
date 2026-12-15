@@ -15,6 +15,7 @@ const InteractiveShowcaseGallery = lazy(() =>
 
 interface MetricStripAndProcessProps {
   onOpenTemplate: (templateId: DemoTemplateId) => void;
+  onOpenDemoPack?: (slug: string) => void;
   onSelectTemplateForBrief: (template: DemoTemplateDefinition) => void;
   onCopyTemplateLink: (templateId: DemoTemplateId) => void;
   onStartForm?: () => void;
@@ -23,6 +24,7 @@ interface MetricStripAndProcessProps {
 
 export function MetricStripAndProcess({
   onOpenTemplate,
+  onOpenDemoPack,
   onSelectTemplateForBrief,
   onCopyTemplateLink,
   onStartForm,
@@ -80,6 +82,7 @@ export function MetricStripAndProcess({
           <Suspense fallback={<div style={{ minHeight: '680px' }} aria-hidden="true" />}>
             <InteractiveShowcaseGallery
               onOpenTemplate={onOpenTemplate}
+              onOpenDemoPack={onOpenDemoPack}
               onSelectTemplateForBrief={onSelectTemplateForBrief}
               onCopyTemplateLink={onCopyTemplateLink}
             />
