@@ -343,37 +343,59 @@ export default function AuditReportPage({
           </div>
 
           {/* Primary Conversion CTAs Right Under Summary */}
-          <div className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2">
-            <button
-              type="button"
-              data-testid="audit-cta-sandbox"
-              onClick={() => {
-                trackXrayToSandboxClick(report.suggestedPack, lang);
-                onOpenUpgradeSandbox(report);
-              }}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-5 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] transition-colors"
-            >
-              <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {isEn
-                  ? `Preview Instant Upgrade for "${report.detectedBrandName}" (15s)`
-                  : `Xem thử bản nâng cấp mang tên "${report.detectedBrandName}" ngay (15s)`}
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[#0B192C]">
+                {report.industryMatched === false
+                  ? isEn
+                    ? 'Recommended Corporate Standard Layout (Minimal Mode)'
+                    : 'Giao diện Đề xuất Chuẩn Doanh Nghiệp (Chế độ Tối giản)'
+                  : isEn
+                    ? 'Industry-Matched Upgrade Preview Ready'
+                    : 'Giao diện Đề xuất Tương thích Ngành hàng'}
+              </p>
+              <span className="text-[11px] font-medium text-slate-500">
+                {report.industryMatched === false
+                  ? isEn
+                    ? 'Universal B2B & corporate baseline'
+                    : 'Bố cục chuẩn doanh nghiệp & tư vấn đa ngành'
+                  : isEn
+                    ? `Matched pack: ${report.suggestedPack}`
+                    : `Mẫu phù hợp: ${report.suggestedPack}`}
               </span>
-              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                data-testid="audit-cta-sandbox"
+                onClick={() => {
+                  trackXrayToSandboxClick(report.suggestedPack, lang);
+                  onOpenUpgradeSandbox(report);
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-5 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] transition-colors"
+              >
+                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {isEn
+                    ? `Preview Instant Upgrade for "${report.detectedBrandName}" (15s)`
+                    : `Xem thử bản nâng cấp mang tên "${report.detectedBrandName}" ngay (15s)`}
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
 
-            <button
-              type="button"
-              data-testid="audit-cta-custom"
-              onClick={() => onRequestCustomUpgrade(report)}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#0B192C] bg-white px-5 py-3.5 text-sm font-bold text-[#0B192C] hover:bg-slate-50 transition-colors"
-            >
-              <span>
-                {isEn
-                  ? 'Request Free Custom Upgrade Demo in 24h ($0)'
-                  : 'Nhận bản thiết kế nâng cấp riêng 0đ trong 24h'}
-              </span>
-            </button>
+              <button
+                type="button"
+                data-testid="audit-cta-custom"
+                onClick={() => onRequestCustomUpgrade(report)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#0B192C] bg-white px-5 py-3.5 text-sm font-bold text-[#0B192C] hover:bg-slate-50 transition-colors"
+              >
+                <span>
+                  {isEn
+                    ? 'Request Free Custom Upgrade Demo in 24h ($0)'
+                    : 'Nhận bản thiết kế nâng cấp riêng 0đ trong 24h'}
+                </span>
+              </button>
+            </div>
           </div>
         </section>
 

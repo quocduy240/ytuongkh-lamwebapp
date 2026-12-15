@@ -89,6 +89,22 @@ export default {
       return serveDynamicLlmsTxt(request, workerEnv);
     }
 
+    // Prevent Soft-404 for legacy AI Studio markdown docs or unserved source/schema files
+    if (
+      url.pathname.startsWith('/assets/aistudio/') ||
+      /\.(md|sql|map)$/i.test(url.pathname)
+    ) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'X-Robots-Tag': 'noindex, nofollow',
+          'Cache-Control': 'no-store, max-age=0',
+          ...buildSecurityHeaders(false),
+        },
+      });
+    }
+
     // Route all /api/* traffic to unified platform-agnostic Edge API router
     if (url.pathname.startsWith('/api/')) {
       return handleEdgeApiRequest(request, workerEnv, ctx);
@@ -134,13 +150,16 @@ export default {
     const contentType = mutableHeaders.get('content-type') || '';
     const isHtmlResponse = isDocumentRequest && contentType.includes('text/html');
     const isAssetPath = url.pathname.startsWith('/assets/');
+    const isStaticFileRequest =
+      isAssetPath || /\.(json|md|sql|map|js|mjs|css|webp|png|jpe?g|svg|ico|woff2?)$/i.test(url.pathname);
 
-    // Never serve SPA index.html or immutable cache headers for missing/stale hashed Vite chunks
-    if (isAssetPath && (isHtmlResponse || assetResponse.status >= 400)) {
-      return new Response('Asset not found (stale build chunk).', {
+    // Never serve SPA index.html or immutable cache headers for missing/stale hashed chunks or static files
+    if (isStaticFileRequest && (isHtmlResponse || assetResponse.status >= 400)) {
+      return new Response('Not Found', {
         status: 404,
         headers: {
           'Content-Type': 'text/plain; charset=utf-8',
+          'X-Robots-Tag': 'noindex, nofollow',
           'Cache-Control': 'no-store, max-age=0',
           ...secHeaders,
         },

@@ -334,7 +334,7 @@ export function FrontendCmsEditorPanel({
       captionEn: 'Cloudflare Workers + D1 + KV + R2',
       quoteVi: '“Thiết kế tinh gọn, vận hành bền vững, đồng hành trọn vòng đời.”',
       quoteEn: '“Clean design, durable operations, lifetime engineering care.”',
-      image: '/src/assets/images/hero_slide_infinite_build_1796448073080.jpg',
+      image: '/src/assets/images/hero_slide_infinite_build_1796448073080.webp',
       altVi: 'Slide giới thiệu giải pháp thiết kế website',
       altEn: 'Website solution showcase slide',
       solutionNeed: 'new_custom_webapp',

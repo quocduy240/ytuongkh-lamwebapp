@@ -37,6 +37,10 @@
       "/client/*",
       "/admin",
       "/api/*",
+      "/assets/aistudio/*",
+      "/*.md",
+      "/*.sql",
+      "/*.map",
       "/robots.txt",
       "/sitemap.xml",
       "/llms.txt"

@@ -217,6 +217,21 @@ import { buildInstantSandboxUrl } from './demoEngine/personalizePack';
 import { computeInstantPackageEstimate } from './utils/packageEstimator';
 import { resolveFirstErrorKey, scrollToFirstError } from './utils/scrollToFirstError';
 import {
+  CTA_PRESET_WEBSITE_TYPE_MAP,
+  DEMO_TEMPLATE_BASE_STYLE_MAP,
+  detectArticleRouteFromPathname,
+  detectAuditRouteFromLocation,
+  detectDemoPackRouteFromLocation,
+  detectInitialAdminView,
+  detectInitialClientPortalToken,
+  detectInitialCoreWorkspace,
+  detectInitialCustomDemoId,
+  detectInitialDealRoomToken,
+  detectInitialReferralCode,
+  detectInitialStandaloneDemo,
+  detectSketchRouteFromLocation,
+} from './utils/appRouteMatcher';
+import {
   hasErrors,
   validatePartialIntake,
   validateQuickIntake,
@@ -249,28 +264,6 @@ function loadCooldownFromStorage(): CooldownMeta | null {
     return null;
   }
 }
-
-const DEMO_TEMPLATE_BASE_STYLE_MAP: Record<DemoTemplateId, DemoStyleId> = {
-  minimal_modern: 'minimal_modern',
-  luxury_premium: 'luxury_premium',
-  corporate_pro: 'corporate_pro',
-  real_estate_luxury: 'luxury_premium',
-  interior_studio: 'minimal_modern',
-  tech_dark: 'tech_dark',
-  fashion_ecommerce: 'luxury_premium',
-  retail_electronics: 'corporate_pro',
-  organic_store: 'friendly_creative',
-  resort_hotel: 'luxury_premium',
-  travel_homestay: 'friendly_creative',
-  friendly_creative: 'friendly_creative',
-  nail_spa_beauty: 'nail_spa_beauty',
-  medical_clinic_pro: 'corporate_pro',
-  edtech_academy: 'minimal_modern',
-};
-
-const VALID_DEMO_TEMPLATES: DemoTemplateId[] = Object.keys(
-  DEMO_TEMPLATE_BASE_STYLE_MAP
-) as DemoTemplateId[];
 
 type FormUiMode = 'quick' | 'full';
 
@@ -315,206 +308,6 @@ function loadInitialIntakeMode(): FormUiMode {
   }
   return 'full';
 }
-
-function detectInitialAdminView(): boolean {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('admin') === 'true') return true;
-    const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
-    return path === '/admin';
-  } catch {
-    return false;
-  }
-}
-
-function detectInitialCoreWorkspace(): CoreWorkspaceTab | null {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const coreParam = params.get('core');
-    if (coreParam === 'cms' || coreParam === 'orders' || coreParam === 'modules' || coreParam === 'commerce') {
-      return coreParam;
-    }
-    if (coreParam === 'true' || coreParam === '1') return 'commerce';
-    const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
-    if (path === '/core' || path.startsWith('/core/')) {
-      const seg = path.replace(/^\/core\/?/, '');
-      if (seg === 'cms' || seg === 'orders' || seg === 'modules') return seg;
-      return 'commerce';
-    }
-  } catch {
-    // Ignore
-  }
-  return null;
-}
-
-function detectInitialStandaloneDemo(): DemoTemplateId | null {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const demo = params.get('demo') as DemoTemplateId | null;
-    if (demo && VALID_DEMO_TEMPLATES.includes(demo)) {
-      return demo;
-    }
-    const pathMatch = window.location.pathname.match(/^\/demo\/([a-z_]+)\/?$/i);
-    if (pathMatch) {
-      const pathDemo = pathMatch[1].toLowerCase() as DemoTemplateId;
-      if (VALID_DEMO_TEMPLATES.includes(pathDemo)) {
-        return pathDemo;
-      }
-    }
-  } catch {
-    // Ignore
-  }
-  return null;
-}
-
-function detectInitialCustomDemoId(): string | null {
-  try {
-    const host = window.location.hostname.toLowerCase();
-    const subMatch = host.match(/^(demoweb-[a-z0-9-]+)\./i);
-    if (subMatch && subMatch[1]) {
-      return subMatch[1].toLowerCase();
-    }
-    const pathMatch = window.location.pathname.match(/^\/(?:preview|demo)\/(demoweb-[a-z0-9-]+)\/?$/i);
-    if (pathMatch && pathMatch[1]) {
-      return pathMatch[1].toLowerCase();
-    }
-    const params = new URLSearchParams(window.location.search);
-    const previewParam = params.get('preview');
-    if (previewParam && /^demoweb-[a-z0-9-]+$/i.test(previewParam.trim())) {
-      return previewParam.trim().toLowerCase();
-    }
-  } catch {
-    // Ignore
-  }
-  return null;
-}
-
-function detectInitialClientPortalToken(): string | null {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const paramToken = params.get('client')?.trim();
-    if (paramToken && /^[a-z0-9_-]{16,96}$/i.test(paramToken)) {
-      return paramToken;
-    }
-    const pathMatch = window.location.pathname.match(/^\/client\/([a-z0-9_-]{16,96})\/?$/i);
-    if (pathMatch && pathMatch[1]) {
-      return pathMatch[1];
-    }
-  } catch {
-    // Ignore
-  }
-  return null;
-}
-
-function detectInitialDealRoomToken(): string | null {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const dealToken = params.get('deal')?.trim();
-    if (dealToken && /^[a-z0-9_-]{8,64}$/i.test(dealToken)) {
-      return dealToken;
-    }
-    const pathMatch = window.location.pathname.match(/^\/deal\/([a-z0-9_-]{8,64})\/?$/i);
-    if (pathMatch && pathMatch[1]) {
-      return pathMatch[1];
-    }
-  } catch {
-    // Ignore
-  }
-  return null;
-}
-
-function detectInitialReferralCode(): string {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const ref = params.get('ref')?.trim();
-    // Skip article slug refs (those are handled by preset/article attribution)
-    if (ref && !params.get('preset') && /^[a-z0-9_-]{3,40}$/i.test(ref)) {
-      return ref.toUpperCase();
-    }
-  } catch {
-    // Ignore
-  }
-  return '';
-}
-
-function detectArticleRouteFromPathname(pathname: string): { active: boolean; slug: string | null } {
-  try {
-    const clean = pathname.replace(/\/+$/, '');
-    if (clean === '/bai-viet') {
-      return { active: true, slug: null };
-    }
-    const m = clean.match(/^\/bai-viet\/([a-z0-9_-]{2,140})$/i);
-    if (m && m[1]) {
-      return { active: true, slug: m[1].toLowerCase() };
-    }
-  } catch {
-    // Ignore
-  }
-  return { active: false, slug: null };
-}
-
-const VALID_DEMO_ROUTE_THEMES = new Set<DemoStyleId>([
-  'minimal_modern',
-  'luxury_premium',
-  'nail_spa_beauty',
-  'tech_dark',
-  'friendly_creative',
-  'corporate_pro',
-]);
-
-function detectDemoPackRouteFromLocation(): { slug: string; themeId: DemoStyleId | null } | null {
-  try {
-    const clean = window.location.pathname.replace(/\/+$/, '');
-    const m = clean.match(/^\/mau\/([a-z0-9_-]{2,80})$/i);
-    if (!m || !m[1]) return null;
-    const rawTheme = (new URLSearchParams(window.location.search).get('theme') || '').trim();
-    const themeId = VALID_DEMO_ROUTE_THEMES.has(rawTheme as DemoStyleId)
-      ? (rawTheme as DemoStyleId)
-      : null;
-    return { slug: m[1].toLowerCase(), themeId };
-  } catch {
-    return null;
-  }
-}
-
-function detectSketchRouteFromLocation(): { token: string; embed: boolean } | null {
-  try {
-    const clean = window.location.pathname.replace(/\/+$/, '');
-    const m = clean.match(/^\/phac-thao\/([A-Za-z0-9_-]{16,80})$/);
-    if (!m || !m[1]) return null;
-    const params = new URLSearchParams(window.location.search);
-    const embed = params.get('embed') === '1' || params.get('embed') === 'true';
-    return { token: m[1], embed };
-  } catch {
-    return null;
-  }
-}
-
-function detectAuditRouteFromLocation(): { auditId: string } | null {
-  try {
-    const clean = window.location.pathname.replace(/\/+$/, '');
-    const m = clean.match(/^\/audit\/(xray-[a-z0-9]{8,16})$/i);
-    if (!m || !m[1]) return null;
-    return { auditId: m[1].toLowerCase() };
-  } catch {
-    return null;
-  }
-}
-
-const CTA_PRESET_WEBSITE_TYPE_MAP: Record<string, { websiteType: string; labelVi: string; labelEn: string }> = {
-  spa: { websiteType: 'nail_spa', labelVi: 'Website Spa / Làm đẹp', labelEn: 'Spa & Beauty Website' },
-  nail_spa: { websiteType: 'nail_spa', labelVi: 'Website Nail & Spa', labelEn: 'Nail & Spa Website' },
-  ecommerce: { websiteType: 'ecommerce', labelVi: 'Website Bán hàng / TMĐT', labelEn: 'E-commerce Store' },
-  edtech: { websiteType: 'custom_webapp', labelVi: 'Webapp Giáo dục / LMS', labelEn: 'EdTech / LMS Webapp' },
-  travel: { websiteType: 'booking_service', labelVi: 'Website Du lịch & Đặt lịch', labelEn: 'Travel & Booking' },
-  booking_service: { websiteType: 'booking_service', labelVi: 'Website Đặt lịch dịch vụ', labelEn: 'Service Booking' },
-  corporate: { websiteType: 'company_profile', labelVi: 'Website Giới thiệu Doanh nghiệp', labelEn: 'Corporate Profile' },
-  company_profile: { websiteType: 'company_profile', labelVi: 'Website Giới thiệu Doanh nghiệp', labelEn: 'Corporate Profile' },
-  upgrade: { websiteType: 'company_profile', labelVi: 'Nâng cấp Website hiện có', labelEn: 'Website Upgrade' },
-  landing: { websiteType: 'landing_page', labelVi: 'Landing Page chuyển đổi', labelEn: 'Landing Page' },
-  landing_page: { websiteType: 'landing_page', labelVi: 'Landing Page chuyển đổi', labelEn: 'Landing Page' },
-  custom_webapp: { websiteType: 'custom_webapp', labelVi: 'Webapp quản lý riêng', labelEn: 'Custom Webapp' },
-};
 
 export default function App() {
   const {

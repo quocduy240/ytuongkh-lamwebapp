@@ -693,7 +693,7 @@ export async function resolveArticleFirstByteSeo(
             title: parsed.title,
             description: String(parsed.description || ''),
             canonicalUrl: parsed.canonicalUrl,
-            ogImage: String(parsed.ogImage || `${origin.replace(/\/+$/, '')}/og-preview.jpg`),
+            ogImage: String(parsed.ogImage || `${origin.replace(/\/+$/, '')}/og-cover.jpg`),
             ogImageAlt: String(parsed.ogImageAlt || parsed.title),
             jsonLdGraph:
               parsed.jsonLdGraph && typeof parsed.jsonLdGraph === 'object'
@@ -740,7 +740,7 @@ export async function resolveArticleFirstByteSeo(
         : null;
     const ogImage = coverRelativeUrl
       ? `${cleanOrigin}${coverRelativeUrl}`
-      : `${cleanOrigin}/og-preview.jpg`;
+      : `${cleanOrigin}/og-cover.jpg`;
     const ogImageAlt = uploadedCover?.altText || coverBlueprint?.altText || resolved.resolvedTitle;
     const preloadImageUrl = sanitizePreloadImageUrl(coverRelativeUrl || ogImage);
 
@@ -890,7 +890,7 @@ export async function resolveDemoPackFirstByteSeo(
             title: parsed.title,
             description: String(parsed.description || ''),
             canonicalUrl: parsed.canonicalUrl,
-            ogImage: String(parsed.ogImage || `${origin.replace(/\/+$/, '')}/og-preview.jpg`),
+            ogImage: String(parsed.ogImage || `${origin.replace(/\/+$/, '')}/og-cover.jpg`),
             ogImageAlt: String(parsed.ogImageAlt || parsed.title),
             ssrBodyHtml: parsed.ssrBodyHtml,
             preloadImageUrl: sanitizePreloadImageUrl(parsed.preloadImageUrl),
@@ -916,7 +916,7 @@ export async function resolveDemoPackFirstByteSeo(
     const description =
       pickLocalizedText(pack.seo.description, lang) || pickLocalizedText(pack.tagline, lang);
     const canonicalUrl = `${cleanOrigin}/mau/${encodeURIComponent(pack.slug)}`;
-    const rawOg = pack.seo.ogImage || '/og-preview.jpg';
+    const rawOg = pack.seo.ogImage || '/og-cover.jpg';
     const ogImage = rawOg.startsWith('https://')
       ? rawOg
       : `${cleanOrigin}${rawOg.startsWith('/') ? rawOg : `/${rawOg}`}`;

@@ -68,6 +68,7 @@ export interface WebsiteXrayReport {
   domain: string;
   detectedBrandName: string;
   suggestedPack: SeedDemoPackSlug;
+  industryMatched: boolean;
   overallScore: number;
   grade: XrayGrade;
   metrics: WebsiteXrayMetrics;
@@ -435,22 +436,51 @@ const INDUSTRY_KEYWORD_RULES: Array<{ slug: SeedDemoPackSlug; keywords: string[]
   { slug: 'medical-clinic', keywords: ['phong kham', 'benh vien', 'bac si', 'y te', 'da khoa', 'clinic', 'medical', 'health', 'chua benh'] },
   { slug: 'edtech-academy', keywords: ['trung tam', 'khoa hoc', 'hoc vien', 'giao duc', 'ielts', 'tieng anh', 'day them', 'academy', 'edu', 'luyen thi'] },
   { slug: 'gym-yoga', keywords: ['gym', 'yoga', 'pilates', 'fitness', 'the hinh', 'workout', 'pt ca nhan'] },
-  { slug: 'ke-toan-luat', keywords: ['ke toan', 'thue', 'luat', 'phap ly', 'tu van doanh nghiep', 'accounting', 'tax', 'law', 'advisory'] },
+  {
+    slug: 'ke-toan-luat',
+    keywords: [
+      'ke toan',
+      'thue',
+      'luat',
+      'phap ly',
+      'tu van doanh nghiep',
+      'accounting',
+      'tax',
+      'law',
+      'advisory',
+      'thiet ke web',
+      'webapp',
+      'phan mem',
+      'agency',
+      'cong ty',
+      'giai phap',
+      'doanh nghiep',
+      'tu van',
+      'dich vu',
+      'software',
+      'digital',
+    ],
+  },
   { slug: 'tiec-cuoi-su-kien', keywords: ['tiec cuoi', 'su kien', 'wedding', 'event', 'nha hang tiec', 'hoi nghi', 'sanh tiec'] },
   { slug: 'nong-san-thuc-duong', keywords: ['thuc duong', 'dac san', 'mat ong', 'gao lut', 'tra thao moc', 'hat dinh duong'] },
   { slug: 'organic-store', keywords: ['nong san', 'huu co', 'organic', 'rau sach', 'thuc pham sach', 'trai cay'] },
 ];
+
+export interface XrayIndustryMatchResult {
+  slug: SeedDemoPackSlug;
+  industryMatched: boolean;
+}
 
 export function matchXrayIndustryPack(signals: {
   title: string;
   description: string;
   h1: string;
   url: string;
-}): SeedDemoPackSlug {
+}): XrayIndustryMatchResult {
   const corpus = stripVietnameseTones(
     `${signals.title} ${signals.description} ${signals.h1} ${signals.url}`
   );
-  let bestSlug: SeedDemoPackSlug = 'nail-spa';
+  let bestSlug: SeedDemoPackSlug = 'ke-toan-luat';
   let bestScore = 0;
 
   for (const rule of INDUSTRY_KEYWORD_RULES) {
@@ -466,7 +496,10 @@ export function matchXrayIndustryPack(signals: {
     }
   }
 
-  return bestSlug;
+  return {
+    slug: bestSlug,
+    industryMatched: bestScore > 0,
+  };
 }
 
 function extractBrandName(
@@ -1016,7 +1049,7 @@ export function scoreWebsiteXraySnapshot(
   const topIssuesVi = failingItems.slice(0, 6).map((f) => f.labelVi);
   const topIssuesEn = failingItems.slice(0, 6).map((f) => f.labelEn);
 
-  const suggestedPack = matchXrayIndustryPack({
+  const { slug: suggestedPack, industryMatched } = matchXrayIndustryPack({
     title: titleText,
     description: descriptionText,
     h1: h1Tags[0] || '',
@@ -1033,6 +1066,7 @@ export function scoreWebsiteXraySnapshot(
     domain,
     detectedBrandName,
     suggestedPack,
+    industryMatched,
     overallScore,
     grade,
     metrics: {

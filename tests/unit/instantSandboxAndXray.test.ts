@@ -236,24 +236,64 @@ describe('Bước 3 — Instant Live Sandbox 15s & Website X-Ray (/audit/:id)', 
 
       expect(badReport.overallScore).toBeLessThan(55);
       expect(badReport.grade).toBe('critical');
+      expect(badReport.suggestedPack).toBe('ke-toan-luat');
+      expect(badReport.industryMatched).toBe(false);
       expect(badReport.topIssuesVi.length).toBeGreaterThan(0);
       expect(badReport.metrics.unoptimizedImagePct).toBe(100);
     });
 
-    it('maps industry keywords deterministically across seed packs', () => {
-      const mk = (title: string) => ({ title, description: '', h1: '', url: '' });
-      expect(matchXrayIndustryPack(mk('Nha khoa thẩm mỹ & trồng răng Implant'))).toBe('nha-khoa');
-      expect(matchXrayIndustryPack(mk('Quán Cà Phê Rang Xay & Trà Sữa'))).toBe('cafe-fnb');
-      expect(matchXrayIndustryPack(mk('Luxe Nail & Spa Chăm Sóc Da'))).toBe('nail-spa');
-      expect(matchXrayIndustryPack(mk('Phòng tập Gym & Yoga Pilates'))).toBe('gym-yoga');
-      expect(matchXrayIndustryPack(mk('Garage Ô Tô & Bảo Dưỡng Xe Hơi'))).toBe('garage-oto');
-      expect(matchXrayIndustryPack(mk('Thiết Kế Nội Thất & Xây Dựng Nhà Phố'))).toBe('noi-that-xay-dung');
-      expect(matchXrayIndustryPack(mk('Công ty Luật & Dịch Vụ Kế Toán Thuế'))).toBe('ke-toan-luat');
-      expect(matchXrayIndustryPack(mk('Trung Tâm Tiệc Cưới & Tổ Chức Sự Kiện'))).toBe('tiec-cuoi-su-kien');
-      expect(['nong-san-thuc-duong', 'organic-store']).toContain(
-        matchXrayIndustryPack(mk('Thực Dưỡng & Nông Sản Sạch Hữu Cơ'))
+    it('maps industry keywords deterministically across seed packs and falls back to ke-toan-luat (never nail-spa)', () => {
+      const mk = (title: string, url = '') => ({ title, description: '', h1: '', url });
+      expect(matchXrayIndustryPack(mk('Nha khoa thẩm mỹ & trồng răng Implant'))).toEqual({
+        slug: 'nha-khoa',
+        industryMatched: true,
+      });
+      expect(matchXrayIndustryPack(mk('Quán Cà Phê Rang Xay & Trà Sữa'))).toEqual({
+        slug: 'cafe-fnb',
+        industryMatched: true,
+      });
+      expect(matchXrayIndustryPack(mk('Luxe Nail & Spa Chăm Sóc Da'))).toEqual({
+        slug: 'nail-spa',
+        industryMatched: true,
+      });
+      expect(matchXrayIndustryPack(mk('Phòng tập Gym & Yoga Pilates'))).toEqual({
+        slug: 'gym-yoga',
+        industryMatched: true,
+      });
+      expect(matchXrayIndustryPack(mk('Garage Ô Tô & Bảo Dưỡng Xe Hơi'))).toEqual({
+        slug: 'garage-oto',
+        industryMatched: true,
+      });
+      expect(matchXrayIndustryPack(mk('Thiết Kế Nội Thất & Xây Dựng Nhà Phố'))).toEqual({
+        slug: 'noi-that-xay-dung',
+        industryMatched: true,
+      });
+      expect(matchXrayIndustryPack(mk('Công ty Luật & Dịch Vụ Kế Toán Thuế'))).toEqual({
+        slug: 'ke-toan-luat',
+        industryMatched: true,
+      });
+      expect(matchXrayIndustryPack(mk('Trung Tâm Tiệc Cưới & Tổ Chức Sự Kiện'))).toEqual({
+        slug: 'tiec-cuoi-su-kien',
+        industryMatched: true,
+      });
+      const farmMatch = matchXrayIndustryPack(mk('Thực Dưỡng & Nông Sản Sạch Hữu Cơ'));
+      expect(['nong-san-thuc-duong', 'organic-store']).toContain(farmMatch.slug);
+      expect(farmMatch.industryMatched).toBe(true);
+      expect(matchXrayIndustryPack(mk('Học Viện Đào Tạo Tiếng Anh IELTS'))).toEqual({
+        slug: 'edtech-academy',
+        industryMatched: true,
+      });
+
+      // B2B / Tech / Web Agency site like ytuongkh.duyvo.win maps to corporate ke-toan-luat
+      const agencyMatch = matchXrayIndustryPack(
+        mk('DemoWeb0đ — Thiết kế Website & Webapp giải pháp doanh nghiệp', 'https://ytuongkh.duyvo.win')
       );
-      expect(matchXrayIndustryPack(mk('Học Viện Đào Tạo Tiếng Anh IELTS'))).toBe('edtech-academy');
+      expect(agencyMatch.slug).toBe('ke-toan-luat');
+      expect(agencyMatch.industryMatched).toBe(true);
+
+      // Completely unmatched generic site falls back cleanly to ke-toan-luat with industryMatched = false
+      const unmatched = matchXrayIndustryPack(mk('Acme Global Portal', 'https://acme-unknown.example'));
+      expect(unmatched).toEqual({ slug: 'ke-toan-luat', industryMatched: false });
     });
   });
 

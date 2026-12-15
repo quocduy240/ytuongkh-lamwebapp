@@ -1,0 +1,45 @@
+name: CI Quality Gate (ytuongkh.duyvo.win)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-quality-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    name: Type-check, Unit Tests, Build, JS Budget & Wrangler Dry-Run
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check TypeScript (tsc --noEmit)
+        run: npm run lint
+
+      - name: Run Vitest unit suite
+        run: npm run test:unit
+
+      - name: Build production Vite bundle
+        run: npm run build
+
+      - name: Enforce initial JS bundle budget (<= 260 KB gzip)
+        run: npm run check:budget
+
+      - name: Verify Cloudflare Worker bundle (wrangler deploy --dry-run)
+        run: npx wrangler deploy --dry-run
