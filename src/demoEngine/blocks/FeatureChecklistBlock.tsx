@@ -3,6 +3,8 @@ import { ArrowRight, Check, ChevronDown, Cloud, Layers, ShieldCheck } from 'luci
 import {
   CF_BINDING_LABELS,
   FEATURE_GROUP_META,
+  estimateSelectedFeaturesPriceAndEta,
+  formatCompactVndPrice,
   getAdvancedFeaturesForIndustry,
   getPopularCoreFeatures,
   isFeatureRecommendedForIndustry,
@@ -46,6 +48,7 @@ export function FeatureChecklistBlock({
   const [activeTier, setActiveTier] = useState<'advanced' | 'popular'>('advanced');
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [techExpandedIds, setTechExpandedIds] = useState<Record<string, boolean>>({});
 
   const popularFeatures = useMemo(() => getPopularCoreFeatures(), []);
   const advancedFeatures = useMemo(
@@ -59,9 +62,17 @@ export function FeatureChecklistBlock({
   }, [advancedFeatures, groupFilter]);
 
   const selectedSet = useMemo(() => new Set(selectedFeatureIds), [selectedFeatureIds]);
+  const liveEstimate = useMemo(
+    () => estimateSelectedFeaturesPriceAndEta(selectedFeatureIds),
+    [selectedFeatureIds]
+  );
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleTechExpand = (id: string) => {
+    setTechExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const renderFeatureCard = (item: BlueprintFeatureSpec, isCore: boolean) => {
@@ -145,9 +156,31 @@ export function FeatureChecklistBlock({
               {title}
             </h3>
 
-            <p className="mt-1 text-xs leading-relaxed text-[var(--demo-muted)] sm:text-[13px]">
-              {shortDesc}
+            <p className="mt-1 text-xs leading-relaxed text-[var(--demo-text)] sm:text-[13px] font-medium">
+              {!isEn && item.businessOutcomeVi ? item.businessOutcomeVi : shortDesc}
             </p>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <span
+                className="inline-flex items-center rounded border px-2 py-0.5 tabular-nums"
+                style={{
+                  borderColor: 'var(--demo-border)',
+                  backgroundColor: 'var(--demo-surface)',
+                  color: isCore ? '#059669' : 'var(--demo-accent)',
+                }}
+              >
+                {isCore || !item.estPriceDeltaVnd
+                  ? isEn
+                    ? 'Included (0đ)'
+                    : '0đ · Đã bao gồm'
+                  : `+${formatCompactVndPrice(item.estPriceDeltaVnd)}`}
+              </span>
+              {!isCore && (item.estDaysDelta ?? 0) > 0 && (
+                <span className="text-[var(--demo-muted)] tabular-nums">
+                  {isEn ? `+${item.estDaysDelta}d delivery` : `+${item.estDaysDelta} ngày triển khai`}
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Right expand toggle (min 44px touch target) */}
@@ -208,23 +241,42 @@ export function FeatureChecklistBlock({
 
                 {item.cfBindings && item.cfBindings.length > 0 && (
                   <div className="pt-1">
-                    <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--demo-muted)]">
+                    <button
+                      type="button"
+                      data-testid={`feature-tech-toggle-${item.id}`}
+                      aria-expanded={Boolean(techExpandedIds[item.id])}
+                      onClick={() => toggleTechExpand(item.id)}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--demo-muted)] hover:text-[var(--demo-text)] transition-colors"
+                    >
                       <Cloud className="h-3.5 w-3.5 text-[var(--demo-accent)]" aria-hidden="true" />
-                      <span>{isEn ? 'Cloudflare infrastructure' : 'Hạ tầng Cloudflare sử dụng'}</span>
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      {item.cfBindings.map((tag) => (
-                        <span
-                          key={tag}
-                          className="inline-flex items-center rounded border border-[var(--demo-border)] bg-[var(--demo-bg)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--demo-text)]"
-                        >
-                          {CF_BINDING_LABELS[tag]}
-                        </span>
-                      ))}
-                      <span className="font-mono text-[11px] text-[var(--demo-muted)]">
-                        · {item.cleanArchModule}
+                      <span>
+                        {isEn ? 'View technical architecture' : 'Xem kiến trúc kỹ thuật'}
                       </span>
-                    </div>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${
+                          techExpandedIds[item.id] ? 'rotate-180 text-[var(--demo-accent)]' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {techExpandedIds[item.id] && (
+                      <div
+                        data-testid={`feature-tech-panel-${item.id}`}
+                        className="mt-2 flex flex-wrap items-center gap-1.5"
+                      >
+                        {item.cfBindings.map((tag) => (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center rounded border border-[var(--demo-border)] bg-[var(--demo-bg)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--demo-text)]"
+                          >
+                            {CF_BINDING_LABELS[tag]}
+                          </span>
+                        ))}
+                        <span className="font-mono text-[11px] text-[var(--demo-muted)]">
+                          · {item.cleanArchModule}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -394,13 +446,13 @@ export function FeatureChecklistBlock({
             <div className="min-w-0">
               <p className="text-sm font-bold text-[var(--demo-text)] tabular-nums">
                 {isEn
-                  ? `Selected ${selectedFeatureIds.length} advanced module${selectedFeatureIds.length > 1 ? 's' : ''}`
-                  : `Bạn đã chọn ${selectedFeatureIds.length} tính năng nâng cao`}
+                  ? `Selected ${selectedFeatureIds.length} advanced module${selectedFeatureIds.length > 1 ? 's' : ''} · Est. ${formatCompactVndPrice(liveEstimate.estimatedMinVnd)}–${formatCompactVndPrice(liveEstimate.estimatedMaxVnd)} (${liveEstimate.estimatedDays}d)`
+                  : `Đã chọn ${selectedFeatureIds.length} tính năng nâng cao · Dự kiến ${formatCompactVndPrice(liveEstimate.estimatedMinVnd)}–${formatCompactVndPrice(liveEstimate.estimatedMaxVnd)} VNĐ (~${liveEstimate.estimatedDays} ngày)`}
               </p>
               <p className="mt-0.5 text-xs text-[var(--demo-muted)]">
                 {isEn
-                  ? 'They will be pre-filled into your $0 quote brief and Clean Architecture plan automatically.'
-                  : 'Danh sách này sẽ tự động đính kèm vào phiếu nhận báo giá 0đ để kiến trúc sư dựng đúng yêu cầu.'}
+                  ? 'Pre-filled automatically into your $0 quote brief — zero deposit required to see your custom Demo.'
+                  : 'Tự động đính kèm vào phiếu nhận báo giá 0đ — xem bản Demo chạy thật ưng ý mới quyết định.'}
               </p>
             </div>
 

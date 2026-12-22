@@ -477,6 +477,7 @@ export function isPrivateOrAdminUrl(url: URL): boolean {
     pathname.startsWith('/deal/') ||
     pathname.startsWith('/preview/') ||
     pathname.startsWith('/phac-thao/') ||
+    pathname.startsWith('/snap/') ||
     pathname === '/audit' ||
     pathname.startsWith('/audit/')
   ) {

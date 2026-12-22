@@ -107,6 +107,7 @@ const CmsArticleDetailPage = lazyWithRetry(
 );
 const DemoRoute = lazyWithRetry(() => import('./demoEngine/DemoRoute'), 'DemoRoute');
 const SketchRoute = lazyWithRetry(() => import('./demoEngine/SketchRoute'), 'SketchRoute');
+const SnapRoute = lazyWithRetry(() => import('./demoEngine/SnapRoute'), 'SnapRoute');
 const AuditReportPage = lazyWithRetry(
   () => import('./components/AuditReportPage'),
   'AuditReportPage'
@@ -241,6 +242,7 @@ import {
   detectInitialReferralCode,
   detectInitialStandaloneDemo,
   detectSketchRouteFromLocation,
+  detectSnapshotRouteFromLocation,
   detectStarterKitSuccessRouteFromLocation,
   type StarterKitSuccessRouteParams,
 } from './utils/appRouteMatcher';
@@ -385,6 +387,9 @@ export default function App() {
     token: string;
     embed: boolean;
   } | null>(() => detectSketchRouteFromLocation());
+  const [snapRoute, setSnapRoute] = useState<{ shortId: string } | null>(() =>
+    detectSnapshotRouteFromLocation()
+  );
   const [auditRoute, setAuditRoute] = useState<{ auditId: string } | null>(() =>
     detectAuditRouteFromLocation()
   );
@@ -570,17 +575,19 @@ export default function App() {
     articleRoute.active,
     demoPackRoute?.slug,
     sketchRoute?.token,
+    snapRoute?.shortId,
     auditRoute?.auditId,
     starterKitSuccessRoute?.token,
     siteSettings.frontendCms?.sectionVisibility?.showIdeaForm,
   ]);
 
-  // Sync browser Back/Forward for /bai-viet, /bai-viet/:slug, /mau/:slug, /phac-thao/:token, /audit/:id, and /starter-kit/success
+  // Sync browser Back/Forward for /bai-viet, /bai-viet/:slug, /mau/:slug, /phac-thao/:token, /snap/:shortId, /audit/:id, and /starter-kit/success
   useEffect(() => {
     const onPopState = () => {
       setArticleRoute(detectArticleRouteFromPathname(window.location.pathname));
       setDemoPackRoute(detectDemoPackRouteFromLocation());
       setSketchRoute(detectSketchRouteFromLocation());
+      setSnapRoute(detectSnapshotRouteFromLocation());
       setAuditRoute(detectAuditRouteFromLocation());
       setStarterKitSuccessRoute(detectStarterKitSuccessRouteFromLocation());
     };
@@ -2068,6 +2075,53 @@ export default function App() {
             setSketchRoute(null);
             try {
               window.history.pushState({}, '', '/');
+            } catch {
+              // ignore
+            }
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 1C-2: Share-to-Boss Demo Snapshot Route (/snap/:shortId)
+  if (snapRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#0F172A] text-white">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </div>
+        }
+      >
+        <SnapRoute
+          shortId={snapRoute.shortId}
+          lang={lang}
+          onBackHome={() => {
+            setSnapRoute(null);
+            try {
+              window.history.pushState({}, '', '/');
+            } catch {
+              // ignore
+            }
+            window.scrollTo({ top: 0 });
+          }}
+          onOpenCustomize={(slug, themeId) => {
+            setSnapRoute(null);
+            setDemoPackRoute({ slug, themeId });
+            try {
+              window.history.pushState({}, '', `/mau/${encodeURIComponent(slug)}?theme=${encodeURIComponent(themeId)}`);
+            } catch {
+              // ignore
+            }
+            window.scrollTo({ top: 0 });
+          }}
+          onOpenDealRoom={(dealToken) => {
+            setSnapRoute(null);
+            setActiveDealRoomToken(dealToken);
+            try {
+              window.history.pushState({}, '', `/deal/${encodeURIComponent(dealToken)}`);
             } catch {
               // ignore
             }

@@ -14,11 +14,17 @@ import {
 } from './routeContext.ts';
 import {
   buildGoldenMomentZaloScript,
+  buildPaymentStallZaloScript,
   dispatchLeadAlert,
   scheduleLeadAlert,
   shouldTriggerGoldenMoment,
 } from '../leadAlertNotifier.ts';
-import { listDealRoomsD1 } from '../dealRoomDb.ts';
+import {
+  getDealRoomByTokenD1,
+  listDealRoomsD1,
+  listDueFollowupDealsD1,
+} from '../dealRoomDb.ts';
+import { getFunnelAttributionSummaryD1 } from '../funnelAttributionDb.ts';
 import { computeDealRoomEffectivePricing } from '../../types/dealRoom.ts';
 import type {
   Language,
@@ -1508,6 +1514,26 @@ export async function handleRefinementAndCrmRoutes(c: RouteDispatchContext): Pro
     return jsonResponse({ ok: true, progress }, 200, corsHeaders);
   }
 
+  // ROUTE 54: GET /api/project-crm/attribution-summary — Admin-only Funnel Attribution & GEO Scoreboard
+  if (pathname === '/api/project-crm/attribution-summary' && method === 'GET') {
+    const auth = await verifyFirebaseAdminBearer(
+      request.headers.get('authorization'),
+      projectId,
+      resolveCoreKv(env)
+    );
+    if (!auth.ok) {
+      return jsonResponse({ ok: false, error: auth.error || 'Admin access required.' }, 403, corsHeaders);
+    }
+
+    const { db } = resolveCoreD1(env);
+    const summary = await getFunnelAttributionSummaryD1(db);
+    return jsonResponse(
+      { ok: true, summary, generatedAt: new Date().toISOString() },
+      200,
+      { ...corsHeaders, 'Cache-Control': 'no-store' }
+    );
+  }
+
   return null;
 }
 
@@ -1638,10 +1664,20 @@ export async function handleScheduledCron(env: EdgeEnv): Promise<void> {
 export async function runGoldenMomentAndFollowUpCron(
   env: EdgeEnv,
   nowMs = Date.now()
-): Promise<{ goldenCount: number; d1Count: number; d3Count: number; digestSent: boolean }> {
+): Promise<{
+  goldenCount: number;
+  d1Count: number;
+  d3Count: number;
+  dueFollowupCount: number;
+  l4StallCount: number;
+  digestSent: boolean;
+}> {
   const { db } = resolveCoreD1(env);
-  if (!db) return { goldenCount: 0, d1Count: 0, d3Count: 0, digestSent: false };
+  if (!db) {
+    return { goldenCount: 0, d1Count: 0, d3Count: 0, dueFollowupCount: 0, l4StallCount: 0, digestSent: false };
+  }
 
+  const kv = resolveCoreKv(env);
   const baseUrl = (env.APP_URL || 'https://ytuongkh.duyvo.win').replace(/\/+$/, '');
   const rooms = await listDealRoomsD1(db, 80);
   const activeRooms = rooms.filter((r) => r.status === 'active');
@@ -1649,10 +1685,12 @@ export async function runGoldenMomentAndFollowUpCron(
   let goldenCount = 0;
   let d1Count = 0;
   let d3Count = 0;
+  let dueFollowupCount = 0;
+  let l4StallCount = 0;
   const digestLines: string[] = [];
 
   for (const room of activeRooms) {
-    const dealUrl = `${baseUrl}/?deal=${encodeURIComponent(room.dealToken)}`;
+    const dealUrl = `${baseUrl}/deal/${encodeURIComponent(room.dealToken)}`;
     const pricing = computeDealRoomEffectivePricing(room);
     const createdMs = new Date(room.createdAt).getTime();
     const ageHours = Number.isFinite(createdMs) ? Math.max(0, (nowMs - createdMs) / 3_600_000) : 0;
@@ -1697,6 +1735,81 @@ export async function runGoldenMomentAndFollowUpCron(
     }
   }
 
+  // Objection follow-ups due (next_followup_at <= now)
+  try {
+    const dueDeals = await listDueFollowupDealsD1(db, new Date(nowMs).toISOString(), 25);
+    for (const room of dueDeals) {
+      dueFollowupCount += 1;
+      const dealUrl = `${baseUrl}/deal/${encodeURIComponent(room.dealToken)}`;
+      digestLines.push(
+        `🗓️ [HẸN NHẮC LẠI] ${room.brandName} (${room.requestCode}) · Lý do: ${room.objectionReason || 'Chưa sẵn sàng'} · ${dealUrl}`
+      );
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  // Radar L4: Payment-Stall scanner (copied bank/VietQR >= 10 minutes ago without paid confirmation)
+  if (kv) {
+    try {
+      const rawTokens = await kv.get('radar:l4:pending:tokens');
+      const tokenList: string[] = rawTokens ? (JSON.parse(rawTokens) as string[]) : [];
+      if (Array.isArray(tokenList) && tokenList.length > 0) {
+        const remainingTokens: string[] = [];
+        const tenMinMs = 10 * 60 * 1000;
+        for (const token of tokenList.slice(0, 60)) {
+          const itemRaw = await kv.get(`radar:l4:pending:${token}`);
+          if (!itemRaw) continue;
+          let parsed: { armedAtMs?: number; action?: string; brandName?: string } | null = null;
+          try {
+            parsed = JSON.parse(itemRaw) as { armedAtMs?: number; action?: string; brandName?: string };
+          } catch {
+            continue;
+          }
+          const armedAtMs = Number(parsed?.armedAtMs || 0);
+          if (!armedAtMs || nowMs - armedAtMs < tenMinMs) {
+            remainingTokens.push(token);
+            continue;
+          }
+
+          const room = await getDealRoomByTokenD1(db, token);
+          if (room && (room.status === 'active' || room.status === 'approved')) {
+            l4StallCount += 1;
+            const pricing = computeDealRoomEffectivePricing(room);
+            const dealUrl = `${baseUrl}/deal/${encodeURIComponent(room.dealToken)}`;
+            const zaloScript = buildPaymentStallZaloScript({
+              clientName: room.clientName,
+              brandName: room.brandName,
+              requestCode: room.requestCode,
+              depositVnd: pricing.effectiveDepositVnd,
+            });
+            await dispatchLeadAlert(env, {
+              eventType: 'radar_l4_payment_stall',
+              brandName: room.brandName,
+              clientName: room.clientName,
+              requestCode: room.requestCode,
+              dealToken: room.dealToken,
+              totalVnd: pricing.effectiveTotalVnd,
+              depositVnd: pricing.effectiveDepositVnd,
+              dealUrl,
+              zaloScriptVi: zaloScript,
+            });
+            digestLines.push(
+              `🚨 [L4 PAYMENT STALL] ${room.brandName} (${room.requestCode}) · Đã copy STK/QR >10p chưa thanh toán · ${dealUrl}`
+            );
+          }
+          // Disarm once fired or already settled
+          await kv.delete?.(`radar:l4:pending:${token}`).catch(() => {});
+        }
+        await kv.put('radar:l4:pending:tokens', JSON.stringify(remainingTokens), {
+          expirationTtl: 86_400,
+        });
+      }
+    } catch {
+      // Keep Cron resilient
+    }
+  }
+
   let digestSent = false;
   if (digestLines.length > 0) {
     const dateKey = new Date(nowMs).toISOString().slice(0, 10);
@@ -1708,6 +1821,6 @@ export async function runGoldenMomentAndFollowUpCron(
     digestSent = res.dispatched;
   }
 
-  return { goldenCount, d1Count, d3Count, digestSent };
+  return { goldenCount, d1Count, d3Count, dueFollowupCount, l4StallCount, digestSent };
 }
 

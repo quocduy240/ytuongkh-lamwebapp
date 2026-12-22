@@ -16,6 +16,7 @@ export interface LeadIntentAssessment {
   score: number;
   tier: LeadIntentTier;
   crmPriority: 'vip' | 'high' | 'standard';
+  vipTag?: 'P1_HOT_VIP';
   autoProvisionAllowed: boolean;
   shouldAlertAdmin: boolean;
   flags: string[];
@@ -37,6 +38,11 @@ export interface LeadIntentInput {
   referralCode?: string;
   elapsedSeconds?: number;
   behaviorTelemetry?: Partial<FormBehaviorTelemetry> | null;
+  // v5 Funnel & BOFU signals
+  sourceAuditId?: string;
+  bofuReadPct?: number;
+  stakeholderViews?: number;
+  starterKitPaid?: boolean;
 }
 
 const NOISE_EXACT_REGEX =
@@ -364,15 +370,47 @@ export function evaluateLeadIntent(input: LeadIntentInput): LeadIntentAssessment
     reasons.push('khách được đối tác giới thiệu');
   }
 
+  // v5 Funnel & BOFU high-intent signals
+  const sourceAuditId = String(input.sourceAuditId || '').trim();
+  if (/^(?:xray|xcmp)-[a-z0-9]{6,20}$/i.test(sourceAuditId)) {
+    score += 12;
+    flags.push('from_xray_audit');
+    reasons.push('đi từ báo cáo X-Quang / So găng đối thủ');
+  }
+
+  const bofuReadPct = clampInt(input.bofuReadPct, 0, 100, 0);
+  if (bofuReadPct >= 60) {
+    score += 10;
+    flags.push('bofu_article_engaged');
+    reasons.push(`đọc sâu bài BOFU (${bofuReadPct}%)`);
+  }
+
+  const stakeholderViews = clampInt(input.stakeholderViews, 0, 100, 0);
+  if (stakeholderViews >= 2) {
+    score += 15;
+    flags.push('multi_stakeholder_review');
+    reasons.push(`có ${stakeholderViews} thiết bị/sếp cùng xem`);
+  }
+
+  const starterKitPaid = input.starterKitPaid === true;
+
   // Clamp final score to [0, 100]
-  const finalScore = Math.max(0, Math.min(100, Math.round(score)));
+  let finalScore = Math.max(0, Math.min(100, Math.round(score)));
+  let vipTag: 'P1_HOT_VIP' | undefined;
+
+  if (starterKitPaid) {
+    finalScore = Math.max(finalScore, 92);
+    vipTag = 'P1_HOT_VIP';
+    flags.push('starter_kit_paid_vip');
+    reasons.unshift('đã mua gói Starter Kit $10 (VIP)');
+  }
 
   let tier: LeadIntentTier;
   let crmPriority: 'vip' | 'high' | 'standard';
   let autoProvisionAllowed: boolean;
   let shouldAlertAdmin: boolean;
 
-  if (finalScore >= 80) {
+  if (finalScore >= 80 || starterKitPaid) {
     tier = 'P1_URGENT';
     crmPriority = 'vip';
     autoProvisionAllowed = true;
@@ -410,6 +448,7 @@ export function evaluateLeadIntent(input: LeadIntentInput): LeadIntentAssessment
     score: finalScore,
     tier,
     crmPriority,
+    ...(vipTag ? { vipTag } : {}),
     autoProvisionAllowed,
     shouldAlertAdmin,
     flags,

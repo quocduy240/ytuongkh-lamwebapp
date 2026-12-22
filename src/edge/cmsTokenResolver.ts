@@ -82,7 +82,7 @@ export interface CmsResolutionResult {
   tokensUsed: string[];
 }
 
-const INLINE_TOKEN_RE = /\{\{\s*([a-zA-Z0-9_.-]{2,96})\s*\}\}/g;
+const INLINE_TOKEN_RE = /\{\{\s*([a-zA-Z0-9_.:-]{2,96})\s*\}\}/g;
 const BLOCK_LINE_RE = /^\[(block:[a-z0-9-]+|img:r2)([^\]]*)\]$/i;
 const ATTR_PAIR_RE = /([a-zA-Z0-9_-]+)\s*=\s*"([^"]*)"/g;
 
@@ -222,13 +222,51 @@ export function resolveInlineTokens(
   input: string,
   ctx: CmsResolverContext,
   missingTokensCollector: Set<string>,
-  tokensUsedCollector?: Set<string>
+  tokensUsedCollector?: Set<string>,
+  sourceArticleSlug?: string
 ): string {
   if (!input || !input.includes('{{')) return input || '';
+
+  const srcQuery = sourceArticleSlug
+    ? `?src=article:${encodeURIComponent(sourceArticleSlug)}`
+    : '';
 
   return input.replace(INLINE_TOKEN_RE, (_full, rawExpr: string) => {
     const expr = String(rawExpr || '').trim();
     tokensUsedCollector?.add(expr);
+
+    // 0. Product-Led Funnel Tokens: {{DEMO_CARD:<slug>}}, {{XRAY_CTA}}, {{QUICK_TCO_TABLE}}
+    if (expr.toUpperCase().startsWith('DEMO_CARD:')) {
+      const slug = expr.slice('DEMO_CARD:'.length).trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+      if (slug.length >= 2) {
+        const href = `/mau/${encodeURIComponent(slug)}${srcQuery}`;
+        const label = slug.replace(/-/g, ' ');
+        return ctx.lang === 'en'
+          ? `\n> **Interactive Live Demo (${label})** — Test real speed, mobile UX & instant quote: [Launch 0đ Demo →](${href})\n`
+          : `\n> **Trải nghiệm Mẫu Demo Tương tác (${label})** — Đổi tên thương hiệu, bật tắt tính năng & xem giá tức thì: [Mở Demo chạy thật 0đ →](${href})\n`;
+      }
+    }
+
+    if (expr.toUpperCase() === 'XRAY_CTA') {
+      const href = `/${srcQuery ? `${srcQuery}&tool=xray` : '?tool=xray'}#xray`;
+      return ctx.lang === 'en'
+        ? `\n> **Free Website X-Ray & Competitor Benchmark** — Score 5 pillars in 5 seconds & auto-generate an upgrade sketch: [Run Free X-Ray →](${href})\n`
+        : `\n> **Chụp X-Quang Website & So găng Đối thủ (Miễn phí 0đ)** — Chấm điểm 5 trụ cột trong 5 giây và tự động dựng bản Demo vượt đối thủ: [Quét Website ngay →](${href})\n`;
+    }
+
+    if (expr.toUpperCase() === 'QUICK_TCO_TABLE') {
+      return [
+        '',
+        '| Hạng mục chi phí (3 năm) | Web giá rẻ truyền thống | DemoWeb0đ (Cloudflare Edge) |',
+        '| :--- | :--- | :--- |',
+        '| Chi phí dựng ban đầu | 2.5tr – 4tr (không Demo trước) | Lite MVP 4.9tr · Growth Full 9.5tr (0đ có Demo trước) |',
+        '| Hosting & Gia hạn 3 năm | 4.5tr – 9tr (VPS / Shared Hosting) | **0đ/tháng** (Cloudflare Workers + D1 + KV + R2 Free Tier) |',
+        '| Bảo mật & Tốc độ tải | 3–6 giây, dễ lỗi plugin | **< 0.8 giây LCP**, SSL & chống DDoS Enterprise |',
+        '| Tự triển khai nhanh | Không hỗ trợ | **Starter Kit $10** (~250k) — Hoàn 100% khi đặt cọc làm trọn gói |',
+        '',
+      ].join('\n');
+    }
+
     const parts = expr.split('.');
 
     // 1. {{var.<var_key>}}
@@ -294,11 +332,11 @@ export function resolveCmsPostDynamic(
   const tokensUsed = new Set<string>();
   const resolvedBlocks: CmsDynamicBlockPayload[] = [];
 
-  const resolvedTitle = resolveInlineTokens(post.title || '', ctx, missingTokens, tokensUsed);
-  const resolvedExcerpt = resolveInlineTokens(post.excerpt || '', ctx, missingTokens, tokensUsed);
+  const resolvedTitle = resolveInlineTokens(post.title || '', ctx, missingTokens, tokensUsed, post.slug);
+  const resolvedExcerpt = resolveInlineTokens(post.excerpt || '', ctx, missingTokens, tokensUsed, post.slug);
   const resolvedFaq: CoreCmsFaqItem[] = (post.faqItems || []).map((item) => ({
-    q: resolveInlineTokens(item.q || '', ctx, missingTokens, tokensUsed),
-    a: resolveInlineTokens(item.a || '', ctx, missingTokens, tokensUsed),
+    q: resolveInlineTokens(item.q || '', ctx, missingTokens, tokensUsed, post.slug),
+    a: resolveInlineTokens(item.a || '', ctx, missingTokens, tokensUsed, post.slug),
   }));
 
   const lines = String(post.content || '').split('\n');
@@ -308,7 +346,7 @@ export function resolveCmsPostDynamic(
     const trimmed = rawLine.trim();
     const blockMatch = BLOCK_LINE_RE.exec(trimmed);
     if (!blockMatch) {
-      outLines.push(resolveInlineTokens(rawLine, ctx, missingTokens, tokensUsed));
+      outLines.push(resolveInlineTokens(rawLine, ctx, missingTokens, tokensUsed, post.slug));
       continue;
     }
 
@@ -316,7 +354,7 @@ export function resolveCmsPostDynamic(
     const attrs = parseBlockAttrs(blockMatch[2] || '');
     // Resolve inline tokens inside block attributes (e.g. title="Nhận Demo {{var.demo_cost}}")
     for (const [k, v] of Object.entries(attrs)) {
-      attrs[k] = resolveInlineTokens(v, ctx, missingTokens, tokensUsed);
+      attrs[k] = resolveInlineTokens(v, ctx, missingTokens, tokensUsed, post.slug);
     }
 
     const blockId = `blk_${resolvedBlocks.length}`;

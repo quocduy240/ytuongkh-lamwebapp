@@ -8,6 +8,8 @@ export type BlueprintFeatureGroup =
   | 'cloudflare_infra';
 export type CloudflareBindingTag = 'D1' | 'KV' | 'R2' | 'CRON' | 'TURNSTILE';
 
+export type AuditPillarTarget = 'speed' | 'mobile' | 'images' | 'seo_ai' | 'security';
+
 export interface BlueprintFeatureSpec extends DomainAdvancedFeature {
   tier: BlueprintFeatureTier;
   group: BlueprintFeatureGroup;
@@ -23,6 +25,10 @@ export interface BlueprintFeatureSpec extends DomainAdvancedFeature {
   apiEndpoints?: string[];
   cfBindings?: CloudflareBindingTag[];
   recommendedIndustries?: string[];
+  businessOutcomeVi?: string;
+  estPriceDeltaVnd?: number;
+  estDaysDelta?: number;
+  targetAuditPillars?: AuditPillarTarget[];
 }
 
 export const FEATURE_GROUP_META: Record<
@@ -84,6 +90,10 @@ export const POPULAR_CORE_FEATURES: readonly BlueprintFeatureSpec[] = [
       'Visitor opens link on phone → Loads under 1s → Taps thumb-zone bottom bar to book or message.',
     cleanArchModule: 'shared/ui',
     cfBindings: ['KV'],
+    businessOutcomeVi: 'Giữ chân 82% khách lướt bằng điện thoại, tải mượt < 1 giây không giật khung',
+    estPriceDeltaVnd: 0,
+    estDaysDelta: 0,
+    targetAuditPillars: ['mobile', 'speed'],
   },
   {
     id: 'core-seo-first-byte',
@@ -110,6 +120,10 @@ export const POPULAR_CORE_FEATURES: readonly BlueprintFeatureSpec[] = [
     cleanArchModule: 'modules/seo-edge',
     apiEndpoints: ['GET /sitemap.xml', 'GET /robots.txt', 'GET /llms.txt'],
     cfBindings: ['KV'],
+    businessOutcomeVi: 'Lên top Google & được ChatGPT/Gemini gợi ý thương hiệu ngay từ tháng đầu',
+    estPriceDeltaVnd: 0,
+    estDaysDelta: 0,
+    targetAuditPillars: ['seo_ai', 'speed'],
   },
   {
     id: 'core-cloudflare-security',
@@ -136,6 +150,10 @@ export const POPULAR_CORE_FEATURES: readonly BlueprintFeatureSpec[] = [
     cleanArchModule: 'shared/edge',
     apiEndpoints: ['POST /api/security/verify-turnstile'],
     cfBindings: ['TURNSTILE', 'KV'],
+    businessOutcomeVi: 'Chặn 99% spam form & bảo vệ tên miền an toàn 24/7, 0đ phí bảo trì',
+    estPriceDeltaVnd: 0,
+    estDaysDelta: 0,
+    targetAuditPillars: ['security'],
   },
   {
     id: 'core-zalo-hotline-maps',
@@ -173,6 +191,10 @@ export const POPULAR_CORE_FEATURES: readonly BlueprintFeatureSpec[] = [
 CREATE INDEX IF NOT EXISTS idx_contact_leads_status ON contact_leads(status, created_at);`,
     apiEndpoints: ['POST /api/leads/contact', 'GET /api/admin/leads'],
     cfBindings: ['D1', 'TURNSTILE'],
+    businessOutcomeVi: 'Khách bấm 1 chạm mở ngay Zalo có sẵn tên dịch vụ, chốt nhanh gấp 2 lần',
+    estPriceDeltaVnd: 0,
+    estDaysDelta: 0,
+    targetAuditPillars: ['mobile'],
   },
   {
     id: 'core-cms-d1',
@@ -208,6 +230,10 @@ CREATE INDEX IF NOT EXISTS idx_contact_leads_status ON contact_leads(status, cre
 CREATE INDEX IF NOT EXISTS idx_cms_items_section ON cms_items(section, is_published);`,
     apiEndpoints: ['GET /api/cms/public', 'PUT /api/admin/cms/:id'],
     cfBindings: ['D1', 'KV'],
+    businessOutcomeVi: 'Chủ shop tự đổi giá, ảnh & bài viết trong 30 giây, không phụ thuộc kỹ thuật',
+    estPriceDeltaVnd: 0,
+    estDaysDelta: 0,
+    targetAuditPillars: ['seo_ai'],
   },
 ] as const;
 
@@ -257,6 +283,10 @@ CREATE INDEX IF NOT EXISTS idx_bookings_slot ON bookings(slot_date, slot_time, s
       'PATCH /api/admin/booking/:id/status',
     ],
     cfBindings: ['D1', 'KV', 'TURNSTILE'],
+    businessOutcomeVi: 'Tăng 35–50% lịch hẹn ngoài giờ hành chính, tuyệt đối không trùng giờ KTV/Bác sĩ',
+    estPriceDeltaVnd: 2_000_000,
+    estDaysDelta: 2,
+    targetAuditPillars: ['mobile', 'speed'],
     recommendedIndustries: [
       'nail-spa',
       'medical-clinic',
@@ -315,6 +345,10 @@ CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(order_status, created_at)
       'PATCH /api/admin/orders/:id/payment',
     ],
     cfBindings: ['D1', 'KV'],
+    businessOutcomeVi: 'Giảm 60% đơn bỏ giỏ nhờ quét VietQR 5 giây, tự điền đúng số tiền & mã đơn',
+    estPriceDeltaVnd: 2_500_000,
+    estDaysDelta: 2,
+    targetAuditPillars: ['mobile', 'security'],
     recommendedIndustries: [
       'organic-store',
       'nong-san-thuc-duong',
@@ -364,6 +398,10 @@ CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(order_status, created_at)
 CREATE INDEX IF NOT EXISTS idx_quote_estimates_created ON quote_estimates(created_at);`,
     apiEndpoints: ['POST /api/quotes/calculate', 'POST /api/quotes/submit', 'GET /api/admin/quotes'],
     cfBindings: ['D1'],
+    businessOutcomeVi: 'Lọc sẵn khách đúng ngân sách & nhận bảng thông số chi tiết trước khi sale gọi',
+    estPriceDeltaVnd: 1_800_000,
+    estDaysDelta: 2,
+    targetAuditPillars: ['mobile', 'seo_ai'],
     recommendedIndustries: [
       'noi-that-xay-dung',
       'vat-lieu-xay-dung',
@@ -414,6 +452,10 @@ CREATE INDEX IF NOT EXISTS idx_qr_table_orders_status ON qr_table_orders(status,
       'PATCH /api/admin/qr-orders/:id',
     ],
     cfBindings: ['D1', 'KV'],
+    businessOutcomeVi: 'Giảm 40% nhân sự chạy bàn giờ cao điểm & tăng 20% giá trị hóa đơn nhờ combo ảnh',
+    estPriceDeltaVnd: 2_200_000,
+    estDaysDelta: 2,
+    targetAuditPillars: ['mobile', 'speed'],
     recommendedIndustries: ['cafe-fnb', 'nha-hang-lau-nuong', 'tiem-banh-kem', 'khach-san-homestay'],
   },
   {
@@ -457,6 +499,10 @@ CREATE INDEX IF NOT EXISTS idx_client_records_lookup ON client_records(lookup_co
       'PATCH /api/admin/portal/records/:id',
     ],
     cfBindings: ['D1', 'KV'],
+    businessOutcomeVi: 'Giảm 70% cuộc gọi hỏi tiến độ & nâng tầm uy tín bảo hành điện tử chuyên nghiệp',
+    estPriceDeltaVnd: 2_000_000,
+    estDaysDelta: 2,
+    targetAuditPillars: ['security'],
     recommendedIndustries: [
       'garage-oto',
       'noi-that-xay-dung',
@@ -504,6 +550,10 @@ CREATE INDEX IF NOT EXISTS idx_client_records_lookup ON client_records(lookup_co
 CREATE INDEX IF NOT EXISTS idx_notification_logs_created ON notification_logs(created_at);`,
     apiEndpoints: ['POST /api/admin/alerts/test', 'GET /api/admin/alerts/logs'],
     cfBindings: ['D1', 'KV'],
+    businessOutcomeVi: 'Phản hồi khách trong 2 giây sau khi đặt lịch, tăng gấp 3 tỷ lệ chốt đơn',
+    estPriceDeltaVnd: 1_000_000,
+    estDaysDelta: 1,
+    targetAuditPillars: ['speed', 'security'],
     recommendedIndustries: [
       'bat-dong-san',
       'khach-san-homestay',
@@ -560,6 +610,10 @@ CREATE INDEX IF NOT EXISTS idx_loyalty_tx_member ON loyalty_transactions(member_
       'GET /api/admin/loyalty/members',
     ],
     cfBindings: ['D1', 'KV'],
+    businessOutcomeVi: 'Tăng 25–40% khách cũ quay lại mua lặp lại với chi phí marketing 0đ',
+    estPriceDeltaVnd: 2_000_000,
+    estDaysDelta: 2,
+    targetAuditPillars: ['mobile'],
     recommendedIndustries: [
       'nail-spa',
       'salon-toc-barber',
@@ -608,6 +662,10 @@ CREATE INDEX IF NOT EXISTS idx_loyalty_tx_member ON loyalty_transactions(member_
 CREATE INDEX IF NOT EXISTS idx_reminders_due ON scheduled_reminders(status, due_date);`,
     apiEndpoints: ['GET /api/admin/reminders', 'POST /api/admin/reminders/run-now'],
     cfBindings: ['D1', 'CRON'],
+    businessOutcomeVi: 'Tự nhắc khách tái khám/bảo dưỡng đúng hạn, tạo doanh thu lặp lại đều đặn hàng tháng',
+    estPriceDeltaVnd: 1_500_000,
+    estDaysDelta: 1,
+    targetAuditPillars: ['speed'],
     recommendedIndustries: [
       'nha-khoa',
       'medical-clinic',
@@ -659,6 +717,10 @@ CREATE TABLE IF NOT EXISTS referral_conversions (
 CREATE INDEX IF NOT EXISTS idx_referral_conv_code ON referral_conversions(referral_code);`,
     apiEndpoints: ['GET /api/referral/validate/:code', 'GET /api/admin/referrals'],
     cfBindings: ['D1', 'KV'],
+    businessOutcomeVi: 'Biến khách hài lòng thành kênh giới thiệu truyền miệng tự động, giảm mạnh tiền quảng cáo',
+    estPriceDeltaVnd: 1_500_000,
+    estDaysDelta: 1,
+    targetAuditPillars: ['seo_ai'],
     recommendedIndustries: [
       'edtech-academy',
       'trung-tam-ngoai-ngu',
@@ -709,6 +771,10 @@ CREATE INDEX IF NOT EXISTS idx_media_assets_cat ON media_assets(category, create
       'DELETE /api/admin/media/:id',
     ],
     cfBindings: ['R2', 'D1', 'KV'],
+    businessOutcomeVi: 'Tự nén ảnh nhẹ WebP tải siêu nhanh trên 4G & miễn phí hoàn toàn băng thông lưu ảnh',
+    estPriceDeltaVnd: 1_500_000,
+    estDaysDelta: 1,
+    targetAuditPillars: ['images', 'speed'],
     recommendedIndustries: [
       'studio-chup-anh',
       'noi-that-xay-dung',
@@ -746,6 +812,10 @@ CREATE INDEX IF NOT EXISTS idx_media_assets_cat ON media_assets(category, create
     cleanArchModule: 'modules/i18n-edge',
     apiEndpoints: ['GET /api/i18n/locale'],
     cfBindings: ['KV'],
+    businessOutcomeVi: 'Đón thêm khách quốc tế & đối tác B2B với bản dịch Việt–Anh chuyển tự động theo vùng',
+    estPriceDeltaVnd: 1_500_000,
+    estDaysDelta: 1,
+    targetAuditPillars: ['seo_ai'],
     recommendedIndustries: [
       'khach-san-homestay',
       'du-lich-tour',
@@ -790,6 +860,10 @@ CREATE INDEX IF NOT EXISTS idx_media_assets_cat ON media_assets(category, create
 CREATE INDEX IF NOT EXISTS idx_funnel_events_name ON funnel_events(event_name, created_at);`,
     apiEndpoints: ['POST /api/analytics/beacon', 'GET /api/admin/analytics/summary'],
     cfBindings: ['D1', 'KV', 'CRON'],
+    businessOutcomeVi: 'Đo chính xác dịch vụ & nút chốt đơn nào hiệu quả nhất mà không làm nặng tốc độ tải trang',
+    estPriceDeltaVnd: 1_200_000,
+    estDaysDelta: 1,
+    targetAuditPillars: ['speed', 'seo_ai'],
     recommendedIndustries: [
       'cong-ty-phan-mem-saas',
       'edtech-academy',
@@ -1149,4 +1223,59 @@ CREATE INDEX IF NOT EXISTS idx_${tableName}_status ON ${tableName}(status, creat
     needsTurnstile: bindingSet.has('TURNSTILE'),
   };
 }
+
+export interface FeatureEstimateSummary {
+  baseMinVnd: number;
+  baseMaxVnd: number;
+  addonTotalVnd: number;
+  estimatedMinVnd: number;
+  estimatedMaxVnd: number;
+  estimatedDays: number;
+  selectedCount: number;
+}
+
+export function estimateSelectedFeaturesPriceAndEta(
+  selectedIds: readonly string[],
+  baseMinVnd = 3_900_000,
+  baseMaxVnd = 5_500_000,
+  baseDays = 3,
+): FeatureEstimateSummary {
+  const uniqueIds = Array.from(new Set(selectedIds.filter(Boolean)));
+  let addonTotalVnd = 0;
+  let extraDays = 0;
+  let counted = 0;
+
+  for (const id of uniqueIds) {
+    const spec = findCatalogFeatureById(id);
+    if (!spec) continue;
+    counted += 1;
+    addonTotalVnd += Math.max(0, spec.estPriceDeltaVnd ?? 0);
+    extraDays += Math.max(0, spec.estDaysDelta ?? 0);
+  }
+
+  const estimatedMinVnd = baseMinVnd + addonTotalVnd;
+  const estimatedMaxVnd = baseMaxVnd + Math.round(addonTotalVnd * 1.15);
+  const estimatedDays = Math.min(21, baseDays + Math.ceil(extraDays * 0.7));
+
+  return {
+    baseMinVnd,
+    baseMaxVnd,
+    addonTotalVnd,
+    estimatedMinVnd,
+    estimatedMaxVnd,
+    estimatedDays,
+    selectedCount: counted,
+  };
+}
+
+export function formatCompactVndPrice(amountVnd: number): string {
+  if (amountVnd <= 0) return '0đ';
+  if (amountVnd >= 1_000_000) {
+    const m = amountVnd / 1_000_000;
+    const formatted = Number.isInteger(m) ? String(m) : m.toFixed(1).replace(/\.0$/, '');
+    return `${formatted}tr`;
+  }
+  return `${Math.round(amountVnd / 1000)}k`;
+}
+
 

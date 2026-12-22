@@ -64,6 +64,11 @@ export interface CoreCmsPost {
   publishedAt?: string | null;
   readingMinutes?: number;
   lang?: 'vi' | 'en';
+  // v5 SEO x GEO x Product-Led CMS fields
+  industrySlug?: string;
+  funnelStage?: 'tofu' | 'mofu' | 'bofu';
+  answerFirstVi?: string;
+  geoScore?: number;
 }
 
 export type CoreGlobalVariableCategory = 'pricing' | 'stats' | 'promo' | 'brand' | 'contact' | 'general';

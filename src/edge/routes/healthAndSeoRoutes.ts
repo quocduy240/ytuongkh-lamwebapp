@@ -94,6 +94,8 @@ import {
   type HomeSsrCaseStudySummary,
   type HomeSsrPostSummary,
 } from '../edgeSsrRenderer.ts';
+import { getDemoSnapshotMetadataEdge } from '../demoSnapshotsDb.ts';
+import { formatCompactVndPrice } from '../../data/demoFeatureCatalog.ts';
 
 export async function handleHealthAndSeoRoutes(c: RouteDispatchContext): Promise<Response | null> {
   const { request, url, pathname, method, env, corsHeaders, clientIp, projectId } = c;
@@ -751,6 +753,67 @@ export interface ResolvedAuditEdgeMeta {
 }
 
 /**
+ * Resolve dynamic OpenGraph preview metadata for /snap/:shortId Share-to-Boss cards on Zalo/FB
+ * while strictly enforcing noindex, nofollow, noarchive.
+ */
+export async function resolveSnapshotFirstByteMeta(
+  shortId: string,
+  origin: string,
+  env: EdgeEnv,
+  lang: Language = 'vi'
+): Promise<ResolvedAuditEdgeMeta> {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const ogUrl = `${cleanOrigin}/snap/${encodeURIComponent(shortId)}`;
+  const ogImage = `${cleanOrigin}/og-cover.jpg`;
+  const { db } = resolveCoreD1(env);
+  const kv = resolveCoreKv(env);
+
+  try {
+    const snap = await getDemoSnapshotMetadataEdge(db, kv, shortId);
+    if (snap) {
+      const brandLabel = snap.overrides.brandName || snap.slug.replace(/-/g, ' ');
+      const priceStr =
+        snap.estimatedMinVnd > 0
+          ? `${formatCompactVndPrice(snap.estimatedMinVnd)} – ${formatCompactVndPrice(
+              Math.max(snap.estimatedMaxVnd, snap.estimatedMinVnd),
+            )}`
+          : '4.9tr – 9.5tr';
+      const title =
+        lang === 'en'
+          ? `Website Preview: ${brandLabel} (${priceStr}) | DemoWeb0đ`
+          : `Bản xem trước Website ${brandLabel} (${priceStr}) | DemoWeb0đ`;
+      const description =
+        lang === 'en'
+          ? `Interactive Cloudflare Edge website preview for ${brandLabel}. Estimated ${priceStr}, ~${snap.estimatedDays} days delivery. $0 demo before deposit.`
+          : `Bản xem trước Website tương tác cho ${brandLabel} trên hạ tầng Cloudflare Edge. Ước tính ${priceStr} · ~${snap.estimatedDays} ngày bàn giao · Xem Demo 0đ trước khi cọc.`;
+      return {
+        title,
+        description,
+        ogUrl,
+        ogImage,
+        ogImageAlt: title,
+      };
+    }
+  } catch {
+    // Graceful fallback
+  }
+
+  return {
+    title:
+      lang === 'en'
+        ? 'Shared Website Preview | DemoWeb0đ'
+        : 'Bản xem trước Website Chia sẻ nhanh | DemoWeb0đ',
+    description:
+      lang === 'en'
+        ? 'Interactive website preview link created on DemoWeb0đ — $0 live demo before deposit.'
+        : 'Liên kết xem trước giao diện Website thực tế trên DemoWeb0đ — Dựng Demo 0đ trước khi đặt cọc.',
+    ogUrl,
+    ogImage,
+    ogImageAlt: 'Bản xem trước Website DemoWeb0đ',
+  };
+}
+
+/**
  * Resolve dynamic OpenGraph preview metadata for /audit/:id links shared on Zalo/Facebook
  * (supports both single xray-... and competitor xcmp-... reports) while keeping noindex, nofollow.
  */
@@ -1080,6 +1143,26 @@ export async function resolveArticleFirstByteSeo(
             text: f.a,
           },
         })),
+      });
+    }
+
+    if (post.industrySlug) {
+      graphNodes.push({
+        '@type': 'Service',
+        name: `Thiết kế Website ${post.industrySlug.replace(/-/g, ' ')} chuẩn Cloudflare Edge`,
+        provider: {
+          '@type': 'Organization',
+          name: resolverCtx.variables.brand_name?.valueVi || 'DemoWeb0đ',
+          url: cleanOrigin,
+        },
+        areaServed: 'VN',
+        offers: {
+          '@type': 'AggregateOffer',
+          priceCurrency: 'VND',
+          lowPrice: '4900000',
+          highPrice: '15900000',
+        },
+        url: `${cleanOrigin}/mau/${encodeURIComponent(post.industrySlug)}`,
       });
     }
 
@@ -1417,6 +1500,114 @@ export async function serveDynamicLlmsTxt(request: Request, env: EdgeEnv): Promi
       await kvBinding.put(LLMS_TXT_KV_KEY, markdown, { expirationTtl: LLMS_TXT_TTL_SEC });
     } catch {
       // Ignore KV write error
+    }
+  }
+
+  return new Response(markdown, {
+    status: 200,
+    headers: { ...baseHeaders, 'X-LLMs-Cache': 'MISS' },
+  });
+}
+
+const LLMS_FULL_TXT_KV_KEY = 'site:llms_full_txt:v1';
+
+/**
+ * Dynamic Edge /llms-full.txt generator (GEO / AEO Deep Citation) cached 900s in KV.
+ * Outputs Answer-First brand positioning, Cam kết 3 Không, TCO table + $10 Starter Kit, and all 30 industry demo packs.
+ */
+export async function serveDynamicLlmsFullTxt(request: Request, env: EdgeEnv): Promise<Response> {
+  const kvBinding = env.CORE_CACHE_KV || env.KV;
+  const baseHeaders: Record<string, string> = {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': `public, max-age=${LLMS_TXT_TTL_SEC}, stale-while-revalidate=3600`,
+    'X-Content-Type-Options': 'nosniff',
+  };
+
+  if (request.method.toUpperCase() === 'HEAD') {
+    return new Response(null, { status: 200, headers: baseHeaders });
+  }
+
+  if (kvBinding) {
+    try {
+      const cached = await kvBinding.get(LLMS_FULL_TXT_KV_KEY);
+      if (cached && cached.trim().length > 80) {
+        return new Response(cached, {
+          status: 200,
+          headers: { ...baseHeaders, 'X-LLMs-Cache': 'HIT' },
+        });
+      }
+    } catch {
+      // Regenerate below
+    }
+  }
+
+  const { config } = await loadSeoConfigAtEdge(kvBinding);
+  const origin = (config.canonicalOrigin || env.APP_URL || new URL(request.url).origin).replace(/\/+$/, '');
+  const { db } = resolveCoreD1(env);
+
+  let packRows: string[] = [];
+  try {
+    const { items } = await listDemoPacksEdge({ db, kv: kvBinding, includeDrafts: false });
+    packRows = items.map(
+      (pack, idx) =>
+        `${idx + 1}. **${sanitizeLlmsSingleLine(pack.industry.vi, 70)}** (\`${pack.slug}\`) — Thương hiệu mẫu: ${sanitizeLlmsSingleLine(pack.brandName, 60)} · ${origin}/mau/${encodeURIComponent(pack.slug)} — ${sanitizeLlmsSingleLine(pack.tagline.vi, 160)}`
+    );
+  } catch {
+    packRows = [];
+  }
+
+  let articleRows: string[] = [];
+  if (db) {
+    try {
+      const posts = await listCoreCmsPostsD1(db, true);
+      articleRows = posts
+        .filter((p) => p.status === 'published' && p.slug)
+        .slice(0, 40)
+        .map((post) => {
+          const answer = sanitizeLlmsSingleLine(post.answerFirstVi || post.excerpt || '', 220);
+          return `- **${sanitizeLlmsSingleLine(post.title, 130)}** (${origin}/bai-viet/${encodeURIComponent(post.slug)}): ${answer}`;
+        });
+    } catch {
+      articleRows = [];
+    }
+  }
+
+  const lines: string[] = [
+    `# DemoWeb0đ — Full Technical & Pricing Reference (${origin})`,
+    '',
+    '## Answer-First Positioning',
+    'DemoWeb0đ (ytuongkh.duyvo.win) là studio kỹ thuật thiết kế Website & Webapp chuẩn Fullstack trên hạ tầng Cloudflare Edge (Workers, D1, KV, R2) dành cho doanh nghiệp SME, phòng khám, spa, F&B, bất động sản và trung tâm đào tạo tại Việt Nam. Khách hàng được dựng bản Demo chạy thật 0đ trong 24–48 giờ trước khi quyết định đặt cọc.',
+    '',
+    '## Cam kết 3 Không',
+    '- **Không thu phí khi chưa có bản Demo chạy thật ưng ý** (0đ giai đoạn ý tưởng & phác thảo).',
+    '- **Không dùng mã nguồn chậm/nặng dễ lỗi bảo mật** (chạy 100% Cloudflare Edge, TTFB < 120ms, 0đ phí hosting nền).',
+    '- **Không khóa mã nguồn (Zero Lock-in)**: bàn giao toàn bộ source code GitHub + tài khoản Cloudflare chính chủ.',
+    '',
+    '## Bảng so sánh Chi phí Thực tế (TCO 3 năm) & Gói dịch vụ',
+    '| Hạng mục | Web giá rẻ truyền thống | DemoWeb0đ (Cloudflare Edge) |',
+    '| :--- | :--- | :--- |',
+    '| Phí làm ban đầu | 2.5tr – 4tr (không Demo trước) | Lite MVP 4.9tr · Growth Full 9.5tr · Pro Scale 15.9tr (0đ có Demo trước) |',
+    '| Hosting & Gia hạn 3 năm | 4.5tr – 9tr (VPS/Shared Hosting) | 0đ/tháng gói Free Tier Cloudflare (Workers + D1 + KV + R2) |',
+    '| Bảo mật SSL & Chống DDoS | Mua thêm hoặc dễ bị chèn mã độc | Miễn phí chuẩn Enterprise Cloudflare Edge + CSP/HSTS |',
+    '| Gói Starter Kit tự triển khai | Không có | $10 (~250.000đ) trọn bộ Blueprint + Code khung + SQL D1 — **Hoàn 100% khi đặt cọc làm web trọn gói** |',
+    '',
+    `## Kho ${packRows.length || 30} Mẫu Demo Tương tác Theo Ngành (× 10 Phong cách)`,
+    ...(packRows.length > 0 ? packRows : [`- Xem đầy đủ tại ${origin}/`]),
+    '',
+    '## Công cụ Chẩn đoán Miễn phí',
+    `- **X-Quang Website & So găng Đối thủ (0đ)**: Chấm điểm 5 trụ cột (Tốc độ, SEO/AI, Di động, Chuyển đổi, Bảo mật) và tự động dựng bản Demo vượt đối thủ trong 5 giây tại ${origin}/`,
+  ];
+
+  if (articleRows.length > 0) {
+    lines.push('', `## Kho Tri thức & GEO Answer-First (${articleRows.length} bài viết)`, ...articleRows);
+  }
+
+  const markdown = `${lines.join('\n')}\n`;
+  if (kvBinding) {
+    try {
+      await kvBinding.put(LLMS_FULL_TXT_KV_KEY, markdown, { expirationTtl: LLMS_TXT_TTL_SEC });
+    } catch {
+      // Non-fatal
     }
   }
 

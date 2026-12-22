@@ -20,9 +20,12 @@ import {
 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import {
+  applyStarterKitCreditToDeal,
   fetchPublicDealRoom,
+  pingDealPaymentIntent,
   sendDealRoomBeacon,
   submitDealRoomClientAction,
+  submitDealRoomObjection,
 } from '../../services/dealRoomService';
 import {
   generateVietQrUrl,
@@ -37,6 +40,7 @@ import {
   buildZaloContactUrl,
   buildZaloPrefillMessage,
   buildZaloReferralShareMessage,
+  buildZaloShareToBossMessage,
 } from '../../utils/zaloDeepLink';
 import { BeforeAfterSlider } from '../BeforeAfterSlider';
 
@@ -85,8 +89,19 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
   const [submittingRating, setSubmittingRating] = useState(false);
   const [copiedRefLink, setCopiedRefLink] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [kitCodeInput, setKitCodeInput] = useState('');
+  const [applyingKit, setApplyingKit] = useState(false);
+  const [submittingObjection, setSubmittingObjection] = useState<string | null>(null);
 
   const openedAtRef = useRef<number>(Date.now());
+  const payPingSentRef = useRef<boolean>(false);
+
+  const firePaymentIntentPingOnce = () => {
+    if (payPingSentRef.current || !room) return;
+    if (room.status === 'deposit_reported' || room.status === 'completed') return;
+    payPingSentRef.current = true;
+    void pingDealPaymentIntent(room.dealToken);
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -690,23 +705,89 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
               </div>
             </div>
 
-            {/* Price Summary Line */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs tabular-nums flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600">
-                <span>
-                  Gói gốc ({room.tierName}):{' '}
-                  <strong className="text-[#0B192C]">{VND_FMT.format(room.totalVnd)} đ</strong>
-                </span>
-                <span>
-                  Module thêm ({pricing.selectedAddons.length}):{' '}
-                  <strong className="text-[#0B192C]">
-                    +{VND_FMT.format(pricing.addonsTotalVnd)} đ
+            {/* Price Summary Line + Starter Kit Credit-Back */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs tabular-nums space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600">
+                  <span>
+                    Gói gốc ({room.tierName}):{' '}
+                    <strong className="text-[#0B192C]">{VND_FMT.format(room.totalVnd)} đ</strong>
+                  </span>
+                  <span>
+                    Module thêm ({pricing.selectedAddons.length}):{' '}
+                    <strong className="text-[#0B192C]">
+                      +{VND_FMT.format(pricing.addonsTotalVnd)} đ
+                    </strong>
+                  </span>
+                </div>
+                <div className="font-mono text-sm font-extrabold text-[#0B192C]">
+                  Tổng: {VND_FMT.format(pricing.effectiveTotalVnd)} đ
+                </div>
+              </div>
+
+              {pricing.starterKitCreditVnd > 0 ? (
+                <div
+                  data-testid="deal-starter-kit-credit-badge"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-emerald-900"
+                >
+                  <span className="font-semibold">
+                    ✓ Đã khấu trừ 100% phí Starter Kit ({room.starterKitOrderCode || 'KIT'})
+                  </span>
+                  <strong className="font-mono text-emerald-700">
+                    -{VND_FMT.format(pricing.starterKitCreditVnd)} đ
                   </strong>
-                </span>
-              </div>
-              <div className="font-mono text-sm font-extrabold text-[#0B192C]">
-                Tổng: {VND_FMT.format(pricing.effectiveTotalVnd)} đ
-              </div>
+                </div>
+              ) : (
+                room.status !== 'completed' && (
+                  <div className="flex flex-col gap-2 border-t border-slate-200/80 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                    <span className="text-[11px] text-slate-600">
+                      Đã mua gói <strong>$10 Starter Kit</strong>? Nhập mã đơn để khấu trừ 100% vào tiền cọc:
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        data-testid="deal-starter-kit-code-input"
+                        value={kitCodeInput}
+                        onChange={(e) => setKitCodeInput(e.target.value.toUpperCase())}
+                        placeholder="KIT-XXXXXX"
+                        className="w-32 rounded-md border border-slate-300 bg-white px-2.5 py-1 font-mono text-[11px] uppercase text-[#0B192C]"
+                      />
+                      <button
+                        type="button"
+                        data-testid="deal-apply-kit-btn"
+                        disabled={applyingKit || !kitCodeInput.trim()}
+                        onClick={() => {
+                          void (async () => {
+                            setApplyingKit(true);
+                            try {
+                              const res = await applyStarterKitCreditToDeal(
+                                room.dealToken,
+                                kitCodeInput.trim()
+                              );
+                              setRoom(res.dealRoom);
+                              setKitCodeInput('');
+                              showToast(
+                                `Đã khấu trừ 100% phí Starter Kit (-${VND_FMT.format(res.creditVnd)} đ) vào đợt cọc!`
+                              );
+                            } catch (err) {
+                              showToast(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Không tìm thấy mã Starter Kit đã thanh toán.'
+                              );
+                            } finally {
+                              setApplyingKit(false);
+                            }
+                          })();
+                        }}
+                        className="rounded-md bg-[#0B192C] px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                      >
+                        {applyingKit ? '...' : 'Áp dụng'}
+                      </button>
+                    </div>
+                  </div>
+                )
+              )}
             </div>
 
             {/* Financial Milestone Breakdown */}
@@ -777,6 +858,114 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                   )}
                   <span>Duyệt cấu hình & Chốt báo giá ({VND_FMT.format(pricing.effectiveTotalVnd)} đ)</span>
                 </button>
+
+                {/* Objection Branching: 3 zero-friction alternatives when client needs flexibility */}
+                <div
+                  data-testid="deal-objection-branching"
+                  className="border-t border-slate-200/80 pt-3 space-y-2"
+                >
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Chưa sẵn sàng chốt ngay? Chọn nhanh phương án phù hợp nhất với anh/chị:
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <button
+                      type="button"
+                      data-testid="deal-objection-lite"
+                      disabled={submittingObjection !== null}
+                      onClick={() => {
+                        void (async () => {
+                          setSubmittingObjection('split_lite_mvp');
+                          try {
+                            const res = await submitDealRoomObjection(room.dealToken, 'split_lite_mvp');
+                            setRoom(res.dealRoom);
+                            showToast('Đã chuyển sang gói Lite MVP 4.9tr (chia 2 đợt nhẹ hơn)!');
+                          } catch {
+                            showToast('Không thể cập nhật phương án lúc này.');
+                          } finally {
+                            setSubmittingObjection(null);
+                          }
+                        })();
+                      }}
+                      className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-[#0B192C] hover:border-[#0B192C] transition-colors text-left"
+                    >
+                      Chia 2 đợt / Gói Lite MVP
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="deal-objection-boss"
+                      disabled={submittingObjection !== null}
+                      onClick={() => {
+                        void (async () => {
+                          setSubmittingObjection('share_boss');
+                          try {
+                            await submitDealRoomObjection(room.dealToken, 'share_boss');
+                            const snapRes = await fetch('/api/demo-snapshot', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                slug: room.industry || 'ke-toan-luat',
+                                themeId: 'minimal_modern',
+                                brandName: room.brandName,
+                                tagline: `Bản Demo & Báo giá ${room.tierName} cho ${room.brandName}`,
+                                selectedFeatureIds: pricing.validSelectedIds,
+                                estimatedMinVnd: pricing.effectiveTotalVnd,
+                                estimatedMaxVnd: pricing.effectiveTotalVnd,
+                                estimatedDays: 7 + pricing.extraDays,
+                                parentDealToken: room.dealToken,
+                              }),
+                            });
+                            const snapJson = (await snapRes.json().catch(() => ({}))) as {
+                              shortId?: string;
+                              shareUrl?: string;
+                            };
+                            const shareUrl =
+                              snapJson.shareUrl ||
+                              (snapJson.shortId
+                                ? `${window.location.origin}/snap/${snapJson.shortId}`
+                                : window.location.href);
+                            const msg = buildZaloShareToBossMessage({
+                              brandName: room.brandName,
+                              industryLabel: room.industry,
+                              snapshotUrl: shareUrl,
+                              estimatedRangeText: `${VND_FMT.format(pricing.effectiveTotalVnd)} đ`,
+                            });
+                            await navigator.clipboard.writeText(msg).catch(() => {});
+                            showToast('Đã tạo link gửi Sếp/Đối tác xem cùng & chép tin nhắn Zalo!');
+                          } catch {
+                            showToast('Đã sao chép link phòng duyệt để gửi Sếp/Đối tác!');
+                          } finally {
+                            setSubmittingObjection(null);
+                          }
+                        })();
+                      }}
+                      className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-[#0B192C] hover:border-[#0B192C] transition-colors text-left"
+                    >
+                      Gửi Sếp / Đối tác xem cùng
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="deal-objection-remind"
+                      disabled={submittingObjection !== null}
+                      onClick={() => {
+                        void (async () => {
+                          setSubmittingObjection('remind_7d');
+                          try {
+                            const res = await submitDealRoomObjection(room.dealToken, 'remind_7d');
+                            setRoom(res.dealRoom);
+                            showToast('Đã đặt lịch nhắc nhẹ sau 7 ngày — giữ nguyên báo giá cho anh/chị!');
+                          } catch {
+                            showToast('Không thể đặt lịch nhắc lúc này.');
+                          } finally {
+                            setSubmittingObjection(null);
+                          }
+                        })();
+                      }}
+                      className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-[#0B192C] hover:border-[#0B192C] transition-colors text-left"
+                    >
+                      Hẹn nhắc sau 7 ngày
+                    </button>
+                  </div>
+                </div>
               </form>
             ) : (
               <div
@@ -804,6 +993,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                       <button
                         type="button"
                         onClick={async () => {
+                          firePaymentIntentPingOnce();
                           await navigator.clipboard
                             .writeText(room.accountNumber.replace(/\s+/g, ''))
                             .catch(() => {});
@@ -838,6 +1028,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                       <button
                         type="button"
                         onClick={async () => {
+                          firePaymentIntentPingOnce();
                           await navigator.clipboard.writeText(transferContent).catch(() => {});
                           setCopiedTransfer(true);
                           window.setTimeout(() => setCopiedTransfer(false), 1800);
@@ -937,6 +1128,7 @@ export function DealRoomPage({ dealToken, onExit }: DealRoomPageProps) {
                         target="_blank"
                         rel="noopener noreferrer"
                         download={`vietqr-${room.requestCode}.png`}
+                        onClick={() => firePaymentIntentPingOnce()}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAFBFD] px-3 py-1.5 text-[11px] font-semibold text-[#0B192C] hover:border-[#0B192C]"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />

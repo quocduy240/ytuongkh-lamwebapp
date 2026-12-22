@@ -11,13 +11,19 @@
 
 import { validateSafeWebhookUrl } from './security.ts';
 
+export type RadarLevel = 'L1' | 'L2' | 'L3' | 'L4';
+
 export type LeadAlertEventType =
   | 'deposit_reported'
   | 'deal_approved'
   | 'new_intake_submission'
   | 'deal_first_view'
   | 'golden_moment'
-  | 'daily_followup_digest';
+  | 'daily_followup_digest'
+  | 'radar_l3_stakeholder'
+  | 'radar_l3_starter_kit'
+  | 'radar_l4_payment_stall'
+  | 'deal_objection';
 
 export interface LeadAlertEnvLike {
   TELEGRAM_BOT_TOKEN?: string;
@@ -60,6 +66,12 @@ export interface LeadAlertPayload {
   zaloScriptVi?: string;
   digestLines?: string[];
   digestDateKey?: string;
+  radarLevel?: RadarLevel;
+  stakeholderViews?: number;
+  starterKitOrderCode?: string;
+  starterKitCreditVnd?: number;
+  objectionReason?: string;
+  nextFollowupAt?: string;
 }
 
 export interface LeadAlertDispatchResult {
@@ -72,6 +84,8 @@ export interface LeadAlertDispatchResult {
 const LEAD_ALERT_TIMEOUT_MS = 4000;
 const DEAL_VIEW_DEDUP_TTL_SEC = 6 * 60 * 60; // 6 hours
 const GOLDEN_MOMENT_DEDUP_TTL_SEC = 12 * 60 * 60; // 12 hours
+const RADAR_L3_DEDUP_TTL_SEC = 12 * 60 * 60; // 12 hours
+const RADAR_L4_DEDUP_TTL_SEC = 4 * 60 * 60; // 4 hours
 const DAILY_DIGEST_DEDUP_TTL_SEC = 20 * 60 * 60; // 20 hours
 const LOCAL_DEDUP_SEEN = new Map<string, number>();
 const VND_FMT = new Intl.NumberFormat('vi-VN');
@@ -102,6 +116,11 @@ export function buildGoldenMomentDedupKvKey(dealToken: string): string {
 export function buildDailyDigestDedupKvKey(dateKey: string): string {
   const safeDate = dateKey.replace(/[^0-9-]/g, '').slice(0, 16) || new Date().toISOString().slice(0, 10);
   return `alert:daily_digest:${safeDate}`;
+}
+
+export function buildRadarLevelDedupKvKey(dealToken: string, level: RadarLevel): string {
+  const safeToken = dealToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  return `alert:radar:${level}:${safeToken}`;
 }
 
 /**
@@ -136,6 +155,34 @@ export function buildGoldenMomentZaloScript(params: {
   const codePart = code ? ` (mã ${code})` : '';
   const linkPart = url ? ` Link phòng duyệt nhanh: ${url}` : '';
   return `Chào ${client}, em thấy anh/chị vừa xem kỹ bản Demo và báo giá cho ${brand}${codePart}. Anh/chị cần em tinh chỉnh thêm mục nào (màu sắc, nút đặt lịch hay cấu trúc gói) trước khi chốt giữ suất ưu đãi Edge SEO 48h không ạ?${linkPart}`;
+}
+
+export function buildStarterKitCreditZaloScript(params: {
+  clientName?: string;
+  brandName?: string;
+  orderCode: string;
+  creditVnd?: number;
+  dealUrl?: string;
+}): string {
+  const client = cleanText(params.clientName, 60) || 'anh/chị';
+  const brand = cleanText(params.brandName, 80) || 'dự án của mình';
+  const code = cleanText(params.orderCode, 32);
+  const creditStr = fmtVnd(params.creditVnd || 250_000) || '250.000 đ';
+  const linkPart = params.dealUrl ? ` Mở Phòng Chốt Deal: ${cleanText(params.dealUrl, 220)}` : '';
+  return `Chào ${client}, cảm ơn anh/chị đã tải gói Starter Kit (${code}) cho ${brand}! Nếu muốn team DemoWeb0đ triển khai trọn gói lên tên miền thật trong 3–5 ngày, bên em HOÀN TRỪ 100% (${creditStr}) phí Starter Kit thẳng vào đợt cọc luôn ạ.${linkPart}`;
+}
+
+export function buildPaymentStallZaloScript(params: {
+  clientName?: string;
+  brandName?: string;
+  requestCode?: string;
+  depositVnd?: number;
+}): string {
+  const client = cleanText(params.clientName, 60) || 'anh/chị';
+  const brand = cleanText(params.brandName, 80) || 'thương hiệu mình';
+  const code = cleanText(params.requestCode, 32);
+  const depStr = fmtVnd(params.depositVnd);
+  return `Chào ${client}, em thấy anh/chị vừa mở mã VietQR đặt cọc cho ${brand}${code ? ` (${code})` : ''}${depStr ? ` (${depStr})` : ''}. Không biết app ngân hàng có gặp trục trặc gì hoặc anh/chị cần xuất hóa đơn/chia 2 đợt nhẹ hơn không để em hỗ trợ ngay nhé!`;
 }
 
 export function formatLeadAlertMessage(payload: LeadAlertPayload): {
@@ -217,6 +264,83 @@ export function formatLeadAlertMessage(payload: LeadAlertPayload): {
     const lines = [
       headline,
       ...(items.length > 0 ? items : ['• Hiện chưa có hồ sơ quá hạn chăm sóc.']),
+    ];
+    return { priority: 'WARM', headline, text: lines.join('\n') };
+  }
+
+  if (payload.eventType === 'radar_l3_stakeholder') {
+    const views = Math.max(2, Math.round(Number(payload.stakeholderViews || payload.viewCount || 2)));
+    const headline = `👥 RADAR L3 · SẾP / ĐỐI TÁC ĐANG CÙNG XEM DEMO (${views} thiết bị) · ${code}`;
+    const zaloScript =
+      cleanText(payload.zaloScriptVi, 420) ||
+      buildGoldenMomentZaloScript({ clientName: client, brandName: brand, requestCode: code, dealUrl });
+    const lines = [
+      headline,
+      `• Thương hiệu: ${brand}${client ? ` (${client})` : ''}`,
+      `• Tín hiệu nóng: Đã có ${views} thiết bị riêng biệt mở link chia sẻ để duyệt nội bộ`,
+      ...(totalStr ? [`• Khung dự toán: ${totalStr}${depositStr ? ` (Cọc ${depositStr})` : ''}`] : []),
+      ...(dealUrl ? [`• Link liên quan: ${dealUrl}`] : []),
+      `• Kịch bản nhắn Zalo chốt ngay:`,
+      `"${zaloScript}"`,
+    ];
+    return { priority: 'HOT', headline, text: lines.join('\n') };
+  }
+
+  if (payload.eventType === 'radar_l3_starter_kit') {
+    const kitCode = cleanText(payload.starterKitOrderCode || code, 32);
+    const creditStr = fmtVnd(payload.starterKitCreditVnd || 250_000);
+    const headline = `💎 RADAR L3 VIP · KHÁCH ĐÃ MUA STARTER KIT ($10) · ${kitCode}`;
+    const zaloScript =
+      cleanText(payload.zaloScriptVi, 420) ||
+      buildStarterKitCreditZaloScript({
+        clientName: client,
+        brandName: brand,
+        orderCode: kitCode,
+        creditVnd: payload.starterKitCreditVnd || 250_000,
+        dealUrl,
+      });
+    const lines = [
+      headline,
+      `• Thương hiệu: ${brand}${client ? ` (${client})` : ''}`,
+      `• Quyền lợi hoàn cọc 100%: ${creditStr} (mã ${kitCode})`,
+      ...(dealUrl ? [`• Link tải / Deal Room: ${dealUrl}`] : []),
+      `• Kịch bản nhắn Zalo nâng cấp lên gói trọn gói:`,
+      `"${zaloScript}"`,
+    ];
+    return { priority: 'HOT', headline, text: lines.join('\n') };
+  }
+
+  if (payload.eventType === 'radar_l4_payment_stall') {
+    const headline = `🚨 RADAR L4 KHẨN · KHÁCH MỞ VIETQR NHƯNG CHƯA HOÀN TẤT CK · ${code}`;
+    const zaloScript =
+      cleanText(payload.zaloScriptVi, 420) ||
+      buildPaymentStallZaloScript({
+        clientName: client,
+        brandName: brand,
+        requestCode: code,
+        depositVnd: payload.depositVnd,
+      });
+    const lines = [
+      headline,
+      `• Thương hiệu: ${brand}${client ? ` (${client})` : ''}`,
+      ...(depositStr ? [`• Số tiền cọc đang chờ: ${depositStr}`] : []),
+      ...(dealUrl ? [`• Deal Room: ${dealUrl}`] : []),
+      `• Kịch bản nhắn Zalo hỗ trợ tức thì:`,
+      `"${zaloScript}"`,
+    ];
+    return { priority: 'HOT', headline, text: lines.join('\n') };
+  }
+
+  if (payload.eventType === 'deal_objection') {
+    const reason = cleanText(payload.objectionReason, 80) || 'other';
+    const nextAt = cleanText(payload.nextFollowupAt, 40);
+    const headline = `🧭 KHÁCH CHỌN HƯỚNG XỬ LÝ TẠI DEAL ROOM (${reason}) · ${code}`;
+    const lines = [
+      headline,
+      `• Thương hiệu: ${brand}${client ? ` (${client})` : ''}`,
+      `• Lý do / Lựa chọn: ${reason}`,
+      ...(nextAt ? [`• Hẹn nhắc lại tự động: ${nextAt}`] : []),
+      ...(dealUrl ? [`• Deal Room: ${dealUrl}`] : []),
     ];
     return { priority: 'WARM', headline, text: lines.join('\n') };
   }
@@ -348,6 +472,42 @@ export async function dispatchLeadAlert(
       env,
       buildGoldenMomentDedupKvKey(payload.dealToken.trim()),
       GOLDEN_MOMENT_DEDUP_TTL_SEC
+    );
+    if (skipped) {
+      return {
+        dispatched: false,
+        skippedReason: 'deduplicated',
+        telegramSent: false,
+        webhookSent: false,
+      };
+    }
+  }
+
+  if (
+    (payload.eventType === 'radar_l3_stakeholder' || payload.eventType === 'radar_l3_starter_kit') &&
+    (payload.dealToken?.trim() || payload.starterKitOrderCode?.trim())
+  ) {
+    const tokenKey = (payload.dealToken || payload.starterKitOrderCode || '').trim();
+    const skipped = await shouldSkipDedupKey(
+      env,
+      buildRadarLevelDedupKvKey(tokenKey, 'L3'),
+      RADAR_L3_DEDUP_TTL_SEC
+    );
+    if (skipped) {
+      return {
+        dispatched: false,
+        skippedReason: 'deduplicated',
+        telegramSent: false,
+        webhookSent: false,
+      };
+    }
+  }
+
+  if (payload.eventType === 'radar_l4_payment_stall' && payload.dealToken?.trim()) {
+    const skipped = await shouldSkipDedupKey(
+      env,
+      buildRadarLevelDedupKvKey(payload.dealToken.trim(), 'L4'),
+      RADAR_L4_DEDUP_TTL_SEC
     );
     if (skipped) {
       return {

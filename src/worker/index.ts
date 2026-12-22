@@ -15,9 +15,11 @@ import {
   handleScheduledCron,
   resolveArticleFirstByteSeo,
   resolveAuditFirstByteMeta,
+  resolveSnapshotFirstByteMeta,
   resolveDemoPackFirstByteSeo,
   resolveHomeFirstByteSsr,
   serveDynamicLlmsTxt,
+  serveDynamicLlmsFullTxt,
   serveDynamicRobotsTxt,
   serveDynamicSitemapXml,
 } from '../edge/router.ts';
@@ -89,9 +91,12 @@ export default {
       return serveDynamicSitemapXml(request, workerEnv);
     }
 
-    // Dynamic Edge /llms.txt for AI Search & Citation (GEO/AEO) backed by KV + D1 + 12 Demo Packs
+    // Dynamic Edge /llms.txt & /llms-full.txt for AI Search & Citation (GEO/AEO)
     if (url.pathname === '/llms.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveDynamicLlmsTxt(request, workerEnv);
+    }
+    if (url.pathname === '/llms-full.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveDynamicLlmsFullTxt(request, workerEnv);
     }
 
     // Prevent Soft-404 for legacy AI Studio markdown docs or unserved source/schema files
@@ -213,13 +218,44 @@ export default {
             ...resolvedSeo,
             title: auditMeta.title,
             description: auditMeta.description,
-            robots: 'noindex, nofollow',
+            robots: 'noindex, nofollow, noarchive',
             ogTitle: auditMeta.title,
             ogDescription: auditMeta.description,
             ogUrl: auditMeta.ogUrl,
             ogImage: auditMeta.ogImage,
             ogImageAlt: auditMeta.ogImageAlt,
             isPrivateRoute: true,
+          };
+        }
+
+        // Share-to-Boss Demo Snapshot (/snap/:shortId): strict noindex, nofollow, noarchive + dynamic Zalo/FB OpenGraph card
+        const snapMatch = url.pathname.match(/^\/snap\/([A-Za-z0-9_-]{8,24})\/?$/);
+        if (snapMatch) {
+          const snapMeta = await resolveSnapshotFirstByteMeta(
+            snapMatch[1],
+            canonicalOrigin,
+            workerEnv,
+            lang
+          );
+          allowSocialPreviewOnNoindex = true;
+          resolvedSeo = {
+            ...resolvedSeo,
+            title: snapMeta.title,
+            description: snapMeta.description,
+            robots: 'noindex, nofollow, noarchive',
+            ogTitle: snapMeta.title,
+            ogDescription: snapMeta.description,
+            ogUrl: snapMeta.ogUrl,
+            ogImage: snapMeta.ogImage,
+            ogImageAlt: snapMeta.ogImageAlt,
+            isPrivateRoute: true,
+          };
+        }
+
+        if (resolvedSeo.isPrivateRoute) {
+          resolvedSeo = {
+            ...resolvedSeo,
+            robots: 'noindex, nofollow, noarchive',
           };
         }
 

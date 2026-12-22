@@ -35,16 +35,31 @@ import {
   type DealTelemetryEventType,
 } from '../../types/dealRoom.ts';
 import {
+  applyStarterKitCreditToDealD1,
+  createOrGetDraftDealFromSketchD1,
+  getDealRoomByTokenD1,
   listDealRoomsD1,
   listPublicCaseStudiesD1,
   listRecentDealTelemetryD1,
+  recordDealObjectionD1,
   recordDealTelemetryD1,
   updateDealRoomClientActionD1,
   updateDealRoomQaComparisonD1,
   upsertDealRoomD1,
+  type DealObjectionReason,
+  type SelfServePackageTier,
 } from '../dealRoomDb.ts';
 import {
+  getDemoSketchByTokenD1,
+  isValidSketchToken,
+} from '../demoSketchesDb.ts';
+import {
+  normalizeFunnelSessionId,
+  recordFunnelAttributionD1,
+} from '../funnelAttributionDb.ts';
+import {
   buildGoldenMomentZaloScript,
+  buildStarterKitCreditZaloScript,
   scheduleLeadAlert,
   shouldTriggerGoldenMoment,
 } from '../leadAlertNotifier.ts';
@@ -1218,6 +1233,21 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
     if (body.action === 'approve' || body.action === 'report_deposit') {
       const pricing = computeDealRoomEffectivePricing(updated);
       const selectedAddonTitles = pricing.selectedAddons.map((a) => a.titleVi);
+      const kv = resolveCoreKv(env);
+      if (kv && body.action === 'report_deposit') {
+        await kv.delete?.(`radar:l4:pending:${updated.dealToken}`).catch(() => undefined);
+      }
+      await recordFunnelAttributionD1(db, {
+        funnelSessionId: normalizeFunnelSessionId(updated.funnelSessionId || updated.requestCode),
+        industrySlug: updated.industry,
+        sourceArticleSlug: updated.sourceArticleSlug,
+        sourceAuditId: updated.sourceAuditId,
+        starterKitOrderCode: updated.starterKitOrderCode,
+        dealToken: updated.dealToken,
+        intentTier: 'P1_URGENT',
+        outcomeStatus: body.action === 'report_deposit' ? 'deposit_paid' : 'deal_approved',
+        depositVnd: body.action === 'report_deposit' ? pricing.effectiveDepositVnd : 0,
+      });
       scheduleLeadAlert(ctx, env, {
         eventType: body.action === 'approve' ? 'deal_approved' : 'deposit_reported',
         brandName: updated.brandName,
@@ -1235,6 +1265,237 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
       });
     }
 
+    return jsonResponse({ ok: true, dealRoom: updated }, 200, corsHeaders);
+  }
+
+  // ROUTE 43B: POST /api/demo-sketch/:token/upgrade-to-deal — Self-Serve Sketch -> Draft Deal Room (5 req/min/IP)
+  const sketchUpgradeMatch = pathname.match(/^\/api\/demo-sketch\/([A-Za-z0-9_-]{16,80})\/upgrade-to-deal$/);
+  if (sketchUpgradeMatch && method === 'POST') {
+    const rl = checkSlidingWindowRateLimit(`sketch_upgrade_deal:${clientIp}`, 5);
+    if (!rl.allowed) {
+      return jsonResponse(
+        { ok: false, error: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau 1 phút.', retryAfterSeconds: rl.retryAfterSeconds },
+        429,
+        { ...corsHeaders, 'Retry-After': String(rl.retryAfterSeconds) }
+      );
+    }
+
+    const rawSketchToken = decodeURIComponent(sketchUpgradeMatch[1]).trim();
+    if (!isValidSketchToken(rawSketchToken)) {
+      return jsonResponse({ ok: false, error: 'Invalid sketch token.' }, 400, corsHeaders);
+    }
+
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+
+    const sketch = await getDemoSketchByTokenD1(db, rawSketchToken, false);
+    if (!sketch) {
+      return jsonResponse({ ok: false, error: 'Không tìm thấy bản phác thảo.' }, 404, corsHeaders);
+    }
+
+    const body = await safeReadJson<{
+      packageTier?: string;
+      starterKitOrderCode?: string;
+      funnelSessionId?: string;
+    }>(request);
+
+    const packageTier: SelfServePackageTier =
+      body?.packageTier === 'lite_mvp' ? 'lite_mvp' : 'growth_full';
+
+    let verifiedKitCode = '';
+    let verifiedCreditVnd = 0;
+    const rawKitCode = String(body?.starterKitOrderCode || '').trim().toUpperCase();
+    if (rawKitCode && /^KIT-[A-Z0-9]{4,16}$/.test(rawKitCode)) {
+      const kitOrder = await getStarterKitOrderByOrderCodeD1(db, rawKitCode);
+      if (kitOrder && kitOrder.status === 'paid') {
+        verifiedKitCode = kitOrder.orderCode;
+        verifiedCreditVnd =
+          kitOrder.currency === 'VND'
+            ? kitOrder.amountCents
+            : Math.max(250_000, Math.round((kitOrder.amountCents / 100) * 25_000));
+      }
+    }
+
+    const baseOrigin = (env.APP_URL || url.origin).replace(/\/+$/, '');
+    const sessionId = normalizeFunnelSessionId(
+      body?.funnelSessionId || sketch.funnelSessionId || sketch.requestCode
+    );
+    const { dealRoom, created } = await createOrGetDraftDealFromSketchD1(db, {
+      sketchToken: sketch.token,
+      requestCode: sketch.requestCode,
+      brandName: sketch.overrides.brandName || sketch.slug,
+      industry: sketch.slug,
+      packageTier,
+      demoUrl: `${baseOrigin}/phac-thao/${encodeURIComponent(sketch.token)}`,
+      sourceAuditId: sketch.sourceAuditId,
+      sourceArticleSlug: sketch.sourceArticleSlug,
+      funnelSessionId: sessionId,
+      starterKitOrderCode: verifiedKitCode || undefined,
+      starterKitCreditVnd: verifiedCreditVnd || undefined,
+    });
+
+    await recordFunnelAttributionD1(db, {
+      funnelSessionId: sessionId,
+      entryChannel: sketch.sourceAuditId
+        ? 'xray_audit'
+        : sketch.sourceArticleSlug
+          ? 'seo_article'
+          : 'demo_gallery',
+      industrySlug: sketch.slug,
+      sourceArticleSlug: sketch.sourceArticleSlug,
+      sourceAuditId: sketch.sourceAuditId,
+      sketchToken: sketch.token,
+      starterKitOrderCode: verifiedKitCode || undefined,
+      dealToken: dealRoom.dealToken,
+      intentTier: verifiedKitCode ? 'P1_URGENT' : 'P2_GENUINE',
+      outcomeStatus: 'deal_drafted',
+    });
+
+    return jsonResponse(
+      {
+        ok: true,
+        created,
+        dealToken: dealRoom.dealToken,
+        dealUrl: `/?deal=${encodeURIComponent(dealRoom.dealToken)}`,
+        dealRoom,
+      },
+      created ? 201 : 200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow, noarchive',
+      }
+    );
+  }
+
+  // ROUTE 43C: POST /api/deals/public/:token/apply-starter-kit-credit — Verify paid KIT code & credit 100% into deposit
+  const dealApplyKitMatch = dealPathname.match(
+    /^\/api\/deals\/public\/([a-zA-Z0-9_-]{8,64})\/apply-starter-kit-credit$/
+  );
+  if (dealApplyKitMatch && method === 'POST') {
+    const rl = checkSlidingWindowRateLimit(`deal_apply_kit:${clientIp}`, 10);
+    if (!rl.allowed) {
+      return jsonResponse({ ok: false, error: 'Too many requests.' }, 429, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const token = dealApplyKitMatch[1];
+    const body = await safeReadJson<{ orderCode?: string }>(request);
+    const code = String(body?.orderCode || '').trim().toUpperCase();
+    if (!/^KIT-[A-Z0-9]{4,16}$/.test(code)) {
+      return jsonResponse({ ok: false, error: 'Mã Starter Kit không hợp lệ (định dạng KIT-XXXXXX).' }, 400, corsHeaders);
+    }
+    const kitOrder = await getStarterKitOrderByOrderCodeD1(db, code);
+    if (!kitOrder || kitOrder.status !== 'paid') {
+      return jsonResponse(
+        { ok: false, error: 'Không tìm thấy đơn Starter Kit đã thanh toán với mã này.' },
+        404,
+        corsHeaders
+      );
+    }
+    const creditVnd =
+      kitOrder.currency === 'VND'
+        ? kitOrder.amountCents
+        : Math.max(250_000, Math.round((kitOrder.amountCents / 100) * 25_000));
+    const updated = await applyStarterKitCreditToDealD1(db, token, kitOrder.orderCode, creditVnd);
+    if (!updated) {
+      return jsonResponse({ ok: false, error: 'Deal Room not found.' }, 404, corsHeaders);
+    }
+    return jsonResponse({ ok: true, creditVnd, dealRoom: updated }, 200, corsHeaders);
+  }
+
+  // ROUTE 43D: POST /api/deals/public/:token/payment-intent-ping — Arm L4 Payment-Stall Radar
+  const dealPayPingMatch = dealPathname.match(
+    /^\/api\/deals\/public\/([a-zA-Z0-9_-]{8,64})\/payment-intent-ping$/
+  );
+  if (dealPayPingMatch && method === 'POST') {
+    const rl = checkSlidingWindowRateLimit(`deal_pay_ping:${clientIp}`, 20);
+    if (!rl.allowed) {
+      return jsonResponse({ ok: false, error: 'Rate limit exceeded.' }, 429, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const token = dealPayPingMatch[1];
+    const room = await getDealRoomByTokenD1(db, token);
+    if (!room) {
+      return jsonResponse({ ok: false, error: 'Deal Room not found.' }, 404, corsHeaders);
+    }
+    const kv = resolveCoreKv(env);
+    const nowMs = Date.now();
+    if (kv && room.status !== 'deposit_reported' && room.status !== 'completed') {
+      const pendingKey = `radar:l4:pending:${room.dealToken}`;
+      const existing = await kv.get(pendingKey).catch(() => null);
+      if (!existing) {
+        await kv
+          .put(
+            pendingKey,
+            JSON.stringify({
+              dealToken: room.dealToken,
+              requestCode: room.requestCode,
+              brandName: room.brandName,
+              clientName: room.clientName,
+              depositVnd: computeDealRoomEffectivePricing(room).effectiveDepositVnd,
+              pingedAtMs: nowMs,
+            }),
+            { expirationTtl: 6 * 60 * 60 }
+          )
+          .catch(() => undefined);
+      }
+      // Track active pending token in a compact KV list for Cron scanning
+      try {
+        const idxRaw = await kv.get('radar:l4:pending:tokens');
+        const list = idxRaw ? (JSON.parse(idxRaw) as string[]) : [];
+        if (!list.includes(room.dealToken)) {
+          const next = [room.dealToken, ...list].slice(0, 60);
+          await kv.put('radar:l4:pending:tokens', JSON.stringify(next), { expirationTtl: 12 * 60 * 60 });
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+    return jsonResponse({ ok: true, armed: true, pingedAtMs: nowMs }, 200, corsHeaders);
+  }
+
+  // ROUTE 43E: POST /api/deals/public/:token/objection — Structured Objection Branching
+  const dealObjectionMatch = dealPathname.match(
+    /^\/api\/deals\/public\/([a-zA-Z0-9_-]{8,64})\/objection$/
+  );
+  if (dealObjectionMatch && method === 'POST') {
+    const rl = checkSlidingWindowRateLimit(`deal_objection:${clientIp}`, 10);
+    if (!rl.allowed) {
+      return jsonResponse({ ok: false, error: 'Rate limit exceeded.' }, 429, corsHeaders);
+    }
+    const { db } = resolveCoreD1(env);
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Database not initialized.' }, 503, corsHeaders);
+    }
+    const token = dealObjectionMatch[1];
+    const body = await safeReadJson<{ reason?: string }>(request);
+    const reason = body?.reason as DealObjectionReason | undefined;
+    if (reason !== 'split_lite_mvp' && reason !== 'share_boss' && reason !== 'remind_7d') {
+      return jsonResponse({ ok: false, error: 'Invalid objection reason.' }, 400, corsHeaders);
+    }
+    const updated = await recordDealObjectionD1(db, token, reason);
+    if (!updated) {
+      return jsonResponse({ ok: false, error: 'Deal Room not found.' }, 404, corsHeaders);
+    }
+    const dealUrl = `${(env.APP_URL || url.origin).replace(/\/+$/, '')}/?deal=${encodeURIComponent(updated.dealToken)}`;
+    scheduleLeadAlert(ctx, env, {
+      eventType: 'deal_objection',
+      brandName: updated.brandName,
+      clientName: updated.clientName,
+      requestCode: updated.requestCode,
+      dealToken: updated.dealToken,
+      objectionReason: reason,
+      nextFollowupAt: updated.nextFollowupAt,
+      dealUrl,
+    });
     return jsonResponse({ ok: true, dealRoom: updated }, 200, corsHeaders);
   }
 
@@ -1309,7 +1570,36 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
     if (matchedCode.startsWith('KIT-')) {
       const kitOrder = await getStarterKitOrderByOrderCodeD1(db, matchedCode);
       if (kitOrder && amountVnd >= kitOrder.amountCents) {
-        await markStarterKitOrderPaidD1(db, kitOrder.id, transactionId);
+        const paidKit = await markStarterKitOrderPaidD1(db, kitOrder.id, transactionId);
+        if (paidKit) {
+          const baseOrigin = (env.APP_URL || url.origin).replace(/\/+$/, '');
+          const downloadUrl = `${baseOrigin}/starter-kit/success?token=${encodeURIComponent(paidKit.downloadToken)}`;
+          await recordFunnelAttributionD1(db, {
+            funnelSessionId: normalizeFunnelSessionId(paidKit.orderCode),
+            entryChannel: 'starter_kit',
+            industrySlug: paidKit.industrySlug,
+            sketchToken: paidKit.snapshot?.sketchToken,
+            starterKitOrderCode: paidKit.orderCode,
+            intentTier: 'P1_URGENT',
+            outcomeStatus: 'starter_kit_paid',
+          });
+          scheduleLeadAlert(ctx, env, {
+            eventType: 'radar_l3_starter_kit',
+            requestCode: paidKit.orderCode,
+            brandName: paidKit.brandName,
+            clientName: paidKit.customerEmail || paidKit.brandName,
+            starterKitOrderCode: paidKit.orderCode,
+            starterKitCreditVnd: amountVnd,
+            dealUrl: downloadUrl,
+            zaloScriptVi: buildStarterKitCreditZaloScript({
+              clientName: paidKit.customerEmail || 'anh/chị',
+              brandName: paidKit.brandName,
+              orderCode: paidKit.orderCode,
+              creditVnd: amountVnd,
+              dealUrl: downloadUrl,
+            }),
+          });
+        }
         return jsonResponse(
           {
             ok: true,

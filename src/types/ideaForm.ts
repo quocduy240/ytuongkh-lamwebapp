@@ -54,6 +54,7 @@ export type BackendTabId =
   | 'ai_agents'
   | 'security_edge'
   | 'seo_studio'
+  | 'attribution_geo'
   | 'portfolio_projects';
 
 export type WebhookDeliveryMode = 'direct_gas' | 'edge_proxy';

@@ -104,3 +104,30 @@ export function buildZaloReferralShareMessage(params: {
     .join('\n');
 }
 
+export function buildZaloShareToBossMessage(params: {
+  brandName?: string;
+  industryLabel?: string;
+  snapshotUrl: string;
+  estimatedRangeText?: string;
+  estimatedDays?: number;
+}): string {
+  const brand = cleanSingleLine(params.brandName, 80) || 'website mới';
+  const industry = cleanSingleLine(params.industryLabel, 60);
+  const url = cleanSingleLine(params.snapshotUrl, 240);
+  const price = cleanSingleLine(params.estimatedRangeText, 60);
+  const days =
+    typeof params.estimatedDays === 'number' && params.estimatedDays > 0
+      ? ` (~${params.estimatedDays} ngày)`
+      : '';
+
+  return [
+    `Gửi Sếp/đội mình xem nhanh bản cấu hình Demo web cho ${brand}${industry ? ` (${industry})` : ''}:`,
+    url,
+    price ? `• Khung dự toán tham khảo: ${price}${days}` : '',
+    '• Xem trực tiếp trên điện thoại, ưng cấu hình này bên DemoWeb0đ dựng bản chạy thật 0đ trước khi cọc.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+

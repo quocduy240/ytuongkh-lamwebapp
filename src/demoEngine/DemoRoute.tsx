@@ -8,6 +8,7 @@ import {
   Monitor,
   Pencil,
   RotateCcw,
+  Share2,
   Smartphone,
   Sparkles,
   Tablet,
@@ -36,9 +37,14 @@ import {
   trackDemoInteraction,
   trackInstantSandboxConvertClick,
 } from '../services/analyticsService';
-import { findCatalogFeatureById } from '../data/demoFeatureCatalog';
+import {
+  estimateSelectedFeaturesPriceAndEta,
+  findCatalogFeatureById,
+  formatCompactVndPrice,
+} from '../data/demoFeatureCatalog';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import type { StarterKitPublicConfig } from '../types/starterKit';
+import { buildZaloShareToBossMessage } from '../utils/zaloDeepLink';
 
 const StarterKitModal = lazyWithRetry(
   () => import('../components/StarterKitModal'),
@@ -119,6 +125,9 @@ export interface DemoRouteUsePackPayload {
   fromCoEdit?: boolean;
   selectedFeatureIds?: string[];
   selectedFeatureTitles?: string[];
+  estimatedMinVnd?: number;
+  estimatedMaxVnd?: number;
+  estimatedDays?: number;
 }
 
 export interface DemoRouteProps {
@@ -416,6 +425,63 @@ export default function DemoRoute({
     );
   };
 
+  const liveEstimate = useMemo(
+    () => estimateSelectedFeaturesPriceAndEta(selectedFeatureIds),
+    [selectedFeatureIds]
+  );
+  const [isCreatingSnap, setIsCreatingSnap] = useState(false);
+
+  const handleShareToBoss = async () => {
+    if (!resolved || isCreatingSnap) return;
+    setIsCreatingSnap(true);
+    try {
+      const res = await fetch('/api/demo-snapshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: resolved.slug,
+          themeId: resolved.theme.id,
+          brandName: sanitizedInstant.brandName || resolved.brandName,
+          tagline: pickLocalizedText(resolved.tagline, lang),
+          selectedFeatureIds,
+          estimatedMinVnd: liveEstimate.estimatedMinVnd,
+          estimatedMaxVnd: liveEstimate.estimatedMaxVnd,
+          estimatedDays: liveEstimate.estimatedDays,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        shortId?: string;
+        shareUrl?: string;
+      };
+      const shareUrl =
+        json.shareUrl ||
+        (json.shortId ? `${window.location.origin}/snap/${json.shortId}` : window.location.href);
+      const priceText = `${formatCompactVndPrice(liveEstimate.estimatedMinVnd)}–${formatCompactVndPrice(liveEstimate.estimatedMaxVnd)} VNĐ`;
+      const msg = buildZaloShareToBossMessage({
+        brandName: sanitizedInstant.brandName || resolved.brandName,
+        industryLabel: pickLocalizedText(resolved.industry, lang),
+        snapshotUrl: shareUrl,
+        estimatedRangeText: priceText,
+        estimatedDays: liveEstimate.estimatedDays,
+      });
+      try {
+        await navigator.clipboard.writeText(msg);
+      } catch {
+        // Ignore clipboard errors in restricted frames
+      }
+      showToastMessage(
+        isEn
+          ? `Share link copied (${shareUrl}) — paste into Zalo for your partner/boss.`
+          : `Đã tạo link gửi Sếp/Đối tác & sao chép tin nhắn Zalo (${json.shortId ? `/snap/${json.shortId}` : 'đã copy'})!`
+      );
+    } catch {
+      await handleCopyShareLink();
+    } finally {
+      setIsCreatingSnap(false);
+    }
+  };
+
   const handleUseThisPack = () => {
     if (!effectivePack || !resolved) return;
     trackDemoInteraction(
@@ -453,6 +519,9 @@ export default function DemoRoute({
         Boolean(sanitizedInstant.heroHeadline || sanitizedInstant.heroSubheadline || sanitizedInstant.hasAnyOverride),
       selectedFeatureIds: selectedFeatureIds.length > 0 ? selectedFeatureIds : undefined,
       selectedFeatureTitles: selectedFeatureTitles.length > 0 ? selectedFeatureTitles : undefined,
+      estimatedMinVnd: liveEstimate.estimatedMinVnd,
+      estimatedMaxVnd: liveEstimate.estimatedMaxVnd,
+      estimatedDays: liveEstimate.estimatedDays,
     });
   };
 
@@ -595,6 +664,36 @@ export default function DemoRoute({
                   {isEn
                     ? `Buy Code $${(starterKitConfig.priceUsdCents / 100).toFixed(0)} (.zip)`
                     : `Mua Code $${(starterKitConfig.priceUsdCents / 100).toFixed(0)} (.zip)`}
+                </span>
+              </button>
+            )}
+
+            {resolved && (
+              <div
+                data-testid="demo-live-price-eta-pill"
+                className="hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-200 tabular-nums whitespace-nowrap"
+                title={isEn ? 'Estimated delivery & turnkey range' : 'Khung dự toán trọn gói & thời gian bàn giao dự kiến'}
+              >
+                <span>
+                  {formatCompactVndPrice(liveEstimate.estimatedMinVnd)}–
+                  {formatCompactVndPrice(liveEstimate.estimatedMaxVnd)}
+                </span>
+                <span className="text-emerald-400/80">·</span>
+                <span>~{liveEstimate.estimatedDays} {isEn ? 'days' : 'ngày'}</span>
+              </div>
+            )}
+
+            {resolved && (
+              <button
+                type="button"
+                data-testid="demo-share-boss-btn"
+                disabled={isCreatingSnap}
+                onClick={() => void handleShareToBoss()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/80 px-2.5 py-2 text-xs font-semibold text-slate-100 hover:border-slate-500 hover:bg-slate-800 transition-colors disabled:opacity-50 whitespace-nowrap"
+              >
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden xl:inline">
+                  {isEn ? 'Share with Boss' : 'Gửi Sếp xem'}
                 </span>
               </button>
             )}

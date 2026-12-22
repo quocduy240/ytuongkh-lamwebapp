@@ -155,3 +155,50 @@ export async function fetchPublicCaseStudies(): Promise<PublicCaseStudyItem[]> {
     return [];
   }
 }
+
+export async function applyStarterKitCreditToDeal(
+  dealToken: string,
+  orderCode: string
+): Promise<{ ok: boolean; creditVnd: number; dealRoom: DealRoomRecord }> {
+  const res = await fetch(
+    `/api/deals/public/${encodeURIComponent(dealToken)}/apply-starter-kit-credit`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderCode }),
+    }
+  );
+  return parseJsonOrThrow(res);
+}
+
+export async function pingDealPaymentIntent(dealToken: string): Promise<void> {
+  try {
+    await fetch(
+      `/api/deals/public/${encodeURIComponent(dealToken)}/payment-intent-ping`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ intent: 'vietqr_opened' }),
+        keepalive: true,
+      }
+    );
+  } catch {
+    // Non-blocking radar ping
+  }
+}
+
+export async function submitDealRoomObjection(
+  dealToken: string,
+  reason: 'split_lite_mvp' | 'share_boss' | 'remind_7d'
+): Promise<{ ok: boolean; dealRoom: DealRoomRecord }> {
+  const res = await fetch(
+    `/api/deals/public/${encodeURIComponent(dealToken)}/objection`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    }
+  );
+  return parseJsonOrThrow(res);
+}
+

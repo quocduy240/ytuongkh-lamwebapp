@@ -31,6 +31,7 @@ import {
   FIRST10_34_MEDIA_MANIFEST,
   FIRST10_34_MEDIA_VERSION_TS,
 } from '../utils/resolveCmsMedia.ts';
+import { evaluateCmsGeoScore } from './cmsGeoGate.ts';
 
 export type CloudflareDbEngineMode =
   | 'cloudflare-d1-binding'
@@ -254,6 +255,10 @@ const CMS_POST_EXTRA_COLUMNS: Array<{ name: string; ddl: string }> = [
   { name: 'published_at', ddl: 'ALTER TABLE core_cms_posts ADD COLUMN published_at TEXT DEFAULT NULL' },
   { name: 'reading_minutes', ddl: 'ALTER TABLE core_cms_posts ADD COLUMN reading_minutes INTEGER DEFAULT 5' },
   { name: 'lang', ddl: `ALTER TABLE core_cms_posts ADD COLUMN lang TEXT DEFAULT 'vi'` },
+  { name: 'industry_slug', ddl: `ALTER TABLE core_cms_posts ADD COLUMN industry_slug TEXT DEFAULT ''` },
+  { name: 'funnel_stage', ddl: `ALTER TABLE core_cms_posts ADD COLUMN funnel_stage TEXT DEFAULT 'tofu'` },
+  { name: 'answer_first_vi', ddl: `ALTER TABLE core_cms_posts ADD COLUMN answer_first_vi TEXT DEFAULT ''` },
+  { name: 'geo_score', ddl: 'ALTER TABLE core_cms_posts ADD COLUMN geo_score INTEGER DEFAULT 0' },
 ];
 
 const CMS_POST_EXTRA_INDEXES: string[] = [
@@ -648,6 +653,11 @@ function mapRowToCmsPost(row: Record<string, unknown>): CoreCmsPost {
     scheduledAt: row.scheduled_at ? String(row.scheduled_at) : null,
     publishedAt: row.published_at ? String(row.published_at) : null,
     lang: row.lang === 'en' ? 'en' : 'vi',
+    industrySlug: String(row.industry_slug || ''),
+    funnelStage:
+      row.funnel_stage === 'bofu' || row.funnel_stage === 'mofu' ? row.funnel_stage : 'tofu',
+    answerFirstVi: String(row.answer_first_vi || ''),
+    geoScore: Math.max(0, Math.min(100, Math.round(Number(row.geo_score) || 0))),
   };
 }
 
@@ -810,7 +820,20 @@ export async function upsertCoreCmsPostD1(
     scheduledAt: post.scheduledAt ? String(post.scheduledAt).trim().slice(0, 40) : null,
     publishedAt: status === 'published' ? (post.publishedAt || now) : (post.publishedAt || null),
     lang: post.lang === 'en' ? 'en' : 'vi',
+    industrySlug: String(post.industrySlug || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 80),
+    funnelStage:
+      post.funnelStage === 'bofu' || post.funnelStage === 'mofu' ? post.funnelStage : 'tofu',
+    answerFirstVi: String(post.answerFirstVi || '').trim().slice(0, 800),
+    geoScore: 0,
   };
+
+  cleanPost.geoScore = evaluateCmsGeoScore({
+    title: cleanPost.title,
+    content: cleanPost.content,
+    answerFirstVi: cleanPost.answerFirstVi,
+    faqItems: cleanPost.faqItems,
+    industrySlug: cleanPost.industrySlug,
+  }).score;
 
   await db
     .prepare(
@@ -818,8 +841,9 @@ export async function upsertCoreCmsPostD1(
         id, slug, title, excerpt, content, category, cover_tone, read_minutes, reading_minutes,
         status, seo_tags_json, author_name, updated_by, created_at, updated_at,
         phase, series_order, topic_cluster, prev_slug, next_slug, related_slugs_json,
-        cta_preset, cover_media_key, faq_json, tokens_used_json, scheduled_at, published_at, lang
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        cta_preset, cover_media_key, faq_json, tokens_used_json, scheduled_at, published_at, lang,
+        industry_slug, funnel_stage, answer_first_vi, geo_score
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         slug = excluded.slug,
         title = excluded.title,
@@ -846,7 +870,11 @@ export async function upsertCoreCmsPostD1(
         tokens_used_json = excluded.tokens_used_json,
         scheduled_at = excluded.scheduled_at,
         published_at = COALESCE(core_cms_posts.published_at, excluded.published_at),
-        lang = excluded.lang`
+        lang = excluded.lang,
+        industry_slug = excluded.industry_slug,
+        funnel_stage = excluded.funnel_stage,
+        answer_first_vi = excluded.answer_first_vi,
+        geo_score = excluded.geo_score`
     )
     .bind(
       cleanPost.id,
@@ -876,7 +904,11 @@ export async function upsertCoreCmsPostD1(
       JSON.stringify(cleanPost.tokensUsed ?? []),
       cleanPost.scheduledAt ?? null,
       cleanPost.publishedAt ?? null,
-      cleanPost.lang ?? 'vi'
+      cleanPost.lang ?? 'vi',
+      cleanPost.industrySlug ?? '',
+      cleanPost.funnelStage ?? 'tofu',
+      cleanPost.answerFirstVi ?? '',
+      cleanPost.geoScore ?? 0
     )
     .run();
 

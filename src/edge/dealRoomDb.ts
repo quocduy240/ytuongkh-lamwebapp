@@ -59,6 +59,14 @@ const DEAL_ROOM_SCHEMA: string[] = [
     revision_round_used INTEGER NOT NULL DEFAULT 0,
     revision_round_limit INTEGER NOT NULL DEFAULT 2,
     source_audit_id TEXT NOT NULL DEFAULT '',
+    funnel_session_id TEXT DEFAULT '',
+    source_article_slug TEXT DEFAULT '',
+    starter_kit_order_code TEXT DEFAULT '',
+    starter_kit_credit_vnd INTEGER NOT NULL DEFAULT 0,
+    stakeholder_views INTEGER NOT NULL DEFAULT 0,
+    objection_reason TEXT DEFAULT '',
+    next_followup_at TEXT DEFAULT '',
+    radar_level TEXT DEFAULT 'L1',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
@@ -83,6 +91,14 @@ const DEAL_ROOM_V2_ALTER_STATEMENTS: string[] = [
   `ALTER TABLE deal_rooms ADD COLUMN revision_round_used INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE deal_rooms ADD COLUMN revision_round_limit INTEGER NOT NULL DEFAULT 2`,
   `ALTER TABLE deal_rooms ADD COLUMN source_audit_id TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE deal_rooms ADD COLUMN funnel_session_id TEXT DEFAULT ''`,
+  `ALTER TABLE deal_rooms ADD COLUMN source_article_slug TEXT DEFAULT ''`,
+  `ALTER TABLE deal_rooms ADD COLUMN starter_kit_order_code TEXT DEFAULT ''`,
+  `ALTER TABLE deal_rooms ADD COLUMN starter_kit_credit_vnd INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE deal_rooms ADD COLUMN stakeholder_views INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE deal_rooms ADD COLUMN objection_reason TEXT DEFAULT ''`,
+  `ALTER TABLE deal_rooms ADD COLUMN next_followup_at TEXT DEFAULT ''`,
+  `ALTER TABLE deal_rooms ADD COLUMN radar_level TEXT DEFAULT 'L1'`,
 ];
 
 export async function ensureDealRoomSchema(db: D1DatabaseLike): Promise<void> {
@@ -261,6 +277,9 @@ function mapDealRoomRow(r: Record<string, unknown>): DealRoomRecord {
   const revisionRoundLimit =
     Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(20, Math.round(rawLimit)) : 2;
   const sourceAuditId = String(r.source_audit_id || '').trim().slice(0, 32);
+  const rawRadar = String(r.radar_level || 'L1');
+  const radarLevel: 'L1' | 'L2' | 'L3' | 'L4' =
+    rawRadar === 'L2' || rawRadar === 'L3' || rawRadar === 'L4' ? rawRadar : 'L1';
 
   return {
     id: String(r.id || ''),
@@ -299,6 +318,14 @@ function mapDealRoomRow(r: Record<string, unknown>): DealRoomRecord {
     revisionRoundUsed,
     revisionRoundLimit,
     sourceAuditId,
+    funnelSessionId: String(r.funnel_session_id || '').trim() || undefined,
+    sourceArticleSlug: String(r.source_article_slug || '').trim() || undefined,
+    starterKitOrderCode: String(r.starter_kit_order_code || '').trim() || undefined,
+    starterKitCreditVnd: Math.max(0, Math.round(Number(r.starter_kit_credit_vnd) || 0)),
+    stakeholderViews: Math.max(0, Math.round(Number(r.stakeholder_views) || 0)),
+    objectionReason: String(r.objection_reason || '').trim() || undefined,
+    nextFollowupAt: String(r.next_followup_at || '').trim() || undefined,
+    radarLevel,
     createdAt: String(r.created_at || ''),
     updatedAt: String(r.updated_at || ''),
   };
@@ -816,3 +843,245 @@ export async function listPublicCaseStudiesD1(
     };
   });
 }
+
+export type SelfServePackageTier = 'lite_mvp' | 'growth_full';
+
+export async function createOrGetDraftDealFromSketchD1(
+  db: D1DatabaseLike,
+  input: {
+    sketchToken: string;
+    requestCode: string;
+    brandName: string;
+    industry: string;
+    packageTier: SelfServePackageTier;
+    demoUrl: string;
+    sourceAuditId?: string;
+    sourceArticleSlug?: string;
+    funnelSessionId?: string;
+    starterKitOrderCode?: string;
+    starterKitCreditVnd?: number;
+    bankCode?: string;
+    accountNumber?: string;
+    accountName?: string;
+  }
+): Promise<{ dealRoom: DealRoomRecord; created: boolean }> {
+  await ensureDealRoomSchema(db);
+  const safeReqCode =
+    input.requestCode.trim().slice(0, 48) ||
+    `SK-${input.sketchToken.slice(0, 8).toUpperCase()}`;
+
+  const existing = await getDealRoomByRequestCodeD1(db, safeReqCode);
+  if (existing) {
+    if (
+      input.starterKitOrderCode &&
+      input.starterKitCreditVnd &&
+      input.starterKitCreditVnd > 0 &&
+      !existing.starterKitOrderCode
+    ) {
+      const updated = await applyStarterKitCreditToDealD1(
+        db,
+        existing.dealToken,
+        input.starterKitOrderCode,
+        input.starterKitCreditVnd
+      );
+      if (updated) return { dealRoom: updated, created: false };
+    }
+    return { dealRoom: existing, created: false };
+  }
+
+  const isLite = input.packageTier === 'lite_mvp';
+  const totalVnd = isLite ? 4_900_000 : 9_500_000;
+  const depositPct = 40;
+  const creditVnd = Math.max(0, Math.min(totalVnd, Math.round(Number(input.starterKitCreditVnd) || 0)));
+  const depositVnd = Math.max(0, Math.round((totalVnd * depositPct) / 100) - creditVnd);
+  const tierName = isLite ? 'Lite MVP (Siêu tốc 5 ngày)' : 'Growth Full (Trọn gói Cloudflare Edge)';
+  const launchEtaLabel = isLite ? '5 – 7 ngày làm việc' : '8 – 14 ngày làm việc';
+
+  const id = `dr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const dealToken = generateDealToken();
+  const nowIso = new Date().toISOString();
+  const offerExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+  const roiEstimate = computeDealRoiEstimate(totalVnd, input.industry);
+  const referralCode = generateReferralCode(input.brandName, safeReqCode);
+
+  await db
+    .prepare(
+      `INSERT INTO deal_rooms (
+        id, deal_token, request_code, brand_name, client_name, industry, tier_name,
+        total_vnd, deposit_pct, deposit_vnd, bank_code, account_number, account_name,
+        demo_url, old_site_url, launch_eta_label, offer_expires_at, status,
+        qa_comparison_json, roi_estimate_json, referral_code,
+        addons_json, selected_addon_ids_json, revision_round_used, revision_round_limit,
+        source_audit_id, funnel_session_id, source_article_slug,
+        starter_kit_order_code, starter_kit_credit_vnd, stakeholder_views,
+        objection_reason, next_followup_at, radar_level,
+        created_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
+        ?, '', ?, ?, 'active',
+        '', ?, ?,
+        ?, '[]', 0, 2,
+        ?, ?, ?,
+        ?, ?, 0,
+        '', '', 'L1',
+        ?, ?
+      )`
+    )
+    .bind(
+      id,
+      dealToken,
+      safeReqCode,
+      input.brandName.trim().slice(0, 100) || 'Thương hiệu mới',
+      input.brandName.trim().slice(0, 100) || 'Quý khách',
+      input.industry.trim().slice(0, 80),
+      tierName,
+      totalVnd,
+      depositPct,
+      depositVnd,
+      (input.bankCode || 'MB').trim().slice(0, 20),
+      (input.accountNumber || '0987654321').trim().slice(0, 40),
+      (input.accountName || 'VO THUC DUONG').trim().slice(0, 80),
+      input.demoUrl.trim().slice(0, 240),
+      launchEtaLabel,
+      offerExpiresAt,
+      JSON.stringify(roiEstimate),
+      referralCode,
+      JSON.stringify(DEFAULT_DEAL_ROOM_ADDONS),
+      (input.sourceAuditId || '').trim().slice(0, 48),
+      (input.funnelSessionId || '').trim().slice(0, 64),
+      (input.sourceArticleSlug || '').trim().slice(0, 100),
+      (input.starterKitOrderCode || '').trim().slice(0, 32),
+      creditVnd,
+      nowIso,
+      nowIso
+    )
+    .run();
+
+  const createdRoom = await getDealRoomByTokenD1(db, dealToken);
+  if (!createdRoom) {
+    throw new Error('Failed to create Draft Deal Room.');
+  }
+  return { dealRoom: createdRoom, created: true };
+}
+
+export async function applyStarterKitCreditToDealD1(
+  db: D1DatabaseLike,
+  dealToken: string,
+  orderCode: string,
+  creditVnd: number
+): Promise<DealRoomRecord | null> {
+  await ensureDealRoomSchema(db);
+  const room = await getDealRoomByTokenD1(db, dealToken);
+  if (!room) return null;
+  const safeCredit = Math.max(0, Math.min(room.totalVnd, Math.round(creditVnd)));
+  const pricing = computeDealRoomEffectivePricing({
+    ...room,
+    starterKitCreditVnd: safeCredit,
+  });
+  const nowIso = new Date().toISOString();
+  await db
+    .prepare(
+      `UPDATE deal_rooms
+       SET starter_kit_order_code = ?,
+           starter_kit_credit_vnd = ?,
+           deposit_vnd = ?,
+           radar_level = CASE WHEN radar_level = 'L4' THEN 'L4' ELSE 'L3' END,
+           updated_at = ?
+       WHERE deal_token = ?`
+    )
+    .bind(orderCode.trim().toUpperCase().slice(0, 32), safeCredit, pricing.effectiveDepositVnd, nowIso, room.dealToken)
+    .run();
+  return getDealRoomByTokenD1(db, room.dealToken);
+}
+
+export async function incrementDealStakeholderViewsD1(
+  db: D1DatabaseLike,
+  dealToken: string,
+  uniqueDevicesCount: number
+): Promise<DealRoomRecord | null> {
+  await ensureDealRoomSchema(db);
+  const room = await getDealRoomByTokenD1(db, dealToken);
+  if (!room) return null;
+  const nextCount = Math.max(room.stakeholderViews || 0, Math.round(uniqueDevicesCount));
+  const nowIso = new Date().toISOString();
+  await db
+    .prepare(
+      `UPDATE deal_rooms
+       SET stakeholder_views = ?,
+           radar_level = CASE WHEN ? >= 2 AND radar_level IN ('L1', 'L2') THEN 'L3' ELSE radar_level END,
+           updated_at = ?
+       WHERE deal_token = ?`
+    )
+    .bind(nextCount, nextCount, nowIso, room.dealToken)
+    .run();
+  return getDealRoomByTokenD1(db, room.dealToken);
+}
+
+export type DealObjectionReason = 'split_lite_mvp' | 'share_boss' | 'remind_7d';
+
+export async function recordDealObjectionD1(
+  db: D1DatabaseLike,
+  dealToken: string,
+  reason: DealObjectionReason
+): Promise<DealRoomRecord | null> {
+  await ensureDealRoomSchema(db);
+  const room = await getDealRoomByTokenD1(db, dealToken);
+  if (!room) return null;
+  const nowIso = new Date().toISOString();
+  const nextFollowupAt =
+    reason === 'remind_7d'
+      ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+      : room.nextFollowupAt || '';
+
+  if (reason === 'split_lite_mvp' && room.status === 'active' && room.totalVnd > 4_900_000) {
+    const liteTotal = 4_900_000;
+    const credit = Math.min(liteTotal, room.starterKitCreditVnd || 0);
+    const liteDeposit = Math.max(0, Math.round((liteTotal * room.depositPct) / 100) - credit);
+    await db
+      .prepare(
+        `UPDATE deal_rooms
+         SET tier_name = 'Lite MVP (Chia 2 đợt nhẹ)',
+             total_vnd = ?,
+             deposit_vnd = ?,
+             launch_eta_label = '5 – 7 ngày làm việc',
+             objection_reason = ?,
+             updated_at = ?
+         WHERE deal_token = ?`
+      )
+      .bind(liteTotal, liteDeposit, reason, nowIso, room.dealToken)
+      .run();
+  } else {
+    await db
+      .prepare(
+        `UPDATE deal_rooms
+         SET objection_reason = ?,
+             next_followup_at = ?,
+             updated_at = ?
+         WHERE deal_token = ?`
+      )
+      .bind(reason, nextFollowupAt, nowIso, room.dealToken)
+      .run();
+  }
+
+  return getDealRoomByTokenD1(db, room.dealToken);
+}
+
+export async function listDueFollowupDealsD1(
+  db: D1DatabaseLike,
+  nowIso = new Date().toISOString(),
+  limit = 20
+): Promise<DealRoomRecord[]> {
+  await ensureDealRoomSchema(db);
+  const res = await db
+    .prepare(
+      `SELECT * FROM deal_rooms
+       WHERE next_followup_at != '' AND next_followup_at <= ? AND status = 'active'
+       ORDER BY next_followup_at ASC
+       LIMIT ?`
+    )
+    .bind(nowIso, Math.max(1, Math.min(50, limit)))
+    .all<Record<string, unknown>>();
+  return (res.results || []).map(mapDealRoomRow);
+}
+

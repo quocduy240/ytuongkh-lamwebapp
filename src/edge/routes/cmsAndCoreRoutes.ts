@@ -27,7 +27,26 @@ import {
   jsonResponse,
   safeReadJson,
 } from './routeContext.ts';
-import { scheduleLeadAlert } from '../leadAlertNotifier.ts';
+import { dispatchLeadAlert, scheduleLeadAlert } from '../leadAlertNotifier.ts';
+import { incrementDealStakeholderViewsD1, getDealRoomByTokenD1 } from '../dealRoomDb.ts';
+import {
+  computeSnapshotDeviceHash,
+  createDemoSnapshotD1,
+  getDemoSnapshotWithTrackingD1,
+  isValidSnapshotShortId,
+  validateCreateSnapshotPayload,
+} from '../demoSnapshotsDb.ts';
+import { mapAuditReportToSketch } from '../auditToSketchMapper.ts';
+import {
+  buildXrayCompareKvKey,
+  buildXrayReportKvKey,
+  type WebsiteXrayComparisonReport,
+  type WebsiteXrayReport,
+} from '../websiteXrayEngine.ts';
+import {
+  normalizeFunnelSessionId,
+  recordFunnelAttributionD1,
+} from '../funnelAttributionDb.ts';
 import {
   syncMediaManifestToD1,
 } from '../adminCmsMediaSync.ts';
@@ -2755,8 +2774,66 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
       );
     }
 
-    const body = await safeReadJson<unknown>(request);
-    const validated = validateCreateSketchPayload(body);
+    const rawBody = await safeReadJson<Record<string, unknown>>(request);
+    const bodyObj: Record<string, unknown> =
+      rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+        ? { ...rawBody }
+        : {};
+
+    let autoAuditChannel: 'xray_audit' | 'compare_audit' | undefined;
+    let auditGapScore: number | undefined;
+    const rawAuditId =
+      typeof bodyObj.sourceAuditId === 'string'
+        ? bodyObj.sourceAuditId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
+        : '';
+
+    if (rawAuditId) {
+      const kv = resolveCoreKv(env);
+      let auditData: WebsiteXrayReport | WebsiteXrayComparisonReport | null = null;
+      if (kv) {
+        try {
+          const kvKey = rawAuditId.startsWith('xcmp-')
+            ? buildXrayCompareKvKey(rawAuditId)
+            : buildXrayReportKvKey(rawAuditId);
+          const rawJson = await kv.get(kvKey);
+          if (rawJson) {
+            auditData = JSON.parse(rawJson) as WebsiteXrayReport | WebsiteXrayComparisonReport;
+          }
+        } catch {
+          // Non-fatal: fall through to client-supplied fields
+        }
+      }
+
+      if (auditData) {
+        const mapped = mapAuditReportToSketch(auditData);
+        autoAuditChannel = mapped.entryChannel;
+        auditGapScore = mapped.auditGapScore;
+        if (!bodyObj.slug) bodyObj.slug = mapped.slug;
+        if (!bodyObj.themeId) bodyObj.themeId = mapped.themeId;
+        if (!bodyObj.requestCode) {
+          bodyObj.requestCode = `XRAY-${rawAuditId.replace(/^(xray|xcmp)-/i, '').slice(0, 8).toUpperCase()}`;
+        }
+        const existingOverrides =
+          bodyObj.overrides && typeof bodyObj.overrides === 'object' && !Array.isArray(bodyObj.overrides)
+            ? { ...(bodyObj.overrides as Record<string, unknown>) }
+            : {};
+        if (!existingOverrides.brandName) existingOverrides.brandName = mapped.brandName;
+        if (!existingOverrides.tagline) existingOverrides.tagline = mapped.tagline;
+        bodyObj.overrides = existingOverrides;
+        if (!Array.isArray(bodyObj.preselectedFeatures) || bodyObj.preselectedFeatures.length === 0) {
+          bodyObj.preselectedFeatures = mapped.preselectedFeatureIds;
+        }
+      } else {
+        autoAuditChannel = rawAuditId.startsWith('xcmp-') ? 'compare_audit' : 'xray_audit';
+        if (!bodyObj.requestCode) {
+          bodyObj.requestCode = `XRAY-${rawAuditId.replace(/^(xray|xcmp)-/i, '').slice(0, 8).toUpperCase()}`;
+        }
+        if (!bodyObj.themeId) bodyObj.themeId = 'minimal_modern';
+        if (!bodyObj.slug) bodyObj.slug = 'ke-toan-luat';
+      }
+    }
+
+    const validated = validateCreateSketchPayload(bodyObj);
     if (!validated.ok) {
       return jsonResponse({ ok: false, error: validated.error }, 400, corsHeaders);
     }
@@ -2766,25 +2843,46 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
       return jsonResponse({ ok: false, error: 'Cloudflare D1 unavailable.' }, 503, corsHeaders);
     }
 
+    const sessionId = normalizeFunnelSessionId(validated.funnelSessionId || validated.requestCode);
+
     try {
       const sketch = await createDemoSketchD1(db, {
         requestCode: validated.requestCode,
         slug: validated.slug,
         themeId: validated.themeId,
         overrides: validated.overrides,
+        funnelSessionId: sessionId,
+        sourceAuditId: validated.sourceAuditId,
+        sourceArticleSlug: validated.sourceArticleSlug,
+        preselectedFeatures: validated.preselectedFeatures,
       });
+
+      await recordFunnelAttributionD1(db, {
+        funnelSessionId: sessionId,
+        entryChannel:
+          autoAuditChannel ||
+          (validated.sourceArticleSlug ? 'seo_article' : 'demo_gallery'),
+        industrySlug: sketch.slug,
+        sourceArticleSlug: validated.sourceArticleSlug,
+        sourceAuditId: validated.sourceAuditId,
+        sketchToken: sketch.token,
+        intentTier: validated.sourceAuditId ? 'P2_GENUINE' : 'P3_EXPLORING',
+        outcomeStatus: 'sketch_created',
+      });
+
       return jsonResponse(
         {
           ok: true,
           token: sketch.token,
           url: `/phac-thao/${sketch.token}`,
           sketch,
+          ...(typeof auditGapScore === 'number' ? { auditGapScore } : {}),
         },
         201,
         {
           ...corsHeaders,
           'Cache-Control': 'no-store',
-          'X-Robots-Tag': 'noindex, nofollow',
+          'X-Robots-Tag': 'noindex, nofollow, noarchive',
         }
       );
     } catch (err) {
@@ -2949,6 +3047,157 @@ export async function handleCmsAndCoreRoutes(c: RouteDispatchContext): Promise<R
         ...corsHeaders,
         'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
         'X-Robots-Tag': 'noindex, nofollow',
+      }
+    );
+  }
+
+  // ROUTE 84: POST /api/demo-snapshot — Create Zero-PII Share-to-Boss Demo Snapshot (20/min/IP)
+  if (pathname === '/api/demo-snapshot' && method === 'POST') {
+    const rl = checkSlidingWindowRateLimit(`demo_snapshot_create:${clientIp}`, 20);
+    if (!rl.allowed) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'Bạn tạo link chia sẻ quá nhanh. Vui lòng thử lại sau ít phút.',
+          retryAfterSeconds: rl.retryAfterSeconds,
+        },
+        429,
+        { ...corsHeaders, 'Retry-After': String(rl.retryAfterSeconds) }
+      );
+    }
+
+    const rawBody = await safeReadJson<Record<string, unknown>>(request);
+    const validated = validateCreateSnapshotPayload(rawBody);
+    if (!validated.ok) {
+      return jsonResponse({ ok: false, error: validated.error }, 400, corsHeaders);
+    }
+
+    const { db } = resolveCoreD1(env);
+    const kv = resolveCoreKv(env);
+    const sessionId = normalizeFunnelSessionId(
+      validated.data.funnelSessionId || validated.data.parentDealToken || validated.data.slug
+    );
+
+    try {
+      const snapshot = await createDemoSnapshotD1(db, kv, {
+        ...validated.data,
+        funnelSessionId: sessionId,
+      });
+
+      await recordFunnelAttributionD1(db, {
+        funnelSessionId: sessionId,
+        entryChannel: 'snapshot_share',
+        industrySlug: snapshot.slug,
+        snapshotId: snapshot.shortId,
+        dealToken: snapshot.parentDealToken || undefined,
+        intentTier: snapshot.parentDealToken ? 'P1_URGENT' : 'P2_GENUINE',
+        outcomeStatus: 'snapshot_shared',
+      });
+
+      const origin = (env.APP_URL || url.origin).replace(/\/+$/, '');
+      return jsonResponse(
+        {
+          ok: true,
+          shortId: snapshot.shortId,
+          url: `/snap/${snapshot.shortId}`,
+          shareUrl: `${origin}/snap/${snapshot.shortId}`,
+          snapshot,
+        },
+        201,
+        {
+          ...corsHeaders,
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, nofollow, noarchive',
+        }
+      );
+    } catch (err) {
+      console.error('[demo-snapshot] create error:', err);
+      return jsonResponse({ ok: false, error: 'Không thể tạo link chia sẻ bản xem trước.' }, 500, corsHeaders);
+    }
+  }
+
+  // ROUTE 85: GET /api/demo-snapshot/:shortId — Fetch Share-to-Boss snapshot + multi-device L3 radar
+  const snapshotMatch = pathname.match(/^\/api\/demo-snapshot\/([A-Za-z0-9_-]{8,24})$/);
+  if (snapshotMatch && method === 'GET') {
+    const shortId = decodeURIComponent(snapshotMatch[1]).trim();
+    if (!isValidSnapshotShortId(shortId)) {
+      return jsonResponse({ ok: false, error: 'Invalid snapshot ID.' }, 400, {
+        ...corsHeaders,
+        'X-Robots-Tag': 'noindex, nofollow, noarchive',
+      });
+    }
+
+    const { db } = resolveCoreD1(env);
+    const kv = resolveCoreKv(env);
+    const countView = url.searchParams.get('countView') === '1';
+    const deviceHash = countView
+      ? await computeSnapshotDeviceHash(clientIp, request.headers.get('user-agent') || '')
+      : undefined;
+
+    const { snapshot, isNewDevice } = await getDemoSnapshotWithTrackingD1(db, kv, shortId, {
+      countView,
+      deviceHash,
+    });
+
+    if (!snapshot) {
+      return jsonResponse({ ok: false, error: 'Không tìm thấy bản xem trước này.' }, 404, {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow, noarchive',
+      });
+    }
+
+    // Multi-device stakeholder view detection (L3 Radar)
+    if (isNewDevice && snapshot.uniqueDevices >= 2 && snapshot.parentDealToken && db) {
+      const alertWork = (async () => {
+        try {
+          await incrementDealStakeholderViewsD1(
+            db,
+            snapshot.parentDealToken,
+            snapshot.uniqueDevices
+          );
+          const room = await getDealRoomByTokenD1(db, snapshot.parentDealToken);
+          if (room) {
+            const origin = (env.APP_URL || url.origin).replace(/\/+$/, '');
+            await dispatchLeadAlert(env, {
+              eventType: 'radar_l3_stakeholder',
+              brandName: room.brandName || snapshot.overrides.brandName || snapshot.slug,
+              clientName: room.clientName,
+              requestCode: room.requestCode,
+              dealToken: room.dealToken,
+              stakeholderViews: Math.max(2, (room.stakeholderViews || 0) + 1),
+              viewCount: snapshot.views,
+              dealUrl: `${origin}/deal/${encodeURIComponent(room.dealToken)}`,
+            });
+          }
+        } catch {
+          // Non-fatal background radar alert
+        }
+      })();
+      if (ctx?.waitUntil) {
+        ctx.waitUntil(alertWork);
+      } else {
+        await alertWork;
+      }
+    }
+
+    const { pack } = await getDemoPackEdge({
+      db,
+      slug: snapshot.slug,
+      includeDrafts: false,
+    });
+
+    return jsonResponse(
+      {
+        ok: true,
+        snapshot,
+        pack: pack || null,
+      },
+      200,
+      {
+        ...corsHeaders,
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow, noarchive',
       }
     );
   }

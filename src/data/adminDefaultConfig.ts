@@ -843,6 +843,37 @@ export const DEFAULT_ADMIN_SETTINGS: AdminIntegrationsSettings = {
         },
       ],
     },
+    attribution_geo: {
+      pageTitle: {
+        vi: 'Cẩm nang Phễu Attribution & Bảng điểm GEO (v5)',
+        en: 'Funnel Attribution & GEO Scoreboard Playbook',
+      },
+      intro: {
+        vi: 'Theo dõi tỷ lệ chuyển đổi từ bài viết SEO/GEO, X-Quang Website, chia sẻ Sếp (/snap) và gói Starter Kit $10 sang Deal Room & tiền cọc.',
+        en: 'Track conversion from SEO/GEO articles, Website X-Ray, Share-to-Boss snapshots, and $10 Starter Kit purchases into Deal Rooms and paid deposits.',
+      },
+      entries: [
+        {
+          id: 'adm-attr-1',
+          title: {
+            vi: 'Ưu tiên nâng cấp các bài BOFU dưới 80 điểm GEO',
+            en: 'Upgrade BOFU Articles Below 80 GEO Score',
+          },
+          quickSummary: {
+            vi: 'Đảm bảo mỗi bài có đoạn Answer-First 25–70 từ, 1 bảng so sánh, 3 FAQ và token {{DEMO_CARD:<slug>}} hoặc {{XRAY_CTA}}.',
+            en: 'Ensure every article has a 25-70 word Answer-First summary, 1 comparison table, 3 FAQs, and a {{DEMO_CARD:<slug>}} or {{XRAY_CTA}} token.',
+          },
+          example: {
+            vi: 'Kiểm tra /llms-full.txt sau khi xuất bản bài mới để xác nhận AI Search đọc đúng bảng giá và 30 mẫu ngành.',
+            en: 'Inspect /llms-full.txt after publishing to verify AI Search indexes current pricing and all 30 demo packs.',
+          },
+          tip: {
+            vi: 'Khách mua Starter Kit $10 sẽ tự động được gắn nhãn P1_HOT_VIP và được khấu trừ 100% khi đặt cọc trong Deal Room.',
+            en: 'Buyers of the $10 Starter Kit are auto-tagged P1_HOT_VIP and receive 100% credit-back inside the Deal Room.',
+          },
+        },
+      ],
+    },
     referrals_care: {
       pageTitle: {
         vi: 'Cẩm nang Giới thiệu 2 Chiều & Chăm sóc 4 Điểm chạm',

@@ -118,6 +118,8 @@ export default function AuditReportPage({
   onRequestCustomUpgrade,
 }: AuditReportPageProps) {
   const isEn = lang === 'en';
+  const [creatingSketch, setCreatingSketch] = useState(false);
+  const [sketchError, setSketchError] = useState<string | null>(null);
   const [report, setReport] = useState<WebsiteXrayReport | null>(
     initialReport && initialReport.id === auditId ? initialReport : null
   );
@@ -455,7 +457,66 @@ export default function AuditReportPage({
                     : `Mẫu phù hợp: ${report.suggestedPack}`}
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <button
+                type="button"
+                data-testid="audit-cta-auto-sketch"
+                disabled={creatingSketch}
+                onClick={() => {
+                  void (async () => {
+                    setCreatingSketch(true);
+                    setSketchError(null);
+                    try {
+                      trackXrayToSandboxClick(report.suggestedPack, lang);
+                      const res = await fetch('/api/demo-sketch', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          sourceAuditId: comparison ? comparison.id : report.id,
+                          slug: report.suggestedPack,
+                          overrides: {
+                            brandName: report.detectedBrandName,
+                          },
+                        }),
+                      });
+                      const json = (await res.json().catch(() => ({}))) as {
+                        ok?: boolean;
+                        url?: string;
+                        token?: string;
+                        error?: string;
+                      };
+                      if (res.ok && json.ok && (json.url || json.token)) {
+                        window.location.assign(json.url || `/phac-thao/${json.token}`);
+                        return;
+                      }
+                      setSketchError(
+                        json.error ||
+                          (isEn
+                            ? 'Could not build instant upgrade sketch.'
+                            : 'Không thể tạo bản phác thảo tự động lúc này.')
+                      );
+                    } catch {
+                      onOpenUpgradeSandbox(report);
+                    } finally {
+                      setCreatingSketch(false);
+                    }
+                  })();
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-5 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] disabled:opacity-60 transition-colors"
+              >
+                {creatingSketch ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {isEn
+                    ? 'Build Auto-Demo Beating Gaps Now'
+                    : 'Tạo ngay bản vượt đối thủ (Auto-Demo)'}
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+
               <button
                 type="button"
                 data-testid="audit-cta-sandbox"
@@ -463,15 +524,13 @@ export default function AuditReportPage({
                   trackXrayToSandboxClick(report.suggestedPack, lang);
                   onOpenUpgradeSandbox(report);
                 }}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-5 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] transition-colors"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B192C] px-5 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition-colors"
               >
-                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   {isEn
-                    ? `Preview Instant Upgrade for "${report.detectedBrandName}" (15s)`
-                    : `Xem thử bản nâng cấp mang tên "${report.detectedBrandName}" ngay (15s)`}
+                    ? `Try 15s Sandbox for "${report.detectedBrandName}"`
+                    : `Xem thử Sandbox "${report.detectedBrandName}"`}
                 </span>
-                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
 
               <button
@@ -482,11 +541,16 @@ export default function AuditReportPage({
               >
                 <span>
                   {isEn
-                    ? 'Request Free Custom Upgrade Demo in 24h ($0)'
-                    : 'Nhận bản thiết kế nâng cấp riêng 0đ trong 24h'}
+                    ? 'Free 24h Custom Demo ($0)'
+                    : 'Nhận Demo riêng 0đ trong 24h'}
                 </span>
               </button>
             </div>
+            {sketchError && (
+              <p role="alert" className="mt-2 text-xs font-medium text-rose-600">
+                {sketchError}
+              </p>
+            )}
           </div>
         </section>
 
@@ -764,17 +828,45 @@ export default function AuditReportPage({
                 <button
                   type="button"
                   data-testid="audit-compare-cta-sandbox"
+                  disabled={creatingSketch}
                   onClick={() => {
-                    trackXrayToSandboxClick(report.suggestedPack, lang);
-                    onOpenUpgradeSandbox(report);
+                    void (async () => {
+                      setCreatingSketch(true);
+                      try {
+                        trackXrayToSandboxClick(report.suggestedPack, lang);
+                        const res = await fetch('/api/demo-sketch', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            sourceAuditId: comparison.id,
+                            slug: report.suggestedPack,
+                            overrides: { brandName: report.detectedBrandName },
+                          }),
+                        });
+                        const json = (await res.json().catch(() => ({}))) as {
+                          ok?: boolean;
+                          url?: string;
+                          token?: string;
+                        };
+                        if (res.ok && json.ok && (json.url || json.token)) {
+                          window.location.assign(json.url || `/phac-thao/${json.token}`);
+                          return;
+                        }
+                        onOpenUpgradeSandbox(report);
+                      } catch {
+                        onOpenUpgradeSandbox(report);
+                      } finally {
+                        setCreatingSketch(false);
+                      }
+                    })();
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] transition-colors"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#a60d26] disabled:opacity-60 transition-colors"
                 >
                   <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
                     {isEn
-                      ? 'Build a Faster Demo Than Competitor in 15s'
-                      : 'Dựng bản Demo vượt đối thủ trong 15s'}
+                      ? 'Create Auto-Demo Outperforming Competitor Now'
+                      : 'Tạo ngay bản vượt đối thủ'}
                   </span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </button>

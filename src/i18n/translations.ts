@@ -274,6 +274,7 @@ export const UI_COPY = {
         ai_agents: 'AI Agents & Token',
         security_edge: 'Bảo mật & Hạ tầng Edge',
         seo_studio: 'SEO & Sitemap Toàn diện',
+        attribution_geo: 'Phễu Attribution & GEO',
         portfolio_projects: 'Dự án Web đã làm',
       },
       statusLabels: {
@@ -573,6 +574,7 @@ export const UI_COPY = {
         ai_agents: 'AI Agents & Token',
         security_edge: 'Security & Edge Infra',
         seo_studio: 'SEO & Sitemap Studio',
+        attribution_geo: 'Attribution & GEO',
         portfolio_projects: 'Completed Web Projects',
       },
       statusLabels: {

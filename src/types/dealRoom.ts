@@ -111,6 +111,14 @@ export interface DealRoomRecord {
   revisionRoundUsed?: number;
   revisionRoundLimit?: number;
   sourceAuditId?: string;
+  funnelSessionId?: string;
+  sourceArticleSlug?: string;
+  starterKitOrderCode?: string;
+  starterKitCreditVnd?: number;
+  stakeholderViews?: number;
+  objectionReason?: string;
+  nextFollowupAt?: string;
+  radarLevel?: 'L1' | 'L2' | 'L3' | 'L4';
   createdAt: string;
   updatedAt: string;
 }
@@ -120,6 +128,7 @@ export interface DealRoomEffectivePricing {
   validSelectedIds: string[];
   selectedAddons: DealRoomAddonOption[];
   addonsTotalVnd: number;
+  starterKitCreditVnd: number;
   effectiveTotalVnd: number;
   effectiveDepositVnd: number;
   finalVnd: number;
@@ -131,7 +140,10 @@ export interface DealRoomEffectivePricing {
  * Always validates addon IDs against the room catalog or DEFAULT_DEAL_ROOM_ADDONS.
  */
 export function computeDealRoomEffectivePricing(
-  room: Pick<DealRoomRecord, 'totalVnd' | 'depositPct' | 'addons' | 'selectedAddonIds'>,
+  room: Pick<
+    DealRoomRecord,
+    'totalVnd' | 'depositPct' | 'addons' | 'selectedAddonIds' | 'starterKitCreditVnd'
+  >,
   overrideSelectedIds?: readonly string[]
 ): DealRoomEffectivePricing {
   const availableAddons: DealRoomAddonOption[] =
@@ -171,8 +183,14 @@ export function computeDealRoomEffectivePricing(
   );
   const baseTotalVnd = Math.max(0, Math.round(Number(room.totalVnd) || 0));
   const depositPct = Math.max(10, Math.min(100, Math.round(Number(room.depositPct) || 40)));
-  const effectiveTotalVnd = baseTotalVnd + addonsTotalVnd;
-  const effectiveDepositVnd = Math.round((effectiveTotalVnd * depositPct) / 100);
+  const grossTotalVnd = baseTotalVnd + addonsTotalVnd;
+  const starterKitCreditVnd = Math.min(
+    grossTotalVnd,
+    Math.max(0, Math.round(Number(room.starterKitCreditVnd) || 0))
+  );
+  const effectiveTotalVnd = Math.max(0, grossTotalVnd - starterKitCreditVnd);
+  const rawDepositVnd = Math.round((grossTotalVnd * depositPct) / 100);
+  const effectiveDepositVnd = Math.max(0, rawDepositVnd - starterKitCreditVnd);
   const finalVnd = Math.max(0, effectiveTotalVnd - effectiveDepositVnd);
 
   return {
@@ -180,6 +198,7 @@ export function computeDealRoomEffectivePricing(
     validSelectedIds,
     selectedAddons,
     addonsTotalVnd,
+    starterKitCreditVnd,
     effectiveTotalVnd,
     effectiveDepositVnd,
     finalVnd,

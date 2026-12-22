@@ -287,6 +287,22 @@ export function detectSketchRouteFromLocation(): { token: string; embed: boolean
   return detectSketchRoute(window.location.pathname, window.location.search);
 }
 
+export function detectSnapshotRoute(pathname: string): { shortId: string } | null {
+  try {
+    const clean = pathname.replace(/\/+$/, '');
+    const m = clean.match(/^\/snap\/([A-Za-z0-9_-]{8,24})$/);
+    if (!m || !m[1]) return null;
+    return { shortId: m[1] };
+  } catch {
+    return null;
+  }
+}
+
+export function detectSnapshotRouteFromLocation(): { shortId: string } | null {
+  if (typeof window === 'undefined') return null;
+  return detectSnapshotRoute(window.location.pathname);
+}
+
 export function detectAuditRoute(pathname: string): { auditId: string } | null {
   try {
     const clean = pathname.replace(/\/+$/, '');
@@ -342,6 +358,7 @@ export interface DetectedAppRouteSnapshot {
   articleRoute: { active: boolean; slug: string | null };
   demoPackRoute: { slug: string; themeId: DemoThemeId | null } | null;
   sketchRoute: { token: string; embed: boolean } | null;
+  snapRoute: { shortId: string } | null;
   auditRoute: { auditId: string } | null;
   starterKitSuccessRoute: StarterKitSuccessRouteParams | null;
 }
@@ -362,6 +379,7 @@ export function detectRouteFromPathname(
     articleRoute: detectArticleRouteFromPathname(pathname),
     demoPackRoute: detectDemoPackRoute(pathname, search),
     sketchRoute: detectSketchRoute(pathname, search),
+    snapRoute: detectSnapshotRoute(pathname),
     auditRoute: detectAuditRoute(pathname),
     starterKitSuccessRoute: detectStarterKitSuccessRoute(pathname, search),
   };

@@ -33,6 +33,10 @@ interface DemoSketchRow {
   overrides_json: string;
   created_at: string;
   views: number;
+  funnel_session_id?: string | null;
+  source_audit_id?: string | null;
+  source_article_slug?: string | null;
+  preselected_features_json?: string | null;
 }
 
 let sketchSchemaMigrated = false;
@@ -49,10 +53,27 @@ export async function ensureDemoSketchesD1Schema(db: D1DatabaseLike): Promise<vo
           theme_id TEXT NOT NULL,
           overrides_json TEXT NOT NULL,
           created_at TEXT NOT NULL,
-          views INTEGER NOT NULL DEFAULT 0
+          views INTEGER NOT NULL DEFAULT 0,
+          funnel_session_id TEXT DEFAULT '',
+          source_audit_id TEXT DEFAULT '',
+          source_article_slug TEXT DEFAULT '',
+          preselected_features_json TEXT NOT NULL DEFAULT '[]'
         )`
       )
       .run();
+    const alterCols = [
+      `ALTER TABLE demo_sketches ADD COLUMN funnel_session_id TEXT DEFAULT ''`,
+      `ALTER TABLE demo_sketches ADD COLUMN source_audit_id TEXT DEFAULT ''`,
+      `ALTER TABLE demo_sketches ADD COLUMN source_article_slug TEXT DEFAULT ''`,
+      `ALTER TABLE demo_sketches ADD COLUMN preselected_features_json TEXT NOT NULL DEFAULT '[]'`,
+    ];
+    for (const sql of alterCols) {
+      try {
+        await db.prepare(sql).run();
+      } catch {
+        // Column already exists
+      }
+    }
     await db
       .prepare(
         `CREATE INDEX IF NOT EXISTS idx_demo_sketches_request_code ON demo_sketches(request_code)`
@@ -92,6 +113,10 @@ export interface ValidateCreateSketchResult {
   slug: string;
   themeId: DemoThemeId;
   overrides: DemoSketchOverrides;
+  funnelSessionId?: string;
+  sourceAuditId?: string;
+  sourceArticleSlug?: string;
+  preselectedFeatures?: string[];
 }
 
 export interface ValidateCreateSketchError {
@@ -162,12 +187,36 @@ export function validateCreateSketchPayload(
     }
   }
 
+  const funnelSessionId =
+    typeof body.funnelSessionId === 'string'
+      ? body.funnelSessionId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
+      : undefined;
+  const sourceAuditId =
+    typeof body.sourceAuditId === 'string'
+      ? body.sourceAuditId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
+      : undefined;
+  const sourceArticleSlug =
+    typeof body.sourceArticleSlug === 'string'
+      ? body.sourceArticleSlug.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100)
+      : undefined;
+  const preselectedFeatures = Array.isArray(body.preselectedFeatures)
+    ? body.preselectedFeatures
+        .filter((item): item is string => typeof item === 'string')
+        .map((s) => s.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48))
+        .filter(Boolean)
+        .slice(0, 12)
+    : undefined;
+
   return {
     ok: true,
     requestCode,
     slug,
     themeId,
     overrides,
+    funnelSessionId: funnelSessionId || undefined,
+    sourceAuditId: sourceAuditId || undefined,
+    sourceArticleSlug: sourceArticleSlug || undefined,
+    preselectedFeatures: preselectedFeatures && preselectedFeatures.length > 0 ? preselectedFeatures : undefined,
   };
 }
 
@@ -190,6 +239,18 @@ function mapRowToSketch(row: DemoSketchRow): DemoSketchRecord {
     parsedOverrides = {};
   }
 
+  let preselectedFeatures: string[] = [];
+  try {
+    const parsed = JSON.parse(row.preselected_features_json || '[]');
+    if (Array.isArray(parsed)) {
+      preselectedFeatures = parsed
+        .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        .slice(0, 12);
+    }
+  } catch {
+    preselectedFeatures = [];
+  }
+
   const themeId: DemoThemeId = isDemoThemeId(row.theme_id) ? row.theme_id : 'minimal_modern';
 
   return {
@@ -200,6 +261,10 @@ function mapRowToSketch(row: DemoSketchRow): DemoSketchRecord {
     overrides: parsedOverrides,
     createdAt: row.created_at,
     views: Number.isFinite(Number(row.views)) ? Math.max(0, Number(row.views)) : 0,
+    ...(row.funnel_session_id ? { funnelSessionId: row.funnel_session_id } : {}),
+    ...(row.source_audit_id ? { sourceAuditId: row.source_audit_id } : {}),
+    ...(row.source_article_slug ? { sourceArticleSlug: row.source_article_slug } : {}),
+    ...(preselectedFeatures.length > 0 ? { preselectedFeatures } : {}),
   };
 }
 
@@ -210,19 +275,42 @@ export async function createDemoSketchD1(
     slug: string;
     themeId: DemoThemeId;
     overrides: DemoSketchOverrides;
+    funnelSessionId?: string;
+    sourceAuditId?: string;
+    sourceArticleSlug?: string;
+    preselectedFeatures?: string[];
   }
 ): Promise<DemoSketchRecord> {
   await ensureDemoSketchesD1Schema(db);
   const token = generateSketchToken();
   const createdAt = new Date().toISOString();
   const overridesJson = JSON.stringify(input.overrides);
+  const funnelSessionId = (input.funnelSessionId || '').trim().slice(0, 64);
+  const sourceAuditId = (input.sourceAuditId || '').trim().slice(0, 64);
+  const sourceArticleSlug = (input.sourceArticleSlug || '').trim().slice(0, 100);
+  const preselectedFeatures = (input.preselectedFeatures || []).slice(0, 12);
+  const preselectedJson = JSON.stringify(preselectedFeatures);
 
   await db
     .prepare(
-      `INSERT INTO demo_sketches (token, request_code, slug, theme_id, overrides_json, created_at, views)
-       VALUES (?, ?, ?, ?, ?, ?, 0)`
+      `INSERT INTO demo_sketches (
+         token, request_code, slug, theme_id, overrides_json, created_at, views,
+         funnel_session_id, source_audit_id, source_article_slug, preselected_features_json
+       )
+       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
     )
-    .bind(token, input.requestCode, input.slug, input.themeId, overridesJson, createdAt)
+    .bind(
+      token,
+      input.requestCode,
+      input.slug,
+      input.themeId,
+      overridesJson,
+      createdAt,
+      funnelSessionId,
+      sourceAuditId,
+      sourceArticleSlug,
+      preselectedJson,
+    )
     .run();
 
   return {
@@ -233,6 +321,10 @@ export async function createDemoSketchD1(
     overrides: input.overrides,
     createdAt,
     views: 0,
+    ...(funnelSessionId ? { funnelSessionId } : {}),
+    ...(sourceAuditId ? { sourceAuditId } : {}),
+    ...(sourceArticleSlug ? { sourceArticleSlug } : {}),
+    ...(preselectedFeatures.length > 0 ? { preselectedFeatures } : {}),
   };
 }
 
@@ -253,7 +345,8 @@ export async function getDemoSketchByTokenD1(
 
   const row = await db
     .prepare(
-      `SELECT token, request_code, slug, theme_id, overrides_json, created_at, views
+      `SELECT token, request_code, slug, theme_id, overrides_json, created_at, views,
+              funnel_session_id, source_audit_id, source_article_slug, preselected_features_json
        FROM demo_sketches
        WHERE token = ?
        LIMIT 1`

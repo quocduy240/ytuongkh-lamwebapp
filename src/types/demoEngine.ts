@@ -570,6 +570,10 @@ export interface DemoSketchRecord {
   overrides: DemoSketchOverrides;
   createdAt: string;
   views: number;
+  funnelSessionId?: string;
+  sourceAuditId?: string;
+  sourceArticleSlug?: string;
+  preselectedFeatures?: string[];
 }
 
 export interface DemoSketchAdminSummary {

@@ -27,7 +27,15 @@ import {
 } from './routeContext.ts';
 import { hmacSha256Hex, verifyHmacSha256Signature } from '../crypto.ts';
 import { buildSecurityHeaders, checkSlidingWindowRateLimit } from '../security.ts';
-import { scheduleLeadAlert } from '../leadAlertNotifier.ts';
+import {
+  buildStarterKitCreditZaloScript,
+  scheduleLeadAlert,
+} from '../leadAlertNotifier.ts';
+import {
+  normalizeFunnelSessionId,
+  recordFunnelAttributionD1,
+} from '../funnelAttributionDb.ts';
+import { upsertCrmProjectD1 } from '../projectCrmDb.ts';
 import {
   createStarterKitOrderD1,
   getStarterKitOrderByIdD1,
@@ -697,13 +705,51 @@ export async function handleStarterKitRoutes(
         if (order) {
           const paid = await markStarterKitOrderPaidD1(db, order.id, session.id);
           if (paid) {
+            const creditVnd =
+              paid.currency === 'VND'
+                ? paid.amountCents
+                : Math.max(250_000, Math.round((paid.amountCents / 100) * 25_000));
+            const downloadUrl = `${baseOrigin}/starter-kit/success?token=${encodeURIComponent(paid.downloadToken)}`;
+            await recordFunnelAttributionD1(db, {
+              funnelSessionId: normalizeFunnelSessionId(paid.orderCode),
+              entryChannel: 'starter_kit',
+              industrySlug: paid.industrySlug,
+              sketchToken: paid.snapshot?.sketchToken,
+              starterKitOrderCode: paid.orderCode,
+              intentTier: 'P1_URGENT',
+              outcomeStatus: 'starter_kit_paid',
+            });
+            if (db) {
+              await upsertCrmProjectD1(db, {
+                requestCode: paid.orderCode,
+                brandName: paid.brandName,
+                clientName: paid.customerEmail || paid.brandName,
+                industry: paid.industrySlug,
+                priority: 'vip',
+                stage: 'intake',
+                leadSource: 'starter_kit',
+                tags: ['P1_HOT_VIP', 'starter-kit-paid'],
+                packageScope: `Starter Kit VIP ($${(paid.amountCents / 100).toFixed(0)} — Hoàn 100% cọc)`,
+                demoUrl: downloadUrl,
+                adminPrivateNotes: `P1_HOT_VIP | Starter Kit đã thanh toán | Credit ${creditVnd.toLocaleString('vi-VN')}đ`,
+              }).catch(() => undefined);
+            }
             scheduleLeadAlert(ctx, env, {
-              eventType: 'deposit_reported',
+              eventType: 'radar_l3_starter_kit',
               requestCode: paid.orderCode,
               brandName: `${paid.brandName} (Starter Kit $${(paid.amountCents / 100).toFixed(2)})`,
               clientName: paid.customerEmail || paid.brandName,
+              starterKitOrderCode: paid.orderCode,
+              starterKitCreditVnd: creditVnd,
               depositReference: `Stripe ${session.id || paid.orderCode}`,
-              dealUrl: `${baseOrigin}/starter-kit/success?token=${encodeURIComponent(paid.downloadToken)}`,
+              dealUrl: downloadUrl,
+              zaloScriptVi: buildStarterKitCreditZaloScript({
+                clientName: paid.customerEmail || 'anh/chị',
+                brandName: paid.brandName,
+                orderCode: paid.orderCode,
+                creditVnd,
+                dealUrl: downloadUrl,
+              }),
             });
           }
           return jsonResponse({ ok: true, received: true, unlockedOrderId: order.id }, 200, corsHeaders);
@@ -741,7 +787,54 @@ export async function handleStarterKitRoutes(
     const orderId = payload.meta?.custom_data?.order_id || '';
     if ((eventName === 'order_created' || eventName === 'order_paid') && orderId) {
       const { db } = resolveCoreD1(env);
-      await markStarterKitOrderPaidD1(db, orderId, payload.data?.id);
+      const paid = await markStarterKitOrderPaidD1(db, orderId, payload.data?.id);
+      if (paid) {
+        const creditVnd =
+          paid.currency === 'VND'
+            ? paid.amountCents
+            : Math.max(250_000, Math.round((paid.amountCents / 100) * 25_000));
+        const downloadUrl = `${baseOrigin}/starter-kit/success?token=${encodeURIComponent(paid.downloadToken)}`;
+        await recordFunnelAttributionD1(db, {
+          funnelSessionId: normalizeFunnelSessionId(paid.orderCode),
+          entryChannel: 'starter_kit',
+          industrySlug: paid.industrySlug,
+          sketchToken: paid.snapshot?.sketchToken,
+          starterKitOrderCode: paid.orderCode,
+          intentTier: 'P1_URGENT',
+          outcomeStatus: 'starter_kit_paid',
+        });
+        if (db) {
+          await upsertCrmProjectD1(db, {
+            requestCode: paid.orderCode,
+            brandName: paid.brandName,
+            clientName: paid.customerEmail || paid.brandName,
+            industry: paid.industrySlug,
+            priority: 'vip',
+            stage: 'intake',
+            leadSource: 'starter_kit',
+            tags: ['P1_HOT_VIP', 'starter-kit-paid'],
+            packageScope: `Starter Kit VIP ($${(paid.amountCents / 100).toFixed(0)} — Hoàn 100% cọc)`,
+            demoUrl: downloadUrl,
+            adminPrivateNotes: `P1_HOT_VIP | Starter Kit đã thanh toán | Credit ${creditVnd.toLocaleString('vi-VN')}đ`,
+          }).catch(() => undefined);
+        }
+        scheduleLeadAlert(ctx, env, {
+          eventType: 'radar_l3_starter_kit',
+          requestCode: paid.orderCode,
+          brandName: `${paid.brandName} (Starter Kit)`,
+          clientName: paid.customerEmail || paid.brandName,
+          starterKitOrderCode: paid.orderCode,
+          starterKitCreditVnd: creditVnd,
+          dealUrl: downloadUrl,
+          zaloScriptVi: buildStarterKitCreditZaloScript({
+            clientName: paid.customerEmail || 'anh/chị',
+            brandName: paid.brandName,
+            orderCode: paid.orderCode,
+            creditVnd,
+            dealUrl: downloadUrl,
+          }),
+        });
+      }
     }
     return jsonResponse({ ok: true, received: true }, 200, corsHeaders);
   }

@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
+  BarChart3,
   Bell,
   BookOpen,
   Bot,
@@ -62,6 +63,10 @@ import { lazyWithRetry } from '../../utils/lazyWithRetry';
 const AdminStarterKitTab = lazyWithRetry(
   () => import('./AdminStarterKitTab').then((mod) => ({ default: mod.AdminStarterKitTab })),
   'AdminStarterKitTab'
+);
+const AdminAttributionGeoTab = lazyWithRetry(
+  () => import('./AdminAttributionGeoTab').then((mod) => ({ default: mod.AdminAttributionGeoTab })),
+  'AdminAttributionGeoTab'
 );
 
 interface AdminPortalProps {
@@ -264,6 +269,7 @@ export function AdminPortal({
         items: [
           { id: 'ai_agents', icon: Bot, count: aiRuns.length },
           { id: 'seo_studio', icon: SearchCheck },
+          { id: 'attribution_geo', icon: BarChart3 },
           { id: 'security_edge', icon: Shield },
           { id: 'config', icon: Sliders },
           { id: 'catalog', icon: Layers },
@@ -916,6 +922,17 @@ export function AdminPortal({
           )}
           {activeTab === 'ai_agents' && <AdminAiAgentsTab onNotify={onNotify} />}
           {activeTab === 'seo_studio' && <AdminSeoStudioTab onNotify={onNotify} />}
+          {activeTab === 'attribution_geo' && (
+            <Suspense
+              fallback={
+                <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
+                  <Loader2 className="h-5 w-5 animate-spin text-[#0B192C]" />
+                </div>
+              }
+            >
+              <AdminAttributionGeoTab onNotify={onNotify} />
+            </Suspense>
+          )}
           {activeTab === 'security_edge' && <AdminSecurityEdgeTab onNotify={onNotify} />}
           {activeTab === 'config' && <AdminConfigTab onNotify={onNotify} />}
           {activeTab === 'catalog' && (

@@ -32,6 +32,7 @@
       "/bai-viet/*",
       "/deal/*",
       "/phac-thao/*",
+      "/snap/*",
       "/audit/*",
       "/starter-kit/*",
       "/preview/*",
@@ -44,7 +45,8 @@
       "/*.map",
       "/robots.txt",
       "/sitemap.xml",
-      "/llms.txt"
+      "/llms.txt",
+      "/llms-full.txt"
     ]
   },
   "vars": {

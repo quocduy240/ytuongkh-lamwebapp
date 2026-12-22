@@ -32,6 +32,7 @@ import {
 } from '../services/analyticsService';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import type { StarterKitPublicConfig } from '../types/starterKit';
+import { buildZaloShareToBossMessage } from '../utils/zaloDeepLink';
 
 const StarterKitModal = lazyWithRetry(
   () => import('../components/StarterKitModal'),
@@ -77,6 +78,9 @@ export default function SketchRoute({
   const [actionToast, setActionToast] = useState<string | null>(null);
   const [starterKitConfig, setStarterKitConfig] = useState<StarterKitPublicConfig | null>(null);
   const [starterKitModalOpen, setStarterKitModalOpen] = useState(false);
+  const [selectedTier, setSelectedTier] = useState<'lite_mvp' | 'growth_full'>('growth_full');
+  const [upgradingDeal, setUpgradingDeal] = useState(false);
+  const [sharingBoss, setSharingBoss] = useState(false);
   const trackedViewRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -291,6 +295,93 @@ export default function SketchRoute({
     }
   };
 
+  const handleUpgradeToDeal = async () => {
+    if (!sketch || upgradingDeal) return;
+    setUpgradingDeal(true);
+    try {
+      const res = await fetch(
+        `/api/demo-sketch/${encodeURIComponent(token)}/upgrade-to-deal`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            packageTier: selectedTier,
+            funnelSessionId: sketch.funnelSessionId,
+          }),
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        dealUrl?: string;
+        dealToken?: string;
+        error?: string;
+      };
+      if (res.ok && data.ok && (data.dealUrl || data.dealToken)) {
+        window.location.assign(data.dealUrl || `/?deal=${encodeURIComponent(data.dealToken!)}`);
+        return;
+      }
+      showToast(
+        data.error ||
+          (isEn
+            ? 'Could not open Deal Room right now.'
+            : 'Không thể khởi tạo Phòng Chốt Deal lúc này.')
+      );
+    } catch {
+      showToast(isEn ? 'Network error. Please retry.' : 'Lỗi kết nối. Vui lòng thử lại.');
+    } finally {
+      setUpgradingDeal(false);
+    }
+  };
+
+  const handleShareToBoss = async () => {
+    if (!sketch || !resolved || sharingBoss) return;
+    setSharingBoss(true);
+    try {
+      const res = await fetch('/api/demo-snapshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: sketch.slug,
+          themeId: activeThemeId,
+          brandName: resolved.brandName,
+          tagline: sketch.overrides.tagline || pickLocalizedText(resolved.tagline, lang),
+          selectedFeatureIds: sketch.preselectedFeatures || [],
+          estimatedMinVnd: selectedTier === 'lite_mvp' ? 4_900_000 : 9_500_000,
+          estimatedMaxVnd: selectedTier === 'lite_mvp' ? 5_900_000 : 12_500_000,
+          estimatedDays: selectedTier === 'lite_mvp' ? 5 : 10,
+          parentSketchToken: sketch.token,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        shortId?: string;
+        shareUrl?: string;
+      };
+      const shareUrl =
+        json.shareUrl ||
+        (json.shortId
+          ? `${window.location.origin}/snap/${json.shortId}`
+          : `${window.location.origin}/phac-thao/${encodeURIComponent(token)}`);
+      const msg = buildZaloShareToBossMessage({
+        brandName: resolved.brandName,
+        industryLabel: pickLocalizedText(resolved.industry, lang),
+        snapshotUrl: shareUrl,
+        estimatedRangeText: selectedTier === 'lite_mvp' ? '4.9tr VNĐ (Lite MVP)' : '9.5tr VNĐ (Growth Full)',
+        estimatedDays: selectedTier === 'lite_mvp' ? 5 : 10,
+      });
+      await navigator.clipboard.writeText(msg).catch(() => {});
+      showToast(
+        isEn
+          ? 'Boss/Partner share link copied for Zalo!'
+          : 'Đã tạo link /snap gửi Sếp/Đối tác & sao chép tin nhắn Zalo!'
+      );
+    } catch {
+      await handleShareLink();
+    } finally {
+      setSharingBoss(false);
+    }
+  };
+
   if (embed) {
     if (loading) {
       return (
@@ -317,7 +408,7 @@ export default function SketchRoute({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0F172A] text-white">
+    <div className="min-h-screen flex flex-col bg-[#0F172A] text-white pb-28 sm:pb-24">
       {/* Top Sketch Toolbar */}
       <div
         data-testid="sketch-route-toolbar"
@@ -503,11 +594,101 @@ export default function SketchRoute({
         )}
       </main>
 
+      {/* Self-Serve Sticky Bottom Conversion Bar (Deal Room + $10 Credit-Back Tripwire) */}
+      {resolved && sketch && (
+        <div
+          data-testid="sketch-upgrade-sticky-bar"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-700/80 bg-[#0B192C]/95 px-3 py-2.5 backdrop-blur-md shadow-2xl sm:px-6"
+        >
+          <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="radiogroup"
+                aria-label={isEn ? 'Choose package tier' : 'Chọn gói triển khai'}
+                className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-[11px] font-bold"
+              >
+                <button
+                  type="button"
+                  data-testid="sketch-tier-lite"
+                  onClick={() => setSelectedTier('lite_mvp')}
+                  className={`rounded-md px-2.5 py-1.5 transition-colors ${
+                    selectedTier === 'lite_mvp'
+                      ? 'bg-white text-[#0B192C]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Lite MVP · 4.9tr
+                </button>
+                <button
+                  type="button"
+                  data-testid="sketch-tier-growth"
+                  onClick={() => setSelectedTier('growth_full')}
+                  className={`rounded-md px-2.5 py-1.5 transition-colors ${
+                    selectedTier === 'growth_full'
+                      ? 'bg-white text-[#0B192C]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Growth Full · 9.5tr
+                </button>
+              </div>
+              <button
+                type="button"
+                data-testid="sketch-share-boss-btn"
+                disabled={sharingBoss}
+                onClick={() => void handleShareToBoss()}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 hover:bg-slate-800 whitespace-nowrap"
+              >
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isEn ? 'Share with Boss' : 'Gửi Sếp xem'}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {starterKitConfig?.enabled && (
+                <button
+                  type="button"
+                  data-testid="sketch-tripwire-starter-kit-btn"
+                  onClick={() => setStarterKitModalOpen(true)}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-400/15 px-3 py-2 text-[11px] font-bold text-amber-200 hover:bg-amber-400 hover:text-[#0B192C] transition-colors whitespace-nowrap"
+                >
+                  <FileArchive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isEn
+                      ? `$${(starterKitConfig.priceUsdCents / 100).toFixed(0)} Blueprint & Starter Kit — 100% Credited`
+                      : `$${(starterKitConfig.priceUsdCents / 100).toFixed(0)} Blueprint & Code khung — Hoàn 100% khi đặt cọc`}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                data-testid="sketch-upgrade-to-deal-btn"
+                disabled={upgradingDeal}
+                onClick={() => void handleUpgradeToDeal()}
+                className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-lg bg-[#C8102E] px-4 py-2 text-xs font-bold text-white shadow hover:bg-[#a60d26] disabled:opacity-60 transition-colors whitespace-nowrap"
+              >
+                {upgradingDeal ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {isEn
+                    ? 'Lock 24h Priority Demo Slot -> Deal Room'
+                    : 'Giữ suất dựng Demo ưu tiên 24h'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {actionToast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 right-4 z-50 rounded-lg border border-slate-700 bg-[#0B192C] px-4 py-2.5 text-xs font-medium text-white shadow-xl"
+          className="fixed bottom-24 right-4 z-50 rounded-lg border border-slate-700 bg-[#0B192C] px-4 py-2.5 text-xs font-medium text-white shadow-xl"
         >
           {actionToast}
         </div>
