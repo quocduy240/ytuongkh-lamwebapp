@@ -27,6 +27,7 @@ import { handleFactoryRoutes } from './routes/factoryRoutes.ts';
 import { handleDealAndPaymentRoutes } from './routes/dealAndPaymentRoutes.ts';
 import { handleCmsAndCoreRoutes } from './routes/cmsAndCoreRoutes.ts';
 import { handleRefinementAndCrmRoutes } from './routes/refinementAndCrmRoutes.ts';
+import { handleStarterKitRoutes } from './routes/starterKitRoutes.ts';
 
 // ── Re-export 100% of public types, cache helpers, SSR resolvers & cron handler ──
 export {
@@ -57,6 +58,7 @@ export { handleScheduledCron } from './routes/refinementAndCrmRoutes.ts';
 const EDGE_SUB_ROUTERS: readonly SubRouterHandler[] = [
   handleHealthAndSeoRoutes,
   handleFactoryRoutes,
+  handleStarterKitRoutes,
   handleDealAndPaymentRoutes,
   handleCmsAndCoreRoutes,
   handleRefinementAndCrmRoutes,
@@ -92,8 +94,12 @@ export async function handleEdgeApiRequest(
     });
   }
 
-  // Layer 1: Anti-AI-Scraper check on API endpoints (keep /api/health open for uptime probes)
-  if (pathname !== '/api/health') {
+  // Layer 1: Anti-AI-Scraper check on API endpoints (keep /api/health & HMAC-signed payment webhooks open)
+  const isSignedPaymentWebhook =
+    pathname === '/api/payments/stripe/webhook' ||
+    pathname === '/api/payments/lemonsqueezy/webhook' ||
+    pathname === '/api/payments/vietqr/webhook';
+  if (pathname !== '/api/health' && !isSignedPaymentWebhook) {
     const isMutatingMethod = method !== 'GET' && method !== 'HEAD';
     const botCheck = detectAiScraperOrBot(request.headers.get('user-agent'), {
       blockAiSearchBots: isMutatingMethod,

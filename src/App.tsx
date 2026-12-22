@@ -111,6 +111,10 @@ const AuditReportPage = lazyWithRetry(
   () => import('./components/AuditReportPage'),
   'AuditReportPage'
 );
+const StarterKitSuccessPage = lazyWithRetry(
+  () => import('./components/StarterKitSuccessPage'),
+  'StarterKitSuccessPage'
+);
 const CompletedProjectsSection = lazyWithRetry(
   () =>
     import('./components/CompletedProjectsSection').then((mod) => ({
@@ -237,6 +241,8 @@ import {
   detectInitialReferralCode,
   detectInitialStandaloneDemo,
   detectSketchRouteFromLocation,
+  detectStarterKitSuccessRouteFromLocation,
+  type StarterKitSuccessRouteParams,
 } from './utils/appRouteMatcher';
 import {
   hasErrors,
@@ -382,6 +388,10 @@ export default function App() {
   const [auditRoute, setAuditRoute] = useState<{ auditId: string } | null>(() =>
     detectAuditRouteFromLocation()
   );
+  const [starterKitSuccessRoute, setStarterKitSuccessRoute] =
+    useState<StarterKitSuccessRouteParams | null>(() =>
+      detectStarterKitSuccessRouteFromLocation()
+    );
   const [cachedAuditReport, setCachedAuditReport] = useState<WebsiteXrayReport | null>(null);
   const [sketchState, setSketchState] = useState<ThankYouSketchState>({ status: 'idle' });
   const [modalDemoStyle, setModalDemoStyle] = useState<DemoStyleId | null>(null);
@@ -561,16 +571,18 @@ export default function App() {
     demoPackRoute?.slug,
     sketchRoute?.token,
     auditRoute?.auditId,
+    starterKitSuccessRoute?.token,
     siteSettings.frontendCms?.sectionVisibility?.showIdeaForm,
   ]);
 
-  // Sync browser Back/Forward for /bai-viet, /bai-viet/:slug, /mau/:slug, /phac-thao/:token, and /audit/:id
+  // Sync browser Back/Forward for /bai-viet, /bai-viet/:slug, /mau/:slug, /phac-thao/:token, /audit/:id, and /starter-kit/success
   useEffect(() => {
     const onPopState = () => {
       setArticleRoute(detectArticleRouteFromPathname(window.location.pathname));
       setDemoPackRoute(detectDemoPackRouteFromLocation());
       setSketchRoute(detectSketchRouteFromLocation());
       setAuditRoute(detectAuditRouteFromLocation());
+      setStarterKitSuccessRoute(detectStarterKitSuccessRouteFromLocation());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -2054,6 +2066,35 @@ export default function App() {
           lang={lang}
           onBackHome={() => {
             setSketchRoute(null);
+            try {
+              window.history.pushState({}, '', '/');
+            } catch {
+              // ignore
+            }
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 1E: Commercial Instant Starter Kit Post-Payment Download Page (/starter-kit/success)
+  if (starterKitSuccessRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#FAFBFD] text-[#0B192C]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#C8102E]" />
+          </div>
+        }
+      >
+        <StarterKitSuccessPage
+          token={starterKitSuccessRoute.token}
+          sessionId={starterKitSuccessRoute.sessionId}
+          provider={starterKitSuccessRoute.provider}
+          lang={lang}
+          onBackHome={() => {
+            setStarterKitSuccessRoute(null);
             try {
               window.history.pushState({}, '', '/');
             } catch {

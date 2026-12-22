@@ -57,6 +57,10 @@ import {
   upsertCrmProjectD1,
 } from '../projectCrmDb.ts';
 import {
+  getStarterKitOrderByOrderCodeD1,
+  markStarterKitOrderPaidD1,
+} from '../starterKitDb.ts';
+import {
   checkSlidingWindowRateLimit,
   checkSubmissionCooldown,
   DEFAULT_ALLOWED_WEBHOOK_HOSTS,
@@ -1291,12 +1295,34 @@ export async function handleDealAndPaymentRoutes(c: RouteDispatchContext): Promi
       return jsonResponse({ error: 'Database not initialized.' }, 503, corsHeaders);
     }
 
-    // Extract standardized reference token (DVW-..., REQ-..., PRJ-..., ORD-...)
-    const codeMatch = transferContent.toUpperCase().match(/\b(?:DVW|REQ|PRJ|ORD)-[A-Z0-9-]{3,40}\b/);
+    // Extract standardized reference token (DVW-..., REQ-..., PRJ-..., ORD-..., KIT-...)
+    const codeMatch = transferContent.toUpperCase().match(/\b(?:DVW|REQ|PRJ|ORD|KIT)-[A-Z0-9-]{3,40}\b/);
     const matchedCode = codeMatch ? codeMatch[0] : '';
     if (!matchedCode) {
       return jsonResponse(
-        { ok: true, matched: false, reason: 'No DVW/REQ/PRJ/ORD code detected in transfer content.' },
+        { ok: true, matched: false, reason: 'No DVW/REQ/PRJ/ORD/KIT code detected in transfer content.' },
+        200,
+        corsHeaders
+      );
+    }
+
+    if (matchedCode.startsWith('KIT-')) {
+      const kitOrder = await getStarterKitOrderByOrderCodeD1(db, matchedCode);
+      if (kitOrder && amountVnd >= kitOrder.amountCents) {
+        await markStarterKitOrderPaidD1(db, kitOrder.id, transactionId);
+        return jsonResponse(
+          {
+            ok: true,
+            matchedCode,
+            starterKitMatched: true,
+            orderId: kitOrder.id,
+          },
+          200,
+          corsHeaders
+        );
+      }
+      return jsonResponse(
+        { ok: true, matchedCode, starterKitMatched: false },
         200,
         corsHeaders
       );

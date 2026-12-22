@@ -33,6 +33,7 @@
       "/deal/*",
       "/phac-thao/*",
       "/audit/*",
+      "/starter-kit/*",
       "/preview/*",
       "/client/*",
       "/admin",

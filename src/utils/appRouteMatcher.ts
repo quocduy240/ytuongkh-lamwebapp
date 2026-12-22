@@ -303,6 +303,34 @@ export function detectAuditRouteFromLocation(): { auditId: string } | null {
   return detectAuditRoute(window.location.pathname);
 }
 
+export interface StarterKitSuccessRouteParams {
+  token: string;
+  sessionId?: string;
+  provider?: string;
+}
+
+export function detectStarterKitSuccessRoute(
+  pathname: string,
+  search = ''
+): StarterKitSuccessRouteParams | null {
+  try {
+    const clean = pathname.replace(/\/+$/, '').toLowerCase();
+    if (clean !== '/starter-kit/success') return null;
+    const params = new URLSearchParams(search);
+    const token = (params.get('token') || '').trim();
+    const sessionId = (params.get('session_id') || '').trim() || undefined;
+    const provider = (params.get('provider') || '').trim() || undefined;
+    return { token, sessionId, provider };
+  } catch {
+    return null;
+  }
+}
+
+export function detectStarterKitSuccessRouteFromLocation(): StarterKitSuccessRouteParams | null {
+  if (typeof window === 'undefined') return null;
+  return detectStarterKitSuccessRoute(window.location.pathname, window.location.search);
+}
+
 export interface DetectedAppRouteSnapshot {
   isAdmin: boolean;
   coreWorkspace: CoreWorkspaceTab | null;
@@ -315,6 +343,7 @@ export interface DetectedAppRouteSnapshot {
   demoPackRoute: { slug: string; themeId: DemoThemeId | null } | null;
   sketchRoute: { token: string; embed: boolean } | null;
   auditRoute: { auditId: string } | null;
+  starterKitSuccessRoute: StarterKitSuccessRouteParams | null;
 }
 
 export function detectRouteFromPathname(
@@ -334,5 +363,6 @@ export function detectRouteFromPathname(
     demoPackRoute: detectDemoPackRoute(pathname, search),
     sketchRoute: detectSketchRoute(pathname, search),
     auditRoute: detectAuditRoute(pathname),
+    starterKitSuccessRoute: detectStarterKitSuccessRoute(pathname, search),
   };
 }

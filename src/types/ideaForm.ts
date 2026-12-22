@@ -46,6 +46,7 @@ export type BackendTabId =
   | 'crm_devops'
   | 'contracts_invoices'
   | 'packages_promo'
+  | 'starter_kit'
   | 'referrals_care'
   | 'config'
   | 'catalog'

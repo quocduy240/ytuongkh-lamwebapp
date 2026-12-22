@@ -20,6 +20,7 @@ export const ALLOWED_ALL_CONFIG_KEYS = [
   ...ALLOWED_PUBLIC_CONFIG_KEYS,
   'admin_settings',
   'core_bootstrap_meta',
+  'starter_kit_config',
 ] as const;
 
 export type CfSiteConfigKey = (typeof ALLOWED_ALL_CONFIG_KEYS)[number];

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
   Copy,
+  FileArchive,
   Loader2,
   Monitor,
   Pencil,
@@ -36,6 +37,13 @@ import {
   trackInstantSandboxConvertClick,
 } from '../services/analyticsService';
 import { findCatalogFeatureById } from '../data/demoFeatureCatalog';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+import type { StarterKitPublicConfig } from '../types/starterKit';
+
+const StarterKitModal = lazyWithRetry(
+  () => import('../components/StarterKitModal'),
+  'StarterKitModal'
+);
 
 const QUICK_ACCENT_SWATCHES = ['#0B192C', '#C8102E', '#0F766E', '#B45309', '#6D28D9'] as const;
 
@@ -164,6 +172,26 @@ export default function DemoRoute({
   const [editPhone, setEditPhone] = useState(instantInput.phone || '');
   const [editCity, setEditCity] = useState(instantInput.city || '');
   const [editAccent, setEditAccent] = useState(instantInput.accentHex || '');
+  const [starterKitConfig, setStarterKitConfig] = useState<StarterKitPublicConfig | null>(null);
+  const [starterKitModalOpen, setStarterKitModalOpen] = useState(false);
+
+  // Load commercial Starter Kit public config (controls Master Switch & price display)
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/starter-kit/public-config', { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; config?: StarterKitPublicConfig } | null) => {
+        if (!cancelled && data?.ok && data.config) {
+          setStarterKitConfig(data.config);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: hide buy button gracefully if offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Re-sync Instant query params & saved Co-Edit draft if slug changes via SPA navigation
   useEffect(() => {
@@ -554,6 +582,22 @@ export default function DemoRoute({
                     : 'Chỉnh chữ & màu trực tiếp'}
               </span>
             </button>
+
+            {starterKitConfig?.enabled && starterKitConfig.showOnDemoRoute && resolved && (
+              <button
+                type="button"
+                data-testid="demo-buy-starter-kit-btn"
+                onClick={() => setStarterKitModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-400 hover:text-[#0B192C] transition-colors whitespace-nowrap"
+              >
+                <FileArchive className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isEn
+                    ? `Buy Code $${(starterKitConfig.priceUsdCents / 100).toFixed(0)} (.zip)`
+                    : `Mua Code $${(starterKitConfig.priceUsdCents / 100).toFixed(0)} (.zip)`}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -977,6 +1021,39 @@ export default function DemoRoute({
         >
           {actionToast}
         </div>
+      )}
+
+      {starterKitModalOpen && starterKitConfig && resolved && (
+        <Suspense fallback={null}>
+          <StarterKitModal
+            isOpen={starterKitModalOpen}
+            onClose={() => setStarterKitModalOpen(false)}
+            lang={lang}
+            publicConfig={starterKitConfig}
+            snapshot={{
+              brandName: sanitizedInstant.brandName || resolved.brandName,
+              industrySlug: resolved.slug,
+              industryLabel: pickLocalizedText(resolved.industry, lang),
+              themeId: resolved.theme.id,
+              accentHex: sanitizedInstant.accentHex || resolved.theme.colors.accent,
+              tagline: pickLocalizedText(resolved.tagline, lang),
+              heroHeadline:
+                sanitizedInstant.heroHeadline ||
+                (heroBlock ? pickLocalizedText(heroBlock.headline, lang) : resolved.brandName),
+              heroSubheadline:
+                sanitizedInstant.heroSubheadline ||
+                (heroBlock ? pickLocalizedText(heroBlock.subheadline, lang) : undefined),
+              city: sanitizedInstant.city,
+              phone: sanitizedInstant.phone,
+              lang,
+              sourceRoute: 'demo',
+              selectedFeatureIds,
+              selectedFeatureTitles: selectedFeatureIds
+                .map((id) => findCatalogFeatureById(id)?.title || id)
+                .filter(Boolean),
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

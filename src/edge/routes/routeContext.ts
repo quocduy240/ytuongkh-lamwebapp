@@ -50,7 +50,18 @@ export interface EdgeEnv {
   CLOUDFLARE_D1_DATABASE_ID?: string;
   VERIFY_SIGNING_SECRET?: string;
   STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  LEMONSQUEEZY_API_KEY?: string;
+  LEMONSQUEEZY_WEBHOOK_SECRET?: string;
+  LEMONSQUEEZY_STORE_ID?: string;
+  LEMONSQUEEZY_VARIANT_ID?: string;
+  PAYPAL_CLIENT_ID?: string;
+  PAYPAL_CLIENT_SECRET?: string;
+  PAYPAL_MODE?: 'sandbox' | 'live';
   VIETQR_WEBHOOK_SECRET?: string;
+  VIETQR_BANK_CODE?: string;
+  VIETQR_ACCOUNT_NUMBER?: string;
+  VIETQR_ACCOUNT_NAME?: string;
   FIREBASE_PROJECT_ID?: string;
   APP_URL?: string;
   RUNTIME_NAME?: 'cloudflare-worker' | 'node-express';

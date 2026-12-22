@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  FileArchive,
   Loader2,
   Monitor,
   Share2,
@@ -29,6 +30,13 @@ import {
   trackSketchThemeChange,
   trackSketchView,
 } from '../services/analyticsService';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+import type { StarterKitPublicConfig } from '../types/starterKit';
+
+const StarterKitModal = lazyWithRetry(
+  () => import('../components/StarterKitModal'),
+  'StarterKitModal'
+);
 
 export interface SketchRouteProps {
   token: string;
@@ -67,7 +75,27 @@ export default function SketchRoute({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savingTheme, setSavingTheme] = useState(false);
   const [actionToast, setActionToast] = useState<string | null>(null);
+  const [starterKitConfig, setStarterKitConfig] = useState<StarterKitPublicConfig | null>(null);
+  const [starterKitModalOpen, setStarterKitModalOpen] = useState(false);
   const trackedViewRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (embed) return;
+    let cancelled = false;
+    fetch('/api/starter-kit/public-config', { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; config?: StarterKitPublicConfig } | null) => {
+        if (!cancelled && data?.ok && data.config) {
+          setStarterKitConfig(data.config);
+        }
+      })
+      .catch(() => {
+        // Non-blocking
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [embed]);
 
   // Always enforce <meta name="robots" content="noindex, nofollow"> on /phac-thao/:token
   useEffect(() => {
@@ -395,6 +423,22 @@ export default function SketchRoute({
               })}
             </div>
 
+            {starterKitConfig?.enabled && starterKitConfig.showOnSketchRoute && resolved && (
+              <button
+                type="button"
+                data-testid="sketch-buy-starter-kit-btn"
+                onClick={() => setStarterKitModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-400 hover:text-[#0B192C] transition-colors whitespace-nowrap"
+              >
+                <FileArchive className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isEn
+                    ? `Buy Code $${(starterKitConfig.priceUsdCents / 100).toFixed(0)} (.zip)`
+                    : `Mua Code $${(starterKitConfig.priceUsdCents / 100).toFixed(0)} (.zip)`}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="sketch-route-share-btn"
@@ -467,6 +511,28 @@ export default function SketchRoute({
         >
           {actionToast}
         </div>
+      )}
+
+      {starterKitModalOpen && starterKitConfig && resolved && sketch && (
+        <Suspense fallback={null}>
+          <StarterKitModal
+            isOpen={starterKitModalOpen}
+            onClose={() => setStarterKitModalOpen(false)}
+            lang={lang}
+            publicConfig={starterKitConfig}
+            snapshot={{
+              brandName: resolved.brandName,
+              industrySlug: sketch.slug,
+              industryLabel: pickLocalizedText(resolved.industry, lang),
+              themeId: resolved.theme.id,
+              accentHex: sketch.overrides.accent || resolved.theme.colors.accent,
+              tagline: sketch.overrides.tagline || pickLocalizedText(resolved.tagline, lang),
+              lang,
+              sourceRoute: 'sketch',
+              sketchToken: token,
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

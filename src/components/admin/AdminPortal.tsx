@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Cpu,
   Database,
+  FileArchive,
   FileCheck2,
   FileSpreadsheet,
   FolderKanban,
@@ -56,6 +57,12 @@ import { AdminRefinementHubTab } from './AdminRefinementHubTab';
 import { AdminSecurityEdgeTab } from './AdminSecurityEdgeTab';
 import { AdminSeoStudioTab } from './AdminSeoStudioTab';
 import { AdminSubmissionsTab } from './AdminSubmissionsTab';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const AdminStarterKitTab = lazyWithRetry(
+  () => import('./AdminStarterKitTab').then((mod) => ({ default: mod.AdminStarterKitTab })),
+  'AdminStarterKitTab'
+);
 
 interface AdminPortalProps {
   onBackToClient: () => void;
@@ -246,6 +253,7 @@ export function AdminPortal({
             count: agencyContracts.length + agencyInvoices.length,
           },
           { id: 'packages_promo', icon: Tag },
+          { id: 'starter_kit', icon: FileArchive },
           { id: 'referrals_care', icon: Gift, count: agencyReferrals.length },
         ],
       },
@@ -891,6 +899,17 @@ export function AdminPortal({
           )}
           {activeTab === 'packages_promo' && (
             <AdminPackagesPromoTab onNotify={onNotify} />
+          )}
+          {activeTab === 'starter_kit' && (
+            <Suspense
+              fallback={
+                <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
+                  <Loader2 className="h-5 w-5 animate-spin text-[#0B192C]" />
+                </div>
+              }
+            >
+              <AdminStarterKitTab onNotify={onNotify} />
+            </Suspense>
           )}
           {activeTab === 'referrals_care' && (
             <AdminReferralsCareTab onNotify={onNotify} />
